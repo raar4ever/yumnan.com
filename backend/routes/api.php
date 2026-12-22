@@ -32,6 +32,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:30,1')->group(function () {
         Route::post('/auth/login', [AuthController::class, 'login']);
         Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
     });
 
     // Public NGO Portal (Rate-Limited)

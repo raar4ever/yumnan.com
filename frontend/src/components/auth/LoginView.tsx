@@ -34,6 +34,10 @@ export function LoginView() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [forgotMode, setForgotMode] = useState(false);
+  const [resetStep, setResetStep] = useState<"request" | "verify">("request");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
 
   const showDemoAccounts = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
@@ -59,14 +63,59 @@ export function LoginView() {
       });
       showToast(
         isAr
-          ? "إذا كان البريد مسجلاً، تم إرسال تعليمات إعادة تعيين كلمة المرور."
-          : "If the email is registered, password reset instructions have been queued.",
+          ? "تم إرسال رمز التحقق المكوّن من 6 أرقام إلى بريدك الإلكتروني."
+          : "A 6-digit verification code has been sent to your email.",
         "success"
       );
-      setForgotMode(false);
+      setResetStep("verify");
     } catch {
       showToast(
         isAr ? "تعذّر إرسال الطلب حالياً. حاول مرة أخرى." : "Unable to process request right now.",
+        "error"
+      );
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleResetVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !resetCode || !newPassword) return;
+    if (newPassword !== confirmPassword) {
+      showToast(
+        isAr ? "كلمتا المرور غير متطابقتين" : "Passwords do not match",
+        "error"
+      );
+      return;
+    }
+    setResetLoading(true);
+    try {
+      const res = await apiRequest("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          code: resetCode.trim(),
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        }),
+      });
+      if (!res?.success) {
+        throw new Error(res?.message || "Invalid code");
+      }
+      showToast(
+        isAr
+          ? "تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن."
+          : "Password updated successfully. You can sign in now.",
+        "success"
+      );
+      setForgotMode(false);
+      setResetStep("request");
+      setResetCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      showToast(
+        err?.message || (isAr ? "رمز التحقق غير صحيح أو منتهي الصلاحية." : "Invalid or expired verification code."),
         "error"
       );
     } finally {
@@ -143,44 +192,112 @@ export function LoginView() {
           )}
 
           {forgotMode ? (
-            <form onSubmit={handleForgotSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                  {t("auth.email")}
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
+            resetStep === "request" ? (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    {t("auth.email")}
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      dir="ltr"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={resetLoading}
+                  className="w-full py-3 rounded-full text-xs font-bold bg-[#1A365D] hover:bg-[#122645] text-white shadow-sm transition-all cursor-pointer"
+                >
+                  {resetLoading
+                    ? t("common.loading")
+                    : isAr
+                    ? "إرسال رمز التحقق"
+                    : "Send Verification Code"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode(false);
+                    setResetStep("request");
+                  }}
+                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] cursor-pointer"
+                >
+                  {isAr ? "العودة لتسجيل الدخول" : "Back to Sign In"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleResetVerifySubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    {isAr ? "رمز التحقق (6 أرقام)" : "Verification Code (6 digits)"}
+                  </label>
                   <input
-                    type="email"
+                    type="text"
                     dir="ltr"
+                    maxLength={6}
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-colors"
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
+                    className="w-full text-center tracking-[0.5em] text-base font-mono font-bold py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
                   />
                 </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={resetLoading}
-                className="w-full py-3 rounded-full text-xs font-bold bg-[#1A365D] hover:bg-[#122645] text-white shadow-sm transition-all cursor-pointer"
-              >
-                {resetLoading
-                  ? t("common.loading")
-                  : isAr
-                  ? "إرسال تعليمات الاستعادة"
-                  : "Send Reset Instructions"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setForgotMode(false)}
-                className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] cursor-pointer"
-              >
-                {isAr ? "العودة لتسجيل الدخول" : "Back to Sign In"}
-              </button>
-            </form>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    {isAr ? "كلمة المرور الجديدة" : "New Password"}
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    minLength={8}
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    {isAr ? "تأكيد كلمة المرور الجديدة" : "Confirm New Password"}
+                  </label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    minLength={8}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={resetLoading}
+                  className="w-full py-3 rounded-full text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white shadow-sm transition-all cursor-pointer"
+                >
+                  {resetLoading
+                    ? t("common.loading")
+                    : isAr
+                    ? "تأكيد وتحديث كلمة المرور"
+                    : "Verify & Update Password"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetStep("request")}
+                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] cursor-pointer"
+                >
+                  {isAr ? "إعادة إرسال الرمز" : "Resend Code"}
+                </button>
+              </form>
+            )
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -136,17 +140,100 @@ class AuthController extends Controller
     }
 
     /**
-     * Initiate password reset flow without leaking account existence.
+     * Initiate password reset flow by emailing a 6-digit verification code via SMTP.
      */
     public function forgotPassword(Request $request): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'email' => 'required|email',
         ]);
 
+        $user = User::where('email', $validated['email'])
+            ->where('is_active', true)
+            ->first();
+
+        if ($user) {
+            $code = (string) random_int(100000, 999999);
+
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                [
+                    'token' => Hash::make($code),
+                    'created_at' => now(),
+                ]
+            );
+
+            try {
+                $branding = PlatformSetting::current();
+                $logoUrl = str_starts_with($branding->logo_url, 'http')
+                    ? $branding->logo_url
+                    : rtrim((string) env('FRONTEND_URL', 'https://yumnan.com'), '/') . $branding->logo_url;
+
+                Mail::send('emails.password-reset-code', [
+                    'userName' => $user->name,
+                    'code' => $code,
+                    'logoUrl' => $logoUrl,
+                ], function ($message) use ($user) {
+                    $message->to($user->email, $user->name)
+                        ->subject('رمز التحقق لإعادة تعيين كلمة المرور — منصة يمنان');
+                });
+            } catch (\Throwable $e) {
+                Log::error('Password reset email failed', [
+                    'email' => $user->email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'If an account matches this email, password reset instructions have been queued.',
+            'message' => 'إذا كان البريد الإلكتروني مسجلاً لدينا، فقد تم إرسال رمز التحقق بنجاح.',
+        ]);
+    }
+
+    /**
+     * Verify 6-digit OTP code and update user password.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'code' => 'required|string|size:6',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', $validated['email'])
+            ->first();
+
+        if (
+            !$record ||
+            !Hash::check($validated['code'], $record->token) ||
+            now()->diffInMinutes($record->created_at) > 15
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رمز التحقق غير صحيح أو منتهي الصلاحية.',
+            ], 422);
+        }
+
+        $user = User::where('email', $validated['email'])->first();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'تعذر العثور على الحساب.',
+            ], 404);
+        }
+
+        $user->password = Hash::make($validated['password']);
+        $user->save();
+        $user->tokens()->delete();
+
+        DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.',
         ]);
     }
 }

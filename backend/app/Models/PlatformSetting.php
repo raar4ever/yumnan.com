@@ -28,7 +28,7 @@ class PlatformSetting extends Model
                 'logo_url' => '/yumnan-logo.png',
                 'icon_url' => '/yumnan-icon.png',
                 'favicon_url' => '/favicon.ico',
-                'support_email' => 'support@yumnan.com',
+                'support_email' => 'info@yumnan.com',
             ]);
         }
 
