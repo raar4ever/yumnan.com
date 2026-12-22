@@ -27,6 +27,12 @@ class DashboardController extends Controller
         // 1. Financial Metrics from DB
         $totalDonations = (float) ReceiptVoucher::where('tenant_id', $tenantId)
             ->where('status', 'confirmed')
+            ->where('voucher_number', 'not like', 'RV-WQF%')
+            ->sum('amount');
+
+        $waqfRentCollected = (float) ReceiptVoucher::where('tenant_id', $tenantId)
+            ->where('status', 'confirmed')
+            ->where('voucher_number', 'like', 'RV-WQF%')
             ->sum('amount');
 
         $totalAidDisbursed = (float) PaymentVoucher::where('tenant_id', $tenantId)
@@ -40,7 +46,15 @@ class DashboardController extends Controller
             ->where('is_active', true)
             ->sum('allocated_budget');
 
-        $availableCashBalance = max(0, $totalDonations - $totalAidDisbursed);
+        // Cash balance derived from the actual ledger (cash & bank leaf accounts 110x), not from vouchers
+        $availableCashBalance = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entries.tenant_id', $tenantId)
+            ->where('chart_of_accounts.account_type', 'asset')
+            ->where('chart_of_accounts.account_code', 'like', '110%')
+            ->where('chart_of_accounts.level', '>=', 3)
+            ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as b')
+            ->value('b');
 
         // 2. Beneficiaries & Requests Count from DB
         $beneficiariesCount = Beneficiary::where('tenant_id', $tenantId)
@@ -97,9 +111,11 @@ class DashboardController extends Controller
             ->where('is_active', true)
             ->get()
             ->map(function ($cc) {
-                $spent = (float) PaymentVoucher::where('cost_center_id', $cc->id)
-                    ->whereIn('status', ['approved', 'paid'])
-                    ->sum('amount');
+                $spent = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+                    ->where('journal_entry_lines.cost_center_id', $cc->id)
+                    ->where('chart_of_accounts.account_type', 'expense')
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as s')
+                    ->value('s');
                 $budget = (float) $cc->allocated_budget;
                 $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : 0;
 
@@ -153,6 +169,7 @@ class DashboardController extends Controller
                 ],
                 'stats' => [
                     'total_donations' => $totalDonations,
+                    'waqf_rent_collected' => $waqfRentCollected,
                     'total_aid_disbursed' => $totalAidDisbursed,
                     'available_cash_balance' => $availableCashBalance,
                     'total_allocated_budget' => $totalAllocatedBudget,

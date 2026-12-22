@@ -204,6 +204,16 @@ export function BeneficiariesView() {
     decision_date: todayIsoDate(),
   });
   const [disbursingId, setDisbursingId] = useState<number | null>(null);
+  const [aidFeedback, setAidFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [replanningReqId, setReplanningReqId] = useState<number | null>(null);
+  const [replanCount, setReplanCount] = useState<number>(3);
+  const [disburseModal, setDisburseModal] = useState<{
+    id: number;
+    installment_number: number;
+    amount: number;
+    payment_method: string;
+    reference_number: string;
+  } | null>(null);
 
   // SARIE Payouts Drawer State
   const [sarieModalData, setSarieModalData] = useState<SarieExportData | null>(null);
@@ -318,18 +328,61 @@ export function BeneficiariesView() {
     });
   };
 
-  const handleDisburseInstallment = async (disbId: number) => {
+  const handleDisburseInstallment = async (
+    disbId: number,
+    paymentMethod = "bank_transfer",
+    referenceNumber = ""
+  ) => {
     setDisbursingId(disbId);
+    setAidFeedback(null);
     try {
-      await apiRequest(`/tenant/aid-disbursements/${disbId}/disburse`, {
-        method: "POST",
-        body: JSON.stringify({ payment_method: "bank_transfer" }),
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/tenant/aid-disbursements/${disbId}/disburse`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            payment_method: paymentMethod,
+            reference_number: referenceNumber || undefined,
+          }),
+        }
+      );
+      setDisburseModal(null);
+      setAidFeedback({
+        ok: true,
+        text: res?.message || tr("تم صرف الدفعة وترحيل القيد بنجاح", "Disbursement posted successfully"),
       });
       await fetchData();
     } catch (err: unknown) {
-      console.error("Failed to disburse installment", err);
+      setAidFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : tr("تعذّر صرف الدفعة", "Failed to disburse installment"),
+      });
     } finally {
       setDisbursingId(null);
+    }
+  };
+
+  const handleReplanInstallments = async (reqId: number, count: number) => {
+    setAidFeedback(null);
+    try {
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/tenant/aid-requests/${reqId}/plan`,
+        {
+          method: "POST",
+          body: JSON.stringify({ installments_count: count }),
+        }
+      );
+      setReplanningReqId(null);
+      setAidFeedback({
+        ok: true,
+        text: res?.message || tr("تم تحديث خطة الدفعات بنجاح", "Disbursement plan updated"),
+      });
+      await fetchData();
+    } catch (err: unknown) {
+      setAidFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : tr("تعذّر تحديث خطة الدفعات", "Failed to update plan"),
+      });
     }
   };
 
@@ -749,6 +802,25 @@ export function BeneficiariesView() {
             </div>
           </SurfaceCard>
 
+          {aidFeedback && (
+            <div
+              className={`p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-2 ${
+                aidFeedback.ok
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-rose-50 border-rose-200 text-rose-800"
+              }`}
+            >
+              <span>{aidFeedback.text}</span>
+              <button
+                type="button"
+                onClick={() => setAidFeedback(null)}
+                className="text-xs opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <SurfaceCard className="py-14 text-center">
               <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
@@ -842,9 +914,46 @@ export function BeneficiariesView() {
                       {/* Scheduled / Disbursed Installments Plan */}
                       {Array.isArray((req as any).disbursements) && (req as any).disbursements.length > 0 && (
                         <div className="space-y-1.5 pt-1">
-                          <span className="text-2xs font-bold text-ink block">
-                            {tr("خطة الصرف والدفعات:", "Disbursement Plan:")}
-                          </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-2xs font-bold text-ink">
+                              {tr("خطة الصرف والدفعات:", "Disbursement Plan:")}
+                            </span>
+                            {req.status === "approved" &&
+                              (req as any).disbursements.every((d: any) => d.status !== "disbursed") && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReplanningReqId(replanningReqId === req.id ? null : req.id);
+                                    setReplanCount(Math.max(2, (req as any).disbursements.length));
+                                  }}
+                                  className="text-2xs font-semibold text-brand hover:underline cursor-pointer"
+                                >
+                                  {tr("تعديل خطة الدفعات", "Edit plan")}
+                                </button>
+                              )}
+                          </div>
+                          {replanningReqId === req.id && (
+                            <div className="flex items-center gap-2 p-2 rounded-control bg-brand-soft/40 border border-brand/20">
+                              <span className="text-2xs font-semibold text-ink">
+                                {tr("عدد الدفعات:", "Installments:")}
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={12}
+                                value={replanCount}
+                                onChange={(e) => setReplanCount(Math.max(1, Math.min(12, Number(e.target.value) || 1)))}
+                                className="w-16 h-7 px-2 text-xs font-mono rounded border border-line bg-surface text-ink"
+                              />
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                onClick={() => handleReplanInstallments(req.id, replanCount)}
+                              >
+                                {tr("حفظ الخطة", "Save")}
+                              </Button>
+                            </div>
+                          )}
                           {(req as any).disbursements.map((disb: any) => (
                             <div
                               key={disb.id}
@@ -873,7 +982,15 @@ export function BeneficiariesView() {
                                   size="sm"
                                   variant="accent"
                                   disabled={disbursingId === disb.id}
-                                  onClick={() => handleDisburseInstallment(disb.id)}
+                                  onClick={() =>
+                                    setDisburseModal({
+                                      id: disb.id,
+                                      installment_number: disb.installment_number,
+                                      amount: Number(disb.amount),
+                                      payment_method: "bank_transfer",
+                                      reference_number: "",
+                                    })
+                                  }
                                 >
                                   {disbursingId === disb.id ? t("common.loading") : tr("صرف الدفعة", "Disburse")}
                                 </Button>
@@ -900,6 +1017,72 @@ export function BeneficiariesView() {
       )}
 
       {/* DRAWER 1: Register New Beneficiary */}
+      <Drawer
+        open={disburseModal !== null}
+        onClose={() => setDisburseModal(null)}
+        title={tr("تأكيد صرف الدفعة وترحيل القيد", "Confirm Disbursement & GL Posting")}
+        description={
+          disburseModal
+            ? tr(
+                `الدفعة #${disburseModal.installment_number} بمبلغ ${disburseModal.amount.toLocaleString()} ر.س`,
+                `Installment #${disburseModal.installment_number} — ${disburseModal.amount.toLocaleString()} SAR`
+              )
+            : undefined
+        }
+        className="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDisburseModal(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="accent"
+              disabled={!disburseModal || disbursingId === disburseModal?.id}
+              onClick={() =>
+                disburseModal &&
+                handleDisburseInstallment(
+                  disburseModal.id,
+                  disburseModal.payment_method,
+                  disburseModal.reference_number
+                )
+              }
+            >
+              {disbursingId === disburseModal?.id
+                ? t("common.loading")
+                : tr("تأكيد الصرف والترحيل", "Confirm & Post")}
+            </Button>
+          </div>
+        }
+      >
+        {disburseModal && (
+          <div className="space-y-4">
+            <Field label={tr("طريقة الصرف", "Payment method")} required>
+              <Select
+                value={disburseModal.payment_method}
+                onChange={(e) =>
+                  setDisburseModal({ ...disburseModal, payment_method: e.target.value })
+                }
+              >
+                <option value="bank_transfer">{tr("تحويل بنكي (سريع)", "Bank transfer (SARIE)")}</option>
+                <option value="cash">{tr("نقدي", "Cash")}</option>
+                <option value="check">{tr("شيك", "Check")}</option>
+              </Select>
+            </Field>
+            <Field label={tr("مرجع الحوالة / الشيك (اختياري)", "Transfer / Check reference (optional)")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={disburseModal.reference_number}
+                onChange={(e) =>
+                  setDisburseModal({ ...disburseModal, reference_number: e.target.value })
+                }
+              />
+            </Field>
+          </div>
+        )}
+      </Drawer>
+
       <Drawer
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}

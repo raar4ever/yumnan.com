@@ -43,6 +43,8 @@ interface ReceiptVoucher {
   restriction_type: string;
   notes: string | null;
   status: string;
+  journal_entry_id?: number | null;
+  journal_entry?: { id: number; entry_number: string } | null;
   cost_center?: CostCenter;
 }
 
@@ -78,6 +80,7 @@ interface VouchersData {
     total_payments_amount: number;
     receipts_count: number;
     payments_count: number;
+    unposted_receipts_count?: number;
   };
 }
 
@@ -125,6 +128,48 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
     notes: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [postingVoucherId, setPostingVoucherId] = useState<number | "all" | null>(null);
+  const [voucherFeedback, setVoucherFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handlePostReceiptVoucher = async (id: number) => {
+    setPostingVoucherId(id);
+    setVoucherFeedback(null);
+    try {
+      const res = await apiRequest<{ success?: boolean; message?: string }>(
+        `/tenant/receipt-vouchers/${id}/post`,
+        { method: "POST", body: JSON.stringify({}) }
+      );
+      setVoucherFeedback({ ok: true, text: res?.message || tr("تم ترحيل السند للمحاسبة", "Voucher posted") });
+      await fetchVouchers();
+    } catch (err: unknown) {
+      setVoucherFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : tr("تعذّر ترحيل السند", "Failed to post voucher"),
+      });
+    } finally {
+      setPostingVoucherId(null);
+    }
+  };
+
+  const handlePostAllUnposted = async () => {
+    setPostingVoucherId("all");
+    setVoucherFeedback(null);
+    try {
+      const res = await apiRequest<{ success?: boolean; message?: string }>(
+        "/tenant/receipt-vouchers/post-all",
+        { method: "POST", body: JSON.stringify({}) }
+      );
+      setVoucherFeedback({ ok: true, text: res?.message || tr("تم ترحيل السندات غير المرحّلة", "Unposted vouchers posted") });
+      await fetchVouchers();
+    } catch (err: unknown) {
+      setVoucherFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : tr("تعذّر الترحيل الجماعي", "Failed to post vouchers"),
+      });
+    } finally {
+      setPostingVoucherId(null);
+    }
+  };
 
   const fetchVouchers = useCallback(async () => {
     try {
@@ -344,12 +389,42 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
 
+          {(data?.stats.unposted_receipts_count ?? 0) > 0 && (
+            <Button
+              variant="accent"
+              disabled={postingVoucherId === "all"}
+              onClick={handlePostAllUnposted}
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>
+                {postingVoucherId === "all"
+                  ? tr("جارٍ الترحيل...", "Posting...")
+                  : tr(
+                      `ترحيل غير المرحّلة (${data?.stats.unposted_receipts_count})`,
+                      `Post unposted (${data?.stats.unposted_receipts_count})`
+                    )}
+              </span>
+            </Button>
+          )}
+
           <Button onClick={() => setIsNewReceiptOpen(true)}>
             <Plus className="w-4 h-4" />
             <span>{tr("سند قبض جديد", "New receipt")}</span>
           </Button>
         </div>
       </div>
+
+      {voucherFeedback && (
+        <div
+          className={`p-3 rounded-control border text-xs font-semibold ${
+            voucherFeedback.ok
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-800"
+          }`}
+        >
+          {voucherFeedback.text}
+        </div>
+      )}
 
       {/* Tables View */}
       {loading ? (
@@ -386,6 +461,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                     <th className="py-3 px-4 text-start">{tr("المتبرع", "Donor")}</th>
                     <th className="py-3 px-4 text-start">{tr("مركز التكلفة", "Cost center")}</th>
                     <th className="py-3 px-4 text-start">{tr("طريقة الدفع", "Method")}</th>
+                    <th className="py-3 px-4 text-start">{tr("الترحيل", "GL Status")}</th>
                     <th className="py-3 px-4 text-end">{tr("المبلغ", "Amount")}</th>
                     <th className="py-3 px-4 text-center">{tr("إجراء", "Action")}</th>
                   </tr>
@@ -411,18 +487,39 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                       <td className="py-3 px-4">
                         <Badge tone="info">{paymentMethodLabel(rv.payment_method)}</Badge>
                       </td>
+                      <td className="py-3 px-4">
+                        {rv.journal_entry_id ? (
+                          <Badge tone="success" className="font-mono text-[10px]">
+                            {rv.journal_entry?.entry_number || tr("مرحّل", "Posted")}
+                          </Badge>
+                        ) : (
+                          <Badge tone="warning">{tr("غير مرحّل", "Unposted")}</Badge>
+                        )}
+                      </td>
                       <td className="py-3 px-4 font-mono font-bold text-ink text-end tabular-nums">
                         {Number(rv.amount).toLocaleString("en-US")} {currency}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setSelectedVoucherForPrint({ type: "receipt", voucher: rv })}
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>{tr("طباعة", "Print")}</span>
-                        </Button>
+                        <div className="flex items-center justify-center gap-1.5">
+                          {!rv.journal_entry_id && (
+                            <Button
+                              variant="accent"
+                              size="sm"
+                              disabled={postingVoucherId === rv.id}
+                              onClick={() => handlePostReceiptVoucher(rv.id)}
+                            >
+                              {postingVoucherId === rv.id ? "..." : tr("ترحيل", "Post")}
+                            </Button>
+                          )}
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setSelectedVoucherForPrint({ type: "receipt", voucher: rv })}
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>{tr("طباعة", "Print")}</span>
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -98,6 +98,15 @@ class PublicPortalController extends Controller
         // Zero fake numbers: null when unassessed (NEVER default to 94%)
         $governanceScore = $complianceCount > 0 ? round(($compliantCount / $complianceCount) * 100) : null;
 
+        // Real transparency figures derived from the ledger & records (no hardcoded numbers)
+        $transparency = [
+            'donations_total' => round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->sum('amount'), 2),
+            'donations_count' => ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->count(),
+            'waqf_rent_collected' => round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'like', 'RV-WQF%')->sum('amount'), 2),
+            'aid_disbursed_total' => round((float) \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->sum('amount'), 2),
+            'beneficiaries_served' => \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->distinct('beneficiary_id')->count('beneficiary_id'),
+        ];
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -111,6 +120,8 @@ class PublicPortalController extends Controller
                     'governance_score' => $governanceScore,
                     'governance_evaluated_count' => $complianceCount,
                 ],
+                'disbursements_note' => null,
+                'transparency' => $transparency,
                 'disclosures' => $disclosures,
                 'campaigns' => $campaigns,
                 'projects' => $projects,

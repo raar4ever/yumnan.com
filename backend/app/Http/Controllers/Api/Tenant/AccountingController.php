@@ -43,7 +43,17 @@ class AccountingController extends Controller
 
         $costCenters = CostCenter::where('tenant_id', $tenantId)
             ->orderBy('id', 'asc')
-            ->get();
+            ->get()
+            ->map(function ($cc) {
+                $spent = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+                    ->where('journal_entry_lines.cost_center_id', $cc->id)
+                    ->where('chart_of_accounts.account_type', 'expense')
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as s')
+                    ->value('s');
+                $row = $cc->toArray();
+                $row['spent_amount'] = round($spent, 2);
+                return $row;
+            });
 
         return response()->json([
             'success' => true,
@@ -269,7 +279,7 @@ class AccountingController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
-        $receiptVouchers = ReceiptVoucher::with('costCenter')
+        $receiptVouchers = ReceiptVoucher::with(['costCenter', 'journalEntry:id,entry_number'])
             ->where('tenant_id', $tenantId)
             ->orderBy('voucher_date', 'desc')
             ->get();
@@ -281,6 +291,7 @@ class AccountingController extends Controller
 
         $totalReceipts = $receiptVouchers->where('status', 'confirmed')->sum('amount');
         $totalPayments = $paymentVouchers->where('status', 'approved')->sum('amount');
+        $unpostedReceiptsCount = $receiptVouchers->whereNull('journal_entry_id')->count();
 
         return response()->json([
             'success' => true,
@@ -292,6 +303,7 @@ class AccountingController extends Controller
                     'total_payments_amount' => (float) $totalPayments,
                     'receipts_count' => $receiptVouchers->count(),
                     'payments_count' => $paymentVouchers->count(),
+                    'unposted_receipts_count' => $unpostedReceiptsCount,
                 ],
             ],
         ]);
@@ -477,6 +489,65 @@ class AccountingController extends Controller
     }
 
     /**
+     * Post an unposted legacy Receipt Voucher into the ledger (never duplicates).
+     */
+    public function postReceiptVoucher(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $voucher = ReceiptVoucher::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($voucher->journal_entry_id) {
+            return response()->json(['success' => false, 'message' => 'هذا السند مرحّل مسبقاً.'], 422);
+        }
+
+        $entry = $this->postVoucherEntry($voucher, $request->user()->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم ترحيل السند {$voucher->voucher_number} بالقيد ({$entry?->entry_number}).",
+            'data' => $voucher->fresh('journalEntry:id,entry_number'),
+        ]);
+    }
+
+    /**
+     * Post all unposted confirmed Receipt Vouchers at once.
+     */
+    public function postAllReceiptVouchers(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $vouchers = ReceiptVoucher::where('tenant_id', $tenantId)
+            ->where('status', 'confirmed')
+            ->whereNull('journal_entry_id')
+            ->get();
+
+        $count = 0;
+        foreach ($vouchers as $v) {
+            if ($this->postVoucherEntry($v, $request->user()->id)) {
+                $count++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم ترحيل {$count} سند قبض غير مرحّل إلى الدفاتر.",
+            'data' => ['posted_count' => $count],
+        ]);
+    }
+
+    private function postVoucherEntry(ReceiptVoucher $voucher, int $userId)
+    {
+        if (str_starts_with((string) $voucher->voucher_number, 'RV-WQF')) {
+            $installment = \App\Models\WaqfLeaseInstallment::where('tenant_id', $voucher->tenant_id)
+                ->where('receipt_voucher_number', $voucher->voucher_number)
+                ->first();
+            if ($installment) {
+                return \App\Services\AccountingPostingService::postWaqfRentCollection($voucher, $installment, $userId);
+            }
+        }
+        return \App\Services\AccountingPostingService::postDonationReceipt($voucher, $userId);
+    }
+
+    /**
      * Reverse a posted Journal Entry by issuing a linked reversing entry (immutable audit trail — never delete).
      */
     public function reverseJournalEntry(Request $request, int $id): JsonResponse
@@ -513,6 +584,14 @@ class AccountingController extends Controller
             $request->user()->id
         );
         $revEntry->update(['entry_type' => 'reversing']);
+
+        \App\Models\ActivityLog::record(
+            $tenantId,
+            'financial',
+            'reverse',
+            "عكس القيد {$original->entry_number} بالقيد {$revEntry->entry_number} بواسطة {$request->user()->name} — السبب: {$validated['reason']}",
+            ['original_entry_id' => $original->id, 'reversal_entry_id' => $revEntry->id]
+        );
 
         return response()->json([
             'success' => true,

@@ -49,6 +49,7 @@ class DonorController extends Controller
         $bankAccounts = ChartOfAccount::where('tenant_id', $tenantId)
             ->where('account_type', 'asset')
             ->where('account_code', 'like', '110%')
+            ->where('level', '>=', 3)
             ->where('is_active', true)
             ->orderBy('account_code')
             ->get(['id', 'account_code', 'account_name']);

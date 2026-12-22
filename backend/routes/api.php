@@ -119,6 +119,8 @@ Route::prefix('v1')->group(function () {
                 Route::put('/accounting/fiscal-lock', [AccountingController::class, 'updateFiscalLock']);
                 Route::get('/vouchers', [AccountingController::class, 'vouchers']);
                 Route::post('/receipt-vouchers', [AccountingController::class, 'storeReceiptVoucher']);
+                Route::post('/receipt-vouchers/post-all', [AccountingController::class, 'postAllReceiptVouchers']);
+                Route::post('/receipt-vouchers/{id}/post', [AccountingController::class, 'postReceiptVoucher']);
             });
 
             Route::middleware(EnsureUserRole::class . ':employee,accountant,board_member')->group(function () {
@@ -135,6 +137,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/aid-requests', [BeneficiaryController::class, 'storeAidRequest']);
                 Route::post('/aid-requests/{id}/decision', [BeneficiaryController::class, 'decision']);
                 Route::post('/aid-disbursements/{id}/disburse', [BeneficiaryController::class, 'disburseInstallment']);
+                Route::post('/aid-requests/{id}/plan', [BeneficiaryController::class, 'replanDisbursements']);
                 Route::get('/aid-requests/export-sarie-payouts', [BeneficiaryController::class, 'exportSariePayouts']);
             });
 

@@ -110,10 +110,21 @@ class AccountingPostingService
                 ]);
             }
 
+            try {
+                \App\Models\ActivityLog::record(
+                    $tenantId,
+                    'financial',
+                    'create',
+                    "ترحيل قيد {$entry->entry_number} ({$sourceModule}) بمبلغ {$totalDebit} ر.س — {$description}",
+                    ['entry_id' => $entry->id, 'source_module' => $sourceModule, 'source_id' => $sourceId, 'amount' => $totalDebit]
+                );
+            } catch (\Throwable) {
+                // audit failure must never block accounting
+            }
+
             return $entry->load('lines.account');
         });
     }
-
     /**
      * 1) Donation Receipt Voucher: Dr Bank / Cr Donation Revenue (Restricted or Unrestricted).
      */
@@ -128,7 +139,7 @@ class AccountingPostingService
         $isRestricted = in_array($voucher->restriction_type, ['temporarily_restricted', 'permanently_restricted'], true);
 
         $bankAccount = !empty($voucher->bank_account_id)
-            ? ChartOfAccount::where('tenant_id', $tenantId)->find($voucher->bank_account_id)
+            ? ChartOfAccount::where('tenant_id', $tenantId)->where('level', '>=', 3)->find($voucher->bank_account_id)
             : null;
 
         if (!$bankAccount) {
@@ -140,6 +151,21 @@ class AccountingPostingService
         $revenueAccount = $isRestricted
             ? self::ensureAccount($tenantId, '4102', 'إيرادات التبرعات والزكاة المقيدة', 'revenue', 'temporarily_restricted', 2)
             : self::ensureAccount($tenantId, '4101', 'إيرادات التبرعات العامة والصدقات', 'revenue', 'unrestricted', 2);
+
+        // Campaign-restricted donations post to a dedicated restricted revenue account per campaign
+        if (!empty($voucher->campaign_id)) {
+            $campaign = \App\Models\Campaign::find($voucher->campaign_id);
+            if ($campaign) {
+                $revenueAccount = self::ensureAccount(
+                    $tenantId,
+                    '4200' . $campaign->id,
+                    'إيرادات حملة مقيدة: ' . $campaign->title,
+                    'revenue',
+                    $isRestricted ? $voucher->restriction_type : 'temporarily_restricted',
+                    3
+                );
+            }
+        }
 
         $desc = "سند قبض تبرع {$voucher->voucher_number} — {$voucher->donor_name}";
         $entry = self::postBalancedEntry(

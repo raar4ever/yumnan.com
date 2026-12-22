@@ -37,6 +37,9 @@ interface ProjectItem {
   spent_amount: number;
   target_remaining: number;
   completion_percentage: number;
+  is_campaign?: boolean;
+  raised_amount?: number;
+  goal_amount?: number;
 }
 
 interface WaqfItem {
@@ -71,6 +74,13 @@ interface PortalData {
   disclosures: DisclosureItem[];
   projects: ProjectItem[];
   awqaf: WaqfItem[];
+  transparency?: {
+    donations_total: number;
+    donations_count: number;
+    waqf_rent_collected: number;
+    aid_disbursed_total: number;
+    beneficiaries_served: number;
+  };
 }
 
 const DEMO_SHOWCASE_PORTAL: PortalData = {
@@ -561,23 +571,41 @@ export function PublicPortalView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {portalData?.projects.map((proj) => {
                     const isSelected = selectedCampaignId === proj.id;
+                    const pct = Math.min(100, Math.max(0, Number(proj.completion_percentage) || 0));
                     return (
                       <div
                         key={proj.id}
                         onClick={() => setSelectedCampaignId(proj.id)}
-                        className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
                           isSelected
                             ? "border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-500"
                             : "border-zinc-200 hover:border-zinc-300 bg-zinc-50/50"
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-zinc-800">{proj.name}</span>
-                          <span className="text-2xs font-mono text-zinc-400">{proj.code}</span>
+                          <span className="text-2xs font-mono text-zinc-400 shrink-0">{proj.code}</span>
                         </div>
-                        <div className="text-2xs text-zinc-500 font-mono">
-                          {t("accounting.project_budget")}: {proj.allocated_budget.toLocaleString()} {t("common.sar")}
-                        </div>
+                        {proj.is_campaign ? (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-2xs font-mono">
+                              <span className="text-emerald-700 font-bold">
+                                {(proj.raised_amount ?? proj.spent_amount ?? 0).toLocaleString()} / {(proj.goal_amount ?? proj.allocated_budget ?? 0).toLocaleString()} {t("common.sar")}
+                              </span>
+                              <span className="font-bold text-zinc-700">{pct}%</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-zinc-200 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-emerald-600 transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-2xs text-zinc-500 font-mono">
+                            {t("accounting.project_budget")}: {proj.allocated_budget.toLocaleString()} {t("common.sar")}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1089,50 +1117,96 @@ export function PublicPortalView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {portalData?.disclosures.map((doc) => (
-              <div
-                key={doc.id}
-                className="bg-white p-5 rounded-2xl border border-zinc-200/80 hover:border-zinc-300 transition-all space-y-3 shadow-2xs flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
-                      {doc.year}
-                    </span>
-                    <span className="text-2xs text-zinc-400 font-mono">
-                      {doc.published_date?.split("T")[0]}
-                    </span>
+          {/* Real ledger-derived Transparency KPIs */}
+          {portalData?.transparency && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
+                <p className="text-2xs text-zinc-500 font-semibold">
+                  {locale === "ar" ? "إجمالي التبرعات المستلمة" : "Total Donations Received"}
+                </p>
+                <p className="text-lg font-mono font-bold text-emerald-700 mt-1 tabular-nums">
+                  {Number(portalData.transparency.donations_total || 0).toLocaleString()} {t("common.sar")}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
+                <p className="text-2xs text-zinc-500 font-semibold">
+                  {locale === "ar" ? "ريع الأوقاف المحصّل" : "Waqf Rent Collected"}
+                </p>
+                <p className="text-lg font-mono font-bold text-amber-800 mt-1 tabular-nums">
+                  {Number(portalData.transparency.waqf_rent_collected || 0).toLocaleString()} {t("common.sar")}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
+                <p className="text-2xs text-zinc-500 font-semibold">
+                  {locale === "ar" ? "المساعدات المصروفة" : "Aid Disbursed"}
+                </p>
+                <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
+                  {Number(portalData.transparency.aid_disbursed_total || 0).toLocaleString()} {t("common.sar")}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
+                <p className="text-2xs text-zinc-500 font-semibold">
+                  {locale === "ar" ? "المستفيدون المسجلون" : "Registered Beneficiaries"}
+                </p>
+                <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
+                  {Number(portalData.transparency.beneficiaries_served || 0).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {portalData?.disclosures.length === 0 ? (
+            <div className="bg-white p-6 rounded-2xl border border-zinc-200/80 text-center text-xs text-zinc-500">
+              {locale === "ar"
+                ? "لم تُنشر مستندات إفصاح إضافية بعد؛ الأرقام أعلاه مستمدة مباشرة من السجلات الفعلية للجمعية."
+                : "No additional disclosure documents published yet; the figures above are derived directly from live records."}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {portalData?.disclosures.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="bg-white p-5 rounded-2xl border border-zinc-200/80 hover:border-zinc-300 transition-all space-y-3 shadow-2xs flex flex-col justify-between"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
+                        {doc.year}
+                      </span>
+                      <span className="text-2xs text-zinc-400 font-mono">
+                        {doc.published_date?.split("T")[0]}
+                      </span>
+                    </div>
+
+                    <h4 className="text-xs font-bold text-zinc-900 leading-snug">
+                      {doc.title}
+                    </h4>
+
+                    {doc.description && (
+                      <p className="text-2xs text-zinc-500 leading-relaxed">
+                        {doc.description}
+                      </p>
+                    )}
                   </div>
 
-                  <h4 className="text-xs font-bold text-zinc-900 leading-snug">
-                    {doc.title}
-                  </h4>
-
-                  {doc.description && (
-                    <p className="text-2xs text-zinc-500 leading-relaxed">
-                      {doc.description}
-                    </p>
-                  )}
+                  <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
+                    <span className="text-2xs text-zinc-400 uppercase font-mono">
+                      {doc.document_type}
+                    </span>
+                    <a
+                      href={doc.file_url || "#"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-2xs font-bold text-brand hover:text-brand-hover"
+                    >
+                      <span>{t("common.view")}</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
                 </div>
-
-                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-2xs text-zinc-400 uppercase font-mono">
-                    {doc.document_type}
-                  </span>
-                  <a
-                    href={doc.file_url || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-2xs font-bold text-brand hover:text-brand-hover"
-                  >
-                    <span>{t("common.view")}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -40,6 +40,24 @@ class BeneficiaryController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
+        // Backfill: approved requests approved before the disbursement module get a single-installment plan
+        AidRequest::where('tenant_id', $tenantId)
+            ->where('status', 'approved')
+            ->where('recommended_amount', '>', 0)
+            ->whereDoesntHave('disbursements')
+            ->get()
+            ->each(function (AidRequest $r) use ($tenantId) {
+                AidDisbursement::create([
+                    'tenant_id' => $tenantId,
+                    'aid_request_id' => $r->id,
+                    'beneficiary_id' => $r->beneficiary_id,
+                    'installment_number' => 1,
+                    'amount' => round((float) $r->recommended_amount, 2),
+                    'due_date' => now()->toDateString(),
+                    'status' => 'scheduled',
+                ]);
+            });
+
         $requests = AidRequest::with(['beneficiary', 'researcher', 'decisions', 'disbursements.journalEntry:id,entry_number', 'journalEntry:id,entry_number'])
             ->where('tenant_id', $tenantId)
             ->orderBy('id', 'desc')
@@ -244,6 +262,53 @@ class BeneficiaryController extends Controller
                 ],
             ]);
         });
+    }
+
+    /**
+     * Re-plan the disbursement schedule of an approved request (allowed only while nothing is disbursed yet).
+     */
+    public function replanDisbursements(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $aidRequest = AidRequest::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'installments_count' => 'required|integer|min:1|max:12',
+        ]);
+
+        if ($aidRequest->status !== 'approved' && $aidRequest->status !== 'disbursed') {
+            return response()->json(['success' => false, 'message' => 'يجب اعتماد الطلب أولاً قبل جدولة الدفعات.'], 422);
+        }
+        if ($aidRequest->disbursements()->where('status', 'disbursed')->exists()) {
+            return response()->json(['success' => false, 'message' => 'لا يمكن تغيير خطة الصرف بعد تنفيذ دفعة واحدة على الأقل.'], 422);
+        }
+
+        $count = (int) $validated['installments_count'];
+        $total = round((float) $aidRequest->recommended_amount, 2);
+
+        DB::transaction(function () use ($aidRequest, $tenantId, $count, $total) {
+            $aidRequest->disbursements()->delete();
+            $base = round($total / $count, 2);
+            for ($i = 1; $i <= $count; $i++) {
+                $amt = $i === $count ? round($total - ($base * ($count - 1)), 2) : $base;
+                AidDisbursement::create([
+                    'tenant_id' => $tenantId,
+                    'aid_request_id' => $aidRequest->id,
+                    'beneficiary_id' => $aidRequest->beneficiary_id,
+                    'installment_number' => $i,
+                    'amount' => $amt,
+                    'due_date' => Carbon::now()->addMonths($i - 1)->toDateString(),
+                    'status' => 'scheduled',
+                ]);
+            }
+            $aidRequest->update(['installments_count' => $count]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم تحديث خطة الصرف إلى {$count} دفعات.",
+            'data' => $aidRequest->fresh(['beneficiary', 'disbursements.journalEntry:id,entry_number']),
+        ]);
     }
 
     /**

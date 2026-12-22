@@ -1156,23 +1156,26 @@ export function HrView() {
               tone="navy"
             />
             <KpiCard
-              label={t("hr.total_deductions")}
+              label={tr("تأمينات الموظف (9.75%)", "Employee GOSI (9.75%)")}
               value={(wpsData?.summary?.total_deductions || 0).toLocaleString()}
               unit={currency}
               tone="rose"
             />
             <KpiCard
+              label={tr("حصة صاحب العمل (11.75%)", "Employer GOSI (11.75%)")}
+              value={Math.round(
+                (data?.employees || []).reduce(
+                  (sum, e) => sum + (Number(e.basic_salary || 0) + Number(e.housing_allowance || 0)) * 0.1175,
+                  0
+                )
+              ).toLocaleString()}
+              unit={currency}
+              tone="amber"
+            />
+            <KpiCard
               label={t("hr.net_payable")}
               value={(wpsData?.summary?.total_net || 0).toLocaleString()}
               unit={currency}
-              tone="emerald"
-            />
-            <KpiCard
-              label={t("hr.wps_verified")}
-              value={`${wpsData?.summary?.employees_count || data?.employees?.length || 0}`}
-              unit="IBAN"
-              subtext={tr("مطابقة 100%", "100% verified")}
-              icon={<FileCheck className="w-5 h-5" />}
               tone="emerald"
             />
           </div>
