@@ -5,36 +5,89 @@ import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select, Textarea } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
-import {
-  CreditCard,
-  Receipt,
-  Tag,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Power,
-} from "lucide-react";
+import { CreditCard, Receipt, Tag, Plus, RefreshCw, Trash2, Power, Users, Clock, Pencil } from "lucide-react";
 
 type SubTab = "plans" | "invoices" | "coupons";
+type DrawerKind = "plan" | "invoice" | "coupon" | null;
+
+interface PlanItem {
+  id: number;
+  name: string;
+  code: string;
+  price_sar: number;
+  billing_cycle: string;
+  max_users: number;
+  trial_days: number;
+  description?: string | null;
+  is_active: boolean;
+}
+
+interface InvoiceItem {
+  id: number;
+  invoice_number: string;
+  total_sar: number;
+  status: string;
+  tenant?: { ngo_name?: string } | null;
+}
+
+interface CouponItem {
+  id: number;
+  code: string;
+  title: string;
+  discount_type: string;
+  discount_value: number;
+  used_count: number;
+  max_uses: number;
+  is_active: boolean;
+}
+
+interface TenantSummary {
+  id: number;
+  ngo_name: string;
+}
+
+const EMPTY_PLAN = { name: "", code: "", price_sar: "", billing_cycle: "annual", max_users: "", trial_days: "14", description: "" };
+const EMPTY_INVOICE = { tenant_id: "", plan_id: "", subtotal_sar: "", coupon_code: "", payment_method: "bank_transfer", status: "paid" };
+const EMPTY_COUPON = { code: "", title: "", discount_type: "percentage", discount_value: "", max_uses: "", expires_at: "" };
 
 export function BillingAndCouponsView() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
   const { showToast } = useToast();
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
 
   const [tab, setTab] = useState<SubTab>("plans");
+  const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [invoices, setInvoices] = useState<any[]>([]);
-  const [coupons, setCoupons] = useState<any[]>([]);
-  const [tenants, setTenants] = useState<any[]>([]);
-
-  // Forms
-  const [newPlan, setNewPlan] = useState({ name: "", code: "", price_sar: "9600", billing_cycle: "annual", max_users: "50", description: "" });
-  const [newInvoice, setNewInvoice] = useState({ tenant_id: "", plan_id: "", subtotal_sar: "9600", coupon_code: "", payment_method: "bank_transfer", status: "paid" });
-  const [newCoupon, setNewCoupon] = useState({ code: "", title: "", discount_type: "percentage", discount_value: "15", max_uses: "100", expires_at: "" });
   const [submitting, setSubmitting] = useState(false);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
+  const [coupons, setCoupons] = useState<CouponItem[]>([]);
+  const [tenants, setTenants] = useState<TenantSummary[]>([]);
+
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN);
+  const [invoiceForm, setInvoiceForm] = useState(EMPTY_INVOICE);
+  const [couponForm, setCouponForm] = useState(EMPTY_COUPON);
+
+  const cycleLabel: Record<string, string> = {
+    annual: tr("سنوي", "Annual"),
+    semi_annual: tr("نصف سنوي", "Semi-annual"),
+    monthly: tr("شهري", "Monthly"),
+  };
+  const cyclePer: Record<string, string> = {
+    annual: tr("/ سنة", "/ year"),
+    semi_annual: tr("/ 6 أشهر", "/ 6 months"),
+    monthly: tr("/ شهر", "/ month"),
+  };
+  const currency = tr("ر.س", "SAR");
 
   const load = useCallback(async () => {
     try {
@@ -55,313 +108,381 @@ export function BillingAndCouponsView() {
     load();
   }, [load]);
 
-  const handleCreatePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const closeDrawer = () => {
+    setDrawer(null);
+    setEditingPlanId(null);
+  };
+
+  const submit = async (path: string, method: string, body: object, okMsg: string, after: () => void) => {
     try {
       setSubmitting(true);
-      const res = await apiRequest("/admin/plans", { method: "POST", body: JSON.stringify(newPlan) });
-      if (!res?.success) throw new Error(res?.message || "Failed");
-      showToast(isAr ? "تمت إضافة الباقة بنجاح" : "Plan created", "success");
-      setNewPlan({ name: "", code: "", price_sar: "9600", billing_cycle: "annual", max_users: "50", description: "" });
+      const res = await apiRequest(path, { method, body: JSON.stringify(body) });
+      if (!res?.success) throw new Error(res?.message || tr("تعذّر الحفظ", "Failed"));
+      showToast(okMsg, "success");
+      after();
+      closeDrawer();
       await load();
-    } catch (err: any) {
-      showToast(err?.message || "Error", "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Error", "error");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCreateInvoice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setSubmitting(true);
-      const res = await apiRequest("/admin/invoices", {
-        method: "POST",
-        body: JSON.stringify({
-          ...newInvoice,
-          plan_id: newInvoice.plan_id || null,
-        }),
-      });
-      if (!res?.success) throw new Error(res?.message || "Failed");
-      showToast(isAr ? "تم إصدار الفاتورة الضريبية بنجاح" : "Invoice issued", "success");
-      setNewInvoice({ tenant_id: "", plan_id: "", subtotal_sar: "9600", coupon_code: "", payment_method: "bank_transfer", status: "paid" });
-      await load();
-    } catch (err: any) {
-      showToast(err?.message || "Error", "error");
-    } finally {
-      setSubmitting(false);
-    }
+  const openNewPlan = () => {
+    setPlanForm(EMPTY_PLAN);
+    setEditingPlanId(null);
+    setDrawer("plan");
   };
 
-  const handleCreateCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      setSubmitting(true);
-      const res = await apiRequest("/admin/coupons", {
-        method: "POST",
-        body: JSON.stringify({
-          ...newCoupon,
-          expires_at: newCoupon.expires_at || null,
-        }),
-      });
-      if (!res?.success) throw new Error(res?.message || "Failed");
-      showToast(isAr ? "تم إنشاء كود الخصم بنجاح" : "Coupon created", "success");
-      setNewCoupon({ code: "", title: "", discount_type: "percentage", discount_value: "15", max_uses: "100", expires_at: "" });
-      await load();
-    } catch (err: any) {
-      showToast(err?.message || "Error", "error");
-    } finally {
-      setSubmitting(false);
-    }
+  const openEditPlan = (p: PlanItem) => {
+    setPlanForm({
+      name: p.name || "",
+      code: p.code || "",
+      price_sar: String(p.price_sar ?? ""),
+      billing_cycle: p.billing_cycle || "annual",
+      max_users: String(p.max_users ?? ""),
+      trial_days: String(p.trial_days ?? ""),
+      description: p.description || "",
+    });
+    setEditingPlanId(p.id);
+    setDrawer("plan");
   };
 
-  const handleToggleCoupon = async (id: number) => {
+  const savePlan = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingPlanId) {
+      const rest = {
+        name: planForm.name,
+        price_sar: planForm.price_sar,
+        billing_cycle: planForm.billing_cycle,
+        max_users: planForm.max_users,
+        trial_days: planForm.trial_days,
+        description: planForm.description,
+      };
+      return submit(`/admin/plans/${editingPlanId}`, "PUT", rest, tr("تم تحديث الباقة", "Plan updated"), () => {});
+    }
+    return submit("/admin/plans", "POST", planForm, tr("تمت إضافة الباقة", "Plan created"), () => setPlanForm(EMPTY_PLAN));
+  };
+
+  const togglePlan = async (p: PlanItem) => {
+    await apiRequest(`/admin/plans/${p.id}`, { method: "PUT", body: JSON.stringify({ is_active: !p.is_active }) });
+    await load();
+  };
+
+  const saveInvoice = (e: React.FormEvent) => {
+    e.preventDefault();
+    return submit(
+      "/admin/invoices",
+      "POST",
+      { ...invoiceForm, plan_id: invoiceForm.plan_id || null },
+      tr("تم إصدار الفاتورة", "Invoice issued"),
+      () => setInvoiceForm(EMPTY_INVOICE)
+    );
+  };
+
+  const saveCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    return submit(
+      "/admin/coupons",
+      "POST",
+      { ...couponForm, expires_at: couponForm.expires_at || null },
+      tr("تم إنشاء كود الخصم", "Coupon created"),
+      () => setCouponForm(EMPTY_COUPON)
+    );
+  };
+
+  const toggleCoupon = async (id: number) => {
     await apiRequest(`/admin/coupons/${id}/toggle`, { method: "PUT" });
     await load();
   };
 
-  const handleDeleteCoupon = async (id: number) => {
+  const deleteCoupon = async (id: number) => {
     await apiRequest(`/admin/coupons/${id}`, { method: "DELETE" });
-    showToast(isAr ? "تم حذف الكوبون" : "Coupon deleted", "success");
+    showToast(tr("تم حذف الكود", "Coupon deleted"), "success");
     await load();
   };
 
-  const inputClass =
-    "w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-[#1A365D]";
+  const primaryAction = {
+    plans: { label: tr("باقة جديدة", "New plan"), onClick: openNewPlan },
+    invoices: { label: tr("إصدار فاتورة", "Issue invoice"), onClick: () => setDrawer("invoice") },
+    coupons: { label: tr("كود خصم جديد", "New coupon"), onClick: () => setDrawer("coupon") },
+  }[tab];
+
+  const formId = `billing-form-${drawer}`;
+  const drawerTitle = {
+    plan: editingPlanId ? tr("تعديل الباقة", "Edit plan") : tr("باقة جديدة", "New plan"),
+    invoice: tr("إصدار فاتورة", "Issue invoice"),
+    coupon: tr("كود خصم جديد", "New coupon"),
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "الباقات والفواتير وأكواد الخصم" : "Plans, Invoices & Coupons"}
-        subtitle={
-          isAr
-            ? "إدارة خطط الاشتراك، الفواتير الضريبية (VAT 15%)، والحملات الترويجية للمنصة."
-            : "Manage SaaS pricing plans, VAT invoices, and promotional discount codes."
-        }
+        title={tr("الباقات والفواتير", "Plans & Billing")}
+        subtitle={tr("خطط الاشتراك، الفواتير الضريبية (VAT 15%)، وأكواد الخصم.", "Subscription plans, VAT invoices and discount codes.")}
         actions={
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{isAr ? "تحديث" : "Refresh"}</span>
-          </button>
+          <>
+            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+            <Button onClick={primaryAction.onClick}>
+              <Plus className="w-4 h-4" />
+              {primaryAction.label}
+            </Button>
+          </>
         }
       />
 
-      <div className="flex flex-wrap gap-1.5 p-1.5 bg-white rounded-2xl border border-zinc-200/80 shadow-2xs">
-        {[
-          { id: "plans" as SubTab, label: isAr ? `الباقات (${plans.length})` : `Plans (${plans.length})`, icon: CreditCard },
-          { id: "invoices" as SubTab, label: isAr ? `الفواتير (${invoices.length})` : `Invoices (${invoices.length})`, icon: Receipt },
-          { id: "coupons" as SubTab, label: isAr ? `أكواد الخصم (${coupons.length})` : `Coupons (${coupons.length})`, icon: Tag },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                tab === item.id ? "bg-[#1A365D] text-white" : "text-zinc-600 hover:bg-zinc-50"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "plans", label: tr("الباقات", "Plans"), icon: CreditCard, count: plans.length },
+          { id: "invoices", label: tr("الفواتير", "Invoices"), icon: Receipt, count: invoices.length },
+          { id: "coupons", label: tr("أكواد الخصم", "Coupons"), icon: Tag, count: coupons.length },
+        ]}
+      />
 
       {/* PLANS */}
-      {tab === "plans" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+      {tab === "plans" &&
+        (plans.length === 0 ? (
+          <EmptyState
+            icon={CreditCard}
+            title={tr("لا توجد باقات", "No plans yet")}
+            description={tr("أنشئ أول باقة اشتراك لتتمكن من إصدار الفواتير.", "Create your first plan to start invoicing.")}
+            action={<Button onClick={openNewPlan}><Plus className="w-4 h-4" />{tr("باقة جديدة", "New plan")}</Button>}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 auto-rows-fr">
             {plans.map((p) => (
-              <SurfaceCard key={p.id}>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div>
-                    <div className="text-sm font-black text-zinc-900">{p.name}</div>
-                    <div className="text-[11px] font-mono text-zinc-400">{p.code}</div>
-                  </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
-                    {p.billing_cycle}
-                  </span>
+              <SurfaceCard key={p.id} className={`flex flex-col ${p.is_active ? "" : "opacity-70"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone="brand">{cycleLabel[p.billing_cycle] || p.billing_cycle}</Badge>
+                  <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? tr("فعّالة", "Active") : tr("مخفية", "Hidden")}</Badge>
                 </div>
-                <div className="text-2xl font-black font-mono text-[#1A365D] my-3">
-                  {Number(p.price_sar).toLocaleString()} <span className="text-xs font-semibold text-zinc-500">{isAr ? "ر.س" : "SAR"}</span>
+
+                <h3 className="mt-4 text-base font-bold text-ink leading-snug break-words">{p.name}</h3>
+                <p dir="ltr" className="mt-1 text-2xs font-mono text-ink-muted text-start">{p.code}</p>
+
+                <div className="mt-4 flex items-baseline gap-1.5">
+                  <span className="text-3xl font-black text-brand tabular-nums">{Number(p.price_sar).toLocaleString("en-US")}</span>
+                  <span className="text-sm font-semibold text-ink-soft">{currency}</span>
+                  <span className="text-xs text-ink-muted">{cyclePer[p.billing_cycle]}</span>
                 </div>
-                <p className="text-xs text-zinc-500 leading-relaxed">{p.description}</p>
-                <div className="mt-4 pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between">
-                  <span>{isAr ? `حتى ${p.max_users} مستخدم` : `Up to ${p.max_users} users`}</span>
-                  <span>{isAr ? `تجربة ${p.trial_days} يوم` : `${p.trial_days}d trial`}</span>
+
+                <p className="mt-3 text-sm text-ink-muted leading-relaxed flex-1">{p.description}</p>
+
+                <div className="mt-4 pt-4 border-t border-line flex items-center gap-4 text-xs text-ink-soft">
+                  <span className="inline-flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-ink-muted" />{tr(`حتى ${p.max_users} مستخدم`, `Up to ${p.max_users} users`)}</span>
+                  <span className="inline-flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-ink-muted" />{tr(`تجربة ${p.trial_days} يوم`, `${p.trial_days}-day trial`)}</span>
+                </div>
+
+                <div className="mt-4 flex items-center gap-2">
+                  <Button variant="secondary" size="sm" className="flex-1" onClick={() => openEditPlan(p)}>
+                    <Pencil className="w-3.5 h-3.5" />{tr("تعديل", "Edit")}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => togglePlan(p)}>
+                    <Power className="w-3.5 h-3.5" />{p.is_active ? tr("إخفاء", "Hide") : tr("تفعيل", "Activate")}
+                  </Button>
                 </div>
               </SurfaceCard>
             ))}
           </div>
-
-          <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#1A365D]" />
-              <span>{isAr ? "إضافة باقة جديدة" : "Add New Plan"}</span>
-            </h3>
-            <form onSubmit={handleCreatePlan} className="space-y-3">
-              <input required value={newPlan.name} onChange={(e) => setNewPlan({ ...newPlan, name: e.target.value })} placeholder={isAr ? "اسم الباقة" : "Plan name"} className={inputClass} />
-              <input required dir="ltr" value={newPlan.code} onChange={(e) => setNewPlan({ ...newPlan, code: e.target.value })} placeholder="PLAN-CODE" className={`${inputClass} font-mono`} />
-              <div className="grid grid-cols-2 gap-2">
-                <input required type="number" value={newPlan.price_sar} onChange={(e) => setNewPlan({ ...newPlan, price_sar: e.target.value })} placeholder="SAR" className={`${inputClass} font-mono`} />
-                <select value={newPlan.billing_cycle} onChange={(e) => setNewPlan({ ...newPlan, billing_cycle: e.target.value })} className={inputClass}>
-                  <option value="annual">{isAr ? "سنوي" : "Annual"}</option>
-                  <option value="semi_annual">{isAr ? "نصف سنوي" : "Semi-Annual"}</option>
-                  <option value="monthly">{isAr ? "شهري" : "Monthly"}</option>
-                </select>
-              </div>
-              <textarea rows={2} value={newPlan.description} onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })} placeholder={isAr ? "وصف مختصر" : "Description"} className={inputClass} />
-              <button type="submit" disabled={submitting} className="w-full py-2.5 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold cursor-pointer">
-                {isAr ? "حفظ الباقة" : "Save Plan"}
-              </button>
-            </form>
-          </SurfaceCard>
-        </div>
-      )}
+        ))}
 
       {/* INVOICES */}
-      {tab === "invoices" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <SurfaceCard>
-              <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "سجل الفواتير الضريبية" : "Tax Invoices"}</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-start">
-                  <thead>
-                    <tr className="border-b border-zinc-200 text-zinc-500 font-semibold">
-                      <th className="py-2.5 px-2 text-start">{isAr ? "رقم الفاتورة" : "Invoice #"}</th>
-                      <th className="py-2.5 px-2 text-start">{isAr ? "المنظمة" : "Organization"}</th>
-                      <th className="py-2.5 px-2 text-start">{isAr ? "الإجمالي شامل الضريبة" : "Total (VAT)"}</th>
-                      <th className="py-2.5 px-2 text-end">{isAr ? "الحالة" : "Status"}</th>
+      {tab === "invoices" &&
+        (invoices.length === 0 ? (
+          <EmptyState
+            icon={Receipt}
+            title={tr("لا توجد فواتير", "No invoices yet")}
+            description={tr("ستظهر هنا الفواتير الضريبية الصادرة للجمعيات.", "Issued tax invoices will appear here.")}
+            action={<Button onClick={() => setDrawer("invoice")}><Plus className="w-4 h-4" />{tr("إصدار فاتورة", "Issue invoice")}</Button>}
+          />
+        ) : (
+          <SurfaceCard className="p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
+                    <th className="py-3 px-4 text-start">{tr("رقم الفاتورة", "Invoice #")}</th>
+                    <th className="py-3 px-4 text-start">{tr("الجهة", "Organization")}</th>
+                    <th className="py-3 px-4 text-start">{tr("الإجمالي مع الضريبة", "Total incl. VAT")}</th>
+                    <th className="py-3 px-4 text-end">{tr("الحالة", "Status")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {invoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-surface-muted/60">
+                      <td className="py-3 px-4 font-mono font-bold text-brand">{inv.invoice_number}</td>
+                      <td className="py-3 px-4 font-semibold text-ink">{inv.tenant?.ngo_name || "—"}</td>
+                      <td className="py-3 px-4 font-bold text-ink tabular-nums">{Number(inv.total_sar).toLocaleString("en-US")} {currency}</td>
+                      <td className="py-3 px-4 text-end">
+                        <Badge tone={inv.status === "paid" ? "success" : "warning"}>{inv.status === "paid" ? tr("مدفوعة", "Paid") : tr("معلّقة", "Pending")}</Badge>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-100">
-                    {invoices.length === 0 ? (
-                      <tr><td colSpan={4} className="py-8 text-center text-zinc-400">{isAr ? "لا توجد فواتير مسجلة بعد." : "No invoices yet."}</td></tr>
-                    ) : (
-                      invoices.map((inv) => (
-                        <tr key={inv.id}>
-                          <td className="py-2.5 px-2 font-mono font-bold text-[#1A365D]">{inv.invoice_number}</td>
-                          <td className="py-2.5 px-2 font-semibold text-zinc-800">{inv.tenant?.ngo_name || "—"}</td>
-                          <td className="py-2.5 px-2 font-mono font-bold text-zinc-900">
-                            {Number(inv.total_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}
-                          </td>
-                          <td className="py-2.5 px-2 text-end">
-                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${inv.status === "paid" ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-                              {inv.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
-          </div>
-
-          <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "إصدار فاتورة اشتراك" : "Issue Invoice"}</h3>
-            <form onSubmit={handleCreateInvoice} className="space-y-3">
-              <select required value={newInvoice.tenant_id} onChange={(e) => setNewInvoice({ ...newInvoice, tenant_id: e.target.value })} className={inputClass}>
-                <option value="">{isAr ? "اختر الجمعية / الوقف" : "Select organization"}</option>
-                {tenants.map((t) => <option key={t.id} value={t.id}>{t.ngo_name}</option>)}
-              </select>
-              <select value={newInvoice.plan_id} onChange={(e) => {
-                const p = plans.find((x) => String(x.id) === e.target.value);
-                setNewInvoice({ ...newInvoice, plan_id: e.target.value, subtotal_sar: p ? String(p.price_sar) : newInvoice.subtotal_sar });
-              }} className={inputClass}>
-                <option value="">{isAr ? "اختر الباقة (اختياري)" : "Select plan"}</option>
-                {plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.price_sar})</option>)}
-              </select>
-              <input required type="number" value={newInvoice.subtotal_sar} onChange={(e) => setNewInvoice({ ...newInvoice, subtotal_sar: e.target.value })} placeholder={isAr ? "المبلغ قبل الضريبة" : "Subtotal SAR"} className={`${inputClass} font-mono`} />
-              <input dir="ltr" value={newInvoice.coupon_code} onChange={(e) => setNewInvoice({ ...newInvoice, coupon_code: e.target.value })} placeholder={isAr ? "كود خصم (اختياري)" : "Coupon code"} className={`${inputClass} font-mono`} />
-              <div className="grid grid-cols-2 gap-2">
-                <select value={newInvoice.payment_method} onChange={(e) => setNewInvoice({ ...newInvoice, payment_method: e.target.value })} className={inputClass}>
-                  <option value="bank_transfer">{isAr ? "تحويل بنكي" : "Bank Transfer"}</option>
-                  <option value="moyasar">Moyasar</option>
-                  <option value="mada">{isAr ? "مدى" : "Mada"}</option>
-                </select>
-                <select value={newInvoice.status} onChange={(e) => setNewInvoice({ ...newInvoice, status: e.target.value })} className={inputClass}>
-                  <option value="paid">{isAr ? "مدفوعة" : "Paid"}</option>
-                  <option value="pending">{isAr ? "معلقة" : "Pending"}</option>
-                </select>
-              </div>
-              <button type="submit" disabled={submitting} className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                {isAr ? "إصدار الفاتورة (+15% VAT)" : "Issue VAT Invoice"}
-              </button>
-            </form>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </SurfaceCard>
-        </div>
-      )}
+        ))}
 
       {/* COUPONS */}
-      {tab === "coupons" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <SurfaceCard>
-              <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "أكواد الخصم والحملات" : "Marketing Coupons"}</h3>
-              <div className="space-y-2.5">
-                {coupons.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-zinc-400">{isAr ? "لا توجد أكواد خصم بعد." : "No coupons yet."}</div>
-                ) : (
-                  coupons.map((c) => (
-                    <div key={c.id} className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-sm text-[#1A365D]">{c.code}</span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${c.is_active ? "bg-emerald-100 text-emerald-800" : "bg-zinc-200 text-zinc-600"}`}>
-                            {c.is_active ? (isAr ? "نشط" : "Active") : (isAr ? "معطّل" : "Disabled")}
-                          </span>
-                        </div>
-                        <div className="text-xs text-zinc-600 mt-0.5">
-                          {c.title} — {c.discount_type === "percentage" ? `${c.discount_value}%` : `${c.discount_value} SAR`} ({c.used_count}/{c.max_uses})
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button type="button" onClick={() => handleToggleCoupon(c.id)} className="p-2 rounded-lg bg-white border border-zinc-200 hover:bg-zinc-100 text-zinc-600 cursor-pointer" title="Toggle">
-                          <Power className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" onClick={() => handleDeleteCoupon(c.id)} className="p-2 rounded-lg bg-white border border-zinc-200 hover:bg-rose-50 text-rose-600 cursor-pointer" title="Delete">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </SurfaceCard>
+      {tab === "coupons" &&
+        (coupons.length === 0 ? (
+          <EmptyState
+            icon={Tag}
+            title={tr("لا توجد أكواد خصم", "No coupons yet")}
+            description={tr("أنشئ كود خصم لحملاتك الترويجية.", "Create a code for your promotions.")}
+            action={<Button onClick={() => setDrawer("coupon")}><Plus className="w-4 h-4" />{tr("كود خصم جديد", "New coupon")}</Button>}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {coupons.map((c) => (
+              <SurfaceCard key={c.id} className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-black text-base text-brand">{c.code}</span>
+                    <Badge tone={c.is_active ? "success" : "neutral"}>{c.is_active ? tr("نشط", "Active") : tr("معطّل", "Disabled")}</Badge>
+                  </div>
+                  <p className="text-sm text-ink-soft mt-1 truncate">
+                    {c.title} · {c.discount_type === "percentage" ? `${c.discount_value}%` : `${c.discount_value} ${currency}`}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">{tr(`استُخدم ${c.used_count} من ${c.max_uses}`, `Used ${c.used_count} of ${c.max_uses}`)}</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button variant="secondary" size="icon" onClick={() => toggleCoupon(c.id)} aria-label={tr("تبديل الحالة", "Toggle")} title={tr("تبديل الحالة", "Toggle")}>
+                    <Power className="w-4 h-4" />
+                  </Button>
+                  <Button variant="danger-soft" size="icon" onClick={() => deleteCoupon(c.id)} aria-label={tr("حذف", "Delete")} title={tr("حذف", "Delete")}>
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </SurfaceCard>
+            ))}
           </div>
+        ))}
 
-          <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "إنشاء كود خصم جديد" : "Create Coupon"}</h3>
-            <form onSubmit={handleCreateCoupon} className="space-y-3">
-              <input required dir="ltr" value={newCoupon.code} onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })} placeholder="RAMADAN20" className={`${inputClass} font-mono`} />
-              <input required value={newCoupon.title} onChange={(e) => setNewCoupon({ ...newCoupon, title: e.target.value })} placeholder={isAr ? "اسم الحملة" : "Campaign title"} className={inputClass} />
-              <div className="grid grid-cols-2 gap-2">
-                <select value={newCoupon.discount_type} onChange={(e) => setNewCoupon({ ...newCoupon, discount_type: e.target.value })} className={inputClass}>
-                  <option value="percentage">{isAr ? "نسبة (%)" : "Percent (%)"}</option>
-                  <option value="fixed">{isAr ? "مبلغ ثابت" : "Fixed SAR"}</option>
-                </select>
-                <input required type="number" value={newCoupon.discount_value} onChange={(e) => setNewCoupon({ ...newCoupon, discount_value: e.target.value })} className={`${inputClass} font-mono`} />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="number" value={newCoupon.max_uses} onChange={(e) => setNewCoupon({ ...newCoupon, max_uses: e.target.value })} placeholder={isAr ? "الحد الأقصى" : "Max uses"} className={`${inputClass} font-mono`} />
-                <input type="date" value={newCoupon.expires_at} onChange={(e) => setNewCoupon({ ...newCoupon, expires_at: e.target.value })} className={inputClass} />
-              </div>
-              <button type="submit" disabled={submitting} className="w-full py-2.5 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold cursor-pointer">
-                {isAr ? "حفظ كود الخصم" : "Save Coupon"}
-              </button>
-            </form>
-          </SurfaceCard>
-        </div>
-      )}
+      {/* DRAWER FORMS */}
+      <Drawer
+        open={drawer !== null}
+        onClose={closeDrawer}
+        title={drawer ? drawerTitle[drawer] : ""}
+        footer={
+          <div className="flex gap-2">
+            <Button type="submit" form={formId} disabled={submitting} className="flex-1">
+              {tr("حفظ", "Save")}
+            </Button>
+            <Button variant="secondary" onClick={closeDrawer}>{tr("إلغاء", "Cancel")}</Button>
+          </div>
+        }
+      >
+        {drawer === "plan" && (
+          <form id={formId} onSubmit={savePlan} className="space-y-4">
+            <Field label={tr("اسم الباقة", "Plan name")} required>
+              <Input required value={planForm.name} onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} />
+            </Field>
+            <Field label={tr("المعرّف", "Plan code")} required hint={tr("معرّف فريد بالأحرف الإنجليزية، لا يمكن تغييره لاحقاً.", "Unique identifier, cannot be changed later.")}>
+              <Input required dir="ltr" disabled={!!editingPlanId} className="font-mono uppercase" value={planForm.code} onChange={(e) => setPlanForm({ ...planForm, code: e.target.value.toUpperCase() })} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={`${tr("السعر", "Price")} (${currency})`} required>
+                <Input required type="number" min={0} value={planForm.price_sar} onChange={(e) => setPlanForm({ ...planForm, price_sar: e.target.value })} />
+              </Field>
+              <Field label={tr("دورة الفوترة", "Billing cycle")}>
+                <Select value={planForm.billing_cycle} onChange={(e) => setPlanForm({ ...planForm, billing_cycle: e.target.value })}>
+                  <option value="annual">{cycleLabel.annual}</option>
+                  <option value="semi_annual">{cycleLabel.semi_annual}</option>
+                  <option value="monthly">{cycleLabel.monthly}</option>
+                </Select>
+              </Field>
+              <Field label={tr("الحد الأقصى للمستخدمين", "Max users")}>
+                <Input type="number" min={1} value={planForm.max_users} onChange={(e) => setPlanForm({ ...planForm, max_users: e.target.value })} />
+              </Field>
+              <Field label={tr("أيام التجربة", "Trial days")}>
+                <Input type="number" min={0} max={90} value={planForm.trial_days} onChange={(e) => setPlanForm({ ...planForm, trial_days: e.target.value })} />
+              </Field>
+            </div>
+            <Field label={tr("الوصف", "Description")}>
+              <Textarea rows={3} maxLength={1000} value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} />
+            </Field>
+          </form>
+        )}
+
+        {drawer === "invoice" && (
+          <form id={formId} onSubmit={saveInvoice} className="space-y-4">
+            <Field label={tr("الجهة", "Organization")} required>
+              <Select required value={invoiceForm.tenant_id} onChange={(e) => setInvoiceForm({ ...invoiceForm, tenant_id: e.target.value })}>
+                <option value="">{tr("اختر الجهة", "Select")}</option>
+                {tenants.map((t) => <option key={t.id} value={t.id}>{t.ngo_name}</option>)}
+              </Select>
+            </Field>
+            <Field label={tr("الباقة", "Plan")}>
+              <Select
+                value={invoiceForm.plan_id}
+                onChange={(e) => {
+                  const p = plans.find((x) => String(x.id) === e.target.value);
+                  setInvoiceForm({ ...invoiceForm, plan_id: e.target.value, subtotal_sar: p ? String(p.price_sar) : invoiceForm.subtotal_sar });
+                }}
+              >
+                <option value="">{tr("بدون باقة", "No plan")}</option>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={`${tr("المبلغ قبل الضريبة", "Subtotal")} (${currency})`} required hint={tr("تُضاف ضريبة القيمة المضافة 15% تلقائياً.", "15% VAT is added automatically.")}>
+              <Input required type="number" min={0} value={invoiceForm.subtotal_sar} onChange={(e) => setInvoiceForm({ ...invoiceForm, subtotal_sar: e.target.value })} />
+            </Field>
+            <Field label={tr("كود الخصم", "Coupon code")}>
+              <Input dir="ltr" className="font-mono" value={invoiceForm.coupon_code} onChange={(e) => setInvoiceForm({ ...invoiceForm, coupon_code: e.target.value.toUpperCase() })} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={tr("طريقة الدفع", "Payment")}>
+                <Select value={invoiceForm.payment_method} onChange={(e) => setInvoiceForm({ ...invoiceForm, payment_method: e.target.value })}>
+                  <option value="bank_transfer">{tr("تحويل بنكي", "Bank transfer")}</option>
+                  <option value="moyasar">Moyasar</option>
+                  <option value="mada">{tr("مدى", "Mada")}</option>
+                </Select>
+              </Field>
+              <Field label={tr("الحالة", "Status")}>
+                <Select value={invoiceForm.status} onChange={(e) => setInvoiceForm({ ...invoiceForm, status: e.target.value })}>
+                  <option value="paid">{tr("مدفوعة", "Paid")}</option>
+                  <option value="pending">{tr("معلّقة", "Pending")}</option>
+                </Select>
+              </Field>
+            </div>
+          </form>
+        )}
+
+        {drawer === "coupon" && (
+          <form id={formId} onSubmit={saveCoupon} className="space-y-4">
+            <Field label={tr("الكود", "Code")} required>
+              <Input required dir="ltr" className="font-mono uppercase" value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })} />
+            </Field>
+            <Field label={tr("اسم الحملة", "Campaign")} required>
+              <Input required value={couponForm.title} onChange={(e) => setCouponForm({ ...couponForm, title: e.target.value })} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={tr("نوع الخصم", "Type")}>
+                <Select value={couponForm.discount_type} onChange={(e) => setCouponForm({ ...couponForm, discount_type: e.target.value })}>
+                  <option value="percentage">{tr("نسبة %", "Percent %")}</option>
+                  <option value="fixed">{tr("مبلغ ثابت", `Fixed ${currency}`)}</option>
+                </Select>
+              </Field>
+              <Field label={tr("القيمة", "Value")} required>
+                <Input required type="number" min={0} value={couponForm.discount_value} onChange={(e) => setCouponForm({ ...couponForm, discount_value: e.target.value })} />
+              </Field>
+              <Field label={tr("عدد مرات الاستخدام", "Max uses")}>
+                <Input type="number" min={1} value={couponForm.max_uses} onChange={(e) => setCouponForm({ ...couponForm, max_uses: e.target.value })} />
+              </Field>
+              <Field label={tr("تاريخ الانتهاء", "Expires")}>
+                <Input type="date" value={couponForm.expires_at} onChange={(e) => setCouponForm({ ...couponForm, expires_at: e.target.value })} />
+              </Field>
+            </div>
+          </form>
+        )}
+      </Drawer>
     </div>
   );
 }

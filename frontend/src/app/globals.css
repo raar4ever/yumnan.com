@@ -1,34 +1,76 @@
 @import "tailwindcss";
 
+/*
+ * ============================================================
+ *  Yumnan Design System — SINGLE SOURCE OF TRUTH
+ *  غيّر القيم هنا فقط، وتتغير المنصة كلها.
+ *  Edit tokens here only; never hardcode hex in components.
+ * ============================================================
+ */
+@theme {
+  /* Brand */
+  --color-brand: #1a365d;
+  --color-brand-hover: #122645;
+  --color-brand-fg: #ffffff;
+  --color-accent: #059669;
+  --color-accent-hover: #047857;
+  --color-accent-fg: #ffffff;
+
+  /* Surfaces */
+  --color-canvas: #f8fafc; /* page background */
+  --color-surface: #ffffff; /* cards, panels */
+  --color-surface-muted: #f4f6f9; /* inputs, table heads, hovers */
+  --color-line: #e2e8f0; /* borders */
+  --color-line-strong: #cbd5e1;
+
+  /* Text */
+  --color-ink: #0f172a; /* primary text */
+  --color-ink-soft: #334155; /* secondary text */
+  --color-ink-muted: #64748b; /* hints, captions (AA on white) */
+
+  /* Status */
+  --color-success: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-danger: #be123c;
+  --color-danger-soft: #fff1f2;
+  --color-info: #0369a1;
+  --color-info-soft: #f0f9ff;
+
+  /* Dark surfaces (dark panels, inspect banner) */
+  --color-night: #0b1220;
+  --color-night-soft: #12213a;
+
+  /* Radius */
+  --radius-control: 0.75rem; /* buttons, inputs */
+  --radius-card: 1rem; /* cards, panels */
+
+  /* Type scale — minimum readable size is 11px */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 12px 32px -8px rgb(15 23 42 / 0.18);
+}
+
 @layer base {
   :root {
-    --background: #f8fafc;
-    --foreground: #09090b;
-    --card: #ffffff;
-    --card-foreground: #09090b;
-    --popover: #ffffff;
-    --popover-foreground: #09090b;
-    --primary: #059669;
-    --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
-    --secondary-foreground: #0f172a;
-    --muted: #f8fafc;
-    --muted-foreground: #64748b;
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
-    --destructive: #ef4444;
-    --destructive-foreground: #ffffff;
-    --border: #e2e8f0;
-    --input: #e2e8f0;
-    --ring: #059669;
-    --radius: 0.75rem;
+    --background: var(--color-canvas);
+    --foreground: var(--color-ink);
+    --ring: var(--color-accent);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 
 html,
 body {
-  background-color: #f8fafc;
-  color: #09090b;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
@@ -42,6 +84,7 @@ body {
   letter-spacing: 0 !important;
 }
 [dir="ltr"] {
+  --select-arrow-pos: right 0.75rem center;
   text-align: left;
   letter-spacing: -0.012em;
 }

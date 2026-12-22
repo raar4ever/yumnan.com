@@ -1,32 +1,56 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { 
-  Package, 
-  Boxes, 
-  AlertTriangle, 
-  ArrowDownLeft, 
-  ArrowUpRight, 
-  RefreshCw, 
-  Plus, 
-  Search, 
-  X, 
-  BadgeCheck, 
-  FileText, 
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select, Textarea } from "../ui/Field";
+import {
+  Package,
+  Boxes,
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  RefreshCw,
+  Plus,
+  Search,
+  BadgeCheck,
+  FileText,
   Building2,
   DollarSign,
   Printer,
   QrCode,
   CheckCircle,
   ClipboardCheck,
-  Pencil
+  Pencil,
 } from "lucide-react";
+
+type TransactionType =
+  | "donation_in"
+  | "purchase_in"
+  | "distribution_out"
+  | "damaged_out"
+  | "adjustment";
+
+type InventoryTab = "stock" | "transactions" | "audit";
+type BadgeTone = NonNullable<BadgeProps["tone"]>;
+
+interface ApiResponse<T> {
+  success?: boolean;
+  data?: T;
+  message?: string;
+}
 
 interface InventoryTransactionItem {
   id: number;
-  transaction_type: "donation_in" | "purchase_in" | "distribution_out" | "damaged_out" | "adjustment";
+  transaction_type: TransactionType;
   quantity: number;
   unit_cost: number;
   total_cost: number;
@@ -50,8 +74,10 @@ interface InventoryItem {
   unit_of_measure: string;
   warehouse_location: string;
   current_quantity: number;
+  current_stock?: number;
   min_reorder_level: number;
   cost_per_unit: number;
+  estimated_unit_value?: number;
   is_in_kind_donation: boolean;
   expiry_date: string | null;
 }
@@ -68,9 +94,86 @@ interface InventoryResponse {
   };
 }
 
+interface ItemFormState {
+  item_code: string;
+  item_name: string;
+  category: string;
+  unit_of_measure: string;
+  warehouse_location: string;
+  current_quantity: number;
+  min_reorder_level: number;
+  cost_per_unit: number;
+  is_in_kind_donation: boolean;
+}
+
+interface EditItemFormState {
+  item_name: string;
+  category: string;
+  unit_of_measure: string;
+  warehouse_location: string;
+  min_reorder_level: number;
+  cost_per_unit: number;
+  is_in_kind_donation: boolean;
+  expiry_date: string;
+}
+
+interface TransactionFormState {
+  inventory_item_id: string;
+  transaction_type: TransactionType;
+  quantity: number;
+  unit_cost: number;
+  donor_name: string;
+  beneficiary_name: string;
+  reference_document: string;
+  notes: string;
+}
+
+const CREATE_ITEM_FORM_ID = "inventory-create-item-form";
+const EDIT_ITEM_FORM_ID = "inventory-edit-item-form";
+const CREATE_TX_FORM_ID = "inventory-create-tx-form";
+
+function generateSkuCode(): string {
+  return `SKU-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+function generateDocRef(): string {
+  return `DOC-${Math.floor(10000 + Math.random() * 90000)}`;
+}
+
+function createInitialItemForm(): ItemFormState {
+  return {
+    item_code: generateSkuCode(),
+    item_name: "",
+    category: "سلال غذائية",
+    unit_of_measure: "كرتون",
+    warehouse_location: "المستودع المركزي - الرياض",
+    current_quantity: 100,
+    min_reorder_level: 20,
+    cost_per_unit: 150,
+    is_in_kind_donation: true,
+  };
+}
+
+function createInitialTxForm(firstItem?: InventoryItem): TransactionFormState {
+  return {
+    inventory_item_id: firstItem ? String(firstItem.id) : "",
+    transaction_type: "donation_in",
+    quantity: 10,
+    unit_cost: firstItem ? Number(firstItem.cost_per_unit) : 150,
+    donor_name: "",
+    beneficiary_name: "",
+    reference_document: generateDocRef(),
+    notes: "",
+  };
+}
+
 export function InventoryView() {
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"stock" | "transactions" | "audit">("stock");
+  const { t, locale } = useLanguage();
+  const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const currency = t("common.sar") || tr("ر.س", "SAR");
+
+  const [activeTab, setActiveTab] = useState<InventoryTab>("stock");
   const [data, setData] = useState<InventoryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,64 +185,94 @@ export function InventoryView() {
   const [submittingAudit, setSubmittingAudit] = useState(false);
   const [showAuditMinutesModal, setShowAuditMinutesModal] = useState(false);
 
-  // Official In-Kind Voucher Modal State
+  // Official In-Kind Voucher Drawer State
   const [selectedTxForVoucher, setSelectedTxForVoucher] = useState<InventoryTransactionItem | null>(null);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
 
-  // New Item Modal
+  // New Item Drawer
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [submittingItem, setSubmittingItem] = useState(false);
-  const [itemForm, setItemForm] = useState({
-    item_code: `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
-    item_name: "",
-    category: "سلال غذائية",
-    unit_of_measure: "كرتون",
-    warehouse_location: "المستودع المركزي - الرياض",
-    current_quantity: 100,
-    min_reorder_level: 20,
-    cost_per_unit: 150,
-    is_in_kind_donation: true,
-  });
+  const [itemForm, setItemForm] = useState<ItemFormState>(createInitialItemForm);
 
-  // New Transaction Modal
+  // New Transaction Drawer
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [submittingTx, setSubmittingTx] = useState(false);
-  const [txForm, setTxForm] = useState({
-    inventory_item_id: "",
-    transaction_type: "donation_in",
-    quantity: 10,
-    unit_cost: 150,
-    donor_name: "",
-    beneficiary_name: "",
-    reference_document: `DOC-${Math.floor(10000 + Math.random() * 90000)}`,
-    notes: "",
+  const [txForm, setTxForm] = useState<TransactionFormState>(() => createInitialTxForm());
+
+  // Edit Item Drawer State
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [submittingEditItem, setSubmittingEditItem] = useState(false);
+  const [editItemForm, setEditItemForm] = useState<EditItemFormState>({
+    item_name: "",
+    category: "",
+    unit_of_measure: "",
+    warehouse_location: "",
+    min_reorder_level: 20,
+    cost_per_unit: 0,
+    is_in_kind_donation: false,
+    expiry_date: "",
   });
 
-  const fetchData = async () => {
+  const applyInventoryResponse = useCallback((payload: InventoryResponse) => {
+    setData(payload);
+    if (payload.items?.length > 0) {
+      const first = payload.items[0];
+      setTxForm((prev) => {
+        if (prev.inventory_item_id) return prev;
+        return {
+          ...prev,
+          inventory_item_id: String(first.id),
+          unit_cost: Number(first.cost_per_unit),
+        };
+      });
+    }
+  }, []);
+
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiRequest("/tenant/inventory");
+      const res = await apiRequest<ApiResponse<InventoryResponse>>("/tenant/inventory");
       if (res && res.data) {
-        setData(res.data);
-        if (res.data.items?.length > 0 && !txForm.inventory_item_id) {
-          const first = res.data.items[0];
-          setTxForm((prev) => ({
-            ...prev,
-            inventory_item_id: String(first.id),
-            unit_cost: Number(first.cost_per_unit),
-          }));
-        }
+        applyInventoryResponse(res.data);
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to load inventory data:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [applyInventoryResponse]);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const res = await apiRequest<ApiResponse<InventoryResponse>>("/tenant/inventory");
+        if (!active) return;
+        if (res && res.data) {
+          applyInventoryResponse(res.data);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to load inventory data:", err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [applyInventoryResponse]);
+
+  const handleTabChange = (nextTab: InventoryTab) => {
+    setActiveTab(nextTab);
+    if (nextTab === "audit" && data?.items && Object.keys(physicalCounts).length === 0) {
+      const init: Record<number, number> = {};
+      data.items.forEach((item) => {
+        init[item.id] = item.current_quantity;
+      });
+      setPhysicalCounts(init);
+    }
+  };
 
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,19 +283,9 @@ export function InventoryView() {
         body: JSON.stringify(itemForm),
       });
       setIsItemModalOpen(false);
-      setItemForm({
-        item_code: `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
-        item_name: "",
-        category: "سلال غذائية",
-        unit_of_measure: "كرتون",
-        warehouse_location: "المستودع المركزي - الرياض",
-        current_quantity: 100,
-        min_reorder_level: 20,
-        cost_per_unit: 150,
-        is_in_kind_donation: true,
-      });
+      setItemForm(createInitialItemForm());
       await fetchData();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to create item:", err);
     } finally {
       setSubmittingItem(false);
@@ -178,37 +301,14 @@ export function InventoryView() {
         body: JSON.stringify(txForm),
       });
       setIsTxModalOpen(false);
-      setTxForm({
-        inventory_item_id: data?.items[0] ? String(data.items[0].id) : "",
-        transaction_type: "donation_in",
-        quantity: 10,
-        unit_cost: 150,
-        donor_name: "",
-        beneficiary_name: "",
-        reference_document: `DOC-${Math.floor(10000 + Math.random() * 90000)}`,
-        notes: "",
-      });
+      setTxForm(createInitialTxForm(data?.items[0]));
       await fetchData();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to record transaction:", err);
     } finally {
       setSubmittingTx(false);
     }
   };
-
-  // Edit Item Modal State
-  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
-  const [submittingEditItem, setSubmittingEditItem] = useState(false);
-  const [editItemForm, setEditItemForm] = useState({
-    item_name: "",
-    category: "",
-    unit_of_measure: "",
-    warehouse_location: "",
-    min_reorder_level: 20,
-    cost_per_unit: 0,
-    is_in_kind_donation: false,
-    expiry_date: "",
-  });
 
   const handleOpenEditItem = (item: InventoryItem) => {
     setEditingItem(item);
@@ -239,7 +339,7 @@ export function InventoryView() {
       });
       setEditingItem(null);
       await fetchData();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to update item:", err);
     } finally {
       setSubmittingEditItem(false);
@@ -251,7 +351,8 @@ export function InventoryView() {
     try {
       setSubmittingAudit(true);
       for (const item of data.items) {
-        const physical = physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : item.current_quantity;
+        const physical =
+          physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : item.current_quantity;
         if (physical !== item.current_quantity) {
           await apiRequest("/tenant/inventory/transactions", {
             method: "POST",
@@ -260,7 +361,7 @@ export function InventoryView() {
               transaction_type: "adjustment",
               quantity: physical,
               unit_cost: item.cost_per_unit,
-              reference_document: `AUDIT-ADJ-2026-Q4`,
+              reference_document: "AUDIT-ADJ-2026-Q4",
               notes: auditNotes || "تسوية جردية معتمدة بموجب محضر لجنة الجرد الدوري",
             }),
           });
@@ -268,515 +369,545 @@ export function InventoryView() {
       }
       await fetchData();
       setShowAuditMinutesModal(true);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to post inventory audit adjustments:", err);
     } finally {
       setSubmittingAudit(false);
     }
   };
 
-  const filteredItems = (data?.items || []).filter((item) => {
-    const matchesSearch =
-      item.item_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.item_code.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCat = selectedCategory === "all" || item.category === selectedCategory;
-    return matchesSearch && matchesCat;
-  });
+  const filteredItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return (data?.items || []).filter((item) => {
+      const matchesSearch =
+        !query ||
+        item.item_name.toLowerCase().includes(query) ||
+        item.item_code.toLowerCase().includes(query);
+      const matchesCat = selectedCategory === "all" || item.category === selectedCategory;
+      return matchesSearch && matchesCat;
+    });
+  }, [data?.items, searchQuery, selectedCategory]);
 
-  const categories = Array.from(new Set((data?.items || []).map((i) => i.category)));
+  const categories = useMemo(
+    () => Array.from(new Set((data?.items || []).map((i) => i.category).filter(Boolean))),
+    [data?.items]
+  );
 
-  const getTxTypeBadge = (type: string) => {
+  const getTxTypeMeta = (
+    type: TransactionType
+  ): {
+    label: string;
+    tone: BadgeTone;
+    icon?: React.ComponentType<{ className?: string }>;
+  } => {
     switch (type) {
       case "donation_in":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
-            <ArrowDownLeft className="w-3 h-3" />
-            {t("inventory.type_donation_in")}
-          </span>
-        );
+        return {
+          label: t("inventory.type_donation_in") || tr("تبرع عيني وارد", "In-kind donation"),
+          tone: "success",
+          icon: ArrowDownLeft,
+        };
       case "distribution_out":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-500/20 flex items-center gap-1 w-fit">
-            <ArrowUpRight className="w-3 h-3" />
-            {t("inventory.type_distribution_out")}
-          </span>
-        );
+        return {
+          label: t("inventory.type_distribution_out") || tr("صرف وتوزيع", "Distribution out"),
+          tone: "info",
+          icon: ArrowUpRight,
+        };
       case "purchase_in":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-teal-500/10 text-teal-400 border border-teal-500/20 flex items-center gap-1 w-fit">
-            <ArrowDownLeft className="w-3 h-3" />
-            {t("inventory.type_purchase_in")}
-          </span>
-        );
+        return {
+          label: t("inventory.type_purchase_in") || tr("توريد مشتريات", "Purchase in"),
+          tone: "brand",
+          icon: ArrowDownLeft,
+        };
       case "damaged_out":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1 w-fit">
-            {t("inventory.type_damaged_out")}
-          </span>
-        );
+        return {
+          label: t("inventory.type_damaged_out") || tr("تالف ومستبعد", "Damaged out"),
+          tone: "danger",
+        };
+      case "adjustment":
       default:
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-zinc-500 border border-slate-500/20 flex items-center gap-1 w-fit">
-            {t("inventory.type_adjustment")}
-          </span>
-        );
+        return {
+          label: t("inventory.type_adjustment") || tr("تسوية جردية", "Adjustment"),
+          tone: "warning",
+        };
     }
   };
+
+  const renderTxTypeBadge = (type: TransactionType) => {
+    const meta = getTxTypeMeta(type);
+    const Icon = meta.icon;
+    return (
+      <Badge tone={meta.tone}>
+        {Icon && <Icon className="w-3 h-3" />}
+        <span>{meta.label}</span>
+      </Badge>
+    );
+  };
+
+  const getVoucherTitle = (tx: InventoryTransactionItem) => {
+    if (tx.transaction_type === "donation_in") {
+      return t("inventory.voucher_title_in");
+    }
+    if (tx.transaction_type === "distribution_out") {
+      return t("inventory.voucher_title_out");
+    }
+    return t("inventory.voucher_title_general");
+  };
+
+  const todayIso = new Date().toISOString().split("T")[0];
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
-            <Package className="w-7 h-7 text-amber-700" />
-            {t("inventory.title")}
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">{t("inventory.subtitle")}</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsTxModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-sm font-medium rounded-xl border border-zinc-200 transition"
-          >
-            <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
-            {t("inventory.record_movement")}
-          </button>
-          <button
-            onClick={() => setIsItemModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#1A365D] hover:bg-[#122645] text-white text-sm font-semibold rounded-xl shadow-lg shadow-amber-600/25 transition"
-          >
-            <Plus className="w-4 h-4" />
-            {t("inventory.add_item")}
-          </button>
-          <button
-            onClick={fetchData}
-            className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t("inventory.title")}
+        subtitle={t("inventory.subtitle")}
+        icon={<Package className="w-5 h-5" />}
+        actions={
+          <>
+            <Button onClick={() => setIsItemModalOpen(true)}>
+              <Plus className="w-4 h-4" />
+              <span>{t("inventory.add_item")}</span>
+            </Button>
+            <Button variant="secondary" onClick={() => setIsTxModalOpen(true)}>
+              <ArrowDownLeft className="w-4 h-4 text-success" />
+              <span>{t("inventory.record_movement")}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={fetchData}
+              disabled={loading}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+              className="h-10 w-10"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-500/20 flex items-center justify-center text-blue-700">
-            <Boxes className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("inventory.metric_total_items")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.total_items ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700">
-            <Package className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("inventory.metric_total_units")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{Number(data?.metrics.total_stock_units ?? 0).toLocaleString()}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("inventory.metric_valuation")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">
-              {Number(data?.metrics.total_inventory_valuation ?? 0).toLocaleString()} <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("inventory.metric_low_stock")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.low_stock_count ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-            <ArrowDownLeft className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("inventory.metric_in_kind")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.in_kind_receipts_count ?? 0}</div>
-          </div>
-        </div>
+        <KpiCard
+          label={t("inventory.metric_total_items")}
+          value={data?.metrics.total_items ?? 0}
+          icon={<Boxes className="w-5 h-5" />}
+          tone="sky"
+        />
+        <KpiCard
+          label={t("inventory.metric_total_units")}
+          value={Number(data?.metrics.total_stock_units ?? 0).toLocaleString()}
+          icon={<Package className="w-5 h-5" />}
+          tone="navy"
+        />
+        <KpiCard
+          label={t("inventory.metric_valuation")}
+          value={Number(data?.metrics.total_inventory_valuation ?? 0).toLocaleString()}
+          unit={currency}
+          icon={<DollarSign className="w-5 h-5" />}
+          tone="emerald"
+        />
+        <KpiCard
+          label={t("inventory.metric_low_stock")}
+          value={data?.metrics.low_stock_count ?? 0}
+          icon={<AlertTriangle className="w-5 h-5" />}
+          tone="rose"
+        />
+        <KpiCard
+          label={t("inventory.metric_in_kind")}
+          value={data?.metrics.in_kind_receipts_count ?? 0}
+          icon={<ArrowDownLeft className="w-5 h-5" />}
+          tone="amber"
+        />
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-zinc-200 pb-3">
-        <button
-          onClick={() => setActiveTab("stock")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "stock"
-              ? "bg-[#1A365D] text-white shadow-md shadow-amber-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <Boxes className="w-4 h-4" />
-          {t("inventory.tab_stock")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
-            {data?.items.length ?? 0}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("transactions")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "transactions"
-              ? "bg-[#1A365D] text-white shadow-md shadow-amber-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          {t("inventory.tab_transactions")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
-            {data?.transactions.length ?? 0}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            setActiveTab("audit");
-            if (data?.items && Object.keys(physicalCounts).length === 0) {
-              const init: Record<number, number> = {};
-              data.items.forEach((item) => {
-                init[item.id] = item.current_quantity;
-              });
-              setPhysicalCounts(init);
-            }
-          }}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "audit"
-              ? "bg-[#1A365D] text-white shadow-md shadow-amber-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <ClipboardCheck className="w-4 h-4" />
-          {t("inventory.tab_audit")}
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 font-mono">
-            NCNP
-          </span>
-        </button>
-      </div>
+      <Tabs<InventoryTab>
+        value={activeTab}
+        onChange={handleTabChange}
+        items={[
+          {
+            id: "stock",
+            label: t("inventory.tab_stock"),
+            icon: Boxes,
+            count: data?.items.length ?? 0,
+          },
+          {
+            id: "transactions",
+            label: t("inventory.tab_transactions"),
+            icon: FileText,
+            count: data?.transactions.length ?? 0,
+          },
+          {
+            id: "audit",
+            label: t("inventory.tab_audit"),
+            icon: ClipboardCheck,
+          },
+        ]}
+      />
 
       {/* Tab 1: Current Stock */}
       {activeTab === "stock" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-zinc-200">
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-zinc-500 absolute start-3 top-3" />
-              <input
-                type="text"
-                placeholder={t("common.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white border border-zinc-200 rounded-xl ps-9 pe-4 py-2 text-sm text-zinc-900 placeholder-slate-500 focus:outline-none focus:border-[#059669]"
-              />
-            </div>
+          <SurfaceCard className="p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
+              <Field label={t("common.search")} className="lg:col-span-2">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-ink-muted absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                  <Input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="ps-9"
+                  />
+                </div>
+              </Field>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-white border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-700 focus:outline-none focus:border-[#059669]"
-              >
-                <option value="all">{t("common.all")} ({t("inventory.category")})</option>
-                {categories.filter(Boolean).map((cat, idx) => (
-                  <option key={`${cat}-${idx}`} value={cat}>{cat}</option>
-                ))}
-              </select>
+              <Field label={t("inventory.category")}>
+                <Select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                >
+                  <option value="all">{t("common.all")}</option>
+                  {categories.map((cat, idx) => (
+                    <option key={`${cat}-${idx}`} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             </div>
-          </div>
+          </SurfaceCard>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-start text-sm">
-                <thead>
-                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
-                    <th className="py-3.5 px-4 text-start">{t("inventory.item_code")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.item_name")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.category")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.warehouse_location")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.current_qty")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.cost_per_unit")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("common.amount")}</th>
-                    <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={8} className="py-12 text-center text-zinc-500">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-700" />
-                        {t("common.loading")}
-                      </td>
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : filteredItems.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={
+                (data?.items || []).length === 0
+                  ? tr("لا توجد أصناف في المستودع", "No inventory items yet")
+                  : tr("لا توجد نتائج مطابقة", "No matching items")
+              }
+              description={
+                (data?.items || []).length === 0
+                  ? tr("أضف أول صنف لبدء تتبع المخزون.", "Add your first item to start tracking stock.")
+                  : tr("عدّل البحث أو الفئة لعرض الأصناف.", "Adjust your search or category filter.")
+              }
+              action={
+                (data?.items || []).length === 0 ? (
+                  <Button onClick={() => setIsItemModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>{t("inventory.add_item")}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSelectedCategory("all");
+                    }}
+                  >
+                    {tr("عرض الكل", "Show all")}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("inventory.item_code")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.item_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.category")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.warehouse_location")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.current_qty")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.cost_per_unit")}</th>
+                      <th className="py-3 px-4 text-start">{t("common.amount")}</th>
+                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
                     </tr>
-                  ) : filteredItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-12 text-center text-zinc-500">
-                        {t("common.empty_state")}
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredItems.map((item) => {
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {filteredItems.map((item) => {
                       const isLowStock = item.current_quantity <= item.min_reorder_level;
                       const val = Number(item.current_quantity) * Number(item.cost_per_unit);
                       return (
-                        <tr key={item.id} className="hover:bg-zinc-50 transition">
-                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">{item.item_code}</td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-zinc-900">{item.item_name}</div>
+                        <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
+                          <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
+                            {item.item_code}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-ink">{item.item_name}</div>
                             {item.is_in_kind_donation && (
-                              <span className="text-[11px] text-emerald-700 flex items-center gap-1 mt-0.5">
+                              <span className="text-2xs text-success inline-flex items-center gap-1 mt-0.5 font-medium">
                                 <BadgeCheck className="w-3 h-3" />
-                                {t("inventory.type_donation_in")}
+                                <span>{t("inventory.type_donation_in")}</span>
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-1 rounded-lg bg-zinc-100 text-xs text-zinc-700 border border-zinc-200">
-                              {item.category || "عام"}
+                          <td className="py-3 px-4">
+                            <Badge tone="neutral">{item.category || tr("عام", "General")}</Badge>
+                          </td>
+                          <td className="py-3 px-4 text-ink-soft text-xs">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                              <span>{item.warehouse_location}</span>
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-zinc-700 text-xs flex items-center gap-1.5 pt-4">
-                            <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-                            {item.warehouse_location}
-                          </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-4">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-zinc-900 font-mono">{item.current_quantity}</span>
-                              <span className="text-xs text-zinc-500">{item.unit_of_measure}</span>
+                              <span className="font-bold text-ink font-mono tabular-nums">
+                                {item.current_quantity}
+                              </span>
+                              <span className="text-xs text-ink-muted">{item.unit_of_measure}</span>
                               {isLowStock && (
-                                <span className="p-1 rounded bg-rose-50 text-rose-700 border border-rose-200" title={t("inventory.low_stock_warning")}>
+                                <Badge tone="danger" title={t("inventory.low_stock_warning")}>
                                   <AlertTriangle className="w-3 h-3" />
-                                </span>
+                                  <span>{tr("منخفض", "Low")}</span>
+                                </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-2xs text-ink-muted mt-0.5 tabular-nums">
                               {t("inventory.min_reorder")}: {item.min_reorder_level}
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-700">
-                            {Number(item.cost_per_unit).toLocaleString()} {t("common.sar")}
+                          <td className="py-3 px-4 font-mono text-xs text-ink-soft tabular-nums">
+                            {Number(item.cost_per_unit).toLocaleString()} {currency}
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-emerald-700 font-mono">
-                            {val.toLocaleString()} <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
+                          <td className="py-3 px-4 font-semibold text-success font-mono tabular-nums">
+                            {val.toLocaleString()}{" "}
+                            <span className="text-xs font-normal text-ink-muted">{currency}</span>
                           </td>
-                          <td className="py-3.5 px-4 text-center">
-                            <button
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() => handleOpenEditItem(item)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-200 text-zinc-700 hover:text-zinc-900 text-xs font-medium transition cursor-pointer"
-                              title={t("common.edit") || "تعديل"}
                             >
-                              <Pencil className="w-3.5 h-3.5 text-amber-700" />
-                              <span>{t("common.edit") || "تعديل"}</span>
-                            </button>
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>{t("common.edit") || tr("تعديل", "Edit")}</span>
+                            </Button>
                           </td>
                         </tr>
                       );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
       {/* Tab 2: Transactions */}
       {activeTab === "transactions" && (
-        <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
-              <thead>
-                <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
-                  <th className="py-3.5 px-4 text-start">{t("inventory.movement_type")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("inventory.item_name")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("inventory.current_qty")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("common.amount")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("inventory.donor_party")} / {t("inventory.beneficiary_party")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("inventory.ref_document")}</th>
-                  <th className="py-3.5 px-4 text-start">{t("common.date")}</th>
-                  <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-zinc-500">
-                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-700" />
-                      {t("common.loading")}
-                    </td>
-                  </tr>
-                ) : (data?.transactions || []).length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-zinc-500">
-                      {t("common.empty_state")}
-                    </td>
-                  </tr>
-                ) : (
-                  (data?.transactions || []).map((tx) => (
-                    <tr key={tx.id} className="hover:bg-zinc-50 transition">
-                      <td className="py-3.5 px-4">{getTxTypeBadge(tx.transaction_type)}</td>
-                      <td className="py-3.5 px-4 font-semibold text-zinc-900">
-                        {tx.item?.item_name || `Item #${tx.id}`}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-zinc-900">
-                        {tx.quantity} {tx.item?.unit_of_measure}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-emerald-700 font-semibold">
-                        {Number(tx.total_cost).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="py-3.5 px-4 text-zinc-700 text-xs">
-                        {tx.donor_name ? (
-                          <span className="text-emerald-700">{tx.donor_name}</span>
-                        ) : tx.beneficiary_name ? (
-                          <span className="text-blue-700">{tx.beneficiary_name}</span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">{tx.reference_document || "—"}</td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">
-                        {tx.created_at ? tx.created_at.split("T")[0] : "—"}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => {
-                            setSelectedTxForVoucher(tx);
-                            setShowVoucherModal(true);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-200 text-xs font-medium text-zinc-800 transition-colors cursor-pointer"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-amber-700" />
-                          <span>{t("inventory.view_voucher")}</span>
-                        </button>
-                      </td>
+        <div>
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : (data?.transactions || []).length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title={tr("لا توجد حركات مستودعية", "No warehouse movements yet")}
+              description={tr(
+                "سجّل أول حركة توريد أو صرف للمستودع.",
+                "Record your first stock receipt or distribution movement."
+              )}
+              action={
+                <Button onClick={() => setIsTxModalOpen(true)}>
+                  <ArrowDownLeft className="w-4 h-4" />
+                  <span>{t("inventory.record_movement")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("inventory.movement_type")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.item_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.current_qty")}</th>
+                      <th className="py-3 px-4 text-start">{t("common.amount")}</th>
+                      <th className="py-3 px-4 text-start">
+                        {t("inventory.donor_party")} / {t("inventory.beneficiary_party")}
+                      </th>
+                      <th className="py-3 px-4 text-start">{t("inventory.ref_document")}</th>
+                      <th className="py-3 px-4 text-start">{t("common.date")}</th>
+                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {(data?.transactions || []).map((tx) => (
+                      <tr key={tx.id} className="hover:bg-surface-muted/60 transition-colors">
+                        <td className="py-3 px-4">{renderTxTypeBadge(tx.transaction_type)}</td>
+                        <td className="py-3 px-4 font-semibold text-ink">
+                          {tx.item?.item_name || `${tr("صنف", "Item")} #${tx.id}`}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-ink tabular-nums">
+                          {tx.quantity} {tx.item?.unit_of_measure}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-success font-semibold tabular-nums">
+                          {Number(tx.total_cost).toLocaleString()} {currency}
+                        </td>
+                        <td className="py-3 px-4 text-xs">
+                          {tx.donor_name ? (
+                            <span className="text-success font-medium">{tx.donor_name}</span>
+                          ) : tx.beneficiary_name ? (
+                            <span className="text-info font-medium">{tx.beneficiary_name}</span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
+                          {tx.reference_document || "—"}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
+                          {tx.created_at ? tx.created_at.split("T")[0] : "—"}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedTxForVoucher(tx);
+                              setShowVoucherModal(true);
+                            }}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{t("inventory.view_voucher")}</span>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
       {/* Tab 3: Periodic Inventory Audit & Physical Reconciliation */}
       {activeTab === "audit" && (
-        <div className="space-y-6">
-          {/* Header Banner */}
-          <div className="bg-gradient-to-r from-amber-950/40 via-slate-900/60 to-slate-900/40 p-5 rounded-2xl border border-amber-900/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
-                <ClipboardCheck className="w-6 h-6" />
+        <div className="space-y-4">
+          <SurfaceCard className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-card bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-zinc-900">{t("inventory.audit_session_title")}</h3>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 font-mono border border-amber-200">
-                    NCNP-AUDIT-Q4
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-500 mt-1">{t("inventory.audit_session_desc")}</p>
+                <h2 className="text-base font-bold text-ink">{t("inventory.audit_session_title")}</h2>
+                <p className="text-xs text-ink-muted mt-0.5">{t("inventory.audit_session_desc")}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <button
-                onClick={() => setShowAuditMinutesModal(true)}
-                className="px-3.5 py-2 rounded-xl border border-zinc-200 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold cursor-pointer flex items-center gap-2 transition shadow-xs"
-              >
-                <Printer className="w-3.5 h-3.5 text-amber-700" />
+            <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+              <Button variant="secondary" size="sm" onClick={() => setShowAuditMinutesModal(true)}>
+                <Printer className="w-3.5 h-3.5" />
                 <span>{t("inventory.print_audit_minutes")}</span>
-              </button>
-              <button
-                onClick={handleApplyAudit}
-                disabled={submittingAudit}
-                className="px-4 py-2 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold cursor-pointer flex items-center gap-2 transition shadow-md shadow-amber-600/20 disabled:opacity-50"
-              >
-                <BadgeCheck className="w-4 h-4 text-zinc-900" />
-                <span>{submittingAudit ? t("common.saving") : t("inventory.apply_audit_results")}</span>
-              </button>
+              </Button>
+              <Button size="sm" onClick={handleApplyAudit} disabled={submittingAudit}>
+                <BadgeCheck className="w-4 h-4" />
+                <span>
+                  {submittingAudit ? t("common.saving") : t("inventory.apply_audit_results")}
+                </span>
+              </Button>
             </div>
-          </div>
+          </SurfaceCard>
 
-          {/* Audit Items Reconciliation Table */}
-          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-start text-sm">
-                <thead>
-                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
-                    <th className="py-3.5 px-4 text-start">{t("inventory.item_code")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.item_name")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("inventory.warehouse_location")}</th>
-                    <th className="py-3.5 px-4 text-center">{t("inventory.book_quantity")}</th>
-                    <th className="py-3.5 px-4 text-center">{t("inventory.physical_quantity")}</th>
-                    <th className="py-3.5 px-4 text-center">{t("inventory.variance")}</th>
-                    <th className="py-3.5 px-4 text-end">{t("inventory.financial_variance")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-zinc-500">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-amber-700" />
-                        {t("common.loading")}
-                      </td>
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : (data?.items || []).length === 0 ? (
+            <EmptyState
+              icon={ClipboardCheck}
+              title={tr("لا توجد أصناف للجرد", "No items to audit")}
+              description={tr(
+                "أضف أصنافاً للمستودع لبدء الجرد الدوري.",
+                "Add inventory items to start physical reconciliation."
+              )}
+              action={
+                <Button onClick={() => setIsItemModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{t("inventory.add_item")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("inventory.item_code")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.item_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("inventory.warehouse_location")}</th>
+                      <th className="py-3 px-4 text-center">{t("inventory.book_quantity")}</th>
+                      <th className="py-3 px-4 text-center">{t("inventory.physical_quantity")}</th>
+                      <th className="py-3 px-4 text-center">{t("inventory.variance")}</th>
+                      <th className="py-3 px-4 text-end">{t("inventory.financial_variance")}</th>
                     </tr>
-                  ) : (data?.items || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-zinc-500">
-                        {t("common.empty_state")}
-                      </td>
-                    </tr>
-                  ) : (
-                    data?.items.map((item) => {
-                      const bookQty = Number(item.current_quantity ?? (item as any).current_stock ?? 0);
-                      const unitCost = Number(item.cost_per_unit ?? (item as any).estimated_unit_value ?? 0);
-                      const physicalQty = physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : bookQty;
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {(data?.items || []).map((item) => {
+                      const bookQty = Number(item.current_quantity ?? item.current_stock ?? 0);
+                      const unitCost = Number(item.cost_per_unit ?? item.estimated_unit_value ?? 0);
+                      const physicalQty =
+                        physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : bookQty;
                       const diff = physicalQty - bookQty;
                       const finDiff = diff * unitCost;
 
                       return (
-                        <tr key={item.id} className="hover:bg-zinc-50 transition">
-                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">{item.item_code}</td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-zinc-900">{item.item_name}</div>
-                            <div className="text-xs text-slate-500">{item.category}</div>
+                        <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
+                          <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
+                            {item.item_code}
                           </td>
-                          <td className="py-3.5 px-4 text-xs text-zinc-700">{item.warehouse_location}</td>
-                          <td className="py-3.5 px-4 text-center font-mono font-bold text-zinc-800">
-                            {bookQty} <span className="text-[11px] font-normal text-slate-500">{item.unit_of_measure}</span>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-ink">{item.item_name}</div>
+                            <div className="text-xs text-ink-muted">{item.category}</div>
                           </td>
-                          <td className="py-3.5 px-4 text-center">
-                            <div className="inline-flex items-center gap-1.5 bg-white border border-zinc-200 rounded-xl p-1">
-                              <button
-                                type="button"
+                          <td className="py-3 px-4 text-xs text-ink-soft">
+                            {item.warehouse_location}
+                          </td>
+                          <td className="py-3 px-4 text-center font-mono font-bold text-ink tabular-nums">
+                            {bookQty}{" "}
+                            <span className="text-2xs font-normal text-ink-muted">
+                              {item.unit_of_measure}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="inline-flex items-center gap-1 bg-surface border border-line rounded-control p-1">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className="h-7 w-7 px-0"
+                                aria-label={tr("إنقاص الكمية", "Decrease quantity")}
                                 onClick={() =>
                                   setPhysicalCounts((prev) => ({
                                     ...prev,
                                     [item.id]: Math.max(0, physicalQty - 1),
                                   }))
                                 }
-                                className="w-6 h-6 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-sm cursor-pointer"
                               >
                                 -
-                              </button>
+                              </Button>
                               <input
                                 type="number"
                                 min="0"
+                                aria-label={`${t("inventory.physical_quantity")} - ${item.item_name}`}
                                 value={physicalQty}
                                 onChange={(e) =>
                                   setPhysicalCounts((prev) => ({
@@ -784,780 +915,48 @@ export function InventoryView() {
                                     [item.id]: Math.max(0, Number(e.target.value) || 0),
                                   }))
                                 }
-                                className="w-16 text-center bg-transparent text-sm font-mono font-bold text-zinc-900 focus:outline-none"
+                                className="w-16 text-center bg-transparent text-sm font-mono font-bold text-ink tabular-nums focus:outline-none"
                               />
-                              <button
-                                type="button"
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                className="h-7 w-7 px-0"
+                                aria-label={tr("زيادة الكمية", "Increase quantity")}
                                 onClick={() =>
                                   setPhysicalCounts((prev) => ({
                                     ...prev,
                                     [item.id]: physicalQty + 1,
                                   }))
                                 }
-                                className="w-6 h-6 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-sm cursor-pointer"
                               >
                                 +
-                              </button>
+                              </Button>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 text-center">
+                          <td className="py-3 px-4 text-center">
                             {diff === 0 ? (
-                              <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-500 border border-zinc-200">
-                                {t("inventory.matched")}
-                              </span>
+                              <Badge tone="neutral">{t("inventory.matched")}</Badge>
                             ) : diff > 0 ? (
-                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono">
+                              <Badge tone="success" className="font-mono tabular-nums">
                                 +{diff} {t("inventory.surplus")}
-                              </span>
+                              </Badge>
                             ) : (
-                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 font-mono">
+                              <Badge tone="danger" className="font-mono tabular-nums">
                                 {diff} {t("inventory.deficit")}
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono text-xs tabular-nums">
+                            {diff === 0 ? (
+                              <span className="text-ink-muted">0.00 {currency}</span>
+                            ) : diff > 0 ? (
+                              <span className="text-success font-bold">
+                                +{finDiff.toLocaleString()} {currency}
                               </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-xs">
-                            {diff === 0 ? (
-                              <span className="text-slate-500">0.00 {t("common.sar")}</span>
-                            ) : diff > 0 ? (
-                              <span className="text-emerald-700 font-bold">+{finDiff.toLocaleString()} {t("common.sar")}</span>
                             ) : (
-                              <span className="text-rose-700 font-bold">{finDiff.toLocaleString()} {t("common.sar")}</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Audit Justification Notes */}
-          <div className="bg-white p-4 rounded-2xl border border-zinc-200 space-y-2">
-            <label className="text-xs font-semibold text-zinc-700 block">{t("inventory.audit_notes")}</label>
-            <textarea
-              rows={2}
-              value={auditNotes}
-              onChange={(e) => setAuditNotes(e.target.value)}
-              placeholder="تسجيل مبررات الفروقات وتوصيات لجنة الجرد المستودعي المعتمدة..."
-              className="w-full bg-white border border-zinc-200 rounded-xl p-3 text-xs text-zinc-900 placeholder-slate-500 focus:outline-none focus:border-[#059669]"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Modal 1: Add Item */}
-      {isItemModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <Package className="w-5 h-5 text-amber-700" />
-                {t("inventory.add_item")}
-              </h3>
-              <button
-                onClick={() => setIsItemModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateItem} className="space-y-4 mt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.item_code")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={itemForm.item_code}
-                    onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.item_name")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={itemForm.item_name}
-                    onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.category")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={itemForm.category}
-                    onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.unit")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={itemForm.unit_of_measure}
-                    onChange={(e) => setItemForm({ ...itemForm, unit_of_measure: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.warehouse_location")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={itemForm.warehouse_location}
-                    onChange={(e) => setItemForm({ ...itemForm, warehouse_location: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.current_qty")}</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={itemForm.current_quantity}
-                    onChange={(e) => setItemForm({ ...itemForm, current_quantity: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.min_reorder")}</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={itemForm.min_reorder_level}
-                    onChange={(e) => setItemForm({ ...itemForm, min_reorder_level: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.cost_per_unit")} ({t("common.sar")})</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={itemForm.cost_per_unit}
-                    onChange={(e) => setItemForm({ ...itemForm, cost_per_unit: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsItemModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingItem}
-                  className="px-5 py-2 bg-[#1A365D] hover:bg-[#122645] text-white text-sm font-semibold rounded-xl shadow-lg shadow-amber-600/25 transition disabled:opacity-50"
-                >
-                  {submittingItem ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal 1.5: Edit Item */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <Pencil className="w-5 h-5 text-amber-700" />
-                <span>{t("common.edit") || "تعديل"} {editingItem.item_name}</span>
-              </h3>
-              <button
-                onClick={() => setEditingItem(null)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateItem} className="space-y-4 mt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.item_code")}</label>
-                  <input
-                    type="text"
-                    disabled
-                    value={editingItem.item_code}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-500 font-mono cursor-not-allowed"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.item_name")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={editItemForm.item_name}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, item_name: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.category")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={editItemForm.category}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, category: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.unit")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={editItemForm.unit_of_measure}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, unit_of_measure: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.warehouse_location")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={editItemForm.warehouse_location}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, warehouse_location: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.min_reorder")}</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={editItemForm.min_reorder_level}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, min_reorder_level: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.cost_per_unit")} ({t("common.sar")})</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={editItemForm.cost_per_unit}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, cost_per_unit: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">تاريخ انتهاء الصلاحية</label>
-                  <input
-                    type="date"
-                    value={editItemForm.expiry_date}
-                    onChange={(e) => setEditItemForm({ ...editItemForm, expiry_date: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="edit_is_in_kind"
-                  checked={editItemForm.is_in_kind_donation}
-                  onChange={(e) => setEditItemForm({ ...editItemForm, is_in_kind_donation: e.target.checked })}
-                  className="rounded border-zinc-200 bg-zinc-100 text-amber-500 focus:ring-[#059669]"
-                />
-                <label htmlFor="edit_is_in_kind" className="text-xs text-zinc-700">
-                  {t("inventory.type_donation_in")} (تبرع عيني)
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setEditingItem(null)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditItem}
-                  className="px-5 py-2 bg-[#1A365D] hover:bg-[#122645] text-white text-sm font-semibold rounded-xl shadow-lg shadow-amber-600/25 transition disabled:opacity-50"
-                >
-                  {submittingEditItem ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal 2: Record Movement / Voucher */}
-      {isTxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <ArrowDownLeft className="w-5 h-5 text-emerald-700" />
-                {t("inventory.record_movement")}
-              </h3>
-              <button
-                onClick={() => setIsTxModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateTransaction} className="space-y-4 mt-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.item_name")}</label>
-                <select
-                  value={txForm.inventory_item_id}
-                  onChange={(e) => {
-                    const selId = e.target.value;
-                    const itm = data?.items.find((i) => String(i.id) === selId);
-                    setTxForm({
-                      ...txForm,
-                      inventory_item_id: selId,
-                      unit_cost: itm ? Number(itm.cost_per_unit) : txForm.unit_cost,
-                    });
-                  }}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                >
-                  {(data?.items || []).map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.item_name} ({i.item_code}) — {i.current_quantity} {i.unit_of_measure}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.movement_type")}</label>
-                <select
-                  value={txForm.transaction_type}
-                  onChange={(e) => setTxForm({ ...txForm, transaction_type: e.target.value as any })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                >
-                  <option value="donation_in">{t("inventory.type_donation_in")}</option>
-                  <option value="distribution_out">{t("inventory.type_distribution_out")}</option>
-                  <option value="purchase_in">{t("inventory.type_purchase_in")}</option>
-                  <option value="damaged_out">{t("inventory.type_damaged_out")}</option>
-                  <option value="adjustment">{t("inventory.type_adjustment")}</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.current_qty")}</label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={txForm.quantity}
-                    onChange={(e) => setTxForm({ ...txForm, quantity: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.cost_per_unit")} ({t("common.sar")})</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={txForm.unit_cost}
-                    onChange={(e) => setTxForm({ ...txForm, unit_cost: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                  />
-                </div>
-              </div>
-
-              {txForm.transaction_type === "donation_in" ? (
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.donor_party")}</label>
-                  <input
-                    type="text"
-                    value={txForm.donor_name}
-                    onChange={(e) => setTxForm({ ...txForm, donor_name: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.beneficiary_party")}</label>
-                  <input
-                    type="text"
-                    value={txForm.beneficiary_name}
-                    onChange={(e) => setTxForm({ ...txForm, beneficiary_name: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("inventory.ref_document")}</label>
-                <input
-                  type="text"
-                  value={txForm.reference_document}
-                  onChange={(e) => setTxForm({ ...txForm, reference_document: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsTxModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingTx}
-                  className="px-5 py-2 bg-[#1A365D] hover:bg-[#122645] text-white text-sm font-semibold rounded-xl shadow-lg shadow-amber-600/25 transition disabled:opacity-50"
-                >
-                  {submittingTx ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Printable Official Warehouse / In-Kind Voucher */}
-      {showVoucherModal && selectedTxForVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none text-slate-800">
-            {/* Header / Actions Bar (Hidden on print) */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 print:hidden">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-600" />
-                <h3 className="text-sm font-bold text-slate-900">
-                  {selectedTxForVoucher.transaction_type === "donation_in"
-                    ? t("inventory.voucher_title_in")
-                    : selectedTxForVoucher.transaction_type === "distribution_out"
-                    ? t("inventory.voucher_title_out")
-                    : t("inventory.voucher_title_general")}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold cursor-pointer shadow-sm"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-700" />
-                  <span>{t("inventory.print_voucher")}</span>
-                </button>
-                <button
-                  onClick={() => setShowVoucherModal(false)}
-                  className="text-zinc-500 hover:text-slate-600 cursor-pointer p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Official Voucher Document */}
-            <div className="border border-slate-200/90 rounded-2xl p-7 bg-slate-50/20 space-y-6">
-              {/* Document Letterhead */}
-              <div className="flex items-start justify-between border-b border-slate-200 pb-4 text-start">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">المملكة العربية السعودية</h4>
-                  <p className="text-[10px] text-slate-500">المركز الوطني لتنمية القطاع غير الربحي</p>
-                  <h2 className="text-base font-bold text-emerald-800 mt-1">{t("brand.name")}</h2>
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    ترخيص رقم: NCNP-LIC-2024-9981
-                  </span>
-                </div>
-                <div className="text-end">
-                  <div className="w-16 h-16 border border-slate-300 rounded-lg flex items-center justify-center bg-white shadow-xs ms-auto">
-                    <QrCode className="w-12 h-12 text-slate-800" />
-                  </div>
-                  <span className="text-[9px] font-mono text-zinc-500 block mt-1">
-                    {selectedTxForVoucher.reference_document || `IN-TX-2026-${selectedTxForVoucher.id}`}
-                  </span>
-                </div>
-              </div>
-
-              {/* Title & Voucher Type */}
-              <div className="text-center space-y-1">
-                <span className="text-[10px] font-mono font-bold text-zinc-500 uppercase tracking-widest block">
-                  مستند قيد ومستودع معتمد
-                </span>
-                <h3 className="text-lg font-black text-slate-900 border-b-2 border-amber-200 pb-1 inline-block">
-                  {selectedTxForVoucher.transaction_type === "donation_in"
-                    ? t("inventory.voucher_title_in")
-                    : selectedTxForVoucher.transaction_type === "distribution_out"
-                    ? t("inventory.voucher_title_out")
-                    : t("inventory.voucher_title_general")}
-                </h3>
-              </div>
-
-              {/* Metadata Summary Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-xs">
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">رقم المستند</span>
-                  <span className="font-mono font-bold text-slate-800 block mt-0.5">
-                    {selectedTxForVoucher.reference_document || "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">تاريخ القيد</span>
-                  <span className="font-mono text-slate-700 block mt-0.5">
-                    {selectedTxForVoucher.created_at ? selectedTxForVoucher.created_at.split("T")[0] : "2026-10-21"}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">نوع الحركة المستودعية</span>
-                  <span className="font-semibold text-slate-800 block mt-0.5">
-                    {t(`inventory.type_${selectedTxForVoucher.transaction_type}`) || selectedTxForVoucher.transaction_type}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">
-                    {selectedTxForVoucher.donor_name ? t("inventory.donor_party") : t("inventory.beneficiary_party")}
-                  </span>
-                  <span className="font-bold text-emerald-800 block mt-0.5">
-                    {selectedTxForVoucher.donor_name || selectedTxForVoucher.beneficiary_name || "المستودع الرئيسي"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Items Details Table */}
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-xs">
-                <table className="w-full text-start text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-[11px]">
-                      <th className="px-3 py-2 text-start">{t("inventory.item_code")}</th>
-                      <th className="px-3 py-2 text-start">{t("inventory.item_name")}</th>
-                      <th className="px-3 py-2 text-center">{t("inventory.current_qty")}</th>
-                      <th className="px-3 py-2 text-end">{t("inventory.cost_per_unit")}</th>
-                      <th className="px-3 py-2 text-end">{t("common.amount")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="font-mono">
-                      <td className="px-3 py-2.5 text-slate-500 text-[11px]">
-                        {selectedTxForVoucher.item?.item_code || "SKU-9921"}
-                      </td>
-                      <td className="px-3 py-2.5 font-bold text-slate-900 font-sans">
-                        {selectedTxForVoucher.item?.item_name || "مادة عينية معتمدة"}
-                      </td>
-                      <td className="px-3 py-2.5 text-center font-bold text-slate-800">
-                        {selectedTxForVoucher.quantity} {selectedTxForVoucher.item?.unit_of_measure || "وحدة"}
-                      </td>
-                      <td className="px-3 py-2.5 text-end text-slate-600">
-                        {Number(selectedTxForVoucher.unit_cost).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-3 py-2.5 text-end font-bold text-emerald-700 text-sm">
-                        {Number(selectedTxForVoucher.total_cost).toLocaleString()} {t("common.sar")}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Regulatory NCNP Statement */}
-              <div className="flex items-center gap-2 p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-amber-950 text-xs">
-                <CheckCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <p className="text-[11px] font-medium leading-relaxed">
-                  {t("inventory.in_kind_disclaimer")}
-                </p>
-              </div>
-
-              {/* Signatures & Seal Block */}
-              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-200 text-center">
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    {t("inventory.warehouse_keeper")}
-                  </span>
-                  <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-500 block font-mono">مطابقة الجرد والتسليم</span>
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    {t("inventory.recipient_signature")}
-                  </span>
-                  <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-500 block font-mono">استلام سليم بالمواصفات</span>
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    ختم المستودع والجمعية
-                  </span>
-                  <div className="w-14 h-14 border border-amber-300 rounded-full mx-auto flex items-center justify-center text-[9px] text-amber-700 font-mono bg-amber-50/50">
-                    ختم معتمد
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal 3: Certified Official Inventory Audit Minutes */}
-      {showAuditMinutesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none text-slate-800">
-            {/* Header / Actions Bar (Hidden on print) */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 print:hidden">
-              <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-5 h-5 text-amber-600" />
-                <h3 className="text-sm font-bold text-slate-900">
-                  {t("inventory.audit_minutes_title")}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold cursor-pointer shadow-sm"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-700" />
-                  <span>{t("inventory.print_audit_minutes")}</span>
-                </button>
-                <button
-                  onClick={() => setShowAuditMinutesModal(false)}
-                  className="text-zinc-500 hover:text-slate-600 cursor-pointer p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Official Minutes Document */}
-            <div className="border border-slate-200/90 rounded-2xl p-7 bg-slate-50/20 space-y-6">
-              {/* Document Letterhead */}
-              <div className="flex items-start justify-between border-b border-slate-200 pb-4 text-start">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">المملكة العربية السعودية</h4>
-                  <p className="text-[10px] text-slate-500">المركز الوطني لتنمية القطاع غير الربحي</p>
-                  <h2 className="text-base font-bold text-amber-800 mt-1">{t("brand.name")}</h2>
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-mono bg-amber-50 text-amber-700 border border-amber-200">
-                    ترخيص رقم: NCNP-LIC-2024-9981
-                  </span>
-                </div>
-                <div className="text-end">
-                  <div className="w-16 h-16 border border-slate-300 rounded-lg flex items-center justify-center bg-white shadow-xs ms-auto">
-                    <QrCode className="w-12 h-12 text-slate-800" />
-                  </div>
-                  <span className="text-[9px] font-mono text-zinc-500 block mt-1">
-                    REF-INV-AUDIT-2026-Q4
-                  </span>
-                </div>
-              </div>
-
-              {/* Title & Audit Info */}
-              <div className="text-center space-y-2">
-                <h3 className="text-lg font-black text-slate-900 border-b-2 border-slate-900 pb-1 inline-block">
-                  {t("inventory.audit_minutes_title")}
-                </h3>
-                <p className="text-xs text-slate-600">
-                  محضر رسمي معتمد صادر عن لجنة الجرد المستودعي الدوري لحصر ومطابقة الأرصدة الفعلية
-                </p>
-              </div>
-
-              {/* Audit Meta Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-xs">
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">تاريخ انعقاد الجرد</span>
-                  <span className="font-mono font-bold text-slate-800 block mt-0.5">
-                    {new Date().toISOString().split("T")[0]}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">الموقع المستودعي</span>
-                  <span className="font-semibold text-slate-800 block mt-0.5">
-                    المستودع المركزي - الرياض
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">دورة الجرد</span>
-                  <span className="font-semibold text-amber-800 block mt-0.5">
-                    الجرد الدوري الشامل - Q4
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-500 font-medium block">حالة الاعتماد النظامي</span>
-                  <span className="font-bold text-emerald-700 block mt-0.5">
-                    معتمد ومطابق للحوكمة
-                  </span>
-                </div>
-              </div>
-
-              {/* Counted Items Table */}
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white shadow-xs">
-                <table className="w-full text-start text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-[11px]">
-                      <th className="px-3 py-2 text-start">{t("inventory.item_code")}</th>
-                      <th className="px-3 py-2 text-start">{t("inventory.item_name")}</th>
-                      <th className="px-3 py-2 text-center">{t("inventory.book_quantity")}</th>
-                      <th className="px-3 py-2 text-center">{t("inventory.physical_quantity")}</th>
-                      <th className="px-3 py-2 text-center">{t("inventory.variance")}</th>
-                      <th className="px-3 py-2 text-end">{t("inventory.financial_variance")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.items || []).map((item) => {
-                      const bookQty = Number(item.current_quantity ?? (item as any).current_stock ?? 0);
-                      const unitCost = Number(item.cost_per_unit ?? (item as any).estimated_unit_value ?? 0);
-                      const physicalQty = physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : bookQty;
-                      const diff = physicalQty - bookQty;
-                      const finDiff = diff * unitCost;
-
-                      return (
-                        <tr key={item.id} className="border-b border-slate-100 font-mono">
-                          <td className="px-3 py-2 text-slate-500 text-[11px]">{item.item_code}</td>
-                          <td className="px-3 py-2 font-bold text-slate-900 font-sans">{item.item_name}</td>
-                          <td className="px-3 py-2 text-center text-slate-700">{bookQty}</td>
-                          <td className="px-3 py-2 text-center font-bold text-slate-900">{physicalQty}</td>
-                          <td className="px-3 py-2 text-center">
-                            {diff === 0 ? (
-                              <span className="text-slate-500 text-[11px] font-sans">متطابق</span>
-                            ) : diff > 0 ? (
-                              <span className="text-emerald-700 font-bold">+{diff} فائض</span>
-                            ) : (
-                              <span className="text-rose-600 font-bold">{diff} عجز</span>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-end font-bold">
-                            {diff === 0 ? (
-                              <span className="text-zinc-500">0.00 {t("common.sar")}</span>
-                            ) : diff > 0 ? (
-                              <span className="text-emerald-700">+{finDiff.toLocaleString()} {t("common.sar")}</span>
-                            ) : (
-                              <span className="text-rose-600">{finDiff.toLocaleString()} {t("common.sar")}</span>
+                              <span className="text-danger font-bold">
+                                {finDiff.toLocaleString()} {currency}
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -1566,60 +965,724 @@ export function InventoryView() {
                   </tbody>
                 </table>
               </div>
+            </SurfaceCard>
+          )}
 
-              {/* Justifications & Notes */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs space-y-1">
-                <span className="font-bold text-slate-900 block">{t("inventory.audit_notes")}:</span>
-                <p className="text-[11px] leading-relaxed">
-                  {auditNotes || "أقرت لجنة الجرد مطابقة الأرصدة الفعلية للمستودع وإجراء التسويات القيدية اللازمة لضبط المخزون الدفتري وفق اشتراطات السلامة المالية."}
-                </p>
+          {/* Audit Justification Notes */}
+          <SurfaceCard>
+            <Field label={t("inventory.audit_notes")}>
+              <Textarea
+                rows={2}
+                value={auditNotes}
+                onChange={(e) => setAuditNotes(e.target.value)}
+                placeholder={tr("مبررات الفروقات وتوصيات لجنة الجرد", "Variance notes and audit committee recommendations")}
+              />
+            </Field>
+          </SurfaceCard>
+        </div>
+      )}
+
+      {/* Drawer 1: Add Item */}
+      <Drawer
+        open={isItemModalOpen}
+        onClose={() => setIsItemModalOpen(false)}
+        title={t("inventory.add_item")}
+        description={tr("إضافة صنف جديد إلى سجل المستودع.", "Register a new item in warehouse stock.")}
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsItemModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form={CREATE_ITEM_FORM_ID} disabled={submittingItem}>
+              {submittingItem ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={CREATE_ITEM_FORM_ID} onSubmit={handleCreateItem} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("inventory.item_code")} required>
+              <Input
+                type="text"
+                required
+                value={itemForm.item_code}
+                onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+
+            <Field label={t("inventory.item_name")} required>
+              <Input
+                type="text"
+                required
+                value={itemForm.item_name}
+                onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
+              />
+            </Field>
+
+            <Field label={t("inventory.category")} required>
+              <Input
+                type="text"
+                required
+                value={itemForm.category}
+                onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}
+              />
+            </Field>
+
+            <Field label={t("inventory.unit")} required>
+              <Input
+                type="text"
+                required
+                value={itemForm.unit_of_measure}
+                onChange={(e) => setItemForm({ ...itemForm, unit_of_measure: e.target.value })}
+              />
+            </Field>
+
+            <Field label={t("inventory.warehouse_location")} required>
+              <Input
+                type="text"
+                required
+                value={itemForm.warehouse_location}
+                onChange={(e) => setItemForm({ ...itemForm, warehouse_location: e.target.value })}
+              />
+            </Field>
+
+            <Field label={t("inventory.current_qty")} required>
+              <Input
+                type="number"
+                required
+                min="0"
+                value={itemForm.current_quantity}
+                onChange={(e) =>
+                  setItemForm({ ...itemForm, current_quantity: Number(e.target.value) })
+                }
+                className="font-mono tabular-nums"
+              />
+            </Field>
+
+            <Field label={t("inventory.min_reorder")} required>
+              <Input
+                type="number"
+                required
+                min="0"
+                value={itemForm.min_reorder_level}
+                onChange={(e) =>
+                  setItemForm({ ...itemForm, min_reorder_level: Number(e.target.value) })
+                }
+                className="font-mono tabular-nums"
+              />
+            </Field>
+
+            <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required>
+              <Input
+                type="number"
+                required
+                min="0"
+                value={itemForm.cost_per_unit}
+                onChange={(e) =>
+                  setItemForm({ ...itemForm, cost_per_unit: Number(e.target.value) })
+                }
+                className="font-mono tabular-nums"
+              />
+            </Field>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Drawer 2: Edit Item */}
+      <Drawer
+        open={Boolean(editingItem)}
+        onClose={() => setEditingItem(null)}
+        title={
+          editingItem
+            ? `${t("common.edit") || tr("تعديل", "Edit")} ${editingItem.item_name}`
+            : t("common.edit") || tr("تعديل", "Edit")
+        }
+        description={tr("تحديث بيانات الصنف وحد إعادة الطلب.", "Update item details and reorder threshold.")}
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditingItem(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form={EDIT_ITEM_FORM_ID} disabled={submittingEditItem}>
+              {submittingEditItem ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        {editingItem && (
+          <form id={EDIT_ITEM_FORM_ID} onSubmit={handleUpdateItem} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label={t("inventory.item_code")}>
+                <Input
+                  type="text"
+                  disabled
+                  value={editingItem.item_code}
+                  className="font-mono"
+                />
+              </Field>
+
+              <Field label={t("inventory.item_name")} required>
+                <Input
+                  type="text"
+                  required
+                  value={editItemForm.item_name}
+                  onChange={(e) =>
+                    setEditItemForm({ ...editItemForm, item_name: e.target.value })
+                  }
+                />
+              </Field>
+
+              <Field label={t("inventory.category")} required>
+                <Input
+                  type="text"
+                  required
+                  value={editItemForm.category}
+                  onChange={(e) => setEditItemForm({ ...editItemForm, category: e.target.value })}
+                />
+              </Field>
+
+              <Field label={t("inventory.unit")} required>
+                <Input
+                  type="text"
+                  required
+                  value={editItemForm.unit_of_measure}
+                  onChange={(e) =>
+                    setEditItemForm({ ...editItemForm, unit_of_measure: e.target.value })
+                  }
+                />
+              </Field>
+
+              <Field label={t("inventory.warehouse_location")} required>
+                <Input
+                  type="text"
+                  required
+                  value={editItemForm.warehouse_location}
+                  onChange={(e) =>
+                    setEditItemForm({ ...editItemForm, warehouse_location: e.target.value })
+                  }
+                />
+              </Field>
+
+              <Field label={t("inventory.min_reorder")} required>
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  value={editItemForm.min_reorder_level}
+                  onChange={(e) =>
+                    setEditItemForm({
+                      ...editItemForm,
+                      min_reorder_level: Number(e.target.value),
+                    })
+                  }
+                  className="font-mono tabular-nums"
+                />
+              </Field>
+
+              <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required>
+                <Input
+                  type="number"
+                  required
+                  min="0"
+                  value={editItemForm.cost_per_unit}
+                  onChange={(e) =>
+                    setEditItemForm({ ...editItemForm, cost_per_unit: Number(e.target.value) })
+                  }
+                  className="font-mono tabular-nums"
+                />
+              </Field>
+
+              <Field label={tr("تاريخ انتهاء الصلاحية", "Expiry date")}>
+                <Input
+                  type="date"
+                  value={editItemForm.expiry_date}
+                  onChange={(e) =>
+                    setEditItemForm({ ...editItemForm, expiry_date: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+
+            <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editItemForm.is_in_kind_donation}
+                onChange={(e) =>
+                  setEditItemForm({ ...editItemForm, is_in_kind_donation: e.target.checked })
+                }
+                className="h-4 w-4 rounded border-line text-brand focus:ring-brand/20"
+              />
+              <span className="text-xs font-medium text-ink-soft">
+                {t("inventory.type_donation_in")} ({tr("تبرع عيني", "In-kind donation")})
+              </span>
+            </label>
+          </form>
+        )}
+      </Drawer>
+
+      {/* Drawer 3: Record Movement / Voucher */}
+      <Drawer
+        open={isTxModalOpen}
+        onClose={() => setIsTxModalOpen(false)}
+        title={t("inventory.record_movement")}
+        description={tr("تسجيل حركة توريد أو صرف أو تسوية مستودعية.", "Record a stock receipt, distribution, or adjustment.")}
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsTxModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form={CREATE_TX_FORM_ID} disabled={submittingTx}>
+              {submittingTx ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={CREATE_TX_FORM_ID} onSubmit={handleCreateTransaction} className="space-y-4">
+          <Field label={t("inventory.item_name")} required>
+            <Select
+              value={txForm.inventory_item_id}
+              onChange={(e) => {
+                const selId = e.target.value;
+                const itm = data?.items.find((i) => String(i.id) === selId);
+                setTxForm({
+                  ...txForm,
+                  inventory_item_id: selId,
+                  unit_cost: itm ? Number(itm.cost_per_unit) : txForm.unit_cost,
+                });
+              }}
+            >
+              {(data?.items || []).map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.item_name} ({i.item_code}) — {i.current_quantity} {i.unit_of_measure}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label={t("inventory.movement_type")} required>
+            <Select
+              value={txForm.transaction_type}
+              onChange={(e) =>
+                setTxForm({
+                  ...txForm,
+                  transaction_type: e.target.value as TransactionType,
+                })
+              }
+            >
+              <option value="donation_in">{getTxTypeMeta("donation_in").label}</option>
+              <option value="distribution_out">{getTxTypeMeta("distribution_out").label}</option>
+              <option value="purchase_in">{getTxTypeMeta("purchase_in").label}</option>
+              <option value="damaged_out">{getTxTypeMeta("damaged_out").label}</option>
+              <option value="adjustment">{getTxTypeMeta("adjustment").label}</option>
+            </Select>
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("inventory.current_qty")} required>
+              <Input
+                type="number"
+                required
+                min="1"
+                value={txForm.quantity}
+                onChange={(e) => setTxForm({ ...txForm, quantity: Number(e.target.value) })}
+                className="font-mono tabular-nums"
+              />
+            </Field>
+
+            <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required>
+              <Input
+                type="number"
+                required
+                min="0"
+                value={txForm.unit_cost}
+                onChange={(e) => setTxForm({ ...txForm, unit_cost: Number(e.target.value) })}
+                className="font-mono tabular-nums"
+              />
+            </Field>
+          </div>
+
+          {txForm.transaction_type === "donation_in" ? (
+            <Field label={t("inventory.donor_party")}>
+              <Input
+                type="text"
+                value={txForm.donor_name}
+                onChange={(e) => setTxForm({ ...txForm, donor_name: e.target.value })}
+              />
+            </Field>
+          ) : (
+            <Field label={t("inventory.beneficiary_party")}>
+              <Input
+                type="text"
+                value={txForm.beneficiary_name}
+                onChange={(e) => setTxForm({ ...txForm, beneficiary_name: e.target.value })}
+              />
+            </Field>
+          )}
+
+          <Field label={t("inventory.ref_document")}>
+            <Input
+              type="text"
+              value={txForm.reference_document}
+              onChange={(e) => setTxForm({ ...txForm, reference_document: e.target.value })}
+              className="font-mono"
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* Drawer 4: Printable Official Warehouse / In-Kind Voucher */}
+      <Drawer
+        open={showVoucherModal && Boolean(selectedTxForVoucher)}
+        onClose={() => setShowVoucherModal(false)}
+        title={
+          selectedTxForVoucher
+            ? getVoucherTitle(selectedTxForVoucher)
+            : t("inventory.voucher_title_general")
+        }
+        description={tr("مستند قيد ومستودع معتمد قابل للطباعة.", "Printable official warehouse voucher.")}
+        className="max-w-2xl"
+        footer={
+          <div className="flex items-center justify-end gap-2 print:hidden">
+            <Button variant="secondary" onClick={() => setShowVoucherModal(false)}>
+              {t("common.close") || tr("إغلاق", "Close")}
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="w-4 h-4" />
+              <span>{t("inventory.print_voucher")}</span>
+            </Button>
+          </div>
+        }
+      >
+        {selectedTxForVoucher && (
+          <div className="border border-line rounded-card p-6 bg-surface space-y-6 text-ink print:border-none print:p-0">
+            {/* Document Letterhead */}
+            <div className="flex items-start justify-between gap-4 border-b border-line pb-4 text-start">
+              <div>
+                <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
+                <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
+                <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
+                <div className="mt-1.5">
+                  <Badge tone="success" className="font-mono">
+                    ترخيص رقم: NCNP-LIC-2024-9981
+                  </Badge>
+                </div>
               </div>
-
-              {/* Regulatory NCNP Statement */}
-              <div className="flex items-center gap-2 p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-amber-950 text-xs">
-                <CheckCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <p className="text-[11px] font-medium leading-relaxed">
-                  {t("inventory.audit_disclaimer")}
-                </p>
+              <div className="text-end shrink-0">
+                <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">
+                  <QrCode className="w-11 h-11 text-ink" />
+                </div>
+                <span className="text-2xs font-mono text-ink-muted block mt-1 tabular-nums">
+                  {selectedTxForVoucher.reference_document || `IN-TX-2026-${selectedTxForVoucher.id}`}
+                </span>
               </div>
+            </div>
 
-              {/* Quadruple Signatures & Seal Block */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-slate-200 text-center">
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    {t("inventory.warehouse_keeper")}
-                  </span>
-                  <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-500 block font-mono">حصر المخزون</span>
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    {t("inventory.inventory_committee_head")}
-                  </span>
-                  <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-500 block font-mono">اعتماد اللجنة</span>
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    {t("inventory.internal_auditor")}
-                  </span>
-                  <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-500 block font-mono">مطابقة الحوكمة</span>
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-slate-700 block">
-                    ختم الجمعية واللجنة
-                  </span>
-                  <div className="w-14 h-14 border border-amber-300 rounded-full mx-auto flex items-center justify-center text-[9px] text-amber-700 font-mono bg-amber-50/50">
-                    ختم معتمد
-                  </div>
+            {/* Title */}
+            <div className="text-center space-y-1">
+              <p className="text-2xs font-semibold text-ink-muted">مستند قيد ومستودع معتمد</p>
+              <h3 className="text-lg font-bold text-ink border-b-2 border-brand/30 pb-1 inline-block">
+                {getVoucherTitle(selectedTxForVoucher)}
+              </h3>
+            </div>
+
+            {/* Metadata Summary Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface-muted p-4 rounded-card border border-line text-xs">
+              <div>
+                <span className="text-2xs text-ink-muted font-medium block">رقم المستند</span>
+                <span className="font-mono font-bold text-ink block mt-0.5 tabular-nums">
+                  {selectedTxForVoucher.reference_document || "—"}
+                </span>
+              </div>
+              <div>
+                <span className="text-2xs text-ink-muted font-medium block">تاريخ القيد</span>
+                <span className="font-mono text-ink-soft block mt-0.5 tabular-nums">
+                  {selectedTxForVoucher.created_at
+                    ? selectedTxForVoucher.created_at.split("T")[0]
+                    : todayIso}
+                </span>
+              </div>
+              <div>
+                <span className="text-2xs text-ink-muted font-medium block">نوع الحركة</span>
+                <span className="font-semibold text-ink block mt-0.5">
+                  {getTxTypeMeta(selectedTxForVoucher.transaction_type).label}
+                </span>
+              </div>
+              <div>
+                <span className="text-2xs text-ink-muted font-medium block">
+                  {selectedTxForVoucher.donor_name
+                    ? t("inventory.donor_party")
+                    : t("inventory.beneficiary_party")}
+                </span>
+                <span className="font-bold text-success block mt-0.5">
+                  {selectedTxForVoucher.donor_name ||
+                    selectedTxForVoucher.beneficiary_name ||
+                    "المستودع الرئيسي"}
+                </span>
+              </div>
+            </div>
+
+            {/* Items Details Table */}
+            <div className="overflow-x-auto border border-line rounded-card bg-surface">
+              <table className="w-full text-start text-xs border-collapse">
+                <thead>
+                  <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold text-2xs">
+                    <th className="px-3 py-2 text-start">{t("inventory.item_code")}</th>
+                    <th className="px-3 py-2 text-start">{t("inventory.item_name")}</th>
+                    <th className="px-3 py-2 text-center">{t("inventory.current_qty")}</th>
+                    <th className="px-3 py-2 text-end">{t("inventory.cost_per_unit")}</th>
+                    <th className="px-3 py-2 text-end">{t("common.amount")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="font-mono tabular-nums">
+                    <td className="px-3 py-2.5 text-ink-muted text-2xs">
+                      {selectedTxForVoucher.item?.item_code || "SKU-9921"}
+                    </td>
+                    <td className="px-3 py-2.5 font-bold text-ink font-sans">
+                      {selectedTxForVoucher.item?.item_name || "مادة عينية معتمدة"}
+                    </td>
+                    <td className="px-3 py-2.5 text-center font-bold text-ink">
+                      {selectedTxForVoucher.quantity}{" "}
+                      {selectedTxForVoucher.item?.unit_of_measure || "وحدة"}
+                    </td>
+                    <td className="px-3 py-2.5 text-end text-ink-soft">
+                      {Number(selectedTxForVoucher.unit_cost).toLocaleString()} {currency}
+                    </td>
+                    <td className="px-3 py-2.5 text-end font-bold text-success text-sm">
+                      {Number(selectedTxForVoucher.total_cost).toLocaleString()} {currency}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Regulatory NCNP Statement */}
+            <div className="flex items-center gap-2 p-3 bg-warning-soft border border-warning/20 rounded-card text-warning text-xs">
+              <CheckCircle className="w-4 h-4 shrink-0" />
+              <p className="text-2xs font-medium leading-relaxed text-ink-soft">
+                {t("inventory.in_kind_disclaimer")}
+              </p>
+            </div>
+
+            {/* Signatures & Seal Block */}
+            <div className="grid grid-cols-3 gap-4 pt-6 border-t border-line text-center">
+              <div className="space-y-4">
+                <span className="text-2xs font-semibold text-ink-soft block">
+                  {t("inventory.warehouse_keeper")}
+                </span>
+                <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+                <span className="text-2xs text-ink-muted block">مطابقة الجرد والتسليم</span>
+              </div>
+              <div className="space-y-4">
+                <span className="text-2xs font-semibold text-ink-soft block">
+                  {t("inventory.recipient_signature")}
+                </span>
+                <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+                <span className="text-2xs text-ink-muted block">استلام سليم بالمواصفات</span>
+              </div>
+              <div className="space-y-4">
+                <span className="text-2xs font-semibold text-ink-soft block">
+                  ختم المستودع والجمعية
+                </span>
+                <div className="w-14 h-14 border border-brand/30 rounded-full mx-auto flex items-center justify-center text-2xs text-brand font-semibold bg-brand/5">
+                  ختم معتمد
                 </div>
               </div>
             </div>
           </div>
+        )}
+      </Drawer>
+
+      {/* Drawer 5: Certified Official Inventory Audit Minutes */}
+      <Drawer
+        open={showAuditMinutesModal}
+        onClose={() => setShowAuditMinutesModal(false)}
+        title={t("inventory.audit_minutes_title")}
+        description={tr("محضر الجرد الدوري الرسمي القابل للطباعة.", "Printable periodic inventory audit minutes.")}
+        className="max-w-3xl"
+        footer={
+          <div className="flex items-center justify-end gap-2 print:hidden">
+            <Button variant="secondary" onClick={() => setShowAuditMinutesModal(false)}>
+              {t("common.close") || tr("إغلاق", "Close")}
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="w-4 h-4" />
+              <span>{t("inventory.print_audit_minutes")}</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="border border-line rounded-card p-6 bg-surface space-y-6 text-ink print:border-none print:p-0">
+          {/* Document Letterhead */}
+          <div className="flex items-start justify-between gap-4 border-b border-line pb-4 text-start">
+            <div>
+              <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
+              <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
+              <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
+              <div className="mt-1.5">
+                <Badge tone="brand" className="font-mono">
+                  ترخيص رقم: NCNP-LIC-2024-9981
+                </Badge>
+              </div>
+            </div>
+            <div className="text-end shrink-0">
+              <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">
+                <QrCode className="w-11 h-11 text-ink" />
+              </div>
+              <span className="text-2xs font-mono text-ink-muted block mt-1">
+                REF-INV-AUDIT-2026-Q4
+              </span>
+            </div>
+          </div>
+
+          {/* Title & Audit Info */}
+          <div className="text-center space-y-1.5">
+            <h3 className="text-lg font-bold text-ink border-b-2 border-brand/30 pb-1 inline-block">
+              {t("inventory.audit_minutes_title")}
+            </h3>
+            <p className="text-xs text-ink-muted">
+              محضر لجنة الجرد المستودعي الدوري لحصر ومطابقة الأرصدة الفعلية
+            </p>
+          </div>
+
+          {/* Audit Meta Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface-muted p-4 rounded-card border border-line text-xs">
+            <div>
+              <span className="text-2xs text-ink-muted font-medium block">تاريخ الجرد</span>
+              <span className="font-mono font-bold text-ink block mt-0.5 tabular-nums">
+                {todayIso}
+              </span>
+            </div>
+            <div>
+              <span className="text-2xs text-ink-muted font-medium block">الموقع المستودعي</span>
+              <span className="font-semibold text-ink block mt-0.5">
+                المستودع المركزي - الرياض
+              </span>
+            </div>
+            <div>
+              <span className="text-2xs text-ink-muted font-medium block">دورة الجرد</span>
+              <span className="font-semibold text-brand block mt-0.5">
+                الجرد الدوري الشامل - الربع الرابع
+              </span>
+            </div>
+            <div>
+              <span className="text-2xs text-ink-muted font-medium block">حالة الاعتماد</span>
+              <span className="font-bold text-success block mt-0.5">معتمد ومطابق</span>
+            </div>
+          </div>
+
+          {/* Counted Items Table */}
+          <div className="overflow-x-auto border border-line rounded-card bg-surface">
+            <table className="w-full text-start text-xs border-collapse">
+              <thead>
+                <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold text-2xs">
+                  <th className="px-3 py-2 text-start">{t("inventory.item_code")}</th>
+                  <th className="px-3 py-2 text-start">{t("inventory.item_name")}</th>
+                  <th className="px-3 py-2 text-center">{t("inventory.book_quantity")}</th>
+                  <th className="px-3 py-2 text-center">{t("inventory.physical_quantity")}</th>
+                  <th className="px-3 py-2 text-center">{t("inventory.variance")}</th>
+                  <th className="px-3 py-2 text-end">{t("inventory.financial_variance")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {(data?.items || []).map((item) => {
+                  const bookQty = Number(item.current_quantity ?? item.current_stock ?? 0);
+                  const unitCost = Number(item.cost_per_unit ?? item.estimated_unit_value ?? 0);
+                  const physicalQty =
+                    physicalCounts[item.id] !== undefined ? physicalCounts[item.id] : bookQty;
+                  const diff = physicalQty - bookQty;
+                  const finDiff = diff * unitCost;
+
+                  return (
+                    <tr key={item.id} className="font-mono tabular-nums">
+                      <td className="px-3 py-2 text-ink-muted text-2xs">{item.item_code}</td>
+                      <td className="px-3 py-2 font-bold text-ink font-sans">{item.item_name}</td>
+                      <td className="px-3 py-2 text-center text-ink-soft">{bookQty}</td>
+                      <td className="px-3 py-2 text-center font-bold text-ink">{physicalQty}</td>
+                      <td className="px-3 py-2 text-center font-sans">
+                        {diff === 0 ? (
+                          <span className="text-ink-muted text-2xs">متطابق</span>
+                        ) : diff > 0 ? (
+                          <span className="text-success font-bold font-mono">+{diff} فائض</span>
+                        ) : (
+                          <span className="text-danger font-bold font-mono">{diff} عجز</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-end font-bold">
+                        {diff === 0 ? (
+                          <span className="text-ink-muted">0.00 {currency}</span>
+                        ) : diff > 0 ? (
+                          <span className="text-success">
+                            +{finDiff.toLocaleString()} {currency}
+                          </span>
+                        ) : (
+                          <span className="text-danger">
+                            {finDiff.toLocaleString()} {currency}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Justifications & Notes */}
+          <div className="p-3 bg-surface-muted border border-line rounded-card text-ink-soft text-xs space-y-1">
+            <span className="font-bold text-ink block">{t("inventory.audit_notes")}:</span>
+            <p className="text-2xs leading-relaxed">
+              {auditNotes ||
+                "أقرت لجنة الجرد مطابقة الأرصدة الفعلية للمستودع وإجراء التسويات القيدية اللازمة لضبط المخزون الدفتري وفق اشتراطات السلامة المالية."}
+            </p>
+          </div>
+
+          {/* Regulatory NCNP Statement */}
+          <div className="flex items-center gap-2 p-3 bg-warning-soft border border-warning/20 rounded-card text-warning text-xs">
+            <CheckCircle className="w-4 h-4 shrink-0" />
+            <p className="text-2xs font-medium leading-relaxed text-ink-soft">
+              {t("inventory.audit_disclaimer")}
+            </p>
+          </div>
+
+          {/* Quadruple Signatures & Seal Block */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 border-t border-line text-center">
+            <div className="space-y-4">
+              <span className="text-2xs font-semibold text-ink-soft block">
+                {t("inventory.warehouse_keeper")}
+              </span>
+              <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+              <span className="text-2xs text-ink-muted block">حصر المخزون</span>
+            </div>
+            <div className="space-y-4">
+              <span className="text-2xs font-semibold text-ink-soft block">
+                {t("inventory.inventory_committee_head")}
+              </span>
+              <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+              <span className="text-2xs text-ink-muted block">اعتماد اللجنة</span>
+            </div>
+            <div className="space-y-4">
+              <span className="text-2xs font-semibold text-ink-soft block">
+                {t("inventory.internal_auditor")}
+              </span>
+              <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+              <span className="text-2xs text-ink-muted block">مطابقة الحوكمة</span>
+            </div>
+            <div className="space-y-4">
+              <span className="text-2xs font-semibold text-ink-soft block">
+                ختم الجمعية واللجنة
+              </span>
+              <div className="w-14 h-14 border border-brand/30 rounded-full mx-auto flex items-center justify-center text-2xs text-brand font-semibold bg-brand/5">
+                ختم معتمد
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+      </Drawer>
     </div>
   );
 }
-

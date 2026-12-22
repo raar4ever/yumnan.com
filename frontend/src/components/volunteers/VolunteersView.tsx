@@ -1,23 +1,30 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { 
-  Users2, 
-  Calendar, 
-  RefreshCw, 
-  Plus, 
-  Search, 
-  X, 
-  Clock, 
-  CheckCircle2, 
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Field, Input, Select } from "../ui/Field";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { cn } from "../../lib/cn";
+import {
+  Users2,
+  Calendar,
+  RefreshCw,
+  Plus,
+  Search,
+  Clock,
+  CheckCircle2,
   TrendingUp,
   Award,
   Printer,
   QrCode,
-  FileCheck,
-  Pencil
+  Pencil,
 } from "lucide-react";
 
 interface VolunteerOpportunityItem {
@@ -42,46 +49,101 @@ interface VolunteerDataResponse {
   };
 }
 
-export function VolunteersView() {
-  const { t } = useLanguage();
-  const [data, setData] = useState<VolunteerDataResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
+interface CreateOpportunityForm {
+  title: string;
+  target_volunteers: number;
+  allocated_hours: number;
+  start_date: string;
+  end_date: string;
+  economic_value_per_hour: number;
+}
 
-  // New Opportunity Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
+interface EditOpportunityForm extends CreateOpportunityForm {
+  status: string;
+}
+
+function createInitialForm(): CreateOpportunityForm {
+  return {
     title: "",
     target_volunteers: 15,
     allocated_hours: 30,
     start_date: new Date().toISOString().split("T")[0],
     end_date: new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
-    economic_value_per_hour: 35.00,
-  });
+    economic_value_per_hour: 35.0,
+  };
+}
 
-  // Official Volunteer Certificate Modal State
-  const [selectedOppForCert, setSelectedOppForCert] = useState<VolunteerOpportunityItem | null>(null);
+export function VolunteersView() {
+  const { locale, t } = useLanguage();
+  const isAr = locale === "ar";
+
+  const [data, setData] = useState<VolunteerDataResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // New Opportunity Drawer State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState<CreateOpportunityForm>(createInitialForm);
+
+  // Official Volunteer Certificate Drawer State
+  const [selectedOppForCert, setSelectedOppForCert] =
+    useState<VolunteerOpportunityItem | null>(null);
   const [certVolunteerName, setCertVolunteerName] = useState("");
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
 
-  const handleOpenCertificate = (opp: VolunteerOpportunityItem) => {
-    setSelectedOppForCert(opp);
-    setIsCertModalOpen(true);
-  };
-
-  // Edit Opportunity Modal State
-  const [editingOpp, setEditingOpp] = useState<VolunteerOpportunityItem | null>(null);
+  // Edit Opportunity Drawer State
+  const [editingOpp, setEditingOpp] = useState<VolunteerOpportunityItem | null>(
+    null
+  );
   const [submittingEditOpp, setSubmittingEditOpp] = useState(false);
-  const [editOppForm, setEditOppForm] = useState({
+  const [editOppForm, setEditOppForm] = useState<EditOpportunityForm>({
     title: "",
     target_volunteers: 15,
     allocated_hours: 30,
     start_date: "",
     end_date: "",
-    economic_value_per_hour: 35.00,
+    economic_value_per_hour: 35.0,
     status: "open",
   });
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest("/tenant/volunteers");
+      if (res?.success) {
+        setData(res.data as VolunteerDataResponse);
+      }
+    } catch (err) {
+      console.error("Failed to load volunteers data", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/tenant/volunteers")
+      .then((res) => {
+        if (active && res?.success) {
+          setData(res.data as VolunteerDataResponse);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load volunteers data", err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleOpenCertificate = (opp: VolunteerOpportunityItem) => {
+    setSelectedOppForCert(opp);
+    setIsCertModalOpen(true);
+  };
 
   const handleOpenEditOpp = (opp: VolunteerOpportunityItem) => {
     setEditingOpp(opp);
@@ -91,7 +153,7 @@ export function VolunteersView() {
       allocated_hours: opp.allocated_hours,
       start_date: opp.start_date,
       end_date: opp.end_date,
-      economic_value_per_hour: Number(opp.economic_value_per_hour) || 35.00,
+      economic_value_per_hour: Number(opp.economic_value_per_hour) || 35.0,
       status: opp.status || "open",
     });
   };
@@ -105,34 +167,16 @@ export function VolunteersView() {
         method: "PUT",
         body: JSON.stringify(editOppForm),
       });
-      if (res.success) {
+      if (res?.success) {
         setEditingOpp(null);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to update opportunity", e);
+    } catch (err) {
+      console.error("Failed to update opportunity", err);
     } finally {
       setSubmittingEditOpp(false);
     }
   };
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const res = await apiRequest("/tenant/volunteers");
-      if (res.success) {
-        setData(res.data);
-      }
-    } catch (e) {
-      console.error("Failed to load volunteers data", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
 
   const handleCreateOpportunity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,528 +186,562 @@ export function VolunteersView() {
         method: "POST",
         body: JSON.stringify(form),
       });
-      if (res.success) {
+      if (res?.success) {
         setIsModalOpen(false);
-        setForm({
-          title: "",
-          target_volunteers: 15,
-          allocated_hours: 30,
-          start_date: new Date().toISOString().split("T")[0],
-          end_date: new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
-          economic_value_per_hour: 35.00,
-        });
+        setForm(createInitialForm());
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to create opportunity", e);
+    } catch (err) {
+      console.error("Failed to create opportunity", err);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filteredOpportunities = data?.opportunities.filter((opp) =>
-    opp.title.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  const getStatusMeta = (
+    status: string
+  ): { tone: NonNullable<BadgeProps["tone"]>; label: string } => {
+    switch (status) {
+      case "open":
+        return { tone: "success", label: t("volunteers.status_open") };
+      case "in_progress":
+        return { tone: "info", label: t("volunteers.status_in_progress") };
+      case "completed":
+        return { tone: "brand", label: t("volunteers.status_completed") };
+      case "canceled":
+      case "cancelled":
+        return { tone: "danger", label: t("volunteers.status_canceled") };
+      default:
+        return {
+          tone: "neutral",
+          label: isAr ? "غير محدد" : "Unspecified",
+        };
+    }
+  };
+
+  const filteredOpportunities =
+    data?.opportunities.filter((opp) =>
+      opp.title.toLowerCase().includes(searchQuery.toLowerCase())
+    ) ?? [];
 
   return (
     <div className="space-y-6">
-      {/* Header & Main Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200/70">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-zinc-900">
-            {t("volunteers.title")}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">{t("volunteers.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50 shadow-2xs transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${loading ? "animate-spin" : ""}`} />
-            <span>{t("common.refresh")}</span>
-          </button>
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t("volunteers.add_opportunity")}</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={<Users2 className="w-5 h-5" />}
+        title={t("volunteers.title")}
+        subtitle={t("volunteers.subtitle")}
+        actions={
+          <>
+            <Button onClick={() => setIsModalOpen(true)}>
+              <Plus className="w-4 h-4" />
+              <span>{t("volunteers.add_opportunity")}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={fetchData}
+              disabled={loading}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+            >
+              <RefreshCw
+                className={cn("w-4 h-4", loading && "animate-spin")}
+              />
+            </Button>
+          </>
+        }
+      />
 
-      {/* Top Metric Cards */}
+      {/* Top KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="surface-card p-4 bg-white space-y-1">
-          <span className="text-[11px] font-medium text-zinc-500 block">
-            {t("volunteers.metric_opportunities")}
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-zinc-900">
-              {data?.metrics.total_opportunities || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="surface-card p-4 bg-white space-y-1">
-          <span className="text-[11px] font-medium text-zinc-500 block">
-            {t("volunteers.metric_volunteers")}
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-emerald-600">
-              {data?.metrics.total_volunteers || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="surface-card p-4 bg-white space-y-1">
-          <span className="text-[11px] font-medium text-zinc-500 block">
-            {t("volunteers.metric_hours")}
-          </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-cyan-600">
-              {data?.metrics.total_hours || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="surface-card p-4 bg-white space-y-1">
-          <span className="text-[11px] font-medium text-zinc-500 block">
-            {t("volunteers.metric_economic_impact")}
-          </span>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold font-mono tracking-tight text-emerald-700">
-              {Number(data?.metrics.total_economic_impact || 0).toLocaleString()}
-            </span>
-            <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-          </div>
-        </div>
+        <KpiCard
+          label={t("volunteers.metric_opportunities")}
+          value={data?.metrics.total_opportunities ?? 0}
+          icon={<Calendar className="w-5 h-5" />}
+          tone="navy"
+        />
+        <KpiCard
+          label={t("volunteers.metric_volunteers")}
+          value={data?.metrics.total_volunteers ?? 0}
+          icon={<Users2 className="w-5 h-5" />}
+          tone="emerald"
+        />
+        <KpiCard
+          label={t("volunteers.metric_hours")}
+          value={data?.metrics.total_hours ?? 0}
+          icon={<Clock className="w-5 h-5" />}
+          tone="sky"
+        />
+        <KpiCard
+          label={t("volunteers.metric_economic_impact")}
+          value={Number(data?.metrics.total_economic_impact ?? 0).toLocaleString()}
+          unit={t("common.sar")}
+          icon={<TrendingUp className="w-5 h-5" />}
+          tone="amber"
+        />
       </div>
 
       {/* Opportunities List */}
-      <div className="surface-card bg-white overflow-hidden space-y-4 p-5">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 absolute inset-y-0 start-3 my-auto text-zinc-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t("common.search")}
-              className="w-full ps-9 pe-3 py-1.5 bg-zinc-50/70 border border-zinc-200 rounded-lg text-xs text-zinc-800 placeholder-zinc-400 focus:outline-hidden focus:border-zinc-400"
-            />
-          </div>
-          <span className="text-xs text-zinc-400 font-medium">
-            {t("volunteers.rate_per_hour")}
-          </span>
+      <SurfaceCard className="p-0 overflow-hidden">
+        <div className="p-4 border-b border-line flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <Field
+            label={t("common.search")}
+            className="w-full sm:w-72"
+          >
+            <div className="relative">
+              <Search className="w-4 h-4 absolute inset-y-0 start-3 my-auto text-ink-muted pointer-events-none" />
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("volunteers.opportunity_title")}
+                className="ps-9"
+              />
+            </div>
+          </Field>
+          <Badge tone="brand">{t("volunteers.rate_per_hour")}</Badge>
         </div>
 
-        <div className="overflow-x-auto border border-zinc-100 rounded-xl">
-          <table className="w-full text-start text-xs border-collapse">
-            <thead>
-              <tr className="bg-zinc-50/80 text-[11px] font-semibold text-zinc-500 border-b border-zinc-200">
-                <th className="px-4 py-2.5 text-start">{t("volunteers.opportunity_title")}</th>
-                <th className="px-4 py-2.5 text-center">{t("volunteers.target_volunteers")}</th>
-                <th className="px-4 py-2.5 text-center">{t("volunteers.allocated_hours")}</th>
-                <th className="px-4 py-2.5 text-start">{t("volunteers.start_date")}</th>
-                <th className="px-4 py-2.5 text-start">{t("volunteers.end_date")}</th>
-                <th className="px-4 py-2.5 text-end">{t("volunteers.economic_value")}</th>
-                <th className="px-4 py-2.5 text-center">{t("common.status")}</th>
-                <th className="px-4 py-2.5 text-center">{t("common.actions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-zinc-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
-                    {t("common.loading")}
-                  </td>
+        {loading ? (
+          <div className="py-14 text-center text-sm text-ink-muted">
+            <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand" />
+            <span>{t("common.loading")}</span>
+          </div>
+        ) : filteredOpportunities.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              icon={Users2}
+              title={
+                searchQuery
+                  ? isAr
+                    ? "لا توجد نتائج مطابقة"
+                    : "No matching opportunities"
+                  : isAr
+                  ? "لا توجد فرص تطوعية"
+                  : "No volunteer opportunities"
+              }
+              description={
+                searchQuery
+                  ? isAr
+                    ? "جرّب البحث بكلمة أخرى أو امسح حقل البحث."
+                    : "Try a different keyword or clear the search filter."
+                  : isAr
+                  ? "اطرح أول فرصة تطوعية لبدء احتساب الساعات والعائد الاقتصادي."
+                  : "Create your first opportunity to track hours and economic impact."
+              }
+              action={
+                searchQuery ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setSearchQuery("")}
+                  >
+                    {isAr ? "مسح البحث" : "Clear search"}
+                  </Button>
+                ) : (
+                  <Button onClick={() => setIsModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>{t("volunteers.add_opportunity")}</span>
+                  </Button>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-sm border-collapse">
+              <thead>
+                <tr className="bg-surface-muted/60 text-xs font-semibold text-ink-muted border-b border-line">
+                  <th className="px-4 py-3 text-start">
+                    {t("volunteers.opportunity_title")}
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    {t("volunteers.target_volunteers")}
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    {t("volunteers.allocated_hours")}
+                  </th>
+                  <th className="px-4 py-3 text-start">
+                    {t("volunteers.start_date")}
+                  </th>
+                  <th className="px-4 py-3 text-start">
+                    {t("volunteers.end_date")}
+                  </th>
+                  <th className="px-4 py-3 text-end">
+                    {t("volunteers.economic_value")}
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    {t("common.status")}
+                  </th>
+                  <th className="px-4 py-3 text-center">
+                    {t("common.actions")}
+                  </th>
                 </tr>
-              ) : filteredOpportunities.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-zinc-400">
-                    {t("common.empty_state")}
-                  </td>
-                </tr>
-              ) : (
-                filteredOpportunities.map((opp) => {
-                  const impact = opp.target_volunteers * opp.allocated_hours * opp.economic_value_per_hour;
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredOpportunities.map((opp) => {
+                  const impact =
+                    opp.target_volunteers *
+                    opp.allocated_hours *
+                    opp.economic_value_per_hour;
+                  const statusMeta = getStatusMeta(opp.status);
+
                   return (
-                    <tr key={opp.id} className="hover:bg-zinc-50/60 transition-colors">
-                      <td className="px-4 py-3 font-bold text-zinc-900">{opp.title}</td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-zinc-700">
+                    <tr
+                      key={opp.id}
+                      className="hover:bg-surface-muted/50 transition-colors"
+                    >
+                      <td className="px-4 py-3 font-semibold text-ink">
+                        {opp.title}
+                      </td>
+                      <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
                         {opp.target_volunteers}
                       </td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-zinc-700">
+                      <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
                         {opp.allocated_hours}
                       </td>
-                      <td className="px-4 py-3 font-mono text-zinc-500 text-[11px]">
+                      <td className="px-4 py-3 font-mono text-xs text-ink-muted tabular-nums">
                         {opp.start_date}
                       </td>
-                      <td className="px-4 py-3 font-mono text-zinc-500 text-[11px]">
+                      <td className="px-4 py-3 font-mono text-xs text-ink-muted tabular-nums">
                         {opp.end_date}
                       </td>
-                      <td className="px-4 py-3 text-end font-mono font-bold text-emerald-600">
+                      <td className="px-4 py-3 text-end font-mono font-bold text-success tabular-nums">
                         {Number(impact).toLocaleString()} {t("common.sar")}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            opp.status === "open"
-                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              : opp.status === "in_progress"
-                              ? "bg-cyan-50 text-cyan-800 border border-cyan-200"
-                              : "bg-zinc-100 text-zinc-700"
-                          }`}
-                        >
-                          {t(`volunteers.status_${opp.status}`) || opp.status}
-                        </span>
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                       </td>
                       <td className="px-4 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
-                          <button
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleOpenEditOpp(opp)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                            title={t("common.edit") || "تعديل"}
+                            title={t("common.edit") || (isAr ? "تعديل" : "Edit")}
                           >
-                            <Pencil className="w-3.5 h-3.5 text-zinc-500" />
-                            <span>{t("common.edit") || "تعديل"}</span>
-                          </button>
-                          <button
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>
+                              {t("common.edit") || (isAr ? "تعديل" : "Edit")}
+                            </span>
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleOpenCertificate(opp)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 shadow-2xs transition-colors cursor-pointer"
                           >
-                            <Award className="w-3.5 h-3.5 text-amber-600" />
+                            <Award className="w-3.5 h-3.5 text-warning" />
                             <span>{t("volunteers.issue_certificate")}</span>
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* MODAL: Create Volunteer Opportunity */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">{t("volunteers.add_opportunity")}</h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateOpportunity} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("volunteers.opportunity_title")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.target_volunteers")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={form.target_volunteers}
-                    onChange={(e) =>
-                      setForm({ ...form, target_volunteers: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.allocated_hours")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={form.allocated_hours}
-                    onChange={(e) =>
-                      setForm({ ...form, allocated_hours: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.start_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={form.start_date}
-                    onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.end_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={form.end_date}
-                    onChange={(e) => setForm({ ...form, end_date: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submitting ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        )}
+      </SurfaceCard>
 
-      {/* MODAL: Edit Volunteer Opportunity */}
-      {editingOpp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-emerald-600" />
-                <h3 className="text-sm font-bold text-zinc-900">تعديل الفرصة التطوعية</h3>
-              </div>
-              <button
-                onClick={() => setEditingOpp(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateOpportunity} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("volunteers.opportunity_title")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editOppForm.title}
-                  onChange={(e) => setEditOppForm({ ...editOppForm, title: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.target_volunteers")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={editOppForm.target_volunteers}
-                    onChange={(e) =>
-                      setEditOppForm({ ...editOppForm, target_volunteers: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.allocated_hours")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={editOppForm.allocated_hours}
-                    onChange={(e) =>
-                      setEditOppForm({ ...editOppForm, allocated_hours: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    القيمة الاقتصادية للساعة (ريال)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={0.5}
-                    required
-                    value={editOppForm.economic_value_per_hour}
-                    onChange={(e) =>
-                      setEditOppForm({ ...editOppForm, economic_value_per_hour: parseFloat(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("common.status")}
-                  </label>
-                  <select
-                    value={editOppForm.status}
-                    onChange={(e) => setEditOppForm({ ...editOppForm, status: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                  >
-                    <option value="open">متاحة (Open)</option>
-                    <option value="in_progress">قيد التنفيذ (In Progress)</option>
-                    <option value="completed">مكتملة (Completed)</option>
-                    <option value="cancelled">ملغاة (Cancelled)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.start_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={editOppForm.start_date}
-                    onChange={(e) => setEditOppForm({ ...editOppForm, start_date: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("volunteers.end_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={editOppForm.end_date}
-                    onChange={(e) => setEditOppForm({ ...editOppForm, end_date: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingOpp(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditOpp}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingEditOpp ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+      {/* Drawer: Create Volunteer Opportunity */}
+      <Drawer
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={t("volunteers.add_opportunity")}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setIsModalOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="create-opportunity-form"
+              disabled={submitting}
+            >
+              {submitting ? t("common.loading") : t("common.save")}
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form
+          id="create-opportunity-form"
+          onSubmit={handleCreateOpportunity}
+          className="space-y-4"
+        >
+          <Field label={t("volunteers.opportunity_title")} required>
+            <Input
+              type="text"
+              required
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+            />
+          </Field>
 
-      {/* MODAL: Printable Official Volunteer Certificate */}
-      {isCertModalOpen && selectedOppForCert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none">
-            {/* Header / Actions Bar (Hidden on print) */}
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100 print:hidden">
-              <div className="flex items-center gap-2">
-                <Award className="w-5 h-5 text-amber-600" />
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("volunteers.certificate_title")}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{t("volunteers.print_certificate")}</span>
-                </button>
-                <button
-                  onClick={() => setIsCertModalOpen(false)}
-                  className="text-zinc-400 hover:text-zinc-600 cursor-pointer p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Editable Volunteer Name Bar for Print Customization (Hidden in Print) */}
-            <div className="print:hidden p-3 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-              <label className="text-[11px] font-medium text-zinc-600 block">
-                {t("volunteers.volunteer_name")} {t("volunteers.volunteer_name_edit_hint")}:
-              </label>
-              <input
-                type="text"
-                value={certVolunteerName || t("volunteers.default_volunteer_name")}
-                onChange={(e) => setCertVolunteerName(e.target.value)}
-                className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs font-bold text-zinc-800 focus:outline-hidden"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("volunteers.target_volunteers")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                value={form.target_volunteers}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    target_volunteers: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+                className="font-mono"
               />
+            </Field>
+            <Field label={t("volunteers.allocated_hours")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                value={form.allocated_hours}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    allocated_hours: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+                className="font-mono"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("volunteers.start_date")} required>
+              <Input
+                type="date"
+                required
+                value={form.start_date}
+                onChange={(e) =>
+                  setForm({ ...form, start_date: e.target.value })
+                }
+                className="font-mono"
+              />
+            </Field>
+            <Field label={t("volunteers.end_date")} required>
+              <Input
+                type="date"
+                required
+                value={form.end_date}
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Drawer: Edit Volunteer Opportunity */}
+      <Drawer
+        open={editingOpp !== null}
+        onClose={() => setEditingOpp(null)}
+        title={isAr ? "تعديل الفرصة التطوعية" : "Edit Opportunity"}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditingOpp(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="edit-opportunity-form"
+              disabled={submittingEditOpp}
+            >
+              {submittingEditOpp ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form
+          id="edit-opportunity-form"
+          onSubmit={handleUpdateOpportunity}
+          className="space-y-4"
+        >
+          <Field label={t("volunteers.opportunity_title")} required>
+            <Input
+              type="text"
+              required
+              value={editOppForm.title}
+              onChange={(e) =>
+                setEditOppForm({ ...editOppForm, title: e.target.value })
+              }
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("volunteers.target_volunteers")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                value={editOppForm.target_volunteers}
+                onChange={(e) =>
+                  setEditOppForm({
+                    ...editOppForm,
+                    target_volunteers: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+                className="font-mono"
+              />
+            </Field>
+            <Field label={t("volunteers.allocated_hours")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                value={editOppForm.allocated_hours}
+                onChange={(e) =>
+                  setEditOppForm({
+                    ...editOppForm,
+                    allocated_hours: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+                className="font-mono"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field
+              label={
+                isAr
+                  ? "القيمة الاقتصادية للساعة (ر.س)"
+                  : "Hourly Economic Value (SAR)"
+              }
+              required
+            >
+              <Input
+                type="number"
+                min={0}
+                step={0.5}
+                required
+                value={editOppForm.economic_value_per_hour}
+                onChange={(e) =>
+                  setEditOppForm({
+                    ...editOppForm,
+                    economic_value_per_hour: parseFloat(e.target.value) || 0,
+                  })
+                }
+                className="font-mono"
+              />
+            </Field>
+            <Field label={t("common.status")}>
+              <Select
+                value={editOppForm.status}
+                onChange={(e) =>
+                  setEditOppForm({ ...editOppForm, status: e.target.value })
+                }
+              >
+                <option value="open">{t("volunteers.status_open")}</option>
+                <option value="in_progress">
+                  {t("volunteers.status_in_progress")}
+                </option>
+                <option value="completed">
+                  {t("volunteers.status_completed")}
+                </option>
+                <option value="cancelled">
+                  {t("volunteers.status_canceled")}
+                </option>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("volunteers.start_date")} required>
+              <Input
+                type="date"
+                required
+                value={editOppForm.start_date}
+                onChange={(e) =>
+                  setEditOppForm({ ...editOppForm, start_date: e.target.value })
+                }
+                className="font-mono"
+              />
+            </Field>
+            <Field label={t("volunteers.end_date")} required>
+              <Input
+                type="date"
+                required
+                value={editOppForm.end_date}
+                onChange={(e) =>
+                  setEditOppForm({ ...editOppForm, end_date: e.target.value })
+                }
+                className="font-mono"
+              />
+            </Field>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Drawer: Printable Official Volunteer Certificate */}
+      <Drawer
+        open={isCertModalOpen && selectedOppForCert !== null}
+        onClose={() => setIsCertModalOpen(false)}
+        title={t("volunteers.certificate_title")}
+        className="max-w-2xl print:max-w-none print:shadow-none"
+        footer={
+          <div className="flex items-center justify-end gap-2 print:hidden">
+            <Button
+              variant="secondary"
+              onClick={() => setIsCertModalOpen(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="w-4 h-4" />
+              <span>{t("volunteers.print_certificate")}</span>
+            </Button>
+          </div>
+        }
+      >
+        {selectedOppForCert && (
+          <div className="space-y-5">
+            {/* Editable Volunteer Name Bar for Print Customization */}
+            <div className="print:hidden p-3.5 bg-surface-muted border border-line rounded-card">
+              <Field
+                label={t("volunteers.volunteer_name")}
+                hint={t("volunteers.volunteer_name_edit_hint")}
+              >
+                <Input
+                  type="text"
+                  value={
+                    certVolunteerName || t("volunteers.default_volunteer_name")
+                  }
+                  onChange={(e) => setCertVolunteerName(e.target.value)}
+                  className="font-semibold"
+                />
+              </Field>
             </div>
 
             {/* Official Certificate Parchment */}
-            <div className="border-4 border-double border-amber-600/40 rounded-2xl p-7 bg-gradient-to-b from-amber-50/25 via-white to-amber-50/25 space-y-6 text-center">
+            <div className="border-4 border-double border-warning/40 rounded-card p-6 bg-warning-soft/30 space-y-6 text-center">
               {/* Certificate Top Header */}
-              <div className="flex items-start justify-between border-b border-amber-200/80 pb-4 text-start">
+              <div className="flex items-start justify-between border-b border-warning/30 pb-4 text-start gap-4">
                 <div>
-                  <h4 className="text-xs font-bold text-zinc-800">{t("volunteers.country_ksa")}</h4>
-                  <p className="text-[10px] text-zinc-500">{t("volunteers.ncnp_center_name")}</p>
-                  <h3 className="text-sm font-bold text-emerald-800 mt-1">{t("brand.name")}</h3>
-                  <span className="text-[9px] font-mono text-zinc-400">
+                  <h4 className="text-xs font-bold text-ink">
+                    {t("volunteers.country_ksa")}
+                  </h4>
+                  <p className="text-2xs text-ink-muted">
+                    {t("volunteers.ncnp_center_name")}
+                  </p>
+                  <h3 className="text-sm font-bold text-brand mt-1">
+                    {t("brand.name")}
+                  </h3>
+                  <span className="text-2xs font-mono text-ink-muted">
                     {t("volunteers.license_prefix")} NCNP-LIC-2024-9981
                   </span>
                 </div>
-                <div className="text-end">
-                  <div className="w-16 h-16 border border-amber-200 rounded-lg flex items-center justify-center bg-white shadow-2xs ms-auto">
-                    <QrCode className="w-12 h-12 text-zinc-800" />
+                <div className="text-end shrink-0">
+                  <div className="w-16 h-16 border border-warning/30 rounded-control flex items-center justify-center bg-surface shadow-card ms-auto">
+                    <QrCode className="w-12 h-12 text-ink" />
                   </div>
-                  <span className="text-[9px] font-mono text-zinc-400 block mt-1">
+                  <span className="text-2xs font-mono text-ink-muted block mt-1">
                     VOL-CERT-2026-{selectedOppForCert.id}
                   </span>
                 </div>
@@ -671,94 +749,101 @@ export function VolunteersView() {
 
               {/* Title */}
               <div className="space-y-1 py-1">
-                <span className="text-[10px] font-semibold text-amber-700 uppercase tracking-widest block">
+                <span className="text-2xs font-semibold text-warning block">
                   {t("volunteers.cert_official_title")}
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-zinc-900 tracking-tight">
+                <h2 className="text-xl md:text-2xl font-black text-ink">
                   {t("volunteers.certificate_title")}
                 </h2>
               </div>
 
               {/* Body Text */}
-              <div className="space-y-4 text-xs text-zinc-700 leading-relaxed max-w-lg mx-auto">
+              <div className="space-y-4 text-xs text-ink-soft leading-relaxed max-w-lg mx-auto">
                 <p>{t("volunteers.cert_acknowledgement_pre")}</p>
-                <div className="text-lg font-bold text-amber-950 border-b-2 border-amber-400/80 pb-1 px-4 inline-block font-serif">
+                <div className="text-lg font-bold text-ink border-b-2 border-warning/60 pb-1 px-4 inline-block font-serif">
                   {certVolunteerName || t("volunteers.default_volunteer_name")}
                 </div>
-                <p className="text-zinc-600 text-xs">
+                <p className="text-ink-muted text-xs">
                   {t("volunteers.cert_acknowledgement_post")}
                 </p>
-                <div className="p-2.5 rounded-lg bg-zinc-50 border border-zinc-200 text-xs font-bold text-zinc-900 inline-block">
+                <div className="p-2.5 rounded-control bg-surface border border-line text-xs font-bold text-ink inline-block">
                   {selectedOppForCert.title}
                 </div>
               </div>
 
               {/* Verified Volunteer Metrics Grid */}
-              <div className="grid grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-amber-200/60 shadow-2xs text-center max-w-lg mx-auto">
+              <div className="grid grid-cols-3 gap-3 bg-surface p-3.5 rounded-card border border-line shadow-card text-center max-w-lg mx-auto">
                 <div>
-                  <span className="text-[10px] font-medium text-zinc-400 block">
+                  <span className="text-2xs font-medium text-ink-muted block">
                     {t("volunteers.allocated_hours")}
                   </span>
-                  <span className="text-sm font-bold font-mono text-cyan-700 block mt-0.5">
-                    {selectedOppForCert.allocated_hours} {t("volunteers.hours_label")}
+                  <span className="text-sm font-bold font-mono text-info block mt-0.5 tabular-nums">
+                    {selectedOppForCert.allocated_hours}{" "}
+                    {t("volunteers.hours_label")}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-medium text-zinc-400 block">
+                  <span className="text-2xs font-medium text-ink-muted block">
                     {t("volunteers.impact_value")}
                   </span>
-                  <span className="text-sm font-bold font-mono text-emerald-600 block mt-0.5">
+                  <span className="text-sm font-bold font-mono text-success block mt-0.5 tabular-nums">
                     {Number(
-                      selectedOppForCert.allocated_hours * selectedOppForCert.economic_value_per_hour
+                      selectedOppForCert.allocated_hours *
+                        selectedOppForCert.economic_value_per_hour
                     ).toLocaleString()}{" "}
                     {t("common.sar")}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-medium text-zinc-400 block">
+                  <span className="text-2xs font-medium text-ink-muted block">
                     {t("volunteers.rate_per_hour")}
                   </span>
-                  <span className="text-sm font-bold font-mono text-zinc-800 block mt-0.5">
-                    {selectedOppForCert.economic_value_per_hour} {t("common.sar")}
+                  <span className="text-sm font-bold font-mono text-ink block mt-0.5 tabular-nums">
+                    {selectedOppForCert.economic_value_per_hour}{" "}
+                    {t("common.sar")}
                   </span>
                 </div>
               </div>
 
               {/* Legal / MHRSD Compliance Note */}
-              <div className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />
+              <div className="flex items-center justify-center gap-1.5 text-2xs text-ink-muted font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-warning shrink-0" />
                 <span>{t("volunteers.cert_disclaimer")}</span>
               </div>
 
               {/* Triple Signatures & Seal */}
-              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-amber-200/80 text-center">
+              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-warning/30 text-center">
                 <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-zinc-600 block">
+                  <span className="text-2xs font-semibold text-ink-soft block">
                     {t("volunteers.unit_volunteer_head")}
                   </span>
-                  <div className="border-b border-dashed border-zinc-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-400 block font-mono">{t("volunteers.approve_hours")}</span>
+                  <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+                  <span className="text-2xs text-ink-muted block font-mono">
+                    {t("volunteers.approve_hours")}
+                  </span>
                 </div>
                 <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-zinc-600 block">
+                  <span className="text-2xs font-semibold text-ink-soft block">
                     {t("hr.ceo_signature")}
                   </span>
-                  <div className="border-b border-dashed border-zinc-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-zinc-400 block font-mono">{t("volunteers.official_endorsement")}</span>
+                  <div className="border-b border-dashed border-line-strong w-24 mx-auto" />
+                  <span className="text-2xs text-ink-muted block font-mono">
+                    {t("volunteers.official_endorsement")}
+                  </span>
                 </div>
                 <div className="space-y-4">
-                  <span className="text-[11px] font-semibold text-zinc-600 block">
+                  <span className="text-2xs font-semibold text-ink-soft block">
                     {t("volunteers.official_seal")}
                   </span>
-                  <div className="w-14 h-14 border border-amber-300 rounded-full mx-auto flex items-center justify-center text-[9px] text-amber-700 font-mono bg-amber-50/50">
+                  <div className="w-14 h-14 border border-warning/50 rounded-full mx-auto flex items-center justify-center text-2xs text-warning font-mono bg-warning-soft">
                     {t("volunteers.verified_seal")}
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

@@ -1,43 +1,69 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { 
-  Mail, 
-  Inbox, 
-  Send, 
-  ShieldAlert, 
-  Clock, 
-  RefreshCw, 
-  Plus, 
-  Search, 
-  X, 
-  FileText, 
-  Building2, 
-  Lock, 
-  CheckCircle2, 
-  Calendar,
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Field, Input, Select, Textarea } from "../ui/Field";
+import { Tabs, type TabItem } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import {
+  Mail,
+  Inbox,
+  Send,
+  ShieldAlert,
+  Clock,
+  RefreshCw,
+  Plus,
+  Search,
+  X,
+  FileText,
+  Building2,
+  Lock,
+  CheckCircle2,
   AlertCircle,
   Printer,
   Share2,
   QrCode,
-  ShieldCheck,
-  User,
-  ArrowRight,
-  ExternalLink
 } from "lucide-react";
+
+type CorrespondenceDirection = "inward" | "outward" | "internal";
+type DirectionFilter = "all" | CorrespondenceDirection;
+type ConfidentialityLevel = "normal" | "secret" | "top_secret";
+type UrgencyLevel = "normal" | "urgent" | "immediate";
+type CorrespondenceStatus =
+  | "draft"
+  | "sent"
+  | "received"
+  | "under_review"
+  | "referred"
+  | "replied"
+  | "archived"
+  | "completed";
+
+type DepartmentKey =
+  | "dept_financial_affairs"
+  | "dept_social_programs"
+  | "dept_resource_dev"
+  | "dept_volunteering"
+  | "dept_hr_admin"
+  | "dept_executive_mgmt";
 
 interface CorrespondenceItem {
   id: number;
   reference_number: string;
   tracking_number?: string;
-  direction: "inward" | "outward" | "internal";
+  direction: CorrespondenceDirection;
   category: string;
   subject: string;
   external_party: string;
-  confidentiality_level: "normal" | "secret" | "top_secret";
-  urgency_level: "normal" | "urgent" | "immediate";
+  confidentiality_level: ConfidentialityLevel;
+  urgency_level: UrgencyLevel;
   correspondence_date: string;
   due_date: string | null;
   summary: string | null;
@@ -48,7 +74,7 @@ interface CorrespondenceItem {
   signatory_title: string | null;
   signatory_name: string | null;
   attachment_url: string | null;
-  status: "draft" | "sent" | "received" | "under_review" | "referred" | "replied" | "archived" | "completed";
+  status: CorrespondenceStatus;
 }
 
 interface CorrespondenceResponse {
@@ -62,42 +88,83 @@ interface CorrespondenceResponse {
   };
 }
 
-export function CorrespondenceView() {
-  const { t } = useLanguage();
-  const [data, setData] = useState<CorrespondenceResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [directionFilter, setDirectionFilter] = useState<"all" | "inward" | "outward" | "internal">("all");
+interface CreateFormState {
+  reference_number: string;
+  direction: CorrespondenceDirection;
+  category: string;
+  subject: string;
+  external_party: string;
+  confidentiality_level: ConfidentialityLevel;
+  urgency_level: UrgencyLevel;
+  correspondence_date: string;
+  due_date: string;
+  action_required: string;
+  assigned_department: DepartmentKey;
+  assigned_to: string;
+  summary: string;
+  letter_content: string;
+  signatory_title: string;
+  signatory_name: string;
+}
 
-  // Print Official Letter Modal
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [selectedForPrint, setSelectedForPrint] = useState<CorrespondenceItem | null>(null);
+interface ReferFormState {
+  assigned_department: DepartmentKey;
+  assigned_to: string;
+  action_required: string;
+  due_date: string;
+  notes: string;
+}
 
-  // Referral Modal
-  const [isReferModalOpen, setIsReferModalOpen] = useState(false);
-  const [selectedForReferral, setSelectedForReferral] = useState<CorrespondenceItem | null>(null);
-  const [referSubmitting, setReferSubmitting] = useState(false);
-  const [referForm, setReferForm] = useState({
-    assigned_department: "dept_financial_affairs",
-    assigned_to: "",
-    action_required: "",
-    due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
-    notes: "",
-  });
+const DEPARTMENT_KEYS: readonly DepartmentKey[] = [
+  "dept_financial_affairs",
+  "dept_social_programs",
+  "dept_resource_dev",
+  "dept_volunteering",
+  "dept_hr_admin",
+  "dept_executive_mgmt",
+];
 
-  // New Record Modal
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    reference_number: `CORR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+const KNOWN_DEPARTMENTS: ReadonlySet<string> = new Set<string>(DEPARTMENT_KEYS);
+
+const CATEGORY_KEYS = [
+  "official_letter",
+  "administrative_decision",
+  "regulatory_circular",
+  "internal_memo",
+  "partnership_mou",
+  "financial_report",
+] as const;
+
+const STATUS_TONES: Record<CorrespondenceStatus, NonNullable<BadgeProps["tone"]>> = {
+  completed: "success",
+  replied: "success",
+  referred: "brand",
+  sent: "info",
+  received: "info",
+  under_review: "warning",
+  draft: "neutral",
+  archived: "neutral",
+};
+
+function getDateOffset(days: number): string {
+  return new Date(Date.now() + days * 86400000).toISOString().split("T")[0];
+}
+
+function generateReferenceNumber(): string {
+  return `CORR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+function createInitialForm(): CreateFormState {
+  return {
+    reference_number: generateReferenceNumber(),
     direction: "inward",
     category: "official_letter",
     subject: "",
     external_party: "",
     confidentiality_level: "normal",
     urgency_level: "urgent",
-    correspondence_date: new Date().toISOString().split("T")[0],
-    due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+    correspondence_date: getDateOffset(0),
+    due_date: getDateOffset(7),
     action_required: "",
     assigned_department: "dept_financial_affairs",
     assigned_to: "",
@@ -105,25 +172,85 @@ export function CorrespondenceView() {
     letter_content: "",
     signatory_title: "ceo_signature",
     signatory_name: "",
-  });
+  };
+}
 
-  const fetchData = async () => {
+function createInitialReferForm(rec?: CorrespondenceItem): ReferFormState {
+  return {
+    assigned_department: "dept_financial_affairs",
+    assigned_to: rec?.assigned_to || "",
+    action_required: rec?.action_required || "",
+    due_date: rec?.due_date || getDateOffset(7),
+    notes: "",
+  };
+}
+
+export function CorrespondenceView() {
+  const { locale, t } = useLanguage();
+  const isAr = locale === "ar";
+  const tr = useCallback((ar: string, en: string) => (isAr ? ar : en), [isAr]);
+
+  const [data, setData] = useState<CorrespondenceResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [directionFilter, setDirectionFilter] = useState<DirectionFilter>("all");
+
+  // Print Official Letter Preview
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [selectedForPrint, setSelectedForPrint] = useState<CorrespondenceItem | null>(null);
+
+  // Referral Drawer
+  const [isReferModalOpen, setIsReferModalOpen] = useState(false);
+  const [selectedForReferral, setSelectedForReferral] = useState<CorrespondenceItem | null>(null);
+  const [referSubmitting, setReferSubmitting] = useState(false);
+  const [referForm, setReferForm] = useState<ReferFormState>(() => createInitialReferForm());
+
+  // New Record Drawer
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState<CreateFormState>(createInitialForm);
+
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiRequest("/tenant/correspondence");
       if (res && res.data) {
-        setData(res.data);
+        setData(res.data as CorrespondenceResponse);
       }
     } catch (err) {
       console.error("Failed to load correspondence:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchData();
+    let active = true;
+    apiRequest("/tenant/correspondence")
+      .then((res) => {
+        if (active && res && res.data) {
+          setData(res.data as CorrespondenceResponse);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load correspondence:", err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!isPrintModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsPrintModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPrintModalOpen]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,24 +261,7 @@ export function CorrespondenceView() {
         body: JSON.stringify(form),
       });
       setIsModalOpen(false);
-      setForm({
-        reference_number: `CORR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-        direction: "inward",
-        category: "official_letter",
-        subject: "",
-        external_party: "",
-        confidentiality_level: "normal",
-        urgency_level: "urgent",
-        correspondence_date: new Date().toISOString().split("T")[0],
-        due_date: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
-        action_required: "",
-        assigned_department: "dept_financial_affairs",
-        assigned_to: "",
-        summary: "",
-        letter_content: "",
-        signatory_title: "ceo_signature",
-        signatory_name: "",
-      });
+      setForm(createInitialForm());
       await fetchData();
     } catch (err) {
       console.error("Failed to record correspondence:", err);
@@ -165,7 +275,8 @@ export function CorrespondenceView() {
     if (!selectedForReferral) return;
     try {
       setReferSubmitting(true);
-      const deptTranslated = t(`correspondence.${referForm.assigned_department}`) || referForm.assigned_department;
+      const deptTranslated =
+        t(`correspondence.${referForm.assigned_department}`) || referForm.assigned_department;
       await apiRequest(`/tenant/correspondence/${selectedForReferral.id}/refer`, {
         method: "POST",
         body: JSON.stringify({
@@ -186,7 +297,7 @@ export function CorrespondenceView() {
     }
   };
 
-  const handleUpdateStatus = async (id: number, newStatus: string) => {
+  const handleUpdateStatus = async (id: number, newStatus: CorrespondenceStatus) => {
     try {
       await apiRequest(`/tenant/correspondence/${id}/status`, {
         method: "POST",
@@ -205,833 +316,880 @@ export function CorrespondenceView() {
 
   const openReferModal = (rec: CorrespondenceItem) => {
     setSelectedForReferral(rec);
-    setReferForm({
-      assigned_department: "dept_financial_affairs",
-      assigned_to: rec.assigned_to || "",
-      action_required: rec.action_required || "",
-      due_date: rec.due_date || new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
-      notes: "",
-    });
+    setReferForm(createInitialReferForm(rec));
     setIsReferModalOpen(true);
   };
 
-  const filteredRecords = (data?.records || []).filter((rec) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      rec.subject.toLowerCase().includes(q) ||
-      (rec.reference_number || "").toLowerCase().includes(q) ||
-      (rec.external_party || "").toLowerCase().includes(q) ||
-      (rec.assigned_department || "").toLowerCase().includes(q);
-    const matchesDir = directionFilter === "all" || rec.direction === directionFilter;
-    return matchesSearch && matchesDir;
-  });
+  const closeReferModal = useCallback(() => {
+    setIsReferModalOpen(false);
+    setSelectedForReferral(null);
+  }, []);
 
-  const getDirectionBadge = (dir: string) => {
-    switch (dir) {
-      case "inward":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-500/20 flex items-center gap-1 w-fit">
-            <Inbox className="w-3 h-3" />
-            {t("correspondence.dir_inward")}
-          </span>
-        );
-      case "outward":
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
-            <Send className="w-3 h-3" />
-            {t("correspondence.dir_outward")}
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-500/20 flex items-center gap-1 w-fit">
-            <FileText className="w-3 h-3" />
-            {t("correspondence.dir_internal")}
-          </span>
-        );
+  const records = useMemo(() => data?.records ?? [], [data?.records]);
+
+  const directionCounts = useMemo(() => {
+    let inward = 0;
+    let outward = 0;
+    let internal = 0;
+    for (const rec of records) {
+      if (rec.direction === "inward") inward += 1;
+      else if (rec.direction === "outward") outward += 1;
+      else internal += 1;
     }
+    return { all: records.length, inward, outward, internal };
+  }, [records]);
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return records.filter((rec) => {
+      const matchesSearch =
+        !q ||
+        rec.subject.toLowerCase().includes(q) ||
+        (rec.reference_number || "").toLowerCase().includes(q) ||
+        (rec.tracking_number || "").toLowerCase().includes(q) ||
+        (rec.external_party || "").toLowerCase().includes(q) ||
+        (rec.assigned_department || "").toLowerCase().includes(q);
+      const matchesDir = directionFilter === "all" || rec.direction === directionFilter;
+      return matchesSearch && matchesDir;
+    });
+  }, [records, searchQuery, directionFilter]);
+
+  const tabItems: TabItem<DirectionFilter>[] = useMemo(
+    () => [
+      { id: "all", label: t("common.all"), count: directionCounts.all },
+      { id: "inward", label: t("correspondence.dir_inward"), icon: Inbox, count: directionCounts.inward },
+      { id: "outward", label: t("correspondence.dir_outward"), icon: Send, count: directionCounts.outward },
+      { id: "internal", label: t("correspondence.dir_internal"), icon: FileText, count: directionCounts.internal },
+    ],
+    [t, directionCounts]
+  );
+
+  const formatDepartment = (dept: string | null): string => {
+    if (!dept) return "-";
+    return KNOWN_DEPARTMENTS.has(dept) ? t(`correspondence.${dept}`) : dept;
   };
 
-  const getConfidentialityBadge = (level: string) => {
-    switch (level) {
-      case "top_secret":
-        return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-rose-500/15 text-rose-700 border border-rose-200 flex items-center gap-1 w-fit">
-            <Lock className="w-3 h-3" />
-            {t("correspondence.conf_top_secret")}
-          </span>
-        );
-      case "secret":
-        return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/15 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit">
-            <Lock className="w-3 h-3" />
-            {t("correspondence.conf_secret")}
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2 py-0.5 text-xs text-zinc-500 bg-zinc-50 border border-zinc-200 rounded w-fit">
-            {t("correspondence.conf_normal")}
-          </span>
-        );
+  const formatSignatoryTitle = (title: string | null): string => {
+    if (!title || title === "ceo_signature") {
+      return tr("المدير التنفيذي", "Chief Executive Officer");
     }
+    return title;
   };
 
-  const getUrgencyBadge = (urg: string) => {
-    switch (urg) {
-      case "immediate":
-        return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-red-500/20 text-red-400 border border-red-500/30 flex items-center gap-1 w-fit">
-            <AlertCircle className="w-3 h-3" />
-            {t("correspondence.urg_immediate")}
-          </span>
-        );
-      case "urgent":
-        return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit">
-            <Clock className="w-3 h-3" />
-            {t("correspondence.urg_urgent")}
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2 py-0.5 text-xs text-zinc-500 bg-zinc-50 border border-zinc-200 rounded w-fit">
-            {t("correspondence.urg_normal")}
-          </span>
-        );
-    }
+  const getStatusLabel = (status: string): string => {
+    const key = `correspondence.status_${status}`;
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+    const fallbacks: Record<string, string> = {
+      draft: tr("مسودة", "Draft"),
+      sent: tr("مرسلة", "Sent"),
+      received: tr("مستلمة", "Received"),
+      under_review: tr("قيد الإجراء", "Under Review"),
+      referred: tr("محالة", "Referred"),
+      replied: tr("تم الرد", "Replied"),
+      archived: tr("مؤرشفة", "Archived"),
+      completed: tr("منجزة", "Completed"),
+    };
+    return fallbacks[status] ?? tr("غير محدد", "Unknown");
   };
+
+  const getStatusTone = (status: string): NonNullable<BadgeProps["tone"]> => {
+    return STATUS_TONES[status as CorrespondenceStatus] ?? "neutral";
+  };
+
+  const renderDirectionBadge = (dir: CorrespondenceDirection) => {
+    if (dir === "inward") {
+      return (
+        <Badge tone="info">
+          <Inbox className="w-3 h-3" />
+          {t("correspondence.dir_inward")}
+        </Badge>
+      );
+    }
+    if (dir === "outward") {
+      return (
+        <Badge tone="success">
+          <Send className="w-3 h-3" />
+          {t("correspondence.dir_outward")}
+        </Badge>
+      );
+    }
+    return (
+      <Badge tone="brand">
+        <FileText className="w-3 h-3" />
+        {t("correspondence.dir_internal")}
+      </Badge>
+    );
+  };
+
+  const renderConfidentialityBadge = (level: ConfidentialityLevel) => {
+    if (level === "top_secret") {
+      return (
+        <Badge tone="danger">
+          <Lock className="w-3 h-3" />
+          {t("correspondence.conf_top_secret")}
+        </Badge>
+      );
+    }
+    if (level === "secret") {
+      return (
+        <Badge tone="warning">
+          <Lock className="w-3 h-3" />
+          {t("correspondence.conf_secret")}
+        </Badge>
+      );
+    }
+    return <Badge tone="neutral">{t("correspondence.conf_normal")}</Badge>;
+  };
+
+  const renderUrgencyBadge = (urg: UrgencyLevel) => {
+    if (urg === "immediate") {
+      return (
+        <Badge tone="danger">
+          <AlertCircle className="w-3 h-3" />
+          {t("correspondence.urg_immediate")}
+        </Badge>
+      );
+    }
+    if (urg === "urgent") {
+      return (
+        <Badge tone="warning">
+          <Clock className="w-3 h-3" />
+          {t("correspondence.urg_urgent")}
+        </Badge>
+      );
+    }
+    return <Badge tone="neutral">{t("correspondence.urg_normal")}</Badge>;
+  };
+
+  const hasActiveFilters = searchQuery.trim().length > 0 || directionFilter !== "all";
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
-            <Mail className="w-7 h-7 text-blue-700" />
-            {t("correspondence.title")}
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">{t("correspondence.subtitle")}</p>
-        </div>
+      <div className="space-y-6 print:hidden">
+        {/* Header */}
+        <PageHeader
+          title={t("correspondence.title")}
+          subtitle={t("correspondence.subtitle")}
+          icon={<Mail className="w-5 h-5" />}
+          actions={
+            <>
+              <Button onClick={() => setIsModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                {t("correspondence.add_record")}
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon"
+                onClick={fetchData}
+                aria-label={tr("تحديث", "Refresh")}
+                title={tr("تحديث", "Refresh")}
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+              </Button>
+            </>
+          }
+        />
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#1A365D] hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition"
-          >
-            <Plus className="w-4 h-4" />
-            {t("correspondence.add_record")}
-          </button>
-          <button
-            onClick={fetchData}
-            className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-slate-700/20 border border-zinc-200 flex items-center justify-center text-zinc-700">
-            <FileText className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_total")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.total_correspondence ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-500/20 flex items-center justify-center text-blue-700">
-            <Inbox className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_inward")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.inward_count ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-            <Send className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_outward")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.outward_count ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
-            <ShieldAlert className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_urgent")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.urgent_count ?? 0}</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-            <Clock className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_pending")}</div>
-            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.pending_action_count ?? 0}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-zinc-200">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-zinc-500 absolute start-3 top-3" />
-          <input
-            type="text"
-            placeholder={t("common.search")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-zinc-200 rounded-xl ps-9 pe-4 py-2 text-sm text-zinc-900 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <KpiCard
+            label={t("correspondence.metric_total")}
+            value={data?.metrics.total_correspondence ?? 0}
+            icon={<FileText className="w-5 h-5" />}
+            tone="navy"
+          />
+          <KpiCard
+            label={t("correspondence.metric_inward")}
+            value={data?.metrics.inward_count ?? 0}
+            icon={<Inbox className="w-5 h-5" />}
+            tone="sky"
+          />
+          <KpiCard
+            label={t("correspondence.metric_outward")}
+            value={data?.metrics.outward_count ?? 0}
+            icon={<Send className="w-5 h-5" />}
+            tone="emerald"
+          />
+          <KpiCard
+            label={t("correspondence.metric_urgent")}
+            value={data?.metrics.urgent_count ?? 0}
+            icon={<ShieldAlert className="w-5 h-5" />}
+            tone="rose"
+          />
+          <KpiCard
+            label={t("correspondence.metric_pending")}
+            value={data?.metrics.pending_action_count ?? 0}
+            icon={<Clock className="w-5 h-5" />}
+            tone="amber"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-zinc-200">
-          {(["all", "inward", "outward", "internal"] as const).map((dir) => (
-            <button
-              key={dir}
-              onClick={() => setDirectionFilter(dir)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                directionFilter === dir
-                  ? "bg-[#1A365D] text-white"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              {dir === "all" ? t("common.all") : t(`correspondence.dir_${dir}`)}
-            </button>
-          ))}
+        {/* Filter & Search Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <Tabs
+            items={tabItems}
+            value={directionFilter}
+            onChange={setDirectionFilter}
+          />
+          <div className="relative w-full lg:w-80">
+            <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              aria-label={t("common.search")}
+              placeholder={t("common.search")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="ps-9"
+            />
+          </div>
         </div>
-      </div>
 
-      {/* Correspondence Table */}
-      <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-start text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
-                <th className="py-3.5 px-4 text-start">{t("correspondence.ref_number")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.direction")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.subject")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.external_party")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.confidentiality")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.urgency")}</th>
-                <th className="py-3.5 px-4 text-start">{t("correspondence.corr_date")}</th>
-                <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
-                <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-zinc-500">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-700" />
-                    {t("common.loading")}
-                  </td>
-                </tr>
-              ) : filteredRecords.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-zinc-500">
-                    {t("common.empty_state")}
-                  </td>
-                </tr>
+        {/* Correspondence Table / States */}
+        {loading ? (
+          <SurfaceCard className="py-14 flex flex-col items-center justify-center text-ink-muted">
+            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-brand" />
+            <span className="text-sm">{t("common.loading")}</span>
+          </SurfaceCard>
+        ) : filteredRecords.length === 0 ? (
+          <EmptyState
+            icon={Mail}
+            title={
+              hasActiveFilters
+                ? tr("لا توجد معاملات مطابقة", "No matching correspondence")
+                : tr("لا توجد معاملات بعد", "No correspondence yet")
+            }
+            description={
+              hasActiveFilters
+                ? tr("جرّب تعديل كلمات البحث أو التصنيف.", "Try adjusting your search or filter.")
+                : tr("ابدأ بقيد أول معاملة واردة أو صادرة.", "Log your first inward or outward letter.")
+            }
+            action={
+              hasActiveFilters ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDirectionFilter("all");
+                  }}
+                >
+                  {tr("مسح التصفية", "Clear filters")}
+                </Button>
               ) : (
-                filteredRecords.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-zinc-50 transition">
-                    <td className="py-3.5 px-4 font-mono text-xs text-blue-700 font-semibold whitespace-nowrap">
-                      {rec.reference_number || rec.tracking_number}
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{getDirectionBadge(rec.direction)}</td>
-                    <td className="py-3.5 px-4 min-w-[240px]">
-                      <div className="font-semibold text-zinc-900 line-clamp-1">{rec.subject}</div>
-                      {rec.action_required && (
-                        <div className="text-xs text-amber-700/90 mt-0.5 flex items-center gap-1">
-                          <Clock className="w-3 h-3 flex-shrink-0" />
-                          <span className="line-clamp-1">{rec.action_required}</span>
-                        </div>
-                      )}
-                      {rec.assigned_department && (
-                        <div className="text-[11px] text-zinc-500 mt-0.5">
-                          {t("correspondence.assigned_dept")}: {rec.assigned_department}
-                          {rec.assigned_to ? ` (${rec.assigned_to})` : ""}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 text-zinc-700 text-xs whitespace-nowrap">
-                      <span className="flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5 text-zinc-500" />
-                        {rec.external_party}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{getConfidentialityBadge(rec.confidentiality_level)}</td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{getUrgencyBadge(rec.urgency_level)}</td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-zinc-500 whitespace-nowrap">
-                      <div>{rec.correspondence_date}</div>
-                      {rec.due_date && (
-                        <div className="text-[11px] text-rose-700 font-mono">
-                          {t("correspondence.due_date")}: {rec.due_date}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                        rec.status === "completed"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : rec.status === "referred"
-                          ? "bg-purple-50 text-purple-700 border-purple-500/20"
-                          : rec.status === "sent"
-                          ? "bg-blue-50 text-blue-700 border-blue-500/20"
-                          : "bg-amber-50 text-amber-700 border-amber-200"
-                      }`}>
-                        {t(`correspondence.status_${rec.status}`) || rec.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1.5">
-                        {/* Print / View Letter */}
-                        <button
-                          onClick={() => openPrintModal(rec)}
-                          title={t("correspondence.view_official_letter")}
-                          className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-500/20 text-blue-700 border border-blue-500/20 transition"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Refer Transaction */}
-                        <button
-                          onClick={() => openReferModal(rec)}
-                          title={t("correspondence.refer_transaction")}
-                          className="p-1.5 rounded-lg bg-purple-50 hover:bg-purple-500/20 text-purple-700 border border-purple-500/20 transition"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Mark Completed */}
-                        {rec.status !== "completed" && (
-                          <button
-                            onClick={() => handleUpdateStatus(rec.id, "completed")}
-                            title={t("correspondence.status_completed")}
-                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-50 text-emerald-700 border border-emerald-200 transition"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                <Button onClick={() => setIsModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  {t("correspondence.add_record")}
+                </Button>
+              )
+            }
+          />
+        ) : (
+          <SurfaceCard className="p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-sm">
+                <thead>
+                  <tr className="border-b border-line bg-surface-muted/60 text-xs font-semibold text-ink-muted">
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.ref_number")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.direction")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.subject")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.external_party")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.confidentiality")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.urgency")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("correspondence.corr_date")}</th>
+                    <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
+                    <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredRecords.map((rec) => (
+                    <tr key={rec.id} className="hover:bg-surface-muted/40 transition-colors">
+                      <td className="py-3.5 px-4 font-mono text-xs text-brand font-semibold whitespace-nowrap">
+                        {rec.reference_number || rec.tracking_number}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {renderDirectionBadge(rec.direction)}
+                      </td>
+                      <td className="py-3.5 px-4 min-w-[240px]">
+                        <div className="font-semibold text-ink line-clamp-1">{rec.subject}</div>
+                        {rec.action_required && (
+                          <div className="text-xs text-warning mt-0.5 flex items-center gap-1">
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span className="line-clamp-1">{rec.action_required}</span>
+                          </div>
+                        )}
+                        {rec.assigned_department && (
+                          <div className="text-2xs text-ink-muted mt-0.5">
+                            {t("correspondence.assigned_dept")}: {formatDepartment(rec.assigned_department)}
+                            {rec.assigned_to ? ` (${rec.assigned_to})` : ""}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-ink-soft text-xs whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                          {rec.external_party}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {renderConfidentialityBadge(rec.confidentiality_level)}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {renderUrgencyBadge(rec.urgency_level)}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-ink-muted whitespace-nowrap">
+                        <div>{rec.correspondence_date}</div>
+                        {rec.due_date && (
+                          <div className="text-2xs text-danger font-mono mt-0.5">
+                            {t("correspondence.due_date")}: {rec.due_date}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <Badge tone={getStatusTone(rec.status)}>{getStatusLabel(rec.status)}</Badge>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openPrintModal(rec)}
+                            title={t("correspondence.view_official_letter")}
+                            aria-label={t("correspondence.view_official_letter")}
+                            className="text-info hover:bg-info-soft"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </Button>
+
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openReferModal(rec)}
+                            title={t("correspondence.refer_transaction")}
+                            aria-label={t("correspondence.refer_transaction")}
+                            className="text-brand hover:bg-brand/10"
+                          >
+                            <Share2 className="w-4 h-4" />
+                          </Button>
+
+                          {rec.status !== "completed" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleUpdateStatus(rec.id, "completed")}
+                              title={t("correspondence.status_completed")}
+                              aria-label={t("correspondence.status_completed")}
+                              className="text-success hover:bg-success-soft"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SurfaceCard>
+        )}
       </div>
 
-      {/* Modal: View & Print Official Administrative Letter & Referral Minutes */}
+      {/* Printable Official Administrative Letter & Referral Minutes */}
       {isPrintModalOpen && selectedForPrint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-white border border-zinc-200 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-            {/* Modal Header Controls (Hidden on Print) */}
-            <div className="flex items-center justify-between p-4 bg-zinc-50 border-b border-zinc-200 print:hidden">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-blue-50 rounded-xl text-blue-700 border border-blue-500/20">
-                  <Printer className="w-5 h-5" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-night/60 backdrop-blur-xs print:static print:inset-auto print:block print:bg-transparent print:p-0"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("correspondence.official_letter_title")}
+        >
+          <div className="bg-surface border border-line rounded-card w-full max-w-4xl max-h-[92vh] flex flex-col shadow-pop overflow-hidden print:max-w-none print:max-h-none print:border-none print:rounded-none print:shadow-none print:overflow-visible">
+            {/* Preview Header Controls (Hidden on Print) */}
+            <div className="flex items-center justify-between gap-3 px-5 py-4 bg-surface-muted/60 border-b border-line print:hidden">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-control bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                  <Printer className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-zinc-900">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-ink truncate">
                     {t("correspondence.official_letter_title")}
                   </h3>
-                  <p className="text-xs text-zinc-500 font-mono">
+                  <p className="text-xs text-ink-muted font-mono">
                     {selectedForPrint.reference_number || selectedForPrint.tracking_number}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/25 transition"
-                >
+              <div className="flex items-center gap-2 shrink-0">
+                <Button variant="accent" size="sm" onClick={() => window.print()}>
                   <Printer className="w-4 h-4" />
                   {t("correspondence.print_letter")}
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setIsPrintModalOpen(false)}
-                  className="p-2 rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
+                  aria-label={tr("إغلاق", "Close")}
                 >
-                  <X className="w-5 h-5" />
-                </button>
+                  <X className="w-4 h-4" />
+                </Button>
               </div>
             </div>
 
             {/* Printable Document Body */}
-            <div className="flex-1 overflow-y-auto p-6 md:p-10 bg-white text-slate-900 print:p-0 print:m-0 print:overflow-visible">
-              <div className="max-w-3xl mx-auto border-2 border-slate-300 p-8 rounded-2xl shadow-sm relative print:border-none print:shadow-none print:p-2">
-                
+            <div className="flex-1 overflow-y-auto p-6 md:p-10 bg-surface text-ink print:p-0 print:m-0 print:overflow-visible">
+              <div className="max-w-3xl mx-auto border border-line-strong p-8 rounded-card relative print:border-none print:p-2">
                 {/* Official Letterhead */}
-                <div className="flex items-start justify-between border-b-2 border-zinc-200 pb-5 mb-6">
-                  {/* Right: National Emblem & NGO Info */}
+                <div className="flex items-start justify-between gap-4 border-b-2 border-line pb-5 mb-6">
+                  {/* Start: National Emblem & NGO Info */}
                   <div className="text-start space-y-1">
-                    <div className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">{t("volunteers.country_ksa")}</div>
-                    <div className="text-xs font-bold text-emerald-800">{t("volunteers.ncnp_center_name")}</div>
-                    <div className="text-sm font-extrabold text-slate-900 mt-1">{t("brand.name")}</div>
-                    <div className="text-xs font-medium text-slate-600">{t("volunteers.license_prefix")} <span className="font-mono font-bold">1042</span></div>
+                    <div className="text-xs font-bold text-ink-soft">
+                      {t("volunteers.country_ksa")}
+                    </div>
+                    <div className="text-xs font-bold text-brand">
+                      {t("volunteers.ncnp_center_name")}
+                    </div>
+                    <div className="text-sm font-bold text-ink mt-1">{t("brand.name")}</div>
+                    <div className="text-xs font-medium text-ink-muted">
+                      {t("volunteers.license_prefix")}{" "}
+                      <span className="font-mono font-bold text-ink">1042</span>
+                    </div>
                   </div>
 
                   {/* Center: Emblem / Barcode */}
                   <div className="flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-12 h-12 rounded-full border-2 border-emerald-700/60 flex items-center justify-center bg-emerald-50 mb-1 text-emerald-800 font-extrabold text-lg">
+                    <div className="w-12 h-12 rounded-full border-2 border-brand flex items-center justify-center bg-brand/10 mb-1 text-brand font-bold text-base">
                       {t("brand.name")}
                     </div>
-                    <div className="font-mono text-[10px] text-slate-500 mt-1 tracking-widest font-bold">
+                    <div className="font-mono text-2xs text-ink-muted mt-1 font-bold">
                       ||| | ||||| || |||| || |||
                     </div>
-                    <div className="font-mono text-[9px] text-slate-600 font-bold">
+                    <div className="font-mono text-2xs text-ink-soft font-bold">
                       {selectedForPrint.reference_number || selectedForPrint.tracking_number}
                     </div>
                   </div>
 
-                  {/* Left: Metadata Box */}
+                  {/* End: Metadata Box */}
                   <div className="text-end space-y-1 text-xs">
-                    <div className="text-slate-600">
-                      {t("correspondence.letter_ref_no")}: <span className="font-mono font-bold text-slate-900">{selectedForPrint.reference_number || selectedForPrint.tracking_number}</span>
+                    <div className="text-ink-muted">
+                      {t("correspondence.letter_ref_no")}:{" "}
+                      <span className="font-mono font-bold text-ink">
+                        {selectedForPrint.reference_number || selectedForPrint.tracking_number}
+                      </span>
                     </div>
-                    <div className="text-slate-600">
-                      {t("correspondence.letter_date")}: <span className="font-mono font-bold text-slate-900">{selectedForPrint.correspondence_date}</span>
+                    <div className="text-ink-muted">
+                      {t("correspondence.letter_date")}:{" "}
+                      <span className="font-mono font-bold text-ink">
+                        {selectedForPrint.correspondence_date}
+                      </span>
                     </div>
-                    <div className="text-slate-600">
-                      {t("correspondence.confidentiality")}: <span className="font-bold text-rose-700">{t(`correspondence.conf_${selectedForPrint.confidentiality_level}`)}</span>
+                    <div className="text-ink-muted">
+                      {t("correspondence.confidentiality")}:{" "}
+                      <span className="font-bold text-danger">
+                        {t(`correspondence.conf_${selectedForPrint.confidentiality_level}`)}
+                      </span>
                     </div>
-                    <div className="text-slate-600">
-                      {t("correspondence.urgency")}: <span className="font-bold text-amber-700">{t(`correspondence.urg_${selectedForPrint.urgency_level}`)}</span>
+                    <div className="text-ink-muted">
+                      {t("correspondence.urgency")}:{" "}
+                      <span className="font-bold text-warning">
+                        {t(`correspondence.urg_${selectedForPrint.urgency_level}`)}
+                      </span>
                     </div>
-                    <div className="text-slate-600">
-                      {t("correspondence.letter_attachments")}: <span className="font-medium text-slate-800">{t("correspondence.attachments_included")}</span>
+                    <div className="text-ink-muted">
+                      {t("correspondence.letter_attachments")}:{" "}
+                      <span className="font-medium text-ink-soft">
+                        {t("correspondence.attachments_included")}
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Recipient Line */}
                 <div className="mt-8 mb-6">
-                  <div className="text-sm font-extrabold text-slate-900">
-                    {t("correspondence.salutation_prefix")} / {selectedForPrint.external_party || t("correspondence.default_addressed")} <span className="font-medium text-slate-700">{t("correspondence.salutation_suffix")}</span>
+                  <div className="text-sm font-bold text-ink">
+                    {t("correspondence.salutation_prefix")} /{" "}
+                    {selectedForPrint.external_party ||
+                      tr("إلى من يهمه الأمر", "To Whom It May Concern")}{" "}
+                    <span className="font-medium text-ink-soft">
+                      {t("correspondence.salutation_suffix")}
+                    </span>
                   </div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    {t("correspondence.subject_label")} <span className="font-bold text-slate-900">{selectedForPrint.subject}</span>
+                  <div className="text-xs text-ink-muted mt-1">
+                    {t("correspondence.subject_label")}{" "}
+                    <span className="font-bold text-ink">{selectedForPrint.subject}</span>
                   </div>
                 </div>
 
                 {/* Greeting */}
-                <div className="text-sm font-bold text-slate-800 mb-6">
+                <div className="text-sm font-bold text-ink mb-6">
                   {t("correspondence.official_letter_greeting")}
                 </div>
 
                 {/* Letter Content / Body */}
-                <div className="text-sm leading-relaxed text-slate-800 whitespace-pre-line mb-8 min-h-[140px] text-justify bg-slate-50/50 p-4 rounded-xl border border-slate-100 font-sans">
+                <div className="text-sm leading-relaxed text-ink-soft whitespace-pre-line mb-8 min-h-[140px] text-justify bg-surface-muted/60 p-4 rounded-control border border-line">
                   {selectedForPrint.letter_content || (
                     <>
                       {selectedForPrint.summary || selectedForPrint.subject}
                       {"\n\n"}
-                      {selectedForPrint.action_required && `${t("correspondence.action_tracking_label")} ${selectedForPrint.action_required}`}
+                      {selectedForPrint.action_required &&
+                        `${t("correspondence.action_tracking_label")} ${selectedForPrint.action_required}`}
                     </>
                   )}
                 </div>
 
                 {/* Closing */}
-                <div className="text-center font-bold text-slate-800 text-sm mb-12">
+                <div className="text-center font-bold text-ink text-sm mb-12">
                   {t("correspondence.official_letter_closing")}
                 </div>
 
                 {/* Official Signatures & Seal Section */}
-                <div className="grid grid-cols-2 gap-8 items-end pt-6 border-t border-slate-200 mt-10">
+                <div className="grid grid-cols-2 gap-8 items-end pt-6 border-t border-line mt-10">
                   {/* Signatory */}
                   <div className="text-center space-y-2">
-                    <div className="text-xs font-bold text-slate-600">
-                      {selectedForPrint.signatory_title || t("correspondence.ceo_signature")}
+                    <div className="text-xs font-bold text-ink-muted">
+                      {formatSignatoryTitle(selectedForPrint.signatory_title)}
                     </div>
-                    <div className="text-sm font-extrabold text-slate-900">
+                    <div className="text-sm font-bold text-ink">
                       {selectedForPrint.signatory_name || t("correspondence.default_signatory_name")}
                     </div>
                     <div className="pt-2">
-                      <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 font-serif italic text-xs font-bold border border-emerald-300 rounded">
-                        {t("correspondence.digital_sig_attestation")}
-                      </span>
+                      <Badge tone="success">{t("correspondence.digital_sig_attestation")}</Badge>
                     </div>
                   </div>
 
                   {/* Stamp & Seal */}
                   <div className="text-center flex flex-col items-center">
-                    <div className="w-24 h-24 rounded-full border-4 border-double border-blue-800/80 p-1 flex flex-col items-center justify-center text-blue-900 bg-blue-50/30">
-                      <div className="text-[9px] font-bold">{t("volunteers.country_ksa")}</div>
-                      <div className="text-[10px] font-extrabold my-0.5">{t("correspondence.seal_ngo")}</div>
-                      <div className="text-[8px] font-semibold">{t("correspondence.seal_license")}</div>
-                      <div className="text-[8px] text-blue-700 font-mono mt-0.5 font-bold">{t("correspondence.seal_type_outgoing")}</div>
+                    <div className="w-28 h-28 rounded-full border-4 border-double border-brand p-2 flex flex-col items-center justify-center text-brand bg-info-soft/50">
+                      <div className="text-2xs font-bold leading-tight">
+                        {t("correspondence.seal_ngo")}
+                      </div>
+                      <div className="text-2xs font-semibold text-ink-soft mt-0.5">
+                        {t("correspondence.seal_license")}
+                      </div>
+                      <div className="text-2xs text-info font-bold mt-0.5">
+                        {t("correspondence.seal_type_outgoing")}
+                      </div>
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono mt-1 font-semibold">
-                      VERIFIED-SEAL-2026
+                    <div className="text-2xs text-ink-muted font-mono mt-1.5 font-semibold">
+                      {tr("ختم موثّق 2026", "VERIFIED-SEAL-2026")}
                     </div>
                   </div>
                 </div>
 
                 {/* Administrative Referral & Direction Trail Strip */}
                 {(selectedForPrint.assigned_department || selectedForPrint.action_required) && (
-                  <div className="mt-8 pt-4 border-t-2 border-dashed border-slate-300 bg-slate-50 p-4 rounded-xl text-xs space-y-1.5">
-                    <div className="font-bold text-slate-900 flex items-center gap-1.5 mb-2">
-                      <Share2 className="w-3.5 h-3.5 text-purple-700" />
+                  <div className="mt-8 pt-4 border-t-2 border-dashed border-line-strong bg-surface-muted/60 p-4 rounded-control text-xs space-y-1.5">
+                    <div className="font-bold text-ink flex items-center gap-1.5 mb-2">
+                      <Share2 className="w-3.5 h-3.5 text-brand" />
                       {t("correspondence.referral_strip_title")}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-ink-soft">
                       <div>
-                        <span className="text-slate-500 font-medium">{t("correspondence.assigned_dept")}:</span>{" "}
-                        <span className="font-bold text-slate-900">{selectedForPrint.assigned_department}</span>
+                        <span className="text-ink-muted font-medium">
+                          {t("correspondence.assigned_dept")}:
+                        </span>{" "}
+                        <span className="font-bold text-ink">
+                          {formatDepartment(selectedForPrint.assigned_department)}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-slate-500 font-medium">{t("correspondence.assigned_to")}:</span>{" "}
-                        <span className="font-bold text-slate-900">{selectedForPrint.assigned_to || "-"}</span>
+                        <span className="text-ink-muted font-medium">
+                          {t("correspondence.assigned_to")}:
+                        </span>{" "}
+                        <span className="font-bold text-ink">
+                          {selectedForPrint.assigned_to || "-"}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-slate-500 font-medium">{t("correspondence.due_date")}:</span>{" "}
-                        <span className="font-mono font-bold text-rose-700">{selectedForPrint.due_date || "-"}</span>
+                        <span className="text-ink-muted font-medium">
+                          {t("correspondence.due_date")}:
+                        </span>{" "}
+                        <span className="font-mono font-bold text-danger">
+                          {selectedForPrint.due_date || "-"}
+                        </span>
                       </div>
                     </div>
                     {selectedForPrint.action_required && (
-                      <div className="pt-1 text-slate-800">
-                        <span className="text-slate-500 font-medium">{t("correspondence.action_required")}:</span>{" "}
-                        <span className="font-semibold text-slate-900">{selectedForPrint.action_required}</span>
+                      <div className="pt-1 text-ink-soft">
+                        <span className="text-ink-muted font-medium">
+                          {t("correspondence.action_required")}:
+                        </span>{" "}
+                        <span className="font-semibold text-ink">
+                          {selectedForPrint.action_required}
+                        </span>
                       </div>
                     )}
                   </div>
                 )}
 
                 {/* Bottom Verification Footer */}
-                <div className="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
+                <div className="mt-8 pt-4 border-t border-line flex items-center justify-between gap-4 text-2xs text-ink-muted">
                   <div className="flex items-center gap-2">
-                    <QrCode className="w-6 h-6 text-slate-700" />
+                    <QrCode className="w-6 h-6 text-ink-soft shrink-0" />
                     <span>{t("correspondence.digital_verification_notice")}</span>
                   </div>
-                  <div className="font-mono font-bold text-slate-600">
-                    YUMNAN-VERIFIED-DOC
+                  <div className="font-mono font-bold text-ink-soft shrink-0">
+                    {tr("وثيقة يُمْنان الموثّقة", "YUMNAN-VERIFIED-DOC")}
                   </div>
                 </div>
-
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal: Refer & Dispatch Transaction */}
-      {isReferModalOpen && selectedForReferral && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
-                <Share2 className="w-5 h-5 text-purple-700" />
-                {t("correspondence.refer_transaction")}
-              </h3>
-              <button
-                onClick={() => setIsReferModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="my-3 p-3 bg-zinc-50 rounded-xl border border-zinc-200 text-xs">
-              <div className="text-zinc-500">{t("correspondence.ref_number")}: <span className="font-mono text-blue-700 font-semibold">{selectedForReferral.reference_number || selectedForReferral.tracking_number}</span></div>
-              <div className="text-zinc-900 font-semibold mt-1 line-clamp-1">{selectedForReferral.subject}</div>
-            </div>
-
-            <form onSubmit={handleReferSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_dept")}</label>
-                <select
-                  value={referForm.assigned_department}
-                  onChange={(e) => setReferForm({ ...referForm, assigned_department: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
-                >
-                  <option value="dept_financial_affairs">{t("correspondence.dept_financial_affairs")}</option>
-                  <option value="dept_social_programs">{t("correspondence.dept_social_programs")}</option>
-                  <option value="dept_resource_dev">{t("correspondence.dept_resource_dev")}</option>
-                  <option value="dept_volunteering">{t("correspondence.dept_volunteering")}</option>
-                  <option value="dept_hr_admin">{t("correspondence.dept_hr_admin")}</option>
-                  <option value="dept_executive_mgmt">{t("correspondence.dept_executive_mgmt")}</option>
-                </select>
+      {/* Drawer: Refer & Dispatch Transaction */}
+      <Drawer
+        open={isReferModalOpen && Boolean(selectedForReferral)}
+        onClose={closeReferModal}
+        title={t("correspondence.refer_transaction")}
+        description={
+          selectedForReferral
+            ? selectedForReferral.reference_number || selectedForReferral.tracking_number
+            : undefined
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={closeReferModal}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="refer-correspondence-form" disabled={referSubmitting}>
+              {referSubmitting ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        {selectedForReferral && (
+          <div className="space-y-4">
+            <div className="p-3 bg-surface-muted rounded-control border border-line text-xs">
+              <div className="text-ink-muted">
+                {t("correspondence.ref_number")}:{" "}
+                <span className="font-mono text-brand font-semibold">
+                  {selectedForReferral.reference_number || selectedForReferral.tracking_number}
+                </span>
               </div>
+              <div className="text-ink font-semibold mt-1 line-clamp-2">
+                {selectedForReferral.subject}
+              </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_to")}</label>
-                <input
+            <form id="refer-correspondence-form" onSubmit={handleReferSubmit} className="space-y-4">
+              <Field label={t("correspondence.assigned_dept")} required>
+                <Select
+                  value={referForm.assigned_department}
+                  onChange={(e) =>
+                    setReferForm({
+                      ...referForm,
+                      assigned_department: e.target.value as DepartmentKey,
+                    })
+                  }
+                >
+                  {DEPARTMENT_KEYS.map((deptKey) => (
+                    <option key={deptKey} value={deptKey}>
+                      {t(`correspondence.${deptKey}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              <Field label={t("correspondence.assigned_to")}>
+                <Input
                   type="text"
-                  placeholder={t("correspondence.assigned_to")}
                   value={referForm.assigned_to}
                   onChange={(e) => setReferForm({ ...referForm, assigned_to: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.action_required")}</label>
-                <input
+              <Field label={t("correspondence.action_required")} required>
+                <Input
                   type="text"
                   required
-                  placeholder={t("correspondence.action_required")}
                   value={referForm.action_required}
                   onChange={(e) => setReferForm({ ...referForm, action_required: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.due_date")}</label>
-                <input
+              <Field label={t("correspondence.due_date")}>
+                <Input
                   type="date"
                   value={referForm.due_date}
                   onChange={(e) => setReferForm({ ...referForm, due_date: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.referral_notes")}</label>
-                <textarea
+              <Field label={t("correspondence.referral_notes")}>
+                <Textarea
                   rows={3}
-                  placeholder={t("correspondence.referral_notes")}
                   value={referForm.notes}
                   onChange={(e) => setReferForm({ ...referForm, notes: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500 resize-none"
                 />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsReferModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={referSubmitting}
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-zinc-900 text-xs font-bold rounded-xl shadow-lg shadow-purple-600/25 transition disabled:opacity-50"
-                >
-                  {referSubmitting ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
+              </Field>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
 
-      {/* Modal: New Correspondence */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <Mail className="w-5 h-5 text-blue-700" />
-                {t("correspondence.add_record")}
-              </h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
+      {/* Drawer: New Correspondence */}
+      <Drawer
+        open={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={t("correspondence.add_record")}
+        className="max-w-xl"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="create-correspondence-form" disabled={submitting}>
+              {submitting ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id="create-correspondence-form" onSubmit={handleCreate} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("correspondence.ref_number")} required>
+              <Input
+                type="text"
+                required
+                value={form.reference_number}
+                onChange={(e) => setForm({ ...form, reference_number: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+
+            <Field label={t("correspondence.direction")} required>
+              <Select
+                value={form.direction}
+                onChange={(e) =>
+                  setForm({ ...form, direction: e.target.value as CorrespondenceDirection })
+                }
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                <option value="inward">{t("correspondence.dir_inward")}</option>
+                <option value="outward">{t("correspondence.dir_outward")}</option>
+                <option value="internal">{t("correspondence.dir_internal")}</option>
+              </Select>
+            </Field>
 
-            <form onSubmit={handleCreate} className="space-y-4 mt-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.ref_number")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.reference_number}
-                    onChange={(e) => setForm({ ...form, reference_number: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500 font-mono"
-                  />
-                </div>
+            <Field label={t("correspondence.category")} required>
+              <Select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                {CATEGORY_KEYS.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {t(`correspondence.category_${cat}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.direction")}</label>
-                  <select
-                    value={form.direction}
-                    onChange={(e) => setForm({ ...form, direction: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="inward">{t("correspondence.dir_inward")}</option>
-                    <option value="outward">{t("correspondence.dir_outward")}</option>
-                    <option value="internal">{t("correspondence.dir_internal")}</option>
-                  </select>
-                </div>
+            <Field label={t("correspondence.external_party")} required>
+              <Input
+                type="text"
+                required
+                value={form.external_party}
+                onChange={(e) => setForm({ ...form, external_party: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.category")}</label>
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="official_letter">{t("correspondence.category_official_letter")}</option>
-                    <option value="administrative_decision">{t("correspondence.category_administrative_decision")}</option>
-                    <option value="regulatory_circular">{t("correspondence.category_regulatory_circular")}</option>
-                    <option value="internal_memo">{t("correspondence.category_internal_memo")}</option>
-                    <option value="partnership_mou">{t("correspondence.category_partnership_mou")}</option>
-                    <option value="financial_report">{t("correspondence.category_financial_report")}</option>
-                  </select>
-                </div>
+            <Field label={t("correspondence.subject")} required className="sm:col-span-2">
+              <Input
+                type="text"
+                required
+                value={form.subject}
+                onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.external_party")}</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t("correspondence.external_party")}
-                    value={form.external_party}
-                    onChange={(e) => setForm({ ...form, external_party: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
+            <Field label={t("correspondence.confidentiality")}>
+              <Select
+                value={form.confidentiality_level}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    confidentiality_level: e.target.value as ConfidentialityLevel,
+                  })
+                }
+              >
+                <option value="normal">{t("correspondence.conf_normal")}</option>
+                <option value="secret">{t("correspondence.conf_secret")}</option>
+                <option value="top_secret">{t("correspondence.conf_top_secret")}</option>
+              </Select>
+            </Field>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.subject")}</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder={t("correspondence.subject")}
-                    value={form.subject}
-                    onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
+            <Field label={t("correspondence.urgency")}>
+              <Select
+                value={form.urgency_level}
+                onChange={(e) =>
+                  setForm({ ...form, urgency_level: e.target.value as UrgencyLevel })
+                }
+              >
+                <option value="normal">{t("correspondence.urg_normal")}</option>
+                <option value="urgent">{t("correspondence.urg_urgent")}</option>
+                <option value="immediate">{t("correspondence.urg_immediate")}</option>
+              </Select>
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.confidentiality")}</label>
-                  <select
-                    value={form.confidentiality_level}
-                    onChange={(e) => setForm({ ...form, confidentiality_level: e.target.value as any })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="normal">{t("correspondence.conf_normal")}</option>
-                    <option value="secret">{t("correspondence.conf_secret")}</option>
-                    <option value="top_secret">{t("correspondence.conf_top_secret")}</option>
-                  </select>
-                </div>
+            <Field label={t("correspondence.corr_date")} required>
+              <Input
+                type="date"
+                required
+                value={form.correspondence_date}
+                onChange={(e) => setForm({ ...form, correspondence_date: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.urgency")}</label>
-                  <select
-                    value={form.urgency_level}
-                    onChange={(e) => setForm({ ...form, urgency_level: e.target.value as any })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="normal">{t("correspondence.urg_normal")}</option>
-                    <option value="urgent">{t("correspondence.urg_urgent")}</option>
-                    <option value="immediate">{t("correspondence.urg_immediate")}</option>
-                  </select>
-                </div>
+            <Field label={t("correspondence.due_date")}>
+              <Input
+                type="date"
+                value={form.due_date}
+                onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.corr_date")}</label>
-                  <input
-                    type="date"
-                    required
-                    value={form.correspondence_date}
-                    onChange={(e) => setForm({ ...form, correspondence_date: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
+            <Field label={t("correspondence.assigned_dept")}>
+              <Select
+                value={form.assigned_department}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    assigned_department: e.target.value as DepartmentKey,
+                  })
+                }
+              >
+                {DEPARTMENT_KEYS.map((deptKey) => (
+                  <option key={deptKey} value={deptKey}>
+                    {t(`correspondence.${deptKey}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.due_date")}</label>
-                  <input
-                    type="date"
-                    value={form.due_date}
-                    onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
+            <Field label={t("correspondence.assigned_to")}>
+              <Input
+                type="text"
+                value={form.assigned_to}
+                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_dept")}</label>
-                  <select
-                    value={form.assigned_department}
-                    onChange={(e) => setForm({ ...form, assigned_department: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="dept_financial_affairs">{t("correspondence.dept_financial_affairs")}</option>
-                    <option value="dept_social_programs">{t("correspondence.dept_social_programs")}</option>
-                    <option value="dept_resource_dev">{t("correspondence.dept_resource_dev")}</option>
-                    <option value="dept_volunteering">{t("correspondence.dept_volunteering")}</option>
-                    <option value="dept_hr_admin">{t("correspondence.dept_hr_admin")}</option>
-                    <option value="dept_executive_mgmt">{t("correspondence.dept_executive_mgmt")}</option>
-                  </select>
-                </div>
+            <Field label={t("correspondence.action_required")} className="sm:col-span-2">
+              <Input
+                type="text"
+                value={form.action_required}
+                onChange={(e) => setForm({ ...form, action_required: e.target.value })}
+              />
+            </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_to")}</label>
-                  <input
-                    type="text"
-                    placeholder={t("correspondence.assigned_to")}
-                    value={form.assigned_to}
-                    onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.action_required")}</label>
-                  <input
-                    type="text"
-                    placeholder={t("correspondence.action_required")}
-                    value={form.action_required}
-                    onChange={(e) => setForm({ ...form, action_required: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.letter_content")}</label>
-                  <textarea
-                    rows={4}
-                    placeholder={t("correspondence.letter_content")}
-                    value={form.letter_content}
-                    onChange={(e) => setForm({ ...form, letter_content: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500 resize-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-[#1A365D] hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
-                >
-                  {submitting ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+            <Field label={t("correspondence.letter_content")} className="sm:col-span-2">
+              <Textarea
+                rows={4}
+                value={form.letter_content}
+                onChange={(e) => setForm({ ...form, letter_content: e.target.value })}
+              />
+            </Field>
           </div>
-        </div>
-      )}
+        </form>
+      </Drawer>
     </div>
   );
 }

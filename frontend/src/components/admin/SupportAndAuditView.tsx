@@ -5,36 +5,75 @@ import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { EmptyState } from "../ui/EmptyState";
+import { Input } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
-import {
-  LifeBuoy,
-  ShieldCheck,
-  Server,
-  RefreshCw,
-  Send,
-  CheckCircle2,
-  AlertCircle,
-} from "lucide-react";
+import { LifeBuoy, ShieldCheck, Server, RefreshCw, Send, CheckCircle2, AlertCircle, ScrollText } from "lucide-react";
+
+type Tone = NonNullable<BadgeProps["tone"]>;
+
+interface SupportTicketItem {
+  id: number;
+  ticket_number: string;
+  subject: string;
+  description: string;
+  priority: string;
+  status: string;
+  admin_reply?: string | null;
+  tenant?: { ngo_name?: string } | null;
+}
+
+interface AdminLogItem {
+  id: number;
+  summary: string;
+  admin_name: string;
+  ip_address: string;
+  created_at: string;
+}
+
+interface SystemHealth {
+  php_version: string;
+  laravel_version: string;
+  smtp_configured: boolean;
+  pending_jobs: number;
+  failed_jobs: number;
+  disk_free_gb: number;
+  disk_total_gb: number;
+}
 
 export function SupportAndAuditView() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<"tickets" | "audit">("tickets");
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [logs, setLogs] = useState<any[]>([]);
-  const [health, setHealth] = useState<any>(null);
+  const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
+  const [logs, setLogs] = useState<AdminLogItem[]>([]);
+  const [health, setHealth] = useState<SystemHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [replyText, setReplyText] = useState<Record<number, string>>({});
+
+  const statusMap: Record<string, { label: string; tone: Tone }> = {
+    open: { label: tr("مفتوحة", "Open"), tone: "info" },
+    in_progress: { label: tr("قيد المعالجة", "In progress"), tone: "warning" },
+    resolved: { label: tr("محلولة", "Resolved"), tone: "success" },
+    closed: { label: tr("مغلقة", "Closed"), tone: "neutral" },
+  };
+  const priorityMap: Record<string, { label: string; tone: Tone }> = {
+    low: { label: tr("منخفضة", "Low"), tone: "neutral" },
+    medium: { label: tr("متوسطة", "Medium"), tone: "info" },
+    high: { label: tr("عالية", "High"), tone: "warning" },
+    urgent: { label: tr("عاجلة", "Urgent"), tone: "danger" },
+  };
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const [tRes, aRes] = await Promise.all([
-        apiRequest("/admin/support-tickets"),
-        apiRequest("/admin/audit-health"),
-      ]);
+      const [tRes, aRes] = await Promise.all([apiRequest("/admin/support-tickets"), apiRequest("/admin/audit-health")]);
       if (tRes?.success) setTickets(tRes.data || []);
       if (aRes?.success && aRes.data) {
         setLogs(aRes.data.logs || []);
@@ -56,166 +95,137 @@ export function SupportAndAuditView() {
         body: JSON.stringify({ status, admin_reply: replyText[id] || undefined }),
       });
       if (res?.success) {
-        showToast(isAr ? "تم تحديث التذكرة بنجاح" : "Ticket updated", "success");
+        showToast(tr("تم تحديث التذكرة", "Ticket updated"), "success");
         setReplyText((prev) => ({ ...prev, [id]: "" }));
         await load();
       }
     } catch {
-      showToast(isAr ? "تعذر تحديث التذكرة" : "Update failed", "error");
+      showToast(tr("تعذر تحديث التذكرة", "Update failed"), "error");
     }
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "الدعم الفني وسجل عمليات الإدارة" : "Support Tickets & Admin Audit"}
-        subtitle={
-          isAr
-            ? "متابعة تذاكر الجمعيات المشتركة، سجل رقابة فريق إدارة المنصة، وصحة الخادم."
-            : "Resolve tenant support tickets, review Super Admin audit trail, and inspect system health."
-        }
+        title={tr("الدعم الفني والتدقيق", "Support & Audit")}
+        subtitle={tr("تذاكر الجمعيات، سجل عمليات فريق الإدارة، وصحة الخادم.", "Tenant tickets, admin activity log and system health.")}
         actions={
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{isAr ? "تحديث" : "Refresh"}</span>
-          </button>
+          <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
         }
       />
 
-      <div className="flex flex-wrap gap-1.5 p-1.5 bg-white rounded-2xl border border-zinc-200/80 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setTab("tickets")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-            tab === "tickets" ? "bg-[#1A365D] text-white" : "text-zinc-600 hover:bg-zinc-50"
-          }`}
-        >
-          <LifeBuoy className="w-3.5 h-3.5" />
-          <span>{isAr ? `تذاكر الدعم (${tickets.length})` : `Support Tickets (${tickets.length})`}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("audit")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-            tab === "audit" ? "bg-[#1A365D] text-white" : "text-zinc-600 hover:bg-zinc-50"
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>{isAr ? "سجل الإدارة وصحة الخادم" : "Admin Audit & Health"}</span>
-        </button>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "tickets", label: tr("تذاكر الدعم", "Tickets"), icon: LifeBuoy, count: tickets.length },
+          { id: "audit", label: tr("السجل وصحة الخادم", "Audit & health"), icon: ShieldCheck },
+        ]}
+      />
 
-      {tab === "tickets" && (
-        <SurfaceCard>
-          {tickets.length === 0 ? (
-            <div className="py-12 text-center text-xs text-zinc-400">
-              {isAr ? "لا توجد تذاكر دعم فني حالياً." : "No support tickets right now."}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {tickets.map((t) => (
-                <div key={t.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-[11px] font-bold text-[#1A365D] me-2">{t.ticket_number}</span>
-                      <span className="text-xs font-bold text-zinc-900">{t.subject}</span>
-                      <div className="text-[11px] text-zinc-500 mt-0.5">
-                        {t.tenant?.ngo_name || (isAr ? "عام" : "General")} • {t.priority}
+      {tab === "tickets" &&
+        (tickets.length === 0 ? (
+          <EmptyState icon={LifeBuoy} title={tr("لا توجد تذاكر دعم", "No tickets")} description={tr("ستظهر هنا طلبات الدعم الواردة من الجمعيات.", "Incoming support requests appear here.")} />
+        ) : (
+          <div className="space-y-4">
+            {tickets.map((t) => {
+              const st = statusMap[t.status] || { label: t.status, tone: "neutral" as Tone };
+              const pr = priorityMap[t.priority] || { label: t.priority, tone: "neutral" as Tone };
+              return (
+                <SurfaceCard key={t.id} className="space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span dir="ltr" className="font-mono text-xs font-bold text-brand">{t.ticket_number}</span>
+                        <h3 className="text-sm font-bold text-ink">{t.subject}</h3>
                       </div>
+                      <p className="text-xs text-ink-muted mt-1">{t.tenant?.ngo_name || tr("عام", "General")}</p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-zinc-200 text-[11px] font-bold text-zinc-700">
-                      {t.status}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge tone={pr.tone}>{pr.label}</Badge>
+                      <Badge tone={st.tone}>{st.label}</Badge>
+                    </div>
                   </div>
-                  <p className="text-xs text-zinc-700">{t.description}</p>
+                  <p className="text-sm text-ink-soft leading-relaxed">{t.description}</p>
                   {t.admin_reply && (
-                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-                      <strong>{isAr ? "رد الإدارة:" : "Admin Reply:"}</strong> {t.admin_reply}
+                    <div className="p-3 rounded-control bg-success-soft text-sm text-success">
+                      <strong>{tr("رد الإدارة: ", "Admin reply: ")}</strong>
+                      {t.admin_reply}
                     </div>
                   )}
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
+                    <Input
                       value={replyText[t.id] || ""}
                       onChange={(e) => setReplyText({ ...replyText, [t.id]: e.target.value })}
-                      placeholder={isAr ? "اكتب رد الدعم الفني..." : "Write a reply..."}
-                      className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs"
+                      aria-label={tr("رد الدعم الفني", "Reply")}
+                      placeholder={tr("اكتب الرد", "Write a reply")}
+                      className="flex-1"
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleReply(t.id, "resolved")}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isAr ? "رد وإغلاق" : "Reply & Resolve"}</span>
-                    </button>
+                    <Button variant="accent" onClick={() => handleReply(t.id, "resolved")}>
+                      <Send className="w-4 h-4" />
+                      {tr("رد وإغلاق", "Reply & resolve")}
+                    </Button>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </SurfaceCard>
-      )}
+                </SurfaceCard>
+              );
+            })}
+          </div>
+        ))}
 
       {tab === "audit" && (
         <div className="space-y-6">
           {health && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <SurfaceCard>
-                <div className="text-[11px] text-zinc-500 font-semibold">{isAr ? "البيئة والإصدار" : "Runtime"}</div>
-                <div className="text-sm font-black font-mono text-zinc-900 mt-1">PHP {health.php_version}</div>
-                <div className="text-[11px] text-emerald-700 font-mono mt-0.5">Laravel {health.laravel_version}</div>
+                <p className="text-xs font-semibold text-ink-muted">{tr("البيئة", "Runtime")}</p>
+                <p dir="ltr" className="text-sm font-bold font-mono text-ink mt-1 text-start">PHP {health.php_version}</p>
+                <p dir="ltr" className="text-xs text-ink-muted font-mono mt-0.5 text-start">Laravel {health.laravel_version}</p>
               </SurfaceCard>
               <SurfaceCard>
-                <div className="text-[11px] text-zinc-500 font-semibold">{isAr ? "حالة البريد SMTP" : "SMTP Status"}</div>
-                <div className="flex items-center gap-1.5 text-sm font-black mt-1">
-                  {health.smtp_configured ? (
-                    <><CheckCircle2 className="w-4 h-4 text-emerald-600" /><span className="text-emerald-700">{isAr ? "مهيأ" : "Configured"}</span></>
-                  ) : (
-                    <><AlertCircle className="w-4 h-4 text-amber-600" /><span className="text-amber-700">{isAr ? "بانتظار كلمة المرور" : "Needs Password"}</span></>
-                  )}
-                </div>
+                <p className="text-xs font-semibold text-ink-muted">{tr("البريد SMTP", "SMTP")}</p>
+                <p className={`flex items-center gap-1.5 text-sm font-bold mt-1 ${health.smtp_configured ? "text-success" : "text-warning"}`}>
+                  {health.smtp_configured ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                  {health.smtp_configured ? tr("مهيأ", "Configured") : tr("غير مكتمل", "Incomplete")}
+                </p>
               </SurfaceCard>
               <SurfaceCard>
-                <div className="text-[11px] text-zinc-500 font-semibold">{isAr ? "طابور المهام (Queue)" : "Queue Jobs"}</div>
-                <div className="text-sm font-black font-mono text-zinc-900 mt-1">
-                  {health.pending_jobs} / <span className="text-rose-600">{health.failed_jobs} failed</span>
-                </div>
+                <p className="text-xs font-semibold text-ink-muted">{tr("طابور المهام", "Queue")}</p>
+                <p className="text-sm font-bold text-ink mt-1 tabular-nums">
+                  {health.pending_jobs} {tr("معلّقة", "pending")} · <span className="text-danger">{health.failed_jobs} {tr("فاشلة", "failed")}</span>
+                </p>
               </SurfaceCard>
               <SurfaceCard>
-                <div className="text-[11px] text-zinc-500 font-semibold">{isAr ? "المساحة المتاحة" : "Free Storage"}</div>
-                <div className="text-sm font-black font-mono text-zinc-900 mt-1 flex items-center gap-1.5">
-                  <Server className="w-4 h-4 text-[#1A365D]" />
-                  <span>{health.disk_free_gb} / {health.disk_total_gb} GB</span>
-                </div>
+                <p className="text-xs font-semibold text-ink-muted">{tr("المساحة المتاحة", "Free storage")}</p>
+                <p dir="ltr" className="flex items-center gap-1.5 text-sm font-bold text-ink mt-1 tabular-nums">
+                  <Server className="w-4 h-4 text-brand" />
+                  {health.disk_free_gb} / {health.disk_total_gb} GB
+                </p>
               </SurfaceCard>
             </div>
           )}
 
-          <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "سجل نشاط فريق إدارة المنصة" : "Super Admin Activity Log"}</h3>
-            {logs.length === 0 ? (
-              <div className="py-8 text-center text-xs text-zinc-400">{isAr ? "لا توجد عمليات مسجلة بعد." : "No admin actions logged yet."}</div>
-            ) : (
-              <div className="divide-y divide-zinc-100">
+          {logs.length === 0 ? (
+            <EmptyState icon={ScrollText} title={tr("لا توجد عمليات مسجلة", "No admin actions logged")} />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <h3 className="text-sm font-bold text-ink px-5 py-4 border-b border-line">{tr("سجل نشاط فريق الإدارة", "Admin activity log")}</h3>
+              <div className="divide-y divide-line">
                 {logs.map((l) => (
-                  <div key={l.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span className="font-bold text-zinc-900">{l.summary}</span>
-                      <span className="text-[11px] text-zinc-500 ms-2">({l.admin_name})</span>
-                    </div>
-                    <div className="font-mono text-[11px] text-zinc-400" dir="ltr">
-                      {l.ip_address} • {new Date(l.created_at).toLocaleString(isAr ? "ar-SA" : "en-US")}
-                    </div>
+                  <div key={l.id} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm">
+                    <p className="text-ink">
+                      <span className="font-semibold">{l.summary}</span>
+                      <span className="text-xs text-ink-muted ms-2">{l.admin_name}</span>
+                    </p>
+                    <p dir="ltr" className="font-mono text-xs text-ink-muted">
+                      {l.ip_address} · {new Date(l.created_at).toLocaleString(isAr ? "ar-SA" : "en-US")}
+                    </p>
                   </div>
                 ))}
               </div>
-            )}
-          </SurfaceCard>
+            </SurfaceCard>
+          )}
         </div>
       )}
     </div>

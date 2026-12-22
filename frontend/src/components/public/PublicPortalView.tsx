@@ -277,7 +277,7 @@ export function PublicPortalView({
   if (loading) {
     return (
       <div className="min-h-[600px] flex items-center justify-center bg-white rounded-2xl border border-zinc-200">
-        <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
+        <RefreshCw className="w-8 h-8 animate-spin text-brand" />
       </div>
     );
   }
@@ -319,7 +319,7 @@ export function PublicPortalView({
   return (
     <div className="space-y-6">
       {/* Top Banner & Header (Unified Obsidian-Navy Brand DNA) */}
-      <div className="bg-gradient-to-br from-[#0B1220] via-[#12213A] to-[#1A365D] text-white rounded-3xl p-6 sm:p-9 shadow-lg relative overflow-hidden border border-white/10">
+      <div className="bg-gradient-to-br from-night via-night-soft to-brand text-white rounded-3xl p-6 sm:p-9 shadow-lg relative overflow-hidden border border-white/10">
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.07]"
           style={{
@@ -370,7 +370,7 @@ export function PublicPortalView({
           onClick={() => setActiveTab("donate")}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "donate"
-              ? "bg-[#1A365D] text-white shadow-xs"
+              ? "bg-brand text-white shadow-xs"
               : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
@@ -382,7 +382,7 @@ export function PublicPortalView({
           onClick={() => setActiveTab("apply")}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "apply"
-              ? "bg-[#1A365D] text-white shadow-xs"
+              ? "bg-brand text-white shadow-xs"
               : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
@@ -394,7 +394,7 @@ export function PublicPortalView({
           onClick={() => setActiveTab("transparency")}
           className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "transparency"
-              ? "bg-[#1A365D] text-white shadow-xs"
+              ? "bg-brand text-white shadow-xs"
               : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
@@ -486,9 +486,9 @@ export function PublicPortalView({
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-xs font-bold text-zinc-800">{proj.name}</span>
-                          <span className="text-[10px] font-mono text-zinc-400">{proj.code}</span>
+                          <span className="text-2xs font-mono text-zinc-400">{proj.code}</span>
                         </div>
-                        <div className="text-[11px] text-zinc-500 font-mono">
+                        <div className="text-2xs text-zinc-500 font-mono">
                           {t("accounting.project_budget")}: {proj.allocated_budget.toLocaleString()} {t("common.sar")}
                         </div>
                       </div>
@@ -570,10 +570,10 @@ export function PublicPortalView({
                       type="checkbox"
                       checked={isGift}
                       onChange={(e) => setIsGift(e.target.checked)}
-                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-zinc-300"
+                      className="w-4 h-4 rounded text-brand focus:ring-brand border-zinc-300"
                     />
                     <div className="flex items-center gap-2">
-                      <Gift className="w-4 h-4 text-emerald-600" />
+                      <Gift className="w-4 h-4 text-brand" />
                       <span className="text-xs font-bold text-zinc-900">
                         {t("public_portal.is_gift_checkbox")}
                       </span>
@@ -645,7 +645,7 @@ export function PublicPortalView({
                                 key={th.id}
                                 type="button"
                                 onClick={() => setGiftTheme(th.id as any)}
-                                className={`py-1.5 px-1 rounded-md text-[10px] font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
+                                className={`py-1.5 px-1 rounded-md text-2xs font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
                                   giftTheme === th.id
                                     ? "border-zinc-900 bg-white text-zinc-900 shadow-2xs ring-1 ring-zinc-900"
                                     : "border-zinc-200 text-zinc-600 hover:bg-white"
@@ -692,7 +692,7 @@ export function PublicPortalView({
                         onClick={() => setPaymentMethod(method.id as any)}
                         className={`py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                           paymentMethod === method.id
-                            ? "border-emerald-600 bg-emerald-50/50 text-emerald-800"
+                            ? "border-brand bg-brand/10 text-brand"
                             : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
                         }`}
                       >
@@ -704,7 +704,7 @@ export function PublicPortalView({
                 </div>
 
                 {demoMode && (
-                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium">
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-2xs text-amber-950 font-medium">
                     <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <span>
                       {locale === "ar"
@@ -738,12 +738,12 @@ export function PublicPortalView({
           <div className="space-y-4">
             <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 space-y-3 shadow-2xs">
               <div className="flex items-center gap-2 pb-2 border-b border-zinc-100">
-                <Building2 className="w-4 h-4 text-emerald-600" />
+                <Building2 className="w-4 h-4 text-brand" />
                 <h3 className="text-xs font-bold text-zinc-900">
                   {t("donors.tab_awqaf")}
                 </h3>
               </div>
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
+              <p className="text-2xs text-zinc-500 leading-relaxed">
                 {t("public_portal.awqaf_public_desc")}
               </p>
 
@@ -752,11 +752,11 @@ export function PublicPortalView({
                   <div key={w.id} className="p-3 rounded-xl bg-zinc-50/60 border border-zinc-200/60 space-y-1">
                     <div className="flex justify-between items-center text-xs">
                       <span className="font-bold text-zinc-800">{w.waqf_name}</span>
-                      <span className="font-mono text-[10px] text-cyan-700 font-semibold">
+                      <span className="font-mono text-2xs text-cyan-700 font-semibold">
                         {Number(w.annual_rental_value).toLocaleString()} {t("common.sar")}
                       </span>
                     </div>
-                    <p className="text-[10px] text-zinc-500 line-clamp-2 leading-relaxed">
+                    <p className="text-2xs text-zinc-500 line-clamp-2 leading-relaxed">
                       {w.waqf_condition_text}
                     </p>
                   </div>
@@ -765,11 +765,11 @@ export function PublicPortalView({
             </div>
 
             <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 space-y-2">
-              <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                <Gift className="w-4 h-4 text-emerald-600" />
+              <div className="flex items-center gap-2 text-brand font-bold text-xs">
+                <Gift className="w-4 h-4 text-brand" />
                 <span>إهداء الأثر لروح من تحب</span>
               </div>
-              <p className="text-[11px] text-emerald-800/80 leading-relaxed">
+              <p className="text-2xs text-ink-soft leading-relaxed">
                 كل تبرع أو مساهمة تصدر لها شهادة إهداء رقمية فاخرة موثقة رسمياً برمز تحقق QR وفاءً وعرفاناً لأحبابك.
               </p>
             </div>
@@ -962,7 +962,7 @@ export function PublicPortalView({
               </div>
 
               {demoMode && (
-                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium">
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-2xs text-amber-950 font-medium">
                   <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>
                     {locale === "ar"
@@ -1010,10 +1010,10 @@ export function PublicPortalView({
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
+                    <span className="px-2 py-0.5 rounded-full text-2xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50">
                       {doc.year}
                     </span>
-                    <span className="text-[10px] text-zinc-400 font-mono">
+                    <span className="text-2xs text-zinc-400 font-mono">
                       {doc.published_date?.split("T")[0]}
                     </span>
                   </div>
@@ -1023,21 +1023,21 @@ export function PublicPortalView({
                   </h4>
 
                   {doc.description && (
-                    <p className="text-[11px] text-zinc-500 leading-relaxed">
+                    <p className="text-2xs text-zinc-500 leading-relaxed">
                       {doc.description}
                     </p>
                   )}
                 </div>
 
                 <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
-                  <span className="text-[10px] text-zinc-400 uppercase font-mono">
+                  <span className="text-2xs text-zinc-400 uppercase font-mono">
                     {doc.document_type}
                   </span>
                   <a
                     href={doc.file_url || "#"}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 hover:text-emerald-700"
+                    className="inline-flex items-center gap-1 text-2xs font-bold text-brand hover:text-brand-hover"
                   >
                     <span>{t("common.view")}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1086,7 +1086,7 @@ export function PublicPortalView({
 
               {/* Header Seal */}
               <div className="space-y-1">
-                <span className="text-[10px] tracking-widest text-amber-200/80 uppercase font-mono block">
+                <span className="text-2xs tracking-widest text-amber-200/80 uppercase font-mono block">
                   {portalData?.tenant.ngo_name}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-amber-200 tracking-wide font-serif">
@@ -1120,35 +1120,35 @@ export function PublicPortalView({
               {/* Giver & Impact Details */}
               <div className={`p-4 rounded-xl ${themeStyles.innerCard} border text-start flex items-center justify-between text-xs`}>
                 <div>
-                  <span className="text-[10px] text-amber-200/70 block">{t("public_portal.gift_card_dedication")}</span>
+                  <span className="text-2xs text-amber-200/70 block">{t("public_portal.gift_card_dedication")}</span>
                   <span className="font-bold text-white text-sm">{donorName || t("common.anonymous_donor")}</span>
-                  <span className="block text-[10px] text-emerald-200/70 mt-1">
+                  <span className="block text-2xs text-emerald-200/70 mt-1">
                     المشروع: {portalData?.projects.find((p) => p.id === selectedCampaignId)?.name || "الصدقة الجارية وكفالة الأسر"}
                   </span>
                 </div>
                 <div className="text-end">
-                  <span className="text-[10px] text-amber-200/70 block">قيمة التبرع المحقق</span>
+                  <span className="text-2xs text-amber-200/70 block">قيمة التبرع المحقق</span>
                   <span className="font-mono font-black text-amber-300 text-base">
                     {donationAmount} {t("common.sar")}
                   </span>
-                  <span className="block text-[9px] text-white/60 font-mono">
+                  <span className="block text-2xs text-white/60 font-mono">
                     {donationReceipt?.receipt_voucher?.voucher_number}
                   </span>
                 </div>
               </div>
 
               {/* Verification & Barcode */}
-              <div className="pt-2 flex items-center justify-between border-t border-white/10 text-[10px] text-white/70">
+              <div className="pt-2 flex items-center justify-between border-t border-white/10 text-2xs text-white/70">
                 <div className="flex items-center gap-2 text-start">
                   <QrCode className="w-8 h-8 text-amber-300 shrink-0" />
-                  <span className="leading-tight text-[9px]">
+                  <span className="leading-tight text-2xs">
                     {t("public_portal.gift_card_barcode_note")}<br />
                     مرخص برقم: {portalData?.tenant.license_number}
                   </span>
                 </div>
                 <div className="text-end">
                   <span className="font-semibold text-amber-200 block">منصة يُمْنان للقطاع غير الربحي</span>
-                  <span className="text-[9px] text-white/60">موثق ومعتمد رسمياً</span>
+                  <span className="text-2xs text-white/60">موثق ومعتمد رسمياً</span>
                 </div>
               </div>
             </div>

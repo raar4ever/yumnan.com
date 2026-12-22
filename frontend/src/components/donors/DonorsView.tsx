@@ -1,35 +1,46 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { 
-  Heart, 
-  Building, 
-  RefreshCw, 
-  Plus, 
-  Search, 
-  X, 
-  Award, 
-  Landmark, 
-  DollarSign, 
-  Phone,
-  Mail,
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select, Textarea } from "../ui/Field";
+import {
+  Heart,
+  Building,
+  RefreshCw,
+  Plus,
+  Search,
+  Award,
+  Landmark,
+  DollarSign,
   Printer,
   QrCode,
   FileText,
   CheckCircle,
-  AlertCircle,
-  Clock,
   Send,
   Calendar,
   Gift,
-  Check,
   ShoppingBag,
-  ExternalLink,
   Receipt,
-  Pencil
+  Pencil,
+  Users,
+  TrendingUp,
+  AlertTriangle,
 } from "lucide-react";
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
 
 interface DonorItem {
   id: number;
@@ -53,6 +64,14 @@ interface AwqafItem {
   };
 }
 
+type InstallmentStatus = "pending" | "paid" | "overdue" | "partially_paid";
+type PaymentFrequency = "annual" | "semi_annual" | "quarterly" | "monthly";
+type LeaseStatus = "active" | "expired" | "terminated" | "pending_payment";
+type PaymentMethod = "bank_transfer" | "mada" | "cash" | "cheque";
+type CartStatus = "pending" | "completed" | "abandoned" | "recovered";
+type DonorsTab = "donors" | "awqaf" | "leases" | "carts";
+type BadgeTone = NonNullable<BadgeProps["tone"]>;
+
 interface WaqfLeaseInstallmentItem {
   id: number;
   waqf_lease_id: number;
@@ -63,7 +82,7 @@ interface WaqfLeaseInstallmentItem {
   paid_at: string | null;
   payment_method: string | null;
   receipt_voucher_number: string | null;
-  status: "pending" | "paid" | "overdue" | "partially_paid";
+  status: InstallmentStatus;
   notes: string | null;
 }
 
@@ -76,15 +95,27 @@ interface WaqfLeaseItem {
   tenant_phone: string;
   unit_name: string;
   annual_rent: number;
-  payment_frequency: "annual" | "semi_annual" | "quarterly" | "monthly";
+  payment_frequency: PaymentFrequency;
   start_date: string;
   end_date: string;
   total_due: number;
   total_collected: number;
-  status: "active" | "expired" | "terminated" | "pending_payment";
+  status: LeaseStatus;
   notes: string | null;
   awqaf_asset?: AwqafItem;
   installments: WaqfLeaseInstallmentItem[];
+}
+
+interface LeaseMetrics {
+  total_leases?: number;
+  total_due?: number;
+  total_collected?: number;
+  overdue_installments?: number;
+}
+
+interface LeasesResponseData {
+  leases?: WaqfLeaseItem[];
+  metrics?: LeaseMetrics | null;
 }
 
 interface DonationCartItem {
@@ -101,7 +132,7 @@ interface DonationCartItem {
   occasion: string | null;
   gift_message: string | null;
   gift_card_theme: string;
-  status: "pending" | "completed" | "abandoned" | "recovered";
+  status: CartStatus;
   abandoned_at: string | null;
   last_reminded_at: string | null;
   reminder_count: number;
@@ -111,6 +142,45 @@ interface DonationCartItem {
     amount: number;
     voucher_date: string;
   } | null;
+}
+
+interface CartMetrics {
+  abandoned_count?: number;
+  abandoned_amount?: number;
+  recovered_amount?: number;
+  recovery_rate?: number;
+}
+
+interface CartsResponseData {
+  carts?: DonationCartItem[];
+  metrics?: CartMetrics | null;
+}
+
+interface CollectedVoucher {
+  voucher_number: string;
+  voucher_date: string;
+  donor_name: string;
+  amount: number;
+  notes?: string | null;
+}
+
+interface CollectInstallmentResponseData {
+  receipt_voucher: CollectedVoucher;
+  lease: WaqfLeaseItem;
+}
+
+interface StatementVoucher {
+  id: number;
+  voucher_number: string;
+  voucher_date: string;
+  amount: number;
+  cost_center?: {
+    center_name: string;
+  } | null;
+}
+
+interface DonorStatementResponseData {
+  vouchers?: StatementVoucher[];
 }
 
 interface DonorDataResponse {
@@ -124,88 +194,149 @@ interface DonorDataResponse {
   };
 }
 
+interface LeaseFormState {
+  awqaf_asset_id: number;
+  tenant_name: string;
+  tenant_id_number: string;
+  tenant_phone: string;
+  unit_name: string;
+  annual_rent: number;
+  payment_frequency: PaymentFrequency;
+  start_date: string;
+  end_date: string;
+  notes: string;
+}
+
+interface CollectFormState {
+  amount: number;
+  payment_method: PaymentMethod;
+  notes: string;
+}
+
+interface DonorFormState {
+  name: string;
+  donor_type: string;
+  donor_tier: string;
+  phone: string;
+  email: string;
+  total_contributions: number;
+}
+
+interface WaqfFormState {
+  waqf_name: string;
+  waqf_deed_number: string;
+  annual_rental_value: number;
+  waqf_condition_text: string;
+}
+
+const LEASE_CREATE_FORM_ID = "donors-create-lease-form";
+const COLLECT_FORM_ID = "donors-collect-installment-form";
+const DONOR_CREATE_FORM_ID = "donors-create-donor-form";
+const DONOR_EDIT_FORM_ID = "donors-edit-donor-form";
+const WAQF_CREATE_FORM_ID = "donors-create-waqf-form";
+const WAQF_EDIT_FORM_ID = "donors-edit-waqf-form";
+
+function createInitialLeaseForm(assetId = 1): LeaseFormState {
+  const today = new Date();
+  const nextYear = new Date(today);
+  nextYear.setFullYear(today.getFullYear() + 1);
+  return {
+    awqaf_asset_id: assetId,
+    tenant_name: "",
+    tenant_id_number: "",
+    tenant_phone: "",
+    unit_name: "",
+    annual_rent: 60000,
+    payment_frequency: "quarterly",
+    start_date: today.toISOString().split("T")[0],
+    end_date: nextYear.toISOString().split("T")[0],
+    notes: "",
+  };
+}
+
+const INITIAL_DONOR_FORM: DonorFormState = {
+  name: "",
+  donor_type: "individual",
+  donor_tier: "regular",
+  phone: "",
+  email: "",
+  total_contributions: 10000,
+};
+
+const INITIAL_WAQF_FORM: WaqfFormState = {
+  waqf_name: "",
+  waqf_deed_number: "",
+  annual_rental_value: 150000,
+  waqf_condition_text: "",
+};
+
 export function DonorsView() {
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"donors" | "awqaf" | "leases" | "carts">("donors");
+  const { t, locale } = useLanguage();
+  const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const currency = t("common.sar") || tr("ر.س", "SAR");
+
+  const [activeTab, setActiveTab] = useState<DonorsTab>("donors");
   const [data, setData] = useState<DonorDataResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Waqf Leases State
   const [leases, setLeases] = useState<WaqfLeaseItem[]>([]);
-  const [leaseMetrics, setLeaseMetrics] = useState<any>(null);
+  const [leaseMetrics, setLeaseMetrics] = useState<LeaseMetrics | null>(null);
   const [loadingLeases, setLoadingLeases] = useState(false);
   const [isLeaseModalOpen, setIsLeaseModalOpen] = useState(false);
   const [submittingLease, setSubmittingLease] = useState(false);
-  const [leaseForm, setLeaseForm] = useState({
-    awqaf_asset_id: 1,
-    tenant_name: "",
-    tenant_id_number: "",
-    tenant_phone: "",
-    unit_name: "",
-    annual_rent: 60000,
-    payment_frequency: "quarterly" as "annual" | "semi_annual" | "quarterly" | "monthly",
-    start_date: new Date().toISOString().split("T")[0],
-    end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split("T")[0],
-    notes: "",
-  });
+  const [leaseForm, setLeaseForm] = useState<LeaseFormState>(() => createInitialLeaseForm(1));
 
   // Installments Management & Collection
-  const [selectedLeaseForInstallments, setSelectedLeaseForInstallments] = useState<WaqfLeaseItem | null>(null);
+  const [selectedLeaseForInstallments, setSelectedLeaseForInstallments] =
+    useState<WaqfLeaseItem | null>(null);
   const [showInstallmentsModal, setShowInstallmentsModal] = useState(false);
-  const [selectedInstallmentForCollect, setSelectedInstallmentForCollect] = useState<WaqfLeaseInstallmentItem | null>(null);
+  const [selectedInstallmentForCollect, setSelectedInstallmentForCollect] =
+    useState<WaqfLeaseInstallmentItem | null>(null);
   const [showCollectModal, setShowCollectModal] = useState(false);
   const [submittingCollect, setSubmittingCollect] = useState(false);
-  const [collectForm, setCollectForm] = useState({
+  const [collectForm, setCollectForm] = useState<CollectFormState>({
     amount: 0,
-    payment_method: "bank_transfer" as "bank_transfer" | "mada" | "cash" | "cheque",
+    payment_method: "bank_transfer",
     notes: "",
   });
-  const [collectedVoucher, setCollectedVoucher] = useState<any | null>(null);
+  const [collectedVoucher, setCollectedVoucher] = useState<CollectedVoucher | null>(null);
 
   // Abandoned Carts State
   const [carts, setCarts] = useState<DonationCartItem[]>([]);
-  const [cartMetrics, setCartMetrics] = useState<any>(null);
+  const [cartMetrics, setCartMetrics] = useState<CartMetrics | null>(null);
   const [loadingCarts, setLoadingCarts] = useState(false);
   const [remindingCartId, setRemindingCartId] = useState<number | null>(null);
   const [reminderToast, setReminderToast] = useState<string | null>(null);
 
-  // Donor Statement Modal State
+  // Donor Statement Drawer State
   const [statementDonor, setStatementDonor] = useState<DonorItem | null>(null);
-  const [statementVouchers, setStatementVouchers] = useState<any[]>([]);
+  const [statementVouchers, setStatementVouchers] = useState<StatementVoucher[]>([]);
   const [loadingStatement, setLoadingStatement] = useState(false);
   const [showStatementModal, setShowStatementModal] = useState(false);
 
-  // Waqf Conditions Modal State
-  const [selectedWaqfForConditions, setSelectedWaqfForConditions] = useState<AwqafItem | null>(null);
+  // Waqf Conditions Drawer State
+  const [selectedWaqfForConditions, setSelectedWaqfForConditions] = useState<AwqafItem | null>(
+    null
+  );
   const [showWaqfDetailsModal, setShowWaqfDetailsModal] = useState(false);
 
-  // New Donor Modal State
+  // New Donor Drawer State
   const [isDonorModalOpen, setIsDonorModalOpen] = useState(false);
   const [submittingDonor, setSubmittingDonor] = useState(false);
-  const [donorForm, setDonorForm] = useState({
-    name: "",
-    donor_type: "individual",
-    donor_tier: "regular",
-    phone: "",
-    email: "",
-    total_contributions: 10000,
-  });
+  const [donorForm, setDonorForm] = useState<DonorFormState>(INITIAL_DONOR_FORM);
 
-  // New Waqf Modal State
+  // New Waqf Drawer State
   const [isWaqfModalOpen, setIsWaqfModalOpen] = useState(false);
   const [submittingWaqf, setSubmittingWaqf] = useState(false);
-  const [waqfForm, setWaqfForm] = useState({
-    waqf_name: "",
-    waqf_deed_number: "",
-    annual_rental_value: 150000,
-    waqf_condition_text: "",
-  });
+  const [waqfForm, setWaqfForm] = useState<WaqfFormState>(INITIAL_WAQF_FORM);
 
-  // Edit Donor Modal State
+  // Edit Donor Drawer State
   const [editingDonor, setEditingDonor] = useState<DonorItem | null>(null);
   const [submittingEditDonor, setSubmittingEditDonor] = useState(false);
-  const [editDonorForm, setEditDonorForm] = useState({
+  const [editDonorForm, setEditDonorForm] = useState<DonorFormState>({
     name: "",
     donor_type: "individual",
     donor_tier: "regular",
@@ -213,6 +344,181 @@ export function DonorsView() {
     email: "",
     total_contributions: 0,
   });
+
+  // Edit Waqf Drawer State
+  const [editingWaqf, setEditingWaqf] = useState<AwqafItem | null>(null);
+  const [submittingEditWaqf, setSubmittingEditWaqf] = useState(false);
+  const [editWaqfForm, setEditWaqfForm] = useState<WaqfFormState>({
+    waqf_name: "",
+    waqf_deed_number: "",
+    annual_rental_value: 0,
+    waqf_condition_text: "",
+  });
+
+  const getDonorTypeMeta = (type: string): { label: string; tone: BadgeTone } => {
+    const normalized = (type || "").toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      individual: { label: tr("فرد", "Individual"), tone: "neutral" },
+      company: { label: tr("شركة", "Company"), tone: "info" },
+      grantor_foundation: { label: tr("مؤسسة مانحة", "Grantor foundation"), tone: "brand" },
+      government: { label: tr("جهة حكومية", "Government"), tone: "success" },
+    };
+    return map[normalized] ?? { label: tr("داعم", "Donor"), tone: "neutral" };
+  };
+
+  const getDonorTierMeta = (tier: string): { label: string; tone: BadgeTone } => {
+    const normalized = (tier || "").toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      platinum: { label: tr("بلاتيني", "Platinum"), tone: "brand" },
+      gold: { label: tr("ذهبي", "Gold"), tone: "warning" },
+      regular: { label: tr("دوري", "Regular"), tone: "info" },
+      one_time: { label: tr("لمرة واحدة", "One-time"), tone: "neutral" },
+    };
+    return map[normalized] ?? { label: tr("دوري", "Regular"), tone: "neutral" };
+  };
+
+  const getPaymentFrequencyLabel = (freq: PaymentFrequency | string): string => {
+    const normalized = (freq || "").toLowerCase();
+    const map: Record<string, string> = {
+      annual: tr("سنوي", "Annual"),
+      semi_annual: tr("نصف سنوي", "Semi-annual"),
+      quarterly: tr("ربع سنوي", "Quarterly"),
+      monthly: tr("شهري", "Monthly"),
+    };
+    return map[normalized] ?? tr("دوري", "Periodic");
+  };
+
+  const getLeaseStatusMeta = (status: LeaseStatus | string): { label: string; tone: BadgeTone } => {
+    const normalized = (status || "").toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      active: { label: tr("نشط", "Active"), tone: "success" },
+      expired: { label: tr("منتهي", "Expired"), tone: "neutral" },
+      terminated: { label: tr("ملغى", "Terminated"), tone: "danger" },
+      pending_payment: { label: tr("بانتظار السداد", "Pending payment"), tone: "warning" },
+    };
+    return map[normalized] ?? { label: tr("نشط", "Active"), tone: "neutral" };
+  };
+
+  const getInstallmentStatusMeta = (
+    status: InstallmentStatus | string
+  ): { label: string; tone: BadgeTone } => {
+    const normalized = (status || "").toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      paid: { label: tr("مدفوع", "Paid"), tone: "success" },
+      overdue: { label: tr("متأخر", "Overdue"), tone: "danger" },
+      partially_paid: { label: tr("مدفوع جزئياً", "Partially paid"), tone: "info" },
+      pending: { label: tr("مستحق", "Pending"), tone: "warning" },
+    };
+    return map[normalized] ?? { label: tr("مستحق", "Pending"), tone: "warning" };
+  };
+
+  const getCartStatusMeta = (status: CartStatus | string): { label: string; tone: BadgeTone } => {
+    const normalized = (status || "").toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      recovered: { label: tr("مستردة", "Recovered"), tone: "success" },
+      completed: { label: tr("مكتملة", "Completed"), tone: "info" },
+      abandoned: { label: tr("متروكة", "Abandoned"), tone: "warning" },
+      pending: { label: tr("معلّقة", "Pending"), tone: "neutral" },
+    };
+    return map[normalized] ?? { label: tr("معلّقة", "Pending"), tone: "neutral" };
+  };
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest<ApiResponse<DonorDataResponse>>("/tenant/donors");
+      if (res.success && res.data) {
+        setData(res.data);
+        if (res.data.awqaf?.length > 0) {
+          const firstWaqfId = res.data.awqaf[0].id;
+          setLeaseForm((prev) =>
+            prev.awqaf_asset_id ? prev : { ...prev, awqaf_asset_id: firstWaqfId }
+          );
+        }
+      }
+    } catch (err: unknown) {
+      console.error("Failed to load donors data", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchLeases = useCallback(async () => {
+    setLoadingLeases(true);
+    try {
+      const res = await apiRequest<ApiResponse<LeasesResponseData>>("/tenant/awqaf/leases");
+      if (res.success && res.data) {
+        setLeases(res.data.leases || []);
+        setLeaseMetrics(res.data.metrics || null);
+      }
+    } catch (err: unknown) {
+      console.error("Failed to load Waqf leases", err);
+    } finally {
+      setLoadingLeases(false);
+    }
+  }, []);
+
+  const fetchCarts = useCallback(async () => {
+    setLoadingCarts(true);
+    try {
+      const res = await apiRequest<ApiResponse<CartsResponseData>>(
+        "/tenant/donors/abandoned-carts"
+      );
+      if (res.success && res.data) {
+        setCarts(res.data.carts || []);
+        setCartMetrics(res.data.metrics || null);
+      }
+    } catch (err: unknown) {
+      console.error("Failed to load abandoned carts", err);
+    } finally {
+      setLoadingCarts(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const [donorsRes, leasesRes, cartsRes] = await Promise.all([
+          apiRequest<ApiResponse<DonorDataResponse>>("/tenant/donors"),
+          apiRequest<ApiResponse<LeasesResponseData>>("/tenant/awqaf/leases"),
+          apiRequest<ApiResponse<CartsResponseData>>("/tenant/donors/abandoned-carts"),
+        ]);
+        if (!active) return;
+        if (donorsRes.success && donorsRes.data) {
+          setData(donorsRes.data);
+          if (donorsRes.data.awqaf?.length > 0) {
+            const firstWaqfId = donorsRes.data.awqaf[0].id;
+            setLeaseForm((prev) =>
+              prev.awqaf_asset_id ? prev : { ...prev, awqaf_asset_id: firstWaqfId }
+            );
+          }
+        }
+        if (leasesRes.success && leasesRes.data) {
+          setLeases(leasesRes.data.leases || []);
+          setLeaseMetrics(leasesRes.data.metrics || null);
+        }
+        if (cartsRes.success && cartsRes.data) {
+          setCarts(cartsRes.data.carts || []);
+          setCartMetrics(cartsRes.data.metrics || null);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to load donors module data", err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRefreshAll = () => {
+    void fetchData();
+    void fetchLeases();
+    void fetchCarts();
+  };
 
   const handleOpenEditDonor = (donor: DonorItem) => {
     setEditingDonor(donor);
@@ -231,7 +537,7 @@ export function DonorsView() {
     if (!editingDonor) return;
     setSubmittingEditDonor(true);
     try {
-      const res = await apiRequest(`/tenant/donors/${editingDonor.id}`, {
+      const res = await apiRequest<ApiResponse<DonorItem>>(`/tenant/donors/${editingDonor.id}`, {
         method: "PUT",
         body: JSON.stringify(editDonorForm),
       });
@@ -239,22 +545,12 @@ export function DonorsView() {
         setEditingDonor(null);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to update donor", e);
+    } catch (err: unknown) {
+      console.error("Failed to update donor", err);
     } finally {
       setSubmittingEditDonor(false);
     }
   };
-
-  // Edit Waqf Modal State
-  const [editingWaqf, setEditingWaqf] = useState<AwqafItem | null>(null);
-  const [submittingEditWaqf, setSubmittingEditWaqf] = useState(false);
-  const [editWaqfForm, setEditWaqfForm] = useState({
-    waqf_name: "",
-    waqf_deed_number: "",
-    annual_rental_value: 0,
-    waqf_condition_text: "",
-  });
 
   const handleOpenEditWaqf = (waqf: AwqafItem) => {
     setEditingWaqf(waqf);
@@ -271,7 +567,7 @@ export function DonorsView() {
     if (!editingWaqf) return;
     setSubmittingEditWaqf(true);
     try {
-      const res = await apiRequest(`/tenant/awqaf/${editingWaqf.id}`, {
+      const res = await apiRequest<ApiResponse<AwqafItem>>(`/tenant/awqaf/${editingWaqf.id}`, {
         method: "PUT",
         body: JSON.stringify(editWaqfForm),
       });
@@ -279,78 +575,26 @@ export function DonorsView() {
         setEditingWaqf(null);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to update waqf asset", e);
+    } catch (err: unknown) {
+      console.error("Failed to update waqf asset", err);
     } finally {
       setSubmittingEditWaqf(false);
     }
   };
-
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const res = await apiRequest("/tenant/donors");
-      if (res.success) {
-        setData(res.data);
-        if (res.data.awqaf?.length > 0 && !leaseForm.awqaf_asset_id) {
-          setLeaseForm((prev) => ({ ...prev, awqaf_asset_id: res.data.awqaf[0].id }));
-        }
-      }
-    } catch (e) {
-      console.error("Failed to load donors data", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchLeases = async () => {
-    setLoadingLeases(true);
-    try {
-      const res = await apiRequest("/tenant/awqaf/leases");
-      if (res.success && res.data) {
-        setLeases(res.data.leases || []);
-        setLeaseMetrics(res.data.metrics || null);
-      }
-    } catch (e) {
-      console.error("Failed to load Waqf leases", e);
-    } finally {
-      setLoadingLeases(false);
-    }
-  };
-
-  const fetchCarts = async () => {
-    setLoadingCarts(true);
-    try {
-      const res = await apiRequest("/tenant/donors/abandoned-carts");
-      if (res.success && res.data) {
-        setCarts(res.data.carts || []);
-        setCartMetrics(res.data.metrics || null);
-      }
-    } catch (e) {
-      console.error("Failed to load abandoned carts", e);
-    } finally {
-      setLoadingCarts(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-    fetchLeases();
-    fetchCarts();
-  }, []);
 
   const handleOpenStatement = async (donor: DonorItem) => {
     setStatementDonor(donor);
     setShowStatementModal(true);
     setLoadingStatement(true);
     try {
-      const res = await apiRequest(`/tenant/donors/${donor.id}/statement`);
+      const res = await apiRequest<ApiResponse<DonorStatementResponseData>>(
+        `/tenant/donors/${donor.id}/statement`
+      );
       if (res.success && res.data) {
         setStatementVouchers(res.data.vouchers || []);
       }
-    } catch (e) {
-      console.error("Failed to load donor statement", e);
+    } catch (err: unknown) {
+      console.error("Failed to load donor statement", err);
     } finally {
       setLoadingStatement(false);
     }
@@ -360,24 +604,17 @@ export function DonorsView() {
     e.preventDefault();
     setSubmittingDonor(true);
     try {
-      const res = await apiRequest("/tenant/donors", {
+      const res = await apiRequest<ApiResponse<DonorItem>>("/tenant/donors", {
         method: "POST",
         body: JSON.stringify(donorForm),
       });
       if (res.success) {
         setIsDonorModalOpen(false);
-        setDonorForm({
-          name: "",
-          donor_type: "individual",
-          donor_tier: "regular",
-          phone: "",
-          email: "",
-          total_contributions: 10000,
-        });
+        setDonorForm(INITIAL_DONOR_FORM);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to register donor", e);
+    } catch (err: unknown) {
+      console.error("Failed to register donor", err);
     } finally {
       setSubmittingDonor(false);
     }
@@ -387,22 +624,17 @@ export function DonorsView() {
     e.preventDefault();
     setSubmittingWaqf(true);
     try {
-      const res = await apiRequest("/tenant/awqaf", {
+      const res = await apiRequest<ApiResponse<AwqafItem>>("/tenant/awqaf", {
         method: "POST",
         body: JSON.stringify(waqfForm),
       });
       if (res.success) {
         setIsWaqfModalOpen(false);
-        setWaqfForm({
-          waqf_name: "",
-          waqf_deed_number: "",
-          annual_rental_value: 150000,
-          waqf_condition_text: "",
-        });
+        setWaqfForm(INITIAL_WAQF_FORM);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to register waqf", e);
+    } catch (err: unknown) {
+      console.error("Failed to register waqf", err);
     } finally {
       setSubmittingWaqf(false);
     }
@@ -412,28 +644,17 @@ export function DonorsView() {
     e.preventDefault();
     setSubmittingLease(true);
     try {
-      const res = await apiRequest("/tenant/awqaf/leases", {
+      const res = await apiRequest<ApiResponse<WaqfLeaseItem>>("/tenant/awqaf/leases", {
         method: "POST",
         body: JSON.stringify(leaseForm),
       });
       if (res.success) {
         setIsLeaseModalOpen(false);
-        setLeaseForm({
-          awqaf_asset_id: data?.awqaf[0]?.id || 1,
-          tenant_name: "",
-          tenant_id_number: "",
-          tenant_phone: "",
-          unit_name: "",
-          annual_rent: 60000,
-          payment_frequency: "quarterly",
-          start_date: new Date().toISOString().split("T")[0],
-          end_date: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split("T")[0],
-          notes: "",
-        });
+        setLeaseForm(createInitialLeaseForm(data?.awqaf[0]?.id || 1));
         await fetchLeases();
       }
-    } catch (e) {
-      console.error("Failed to register lease", e);
+    } catch (err: unknown) {
+      console.error("Failed to register lease", err);
     } finally {
       setSubmittingLease(false);
     }
@@ -454,22 +675,23 @@ export function DonorsView() {
     if (!selectedInstallmentForCollect) return;
     setSubmittingCollect(true);
     try {
-      const res = await apiRequest(`/tenant/awqaf/leases/installments/${selectedInstallmentForCollect.id}/collect`, {
-        method: "POST",
-        body: JSON.stringify(collectForm),
-      });
+      const res = await apiRequest<ApiResponse<CollectInstallmentResponseData>>(
+        `/tenant/awqaf/leases/installments/${selectedInstallmentForCollect.id}/collect`,
+        {
+          method: "POST",
+          body: JSON.stringify(collectForm),
+        }
+      );
       if (res.success && res.data) {
         setCollectedVoucher(res.data.receipt_voucher);
         setShowCollectModal(false);
         await fetchLeases();
-        // Update selected lease in view if open
         if (selectedLeaseForInstallments) {
-          const updated = res.data.lease;
-          setSelectedLeaseForInstallments(updated);
+          setSelectedLeaseForInstallments(res.data.lease);
         }
       }
-    } catch (e) {
-      console.error("Failed to collect installment", e);
+    } catch (err: unknown) {
+      console.error("Failed to collect installment", err);
     } finally {
       setSubmittingCollect(false);
     }
@@ -478,1692 +700,1487 @@ export function DonorsView() {
   const handleSendReminder = async (cartId: number) => {
     setRemindingCartId(cartId);
     try {
-      const res = await apiRequest(`/tenant/donors/abandoned-carts/${cartId}/remind`, {
-        method: "POST",
-      });
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/tenant/donors/abandoned-carts/${cartId}/remind`,
+        {
+          method: "POST",
+        }
+      );
       if (res.success) {
         setReminderToast(t("donors.reminder_sent_success"));
         setTimeout(() => setReminderToast(null), 4000);
         await fetchCarts();
       }
-    } catch (e) {
-      console.error("Failed to send reminder", e);
+    } catch (err: unknown) {
+      console.error("Failed to send reminder", err);
     } finally {
       setRemindingCartId(null);
     }
   };
 
-  const filteredDonors = data?.donors.filter((d) =>
-    d.name.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  const isRefreshing = loading || loadingLeases || loadingCarts;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const donorsList = data?.donors ?? [];
+  const awqafList = data?.awqaf ?? [];
+  const filteredDonors = normalizedQuery
+    ? donorsList.filter((d) => d.name.toLowerCase().includes(normalizedQuery))
+    : donorsList;
+  const abandonedCartsCount = carts.filter((c) => c.status === "abandoned").length;
 
   return (
     <div className="space-y-6">
       {/* Toast Alert */}
       {reminderToast && (
-        <div className="fixed top-4 end-4 z-50 flex items-center gap-2 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-lg border border-emerald-500 animate-in fade-in duration-200">
-          <CheckCircle className="w-4 h-4" />
+        <div
+          role="status"
+          className="fixed top-4 end-4 z-50 flex items-center gap-2 bg-success text-white px-4 py-3 rounded-card shadow-pop border border-success"
+        >
+          <CheckCircle className="w-4 h-4 shrink-0" />
           <span className="text-xs font-semibold">{reminderToast}</span>
         </div>
       )}
 
       {/* Header & Main Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200/70">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-zinc-900">
-            {t("donors.title")}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">{t("donors.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              fetchData();
-              fetchLeases();
-              fetchCarts();
-            }}
-            disabled={loading || loadingLeases || loadingCarts}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${(loading || loadingLeases || loadingCarts) ? "animate-spin text-emerald-600" : ""}`} />
-            <span>{t("common.refresh")}</span>
-          </button>
-          
-          {activeTab === "donors" && (
-            <button
-              onClick={() => setIsDonorModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+      <PageHeader
+        title={t("donors.title")}
+        subtitle={t("donors.subtitle")}
+        icon={<Heart className="w-5 h-5" />}
+        actions={
+          <>
+            {activeTab === "donors" && (
+              <Button onClick={() => setIsDonorModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("donors.add_donor")}</span>
+              </Button>
+            )}
+            {activeTab === "awqaf" && (
+              <Button onClick={() => setIsWaqfModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("donors.add_waqf")}</span>
+              </Button>
+            )}
+            {activeTab === "leases" && (
+              <Button onClick={() => setIsLeaseModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("donors.add_lease")}</span>
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={handleRefreshAll}
+              disabled={isRefreshing}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+              className="h-10 w-10"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t("donors.add_donor")}</span>
-            </button>
-          )}
-
-          {activeTab === "awqaf" && (
-            <button
-              onClick={() => setIsWaqfModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t("donors.add_waqf")}</span>
-            </button>
-          )}
-
-          {activeTab === "leases" && (
-            <button
-              onClick={() => setIsLeaseModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t("donors.add_lease")}</span>
-            </button>
-          )}
-        </div>
-      </div>
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
       {/* Metrics Row - Dynamically reflects selected area */}
       {activeTab === "leases" ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_total_leases")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-zinc-900">
-                {leaseMetrics?.total_leases || leases.length}
-              </span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_total_due")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-zinc-900">
-                {Number(leaseMetrics?.total_due || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_total_collected")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-emerald-600">
-                {Number(leaseMetrics?.total_collected || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_overdue_installments")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-rose-600">
-                {leaseMetrics?.overdue_installments || 0}
-              </span>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            label={t("donors.metric_total_leases")}
+            value={leaseMetrics?.total_leases ?? leases.length}
+            icon={<FileText className="w-5 h-5" />}
+            tone="navy"
+          />
+          <KpiCard
+            label={t("donors.metric_total_due")}
+            value={Number(leaseMetrics?.total_due || 0).toLocaleString()}
+            unit={currency}
+            icon={<Calendar className="w-5 h-5" />}
+            tone="sky"
+          />
+          <KpiCard
+            label={t("donors.metric_total_collected")}
+            value={Number(leaseMetrics?.total_collected || 0).toLocaleString()}
+            unit={currency}
+            icon={<DollarSign className="w-5 h-5" />}
+            tone="emerald"
+          />
+          <KpiCard
+            label={t("donors.metric_overdue_installments")}
+            value={leaseMetrics?.overdue_installments || 0}
+            icon={<AlertTriangle className="w-5 h-5" />}
+            tone="rose"
+          />
         </div>
       ) : activeTab === "carts" ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_abandoned_carts")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-amber-600">
-                {cartMetrics?.abandoned_count || 0}
-              </span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_abandoned_amount")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-amber-600">
-                {Number(cartMetrics?.abandoned_amount || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_recovered_amount")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-emerald-600">
-                {Number(cartMetrics?.recovered_amount || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_recovery_rate")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-indigo-600">
-                {cartMetrics?.recovery_rate || 0}%
-              </span>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            label={t("donors.metric_abandoned_carts")}
+            value={cartMetrics?.abandoned_count || 0}
+            icon={<ShoppingBag className="w-5 h-5" />}
+            tone="amber"
+          />
+          <KpiCard
+            label={t("donors.metric_abandoned_amount")}
+            value={Number(cartMetrics?.abandoned_amount || 0).toLocaleString()}
+            unit={currency}
+            icon={<DollarSign className="w-5 h-5" />}
+            tone="amber"
+          />
+          <KpiCard
+            label={t("donors.metric_recovered_amount")}
+            value={Number(cartMetrics?.recovered_amount || 0).toLocaleString()}
+            unit={currency}
+            icon={<CheckCircle className="w-5 h-5" />}
+            tone="emerald"
+          />
+          <KpiCard
+            label={t("donors.metric_recovery_rate")}
+            value={`${cartMetrics?.recovery_rate || 0}%`}
+            icon={<TrendingUp className="w-5 h-5" />}
+            tone="navy"
+          />
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_total_donors")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-zinc-900">
-                {data?.metrics.total_donors || 0}
-              </span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_total_contributions")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-emerald-600">
-                {Number(data?.metrics.total_contributions || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_awqaf_count")}
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold font-mono tracking-tight text-zinc-900">
-                {data?.metrics.total_awqaf_assets || 0}
-              </span>
-            </div>
-          </div>
-
-          <div className="surface-card p-4 bg-white space-y-1">
-            <span className="text-[11px] font-medium text-zinc-500 block">
-              {t("donors.metric_annual_rental")}
-            </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold font-mono tracking-tight text-cyan-600">
-                {Number(data?.metrics.total_annual_rental || 0).toLocaleString()}
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">{t("common.sar")}</span>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            label={t("donors.metric_total_donors")}
+            value={data?.metrics.total_donors || 0}
+            icon={<Users className="w-5 h-5" />}
+            tone="navy"
+          />
+          <KpiCard
+            label={t("donors.metric_total_contributions")}
+            value={Number(data?.metrics.total_contributions || 0).toLocaleString()}
+            unit={currency}
+            icon={<Heart className="w-5 h-5" />}
+            tone="emerald"
+          />
+          <KpiCard
+            label={t("donors.metric_awqaf_count")}
+            value={data?.metrics.total_awqaf_assets || 0}
+            icon={<Building className="w-5 h-5" />}
+            tone="sky"
+          />
+          <KpiCard
+            label={t("donors.metric_annual_rental")}
+            value={Number(data?.metrics.total_annual_rental || 0).toLocaleString()}
+            unit={currency}
+            icon={<Landmark className="w-5 h-5" />}
+            tone="amber"
+          />
         </div>
       )}
 
       {/* 4 Tabs Navigation */}
-      <div className="flex items-center gap-1.5 p-1 bg-zinc-100/80 rounded-xl w-fit border border-zinc-200/60 overflow-x-auto max-w-full">
-        <button
-          onClick={() => setActiveTab("donors")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "donors"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <Heart className="w-3.5 h-3.5 text-rose-500" />
-          <span>{t("donors.tab_donors")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-zinc-100 text-zinc-600 font-mono">
-            {data?.donors.length || 0}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("awqaf")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "awqaf"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <Building className="w-3.5 h-3.5 text-cyan-600" />
-          <span>{t("donors.tab_awqaf")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-zinc-100 text-zinc-600 font-mono">
-            {data?.awqaf.length || 0}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("leases")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "leases"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5 text-emerald-600" />
-          <span>{t("donors.tab_leases")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-zinc-100 text-zinc-600 font-mono">
-            {leases.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("carts")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "carts"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <ShoppingBag className="w-3.5 h-3.5 text-amber-500" />
-          <span>{t("donors.tab_abandoned_carts")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800 font-mono font-bold">
-            {carts.filter((c) => c.status === "abandoned").length}
-          </span>
-        </button>
-      </div>
+      <Tabs<DonorsTab>
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            id: "donors",
+            label: t("donors.tab_donors"),
+            icon: Heart,
+            count: donorsList.length,
+          },
+          {
+            id: "awqaf",
+            label: t("donors.tab_awqaf"),
+            icon: Building,
+            count: awqafList.length,
+          },
+          {
+            id: "leases",
+            label: t("donors.tab_leases"),
+            icon: FileText,
+            count: leases.length,
+          },
+          {
+            id: "carts",
+            label: t("donors.tab_abandoned_carts"),
+            icon: ShoppingBag,
+            count: abandonedCartsCount,
+          },
+        ]}
+      />
 
       {/* TAB 1: Donors List */}
       {activeTab === "donors" && (
-        <div className="surface-card bg-white p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute start-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder={t("common.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs ps-8 pe-3 py-1.5 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              />
-            </div>
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <Field label={t("common.search")} className="w-full sm:w-72">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-ink-muted pointer-events-none" />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="ps-9"
+                />
+              </div>
+            </Field>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-zinc-200/80">
-            <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-medium">
-                <tr>
-                  <th className="px-4 py-2.5 text-start">{t("donors.donor_name")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.donor_type")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.donor_tier")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.phone")}</th>
-                  <th className="px-4 py-2.5 text-end">{t("donors.contributions")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {filteredDonors.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-zinc-400">
-                      {t("common.no_data")}
-                    </td>
-                  </tr>
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : filteredDonors.length === 0 ? (
+            <EmptyState
+              icon={Heart}
+              title={
+                donorsList.length === 0
+                  ? tr("لا يوجد داعمون مسجلون", "No donors yet")
+                  : tr("لا توجد نتائج مطابقة", "No matching donors")
+              }
+              description={
+                donorsList.length === 0
+                  ? tr("أضف أول داعم لبدء سجل المساهمات.", "Add your first donor to start tracking contributions.")
+                  : tr("جرّب تعديل عبارة البحث.", "Try adjusting your search query.")
+              }
+              action={
+                donorsList.length === 0 ? (
+                  <Button onClick={() => setIsDonorModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>{t("donors.add_donor")}</span>
+                  </Button>
                 ) : (
-                  filteredDonors.map((d) => (
-                    <tr key={d.id} className="hover:bg-zinc-50/60 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-zinc-900">{d.name}</td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-700">
-                          {t(`donors.type_${d.donor_type}`)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
-                          <Award className="w-3 h-3 text-amber-500" />
-                          {t(`donors.tier_${d.donor_tier}`)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-zinc-500">{d.phone || "—"}</td>
-                      <td className="px-4 py-3 text-end font-mono font-bold text-emerald-700">
-                        {Number(d.total_contributions).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenEditDonor(d)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                            title="تعديل بيانات الداعم"
-                          >
-                            <Pencil className="w-3.5 h-3.5 text-zinc-500" />
-                            <span>{t("common.edit") || "تعديل"}</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenStatement(d)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>{t("donors.view_statement")}</span>
-                          </button>
-                        </div>
-                      </td>
+                  <Button variant="secondary" onClick={() => setSearchQuery("")}>
+                    {tr("عرض الكل", "Show all")}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("donors.donor_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.donor_type")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.donor_tier")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.phone")}</th>
+                      <th className="py-3 px-4 text-end">{t("donors.contributions")}</th>
+                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {filteredDonors.map((d) => {
+                      const typeMeta = getDonorTypeMeta(d.donor_type);
+                      const tierMeta = getDonorTierMeta(d.donor_tier);
+                      return (
+                        <tr key={d.id} className="hover:bg-surface-muted/60 transition-colors">
+                          <td className="py-3 px-4 font-semibold text-ink">{d.name}</td>
+                          <td className="py-3 px-4">
+                            <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
+                          </td>
+                          <td className="py-3 px-4">
+                            <Badge tone={tierMeta.tone}>
+                              <Award className="w-3 h-3" />
+                              <span>{tierMeta.label}</span>
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 font-mono text-xs text-ink-muted" dir="ltr">
+                            {d.phone || "—"}
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono font-bold text-success tabular-nums">
+                            {Number(d.total_contributions).toLocaleString()} {currency}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="inline-flex items-center justify-center gap-1.5">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleOpenEditDonor(d)}
+                                title={tr("تعديل بيانات الداعم", "Edit donor")}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>{t("common.edit")}</span>
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleOpenStatement(d)}
+                              >
+                                <FileText className="w-3.5 h-3.5 text-brand" />
+                                <span>{t("donors.view_statement")}</span>
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
       {/* TAB 2: Awqaf Assets */}
       {activeTab === "awqaf" && (
-        <div className="surface-card bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">{t("donors.tab_awqaf")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">{t("donors.waqf_conditions")}</p>
+        <div className="space-y-4">
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : awqafList.length === 0 ? (
+            <EmptyState
+              icon={Building}
+              title={tr("لا توجد أصول وقفية مسجلة", "No waqf assets yet")}
+              description={tr(
+                "أضف أول أصل وقفي لتوثيق الصك وشروط الواقف.",
+                "Add your first waqf asset to track deeds and conditions."
+              )}
+              action={
+                <Button onClick={() => setIsWaqfModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{t("donors.add_waqf")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {awqafList.map((w) => (
+                <SurfaceCard key={w.id} className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Badge tone="neutral" className="font-mono">
+                        {w.waqf_deed_number}
+                      </Badge>
+                      <h3 className="text-base font-bold text-ink mt-2">{w.waqf_name}</h3>
+                    </div>
+                    <div className="text-end shrink-0">
+                      <span className="text-2xs text-ink-muted block font-medium">
+                        {t("donors.annual_rental")}
+                      </span>
+                      <span className="font-mono font-bold text-brand text-sm tabular-nums">
+                        {Number(w.annual_rental_value).toLocaleString()} {currency}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-ink-soft bg-surface-muted p-3 rounded-control border border-line space-y-1">
+                    <span className="font-semibold text-ink block text-2xs">
+                      {t("donors.waqf_conditions")}
+                    </span>
+                    <p className="text-xs leading-relaxed text-ink-soft line-clamp-2">
+                      {w.waqf_condition_text}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenEditWaqf(w)}
+                      className="flex-1"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>{t("common.edit")}</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedWaqfForConditions(w);
+                        setShowWaqfDetailsModal(true);
+                      }}
+                      className="flex-1"
+                    >
+                      <Landmark className="w-3.5 h-3.5 text-brand" />
+                      <span>{t("donors.view_waqf_conditions")}</span>
+                    </Button>
+                  </div>
+                </SurfaceCard>
+              ))}
             </div>
-            <span className="text-xs font-mono text-zinc-400">
-              {data?.awqaf.length || 0} {t("donors.metric_awqaf_count")}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data?.awqaf.map((w) => (
-              <div
-                key={w.id}
-                className="p-5 rounded-xl border border-zinc-200/80 bg-zinc-50/40 hover:bg-white hover:border-zinc-300 transition-all space-y-3 shadow-2xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-zinc-800">
-                      {w.waqf_deed_number}
-                    </span>
-                    <h3 className="text-sm font-bold text-zinc-900 mt-1">{w.waqf_name}</h3>
-                  </div>
-                  <div className="text-end">
-                    <span className="text-[10px] text-zinc-400 block font-medium">
-                      {t("donors.annual_rental")}
-                    </span>
-                    <span className="font-mono font-bold text-cyan-700 text-sm">
-                      {Number(w.annual_rental_value).toLocaleString()} {t("common.sar")}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-xs text-zinc-600 bg-white p-3 rounded-lg border border-zinc-200/60 space-y-1">
-                  <span className="font-semibold text-zinc-800 block text-[11px]">
-                    {t("donors.waqf_conditions")}:
-                  </span>
-                  <p className="text-[11px] leading-relaxed text-zinc-600 line-clamp-2">
-                    {w.waqf_condition_text}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    onClick={() => handleOpenEditWaqf(w)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-semibold text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-zinc-500" />
-                    <span>{t("common.edit") || "تعديل"}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSelectedWaqfForConditions(w);
-                      setShowWaqfDetailsModal(true);
-                    }}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-semibold text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <Landmark className="w-3.5 h-3.5 text-cyan-600" />
-                    <span>{t("donors.view_waqf_conditions")}</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          )}
         </div>
       )}
 
       {/* TAB 3: Waqf Tenant Lease Contracts & Rental Collection */}
       {activeTab === "leases" && (
-        <div className="surface-card bg-white p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-100">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">{t("donors.tab_leases")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                إدارة عقود مستأجري العقارات الوقفية وجدولة الأقساط وتحصيل الإيرادات بسندات رسمية
-              </p>
-            </div>
-            <button
-              onClick={() => setIsLeaseModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-2xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t("donors.add_lease")}</span>
-            </button>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-zinc-200/80">
-            <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-medium">
-                <tr>
-                  <th className="px-4 py-2.5 text-start">{t("donors.contract_number")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.tenant_name")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.unit_name")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.payment_frequency")}</th>
-                  <th className="px-4 py-2.5 text-end">{t("donors.annual_rent")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("donors.total_collected")} / {t("donors.total_due")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.status")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {leases.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-8 text-center text-zinc-400">
-                      {t("common.no_data")}
-                    </td>
-                  </tr>
-                ) : (
-                  leases.map((lease) => {
-                    const percent = lease.total_due > 0 ? Math.round((lease.total_collected / lease.total_due) * 100) : 0;
-                    return (
-                      <tr key={lease.id} className="hover:bg-zinc-50/60 transition-colors">
-                        <td className="px-4 py-3 font-mono font-bold text-zinc-900">
-                          {lease.contract_number}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="font-semibold text-zinc-900">{lease.tenant_name}</div>
-                          <div className="font-mono text-[10px] text-zinc-400">{lease.tenant_phone}</div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="font-medium text-zinc-800">{lease.unit_name}</span>
-                          <span className="block text-[10px] text-zinc-400">
-                            {lease.awqaf_asset?.waqf_name || "وقف الأصول العامة"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-700">
-                            {t(`donors.freq_${lease.payment_frequency}`)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-end font-mono font-bold text-zinc-900">
-                          {Number(lease.annual_rent).toLocaleString()} {t("common.sar")}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="w-36 mx-auto space-y-1">
-                            <div className="flex justify-between text-[10px] font-mono">
-                              <span className="text-emerald-700 font-bold">{Number(lease.total_collected).toLocaleString()}</span>
-                              <span className="text-zinc-400">/ {Number(lease.total_due).toLocaleString()}</span>
+        <div className="space-y-4">
+          {loadingLeases ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : leases.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title={tr("لا توجد عقود إيجار وقفية", "No waqf lease contracts yet")}
+              description={tr(
+                "أنشئ عقد إيجار لجدولة الأقساط وتحصيل الإيرادات الوقفية.",
+                "Create a lease contract to schedule installments and collect rent."
+              )}
+              action={
+                <Button onClick={() => setIsLeaseModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{t("donors.add_lease")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("donors.contract_number")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.tenant_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.unit_name")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.payment_frequency")}</th>
+                      <th className="py-3 px-4 text-end">{t("donors.annual_rent")}</th>
+                      <th className="py-3 px-4 text-center">
+                        {t("donors.total_collected")} / {t("donors.total_due")}
+                      </th>
+                      <th className="py-3 px-4 text-center">{t("common.status")}</th>
+                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {leases.map((lease) => {
+                      const percent =
+                        lease.total_due > 0
+                          ? Math.round((lease.total_collected / lease.total_due) * 100)
+                          : 0;
+                      const statusMeta = getLeaseStatusMeta(lease.status);
+                      return (
+                        <tr key={lease.id} className="hover:bg-surface-muted/60 transition-colors">
+                          <td className="py-3 px-4 font-mono text-xs font-bold text-ink">
+                            {lease.contract_number}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-ink">{lease.tenant_name}</div>
+                            <div className="font-mono text-2xs text-ink-muted" dir="ltr">
+                              {lease.tenant_phone}
                             </div>
-                            <div className="h-1.5 w-full bg-zinc-100 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-emerald-500 rounded-full"
-                                style={{ width: `${Math.min(100, percent)}%` }}
-                              />
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="font-medium text-ink">{lease.unit_name}</span>
+                            <span className="block text-2xs text-ink-muted">
+                              {lease.awqaf_asset?.waqf_name || tr("وقف عام", "General waqf")}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <Badge tone="neutral">
+                              {getPaymentFrequencyLabel(lease.payment_frequency)}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 text-end font-mono font-bold text-ink tabular-nums">
+                            {Number(lease.annual_rent).toLocaleString()} {currency}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="w-36 mx-auto space-y-1">
+                              <div className="flex justify-between text-2xs font-mono tabular-nums">
+                                <span className="text-success font-bold">
+                                  {Number(lease.total_collected).toLocaleString()}
+                                </span>
+                                <span className="text-ink-muted">
+                                  / {Number(lease.total_due).toLocaleString()}
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full bg-surface-muted rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-success rounded-full"
+                                  style={{ width: `${Math.min(100, percent)}%` }}
+                                />
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {lease.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={() => {
-                              setSelectedLeaseForInstallments(lease);
-                              setShowInstallmentsModal(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-[11px] font-semibold text-zinc-700 shadow-2xs transition-colors cursor-pointer"
-                          >
-                            <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>{t("donors.view_installments")}</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedLeaseForInstallments(lease);
+                                setShowInstallmentsModal(true);
+                              }}
+                            >
+                              <Calendar className="w-3.5 h-3.5 text-brand" />
+                              <span>{t("donors.view_installments")}</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
       {/* TAB 4: Abandoned Carts & Recovery */}
       {activeTab === "carts" && (
-        <div className="surface-card bg-white p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-zinc-100">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">{t("donors.tab_abandoned_carts")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                متابعة المتبرعين الذين لم يكملوا عملية الدفع وإرسال تذكيرات ودية لاسترداد التبرع
-              </p>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-zinc-200/80">
-            <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-medium">
-                <tr>
-                  <th className="px-4 py-2.5 text-start">{t("donors.cart_donor")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.cart_program")}</th>
-                  <th className="px-4 py-2.5 text-end">{t("donors.cart_amount")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("donors.cart_is_gift")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("donors.cart_reminders")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("donors.cart_status")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {carts.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-400">
-                      {t("common.no_data")}
-                    </td>
-                  </tr>
-                ) : (
-                  carts.map((cart) => (
-                    <tr key={cart.id} className="hover:bg-zinc-50/60 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-zinc-900">{cart.donor_name}</div>
-                        <div className="font-mono text-[10px] text-zinc-500">{cart.donor_phone}</div>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-zinc-800">
-                        {cart.program_name}
-                      </td>
-                      <td className="px-4 py-3 text-end font-mono font-bold text-emerald-700">
-                        {Number(cart.amount).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-4 py-3">
-                        {cart.is_gift ? (
-                          <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                              <Gift className="w-3 h-3 text-purple-500" />
-                              {cart.recipient_name}
+        <div className="space-y-4">
+          {loadingCarts ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : carts.length === 0 ? (
+            <EmptyState
+              icon={ShoppingBag}
+              title={tr("لا توجد سلات متروكة", "No abandoned carts")}
+              description={tr(
+                "ستظهر هنا عمليات التبرع غير المكتملة لإرسال تذكيرات المتابعة.",
+                "Incomplete donations will appear here for follow-up reminders."
+              )}
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                      <th className="py-3 px-4 text-start">{t("donors.cart_donor")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.cart_program")}</th>
+                      <th className="py-3 px-4 text-end">{t("donors.cart_amount")}</th>
+                      <th className="py-3 px-4 text-start">{t("donors.cart_is_gift")}</th>
+                      <th className="py-3 px-4 text-center">{t("donors.cart_reminders")}</th>
+                      <th className="py-3 px-4 text-center">{t("donors.cart_status")}</th>
+                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {carts.map((cart) => {
+                      const statusMeta = getCartStatusMeta(cart.status);
+                      return (
+                        <tr key={cart.id} className="hover:bg-surface-muted/60 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-ink">{cart.donor_name}</div>
+                            <div className="font-mono text-2xs text-ink-muted" dir="ltr">
+                              {cart.donor_phone}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 font-medium text-ink">{cart.program_name}</td>
+                          <td className="py-3 px-4 text-end font-mono font-bold text-success tabular-nums">
+                            {Number(cart.amount).toLocaleString()} {currency}
+                          </td>
+                          <td className="py-3 px-4">
+                            {cart.is_gift ? (
+                              <div className="space-y-1">
+                                <Badge tone="brand">
+                                  <Gift className="w-3 h-3" />
+                                  <span>{cart.recipient_name}</span>
+                                </Badge>
+                                {cart.occasion && (
+                                  <span className="block text-2xs text-ink-muted">
+                                    {cart.occasion}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-ink-muted text-xs">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span className="font-mono font-bold text-ink tabular-nums">
+                              {cart.reminder_count}
                             </span>
-                            {cart.occasion && (
-                              <span className="block text-[10px] text-zinc-400">
-                                ({cart.occasion})
+                            {cart.last_reminded_at && (
+                              <span className="block text-2xs text-ink-muted font-mono">
+                                {new Date(cart.last_reminded_at).toLocaleDateString()}
                               </span>
                             )}
-                          </div>
-                        ) : (
-                          <span className="text-zinc-400 text-[10px]">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="font-mono font-bold text-zinc-700">{cart.reminder_count}</span>
-                        {cart.last_reminded_at && (
-                          <span className="block text-[10px] text-zinc-400">
-                            {new Date(cart.last_reminded_at).toLocaleDateString()}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          cart.status === "recovered"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : cart.status === "completed"
-                            ? "bg-blue-50 text-blue-700 border border-blue-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                        }`}>
-                          {t(`donors.status_${cart.status}`)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {cart.status === "abandoned" ? (
-                          <button
-                            onClick={() => handleSendReminder(cart.id)}
-                            disabled={remindingCartId === cart.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
-                          >
-                            <Send className="w-3 h-3" />
-                            <span>{remindingCartId === cart.id ? t("common.loading") : t("donors.send_reminder_btn")}</span>
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-medium">
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <span>{t("donors.status_recovered")}</span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {cart.status === "abandoned" ? (
+                              <Button
+                                size="sm"
+                                onClick={() => handleSendReminder(cart.id)}
+                                disabled={remindingCartId === cart.id}
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>
+                                  {remindingCartId === cart.id
+                                    ? t("common.loading")
+                                    : t("donors.send_reminder_btn")}
+                                </span>
+                              </Button>
+                            ) : (
+                              <Badge tone="success">
+                                <CheckCircle className="w-3 h-3" />
+                                <span>{statusMeta.label}</span>
+                              </Badge>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
-      {/* MODAL: Installment Schedule & Rent Collection */}
-      {showInstallmentsModal && selectedLeaseForInstallments && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+      {/* DRAWER: Installment Schedule & Rent Collection */}
+      <Drawer
+        open={showInstallmentsModal && selectedLeaseForInstallments !== null}
+        onClose={() => setShowInstallmentsModal(false)}
+        title={t("donors.installments_modal_title")}
+        description={
+          selectedLeaseForInstallments
+            ? `${selectedLeaseForInstallments.contract_number} — ${selectedLeaseForInstallments.tenant_name}`
+            : undefined
+        }
+        className="max-w-2xl"
+        footer={
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={() => setShowInstallmentsModal(false)}>
+              {t("common.close")}
+            </Button>
+          </div>
+        }
+      >
+        {selectedLeaseForInstallments && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3 p-4 bg-surface-muted rounded-card border border-line text-xs">
               <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("donors.installments_modal_title")}
-                </h3>
-                <p className="text-xs text-zinc-500 font-mono mt-0.5">
-                  {selectedLeaseForInstallments.contract_number} — {selectedLeaseForInstallments.tenant_name}
-                </p>
+                <span className="text-ink-muted block text-2xs">{t("donors.annual_rent")}</span>
+                <span className="font-mono font-bold text-ink tabular-nums">
+                  {Number(selectedLeaseForInstallments.annual_rent).toLocaleString()} {currency}
+                </span>
               </div>
-              <button
-                onClick={() => setShowInstallmentsModal(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div>
+                <span className="text-ink-muted block text-2xs">{t("donors.total_collected")}</span>
+                <span className="font-mono font-bold text-success tabular-nums">
+                  {Number(selectedLeaseForInstallments.total_collected).toLocaleString()} {currency}
+                </span>
+              </div>
+              <div>
+                <span className="text-ink-muted block text-2xs">{t("donors.remaining_due")}</span>
+                <span className="font-mono font-bold text-danger tabular-nums">
+                  {Math.max(
+                    0,
+                    selectedLeaseForInstallments.total_due -
+                      selectedLeaseForInstallments.total_collected
+                  ).toLocaleString()}{" "}
+                  {currency}
+                </span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 p-3 bg-zinc-50 rounded-xl border border-zinc-200/70 text-xs font-mono">
-              <div>
-                <span className="text-zinc-400 block text-[10px]">{t("donors.annual_rent")}</span>
-                <span className="font-bold text-zinc-900">{Number(selectedLeaseForInstallments.annual_rent).toLocaleString()} {t("common.sar")}</span>
-              </div>
-              <div>
-                <span className="text-zinc-400 block text-[10px]">{t("donors.total_collected")}</span>
-                <span className="font-bold text-emerald-600">{Number(selectedLeaseForInstallments.total_collected).toLocaleString()} {t("common.sar")}</span>
-              </div>
-              <div>
-                <span className="text-zinc-400 block text-[10px]">{t("donors.remaining_due")}</span>
-                <span className="font-bold text-rose-600">{Math.max(0, selectedLeaseForInstallments.total_due - selectedLeaseForInstallments.total_collected).toLocaleString()} {t("common.sar")}</span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-zinc-200/80 max-h-80 overflow-y-auto">
-              <table className="w-full text-start text-xs">
-                <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-medium sticky top-0">
-                  <tr>
-                    <th className="px-3 py-2 text-start">{t("donors.installment_no")}</th>
-                    <th className="px-3 py-2 text-start">{t("donors.due_date")}</th>
-                    <th className="px-3 py-2 text-end">{t("donors.installment_amount")}</th>
-                    <th className="px-3 py-2 text-end">{t("donors.paid_amount")}</th>
-                    <th className="px-3 py-2 text-center">{t("common.status")}</th>
-                    <th className="px-3 py-2 text-center">{t("common.actions")}</th>
+            <div className="overflow-x-auto rounded-card border border-line">
+              <table className="w-full text-start text-xs border-collapse">
+                <thead>
+                  <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold">
+                    <th className="px-3 py-2.5 text-start">{t("donors.installment_no")}</th>
+                    <th className="px-3 py-2.5 text-start">{t("donors.due_date")}</th>
+                    <th className="px-3 py-2.5 text-end">{t("donors.installment_amount")}</th>
+                    <th className="px-3 py-2.5 text-end">{t("donors.paid_amount")}</th>
+                    <th className="px-3 py-2.5 text-center">{t("common.status")}</th>
+                    <th className="px-3 py-2.5 text-center">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {selectedLeaseForInstallments.installments?.map((inst) => (
-                    <tr key={inst.id} className="hover:bg-zinc-50/50">
-                      <td className="px-3 py-2.5 font-bold font-mono text-zinc-900">
-                        #{inst.installment_number}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-zinc-600">
-                        {inst.due_date}
-                      </td>
-                      <td className="px-3 py-2.5 text-end font-mono font-bold text-zinc-900">
-                        {Number(inst.amount).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-3 py-2.5 text-end font-mono font-bold text-emerald-600">
-                        {Number(inst.paid_amount).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-3 py-2.5 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          inst.status === "paid"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : inst.status === "overdue"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                        }`}>
-                          {inst.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-center">
-                        {inst.status !== "paid" ? (
-                          <button
-                            onClick={() => handleOpenCollectModal(inst)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-semibold cursor-pointer shadow-2xs"
-                          >
-                            <DollarSign className="w-3 h-3" />
-                            <span>{t("donors.collect_installment")}</span>
-                          </button>
-                        ) : (
-                          <span className="font-mono text-[10px] text-zinc-400">
-                            {inst.receipt_voucher_number || "سند معتمد"}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setShowInstallmentsModal(false)}
-                className="px-4 py-2 bg-[#1A365D] text-white rounded-lg text-xs font-semibold cursor-pointer"
-              >
-                {t("common.close")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Payment Collection & Voucher Generation */}
-      {showCollectModal && selectedInstallmentForCollect && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">
-                {t("donors.collect_modal_title")}
-              </h3>
-              <button
-                onClick={() => setShowCollectModal(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleProcessCollect} className="space-y-4 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("common.amount")} ({t("common.sar")})
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={collectForm.amount}
-                  onChange={(e) => setCollectForm({ ...collectForm, amount: parseFloat(e.target.value) || 0 })}
-                  className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.select_payment_method")}
-                </label>
-                <select
-                  value={collectForm.payment_method}
-                  onChange={(e) => setCollectForm({ ...collectForm, payment_method: e.target.value as any })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                >
-                  <option value="bank_transfer">{t("donors.method_bank_transfer")}</option>
-                  <option value="mada">{t("donors.method_mada")}</option>
-                  <option value="cash">{t("donors.method_cash")}</option>
-                  <option value="cheque">{t("donors.method_cheque")}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("common.notes")}
-                </label>
-                <input
-                  type="text"
-                  placeholder="ملاحظات الحوالة أو رقم الشيك..."
-                  value={collectForm.notes}
-                  onChange={(e) => setCollectForm({ ...collectForm, notes: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCollectModal(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingCollect}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingCollect ? t("common.loading") : t("donors.confirm_collect_btn")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Printable Receipt Voucher for Collected Rent */}
-      {collectedVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-emerald-600" />
-                <h3 className="text-sm font-bold text-zinc-900">سند قبض إيراد وقفي معتمد</h3>
-              </div>
-              <button
-                onClick={() => setCollectedVoucher(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 border-2 border-dashed border-emerald-300 rounded-2xl bg-emerald-50/20 space-y-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="text-[10px] text-zinc-400 font-mono block">رقم السند المالي</span>
-                  <span className="font-mono font-bold text-sm text-zinc-900">{collectedVoucher.voucher_number}</span>
-                </div>
-                <div className="text-end">
-                  <span className="text-[10px] text-zinc-400 font-mono block">تاريخ التحصيل</span>
-                  <span className="font-mono text-xs text-zinc-700">{collectedVoucher.voucher_date}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] text-zinc-500">استلمنا من المستأجر:</span>
-                <div className="font-bold text-zinc-900 text-sm">{collectedVoucher.donor_name}</div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="text-[11px] text-zinc-500">المبلغ وقدره:</span>
-                <div className="font-mono font-black text-xl text-emerald-700">
-                  {Number(collectedVoucher.amount).toLocaleString()} {t("common.sar")}
-                </div>
-              </div>
-
-              <div className="text-xs text-zinc-600 bg-white p-2.5 rounded-lg border border-zinc-200">
-                {collectedVoucher.notes}
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-200/60">
-                <div className="flex items-center gap-2">
-                  <QrCode className="w-10 h-10 text-zinc-800" />
-                  <span className="text-[9px] text-zinc-400 leading-tight block">
-                    توثيق محاسبي معتمد<br />المركز الوطني NCNP
-                  </span>
-                </div>
-                <div className="text-end">
-                  <span className="text-[10px] text-zinc-500 font-semibold block">إدارة الأوقاف والتحصيل</span>
-                  <span className="text-[10px] text-emerald-600 font-bold">تم الإيداع المحاسبي</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer shadow-xs"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>طباعة السند الرسمي</span>
-              </button>
-              <button
-                onClick={() => setCollectedVoucher(null)}
-                className="px-4 py-2 bg-[#1A365D] text-white rounded-lg text-xs font-semibold cursor-pointer"
-              >
-                {t("common.close")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: New Waqf Lease Contract */}
-      {isLeaseModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">
-                {t("donors.lease_modal_title")}
-              </h3>
-              <button
-                onClick={() => setIsLeaseModalOpen(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateLease} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.select_waqf_asset")}
-                </label>
-                <select
-                  required
-                  value={leaseForm.awqaf_asset_id}
-                  onChange={(e) => setLeaseForm({ ...leaseForm, awqaf_asset_id: parseInt(e.target.value) })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                >
-                  {data?.awqaf.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.waqf_name} ({w.waqf_deed_number})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.tenant_name")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={leaseForm.tenant_name}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, tenant_name: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.tenant_id_number")}
-                  </label>
-                  <input
-                    type="text"
-                    value={leaseForm.tenant_id_number}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, tenant_id_number: e.target.value })}
-                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.phone")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={leaseForm.tenant_phone}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, tenant_phone: e.target.value })}
-                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.unit_name")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder=""
-                    value={leaseForm.unit_name}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, unit_name: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.annual_rent")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    step="1000"
-                    required
-                    value={leaseForm.annual_rent}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, annual_rent: parseFloat(e.target.value) || 0 })}
-                    className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.payment_frequency")}
-                  </label>
-                  <select
-                    value={leaseForm.payment_frequency}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, payment_frequency: e.target.value as any })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="annual">{t("donors.freq_annual")}</option>
-                    <option value="semi_annual">{t("donors.freq_semi_annual")}</option>
-                    <option value="quarterly">{t("donors.freq_quarterly")}</option>
-                    <option value="monthly">{t("donors.freq_monthly")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.start_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={leaseForm.start_date}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, start_date: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.end_date")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={leaseForm.end_date}
-                    onChange={(e) => setLeaseForm({ ...leaseForm, end_date: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("common.notes")}
-                </label>
-                <textarea
-                  rows={2}
-                  value={leaseForm.notes}
-                  onChange={(e) => setLeaseForm({ ...leaseForm, notes: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsLeaseModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingLease}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingLease ? t("common.loading") : t("donors.schedule_installments_btn")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Register New Donor */}
-      {isDonorModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">{t("donors.add_donor")}</h3>
-              <button
-                onClick={() => setIsDonorModalOpen(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateDonor} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.donor_name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={donorForm.name}
-                  onChange={(e) => setDonorForm({ ...donorForm, name: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.donor_type")}
-                  </label>
-                  <select
-                    value={donorForm.donor_type}
-                    onChange={(e) => setDonorForm({ ...donorForm, donor_type: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="individual">{t("donors.type_individual")}</option>
-                    <option value="company">{t("donors.type_company")}</option>
-                    <option value="grantor_foundation">{t("donors.type_grantor_foundation")}</option>
-                    <option value="government">{t("donors.type_government")}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.donor_tier")}
-                  </label>
-                  <select
-                    value={donorForm.donor_tier}
-                    onChange={(e) => setDonorForm({ ...donorForm, donor_tier: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="platinum">{t("donors.tier_platinum")}</option>
-                    <option value="gold">{t("donors.tier_gold")}</option>
-                    <option value="regular">{t("donors.tier_regular")}</option>
-                    <option value="one_time">{t("donors.tier_one_time")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.phone")}
-                </label>
-                <input
-                  type="text"
-                  value={donorForm.phone}
-                  onChange={(e) => setDonorForm({ ...donorForm, phone: e.target.value })}
-                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.contributions")} ({t("common.sar")})
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={donorForm.total_contributions}
-                  onChange={(e) => setDonorForm({ ...donorForm, total_contributions: parseFloat(e.target.value) || 0 })}
-                  className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsDonorModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingDonor}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingDonor ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Register New Waqf Asset */}
-      {isWaqfModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">{t("donors.add_waqf")}</h3>
-              <button
-                onClick={() => setIsWaqfModalOpen(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateWaqf} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.waqf_name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={waqfForm.waqf_name}
-                  onChange={(e) => setWaqfForm({ ...waqfForm, waqf_name: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.waqf_deed_no")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={waqfForm.waqf_deed_number}
-                  onChange={(e) => setWaqfForm({ ...waqfForm, waqf_deed_number: e.target.value })}
-                  className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.annual_rental")} ({t("common.sar")})
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={waqfForm.annual_rental_value}
-                  onChange={(e) => setWaqfForm({ ...waqfForm, annual_rental_value: parseFloat(e.target.value) || 0 })}
-                  className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.waqf_conditions")}
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  value={waqfForm.waqf_condition_text}
-                  onChange={(e) => setWaqfForm({ ...waqfForm, waqf_condition_text: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsWaqfModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingWaqf}
-                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingWaqf ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Edit Donor */}
-      {editingDonor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-emerald-600" />
-                <h3 className="text-sm font-bold text-zinc-900">تعديل بيانات الداعم</h3>
-              </div>
-              <button
-                onClick={() => setEditingDonor(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateDonor} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.donor_name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editDonorForm.name}
-                  onChange={(e) => setEditDonorForm({ ...editDonorForm, name: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.donor_type")}
-                  </label>
-                  <select
-                    value={editDonorForm.donor_type}
-                    onChange={(e) => setEditDonorForm({ ...editDonorForm, donor_type: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="individual">{t("donors.type_individual")}</option>
-                    <option value="company">{t("donors.type_company")}</option>
-                    <option value="grantor_foundation">{t("donors.type_grantor_foundation")}</option>
-                    <option value="government">{t("donors.type_government")}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.donor_tier")}
-                  </label>
-                  <select
-                    value={editDonorForm.donor_tier}
-                    onChange={(e) => setEditDonorForm({ ...editDonorForm, donor_tier: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
-                  >
-                    <option value="platinum">{t("donors.tier_platinum")}</option>
-                    <option value="gold">{t("donors.tier_gold")}</option>
-                    <option value="regular">{t("donors.tier_regular")}</option>
-                    <option value="one_time">{t("donors.tier_one_time")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.phone")}
-                  </label>
-                  <input
-                    type="text"
-                    value={editDonorForm.phone}
-                    onChange={(e) => setEditDonorForm({ ...editDonorForm, phone: e.target.value })}
-                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    البريد الإلكتروني
-                  </label>
-                  <input
-                    type="email"
-                    value={editDonorForm.email}
-                    onChange={(e) => setEditDonorForm({ ...editDonorForm, email: e.target.value })}
-                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.contributions")} ({t("common.sar")})
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={editDonorForm.total_contributions}
-                  onChange={(e) => setEditDonorForm({ ...editDonorForm, total_contributions: parseFloat(e.target.value) || 0 })}
-                  className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingDonor(null)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditDonor}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingEditDonor ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Edit Waqf Asset */}
-      {editingWaqf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <Pencil className="w-4 h-4 text-cyan-600" />
-                <h3 className="text-sm font-bold text-zinc-900">تعديل بيانات الأصل الوقفي</h3>
-              </div>
-              <button
-                onClick={() => setEditingWaqf(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateWaqf} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.waqf_name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editWaqfForm.waqf_name}
-                  onChange={(e) => setEditWaqfForm({ ...editWaqfForm, waqf_name: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.waqf_deed_no")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editWaqfForm.waqf_deed_number}
-                    onChange={(e) => setEditWaqfForm({ ...editWaqfForm, waqf_deed_number: e.target.value })}
-                    className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("donors.annual_rental")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={editWaqfForm.annual_rental_value}
-                    onChange={(e) => setEditWaqfForm({ ...editWaqfForm, annual_rental_value: parseFloat(e.target.value) || 0 })}
-                    className="w-full text-xs font-mono font-bold px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("donors.waqf_conditions")}
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  value={editWaqfForm.waqf_condition_text}
-                  onChange={(e) => setEditWaqfForm({ ...editWaqfForm, waqf_condition_text: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingWaqf(null)}
-                  className="px-4 py-2 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-700 text-xs font-semibold cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditWaqf}
-                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingEditWaqf ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Donor Statement & Contribution Certificate */}
-      {showStatementModal && statementDonor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-2xl w-full overflow-hidden p-6 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-600" />
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("donors.donor_statement_title")}
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowStatementModal(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-3">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h4 className="text-base font-bold text-zinc-900">{statementDonor.name}</h4>
-                  <p className="text-xs text-zinc-500 font-mono mt-0.5">{statementDonor.phone || "—"}</p>
-                </div>
-                <div className="text-end">
-                  <span className="text-[10px] text-zinc-400 block font-medium">إجمالي المساهمات التاريخية</span>
-                  <span className="font-mono font-black text-emerald-700 text-base">
-                    {Number(statementDonor.total_contributions).toLocaleString()} {t("common.sar")}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-zinc-200/80 max-h-60 overflow-y-auto">
-              <table className="w-full text-start text-xs">
-                <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-500 font-medium sticky top-0">
-                  <tr>
-                    <th className="px-3 py-2 text-start">رقم السند</th>
-                    <th className="px-3 py-2 text-start">التاريخ</th>
-                    <th className="px-3 py-2 text-start">المشروع / الغرض</th>
-                    <th className="px-3 py-2 text-end">المبلغ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {loadingStatement ? (
-                    <tr>
-                      <td colSpan={4} className="py-6 text-center text-zinc-400">
-                        <RefreshCw className="w-4 h-4 animate-spin mx-auto text-emerald-600" />
-                      </td>
-                    </tr>
-                  ) : statementVouchers.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-6 text-center text-zinc-400">
-                        لا توجد سندات مسجلة لهذا الداعم
-                      </td>
-                    </tr>
-                  ) : (
-                    statementVouchers.map((v) => (
-                      <tr key={v.id} className="hover:bg-zinc-50/50">
-                        <td className="px-3 py-2 font-mono font-bold text-zinc-800">{v.voucher_number}</td>
-                        <td className="px-3 py-2 font-mono text-zinc-500">{v.voucher_date}</td>
-                        <td className="px-3 py-2 text-zinc-700">{v.cost_center?.center_name || "تبرع عام"}</td>
-                        <td className="px-3 py-2 text-end font-mono font-bold text-emerald-700">
-                          {Number(v.amount).toLocaleString()} {t("common.sar")}
+                <tbody className="divide-y divide-line">
+                  {selectedLeaseForInstallments.installments?.map((inst) => {
+                    const instStatus = getInstallmentStatusMeta(inst.status);
+                    return (
+                      <tr key={inst.id} className="hover:bg-surface-muted/60 transition-colors">
+                        <td className="px-3 py-2.5 font-bold font-mono text-ink">
+                          #{inst.installment_number}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-ink-soft">{inst.due_date}</td>
+                        <td className="px-3 py-2.5 text-end font-mono font-bold text-ink tabular-nums">
+                          {Number(inst.amount).toLocaleString()} {currency}
+                        </td>
+                        <td className="px-3 py-2.5 text-end font-mono font-bold text-success tabular-nums">
+                          {Number(inst.paid_amount).toLocaleString()} {currency}
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          <Badge tone={instStatus.tone}>{instStatus.label}</Badge>
+                        </td>
+                        <td className="px-3 py-2.5 text-center">
+                          {inst.status !== "paid" ? (
+                            <Button size="sm" onClick={() => handleOpenCollectModal(inst)}>
+                              <DollarSign className="w-3.5 h-3.5" />
+                              <span>{t("donors.collect_installment")}</span>
+                            </Button>
+                          ) : (
+                            <span className="font-mono text-2xs text-ink-muted">
+                              {inst.receipt_voucher_number || tr("سند معتمد", "Issued")}
+                            </span>
+                          )}
                         </td>
                       </tr>
-                    ))
-                  )}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+          </div>
+        )}
+      </Drawer>
 
-            <div className="p-3 bg-emerald-50/50 border border-emerald-200/60 rounded-xl text-emerald-900 text-[11px] flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-emerald-700 shrink-0" />
+      {/* DRAWER: Payment Collection & Voucher Generation */}
+      <Drawer
+        open={showCollectModal && selectedInstallmentForCollect !== null}
+        onClose={() => setShowCollectModal(false)}
+        title={t("donors.collect_modal_title")}
+        description={
+          selectedInstallmentForCollect
+            ? `${tr("القسط رقم", "Installment")} #${selectedInstallmentForCollect.installment_number}`
+            : undefined
+        }
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={COLLECT_FORM_ID}
+              disabled={submittingCollect}
+              className="flex-1"
+            >
+              {submittingCollect ? t("common.loading") : t("donors.confirm_collect_btn")}
+            </Button>
+            <Button variant="secondary" onClick={() => setShowCollectModal(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={COLLECT_FORM_ID} onSubmit={handleProcessCollect} className="space-y-4">
+          <Field label={`${t("common.amount")} (${currency})`} required>
+            <Input
+              type="number"
+              step="0.01"
+              required
+              className="font-mono font-bold"
+              value={collectForm.amount}
+              onChange={(e) =>
+                setCollectForm({ ...collectForm, amount: parseFloat(e.target.value) || 0 })
+              }
+            />
+          </Field>
+
+          <Field label={t("donors.select_payment_method")} required>
+            <Select
+              value={collectForm.payment_method}
+              onChange={(e) =>
+                setCollectForm({
+                  ...collectForm,
+                  payment_method: e.target.value as PaymentMethod,
+                })
+              }
+            >
+              <option value="bank_transfer">{t("donors.method_bank_transfer")}</option>
+              <option value="mada">{t("donors.method_mada")}</option>
+              <option value="cash">{t("donors.method_cash")}</option>
+              <option value="cheque">{t("donors.method_cheque")}</option>
+            </Select>
+          </Field>
+
+          <Field label={t("common.notes")}>
+            <Input
+              type="text"
+              value={collectForm.notes}
+              onChange={(e) => setCollectForm({ ...collectForm, notes: e.target.value })}
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Printable Receipt Voucher for Collected Rent */}
+      <Drawer
+        open={collectedVoucher !== null}
+        onClose={() => setCollectedVoucher(null)}
+        title={tr("سند قبض إيراد وقفي", "Waqf rent receipt voucher")}
+        description={collectedVoucher?.voucher_number}
+        className="max-w-lg"
+        footer={
+          <div className="flex gap-2">
+            <Button onClick={() => window.print()} className="flex-1">
+              <Printer className="w-4 h-4" />
+              <span>{tr("طباعة السند", "Print voucher")}</span>
+            </Button>
+            <Button variant="secondary" onClick={() => setCollectedVoucher(null)}>
+              {t("common.close")}
+            </Button>
+          </div>
+        }
+      >
+        {collectedVoucher && (
+          <div className="p-5 border border-dashed border-brand/40 rounded-card bg-surface-muted/50 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
+              <div className="flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-brand" />
+                <span className="font-mono font-bold text-sm text-ink">
+                  {collectedVoucher.voucher_number}
+                </span>
+              </div>
+              <span className="font-mono text-xs text-ink-muted">
+                {collectedVoucher.voucher_date}
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-2xs text-ink-muted block">
+                {tr("المستأجر", "Tenant")}
+              </span>
+              <div className="font-bold text-ink text-sm">{collectedVoucher.donor_name}</div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="text-2xs text-ink-muted block">
+                {tr("المبلغ المحصّل", "Collected amount")}
+              </span>
+              <div className="font-mono font-bold text-xl text-success tabular-nums">
+                {Number(collectedVoucher.amount).toLocaleString()} {currency}
+              </div>
+            </div>
+
+            {collectedVoucher.notes && (
+              <div className="text-xs text-ink-soft bg-surface p-3 rounded-control border border-line">
+                {collectedVoucher.notes}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-3 border-t border-line">
+              <div className="flex items-center gap-2">
+                <QrCode className="w-9 h-9 text-ink shrink-0" />
+                <span className="text-2xs text-ink-muted leading-tight">
+                  {tr("توثيق محاسبي معتمد", "Verified accounting record")}
+                </span>
+              </div>
+              <Badge tone="success">{tr("تم القيد", "Posted")}</Badge>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      {/* DRAWER: New Waqf Lease Contract */}
+      <Drawer
+        open={isLeaseModalOpen}
+        onClose={() => setIsLeaseModalOpen(false)}
+        title={t("donors.lease_modal_title")}
+        className="max-w-lg"
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={LEASE_CREATE_FORM_ID}
+              disabled={submittingLease}
+              className="flex-1"
+            >
+              {submittingLease ? t("common.loading") : t("donors.schedule_installments_btn")}
+            </Button>
+            <Button variant="secondary" onClick={() => setIsLeaseModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={LEASE_CREATE_FORM_ID} onSubmit={handleCreateLease} className="space-y-4">
+          <Field label={t("donors.select_waqf_asset")} required>
+            <Select
+              required
+              value={leaseForm.awqaf_asset_id}
+              onChange={(e) =>
+                setLeaseForm({ ...leaseForm, awqaf_asset_id: parseInt(e.target.value, 10) })
+              }
+            >
+              {awqafList.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.waqf_name} ({w.waqf_deed_number})
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.tenant_name")} required>
+              <Input
+                type="text"
+                required
+                value={leaseForm.tenant_name}
+                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_name: e.target.value })}
+              />
+            </Field>
+            <Field label={t("donors.tenant_id_number")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={leaseForm.tenant_id_number}
+                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_id_number: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.phone")} required>
+              <Input
+                type="text"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={leaseForm.tenant_phone}
+                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_phone: e.target.value })}
+              />
+            </Field>
+            <Field label={t("donors.unit_name")} required>
+              <Input
+                type="text"
+                required
+                value={leaseForm.unit_name}
+                onChange={(e) => setLeaseForm({ ...leaseForm, unit_name: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={`${t("donors.annual_rent")} (${currency})`} required>
+              <Input
+                type="number"
+                step="1000"
+                required
+                className="font-mono font-bold"
+                value={leaseForm.annual_rent}
+                onChange={(e) =>
+                  setLeaseForm({ ...leaseForm, annual_rent: parseFloat(e.target.value) || 0 })
+                }
+              />
+            </Field>
+            <Field label={t("donors.payment_frequency")} required>
+              <Select
+                value={leaseForm.payment_frequency}
+                onChange={(e) =>
+                  setLeaseForm({
+                    ...leaseForm,
+                    payment_frequency: e.target.value as PaymentFrequency,
+                  })
+                }
+              >
+                <option value="annual">{getPaymentFrequencyLabel("annual")}</option>
+                <option value="semi_annual">{getPaymentFrequencyLabel("semi_annual")}</option>
+                <option value="quarterly">{getPaymentFrequencyLabel("quarterly")}</option>
+                <option value="monthly">{getPaymentFrequencyLabel("monthly")}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.start_date")} required>
+              <Input
+                type="date"
+                required
+                value={leaseForm.start_date}
+                onChange={(e) => setLeaseForm({ ...leaseForm, start_date: e.target.value })}
+              />
+            </Field>
+            <Field label={t("donors.end_date")} required>
+              <Input
+                type="date"
+                required
+                value={leaseForm.end_date}
+                onChange={(e) => setLeaseForm({ ...leaseForm, end_date: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <Field label={t("common.notes")}>
+            <Textarea
+              rows={2}
+              value={leaseForm.notes}
+              onChange={(e) => setLeaseForm({ ...leaseForm, notes: e.target.value })}
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Register New Donor */}
+      <Drawer
+        open={isDonorModalOpen}
+        onClose={() => setIsDonorModalOpen(false)}
+        title={t("donors.add_donor")}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={DONOR_CREATE_FORM_ID}
+              disabled={submittingDonor}
+              className="flex-1"
+            >
+              {submittingDonor ? t("common.loading") : t("common.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setIsDonorModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={DONOR_CREATE_FORM_ID} onSubmit={handleCreateDonor} className="space-y-4">
+          <Field label={t("donors.donor_name")} required>
+            <Input
+              type="text"
+              required
+              value={donorForm.name}
+              onChange={(e) => setDonorForm({ ...donorForm, name: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.donor_type")} required>
+              <Select
+                value={donorForm.donor_type}
+                onChange={(e) => setDonorForm({ ...donorForm, donor_type: e.target.value })}
+              >
+                <option value="individual">{getDonorTypeMeta("individual").label}</option>
+                <option value="company">{getDonorTypeMeta("company").label}</option>
+                <option value="grantor_foundation">
+                  {getDonorTypeMeta("grantor_foundation").label}
+                </option>
+                <option value="government">{getDonorTypeMeta("government").label}</option>
+              </Select>
+            </Field>
+            <Field label={t("donors.donor_tier")} required>
+              <Select
+                value={donorForm.donor_tier}
+                onChange={(e) => setDonorForm({ ...donorForm, donor_tier: e.target.value })}
+              >
+                <option value="platinum">{getDonorTierMeta("platinum").label}</option>
+                <option value="gold">{getDonorTierMeta("gold").label}</option>
+                <option value="regular">{getDonorTierMeta("regular").label}</option>
+                <option value="one_time">{getDonorTierMeta("one_time").label}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <Field label={t("donors.phone")}>
+            <Input
+              type="text"
+              dir="ltr"
+              className="font-mono text-start"
+              value={donorForm.phone}
+              onChange={(e) => setDonorForm({ ...donorForm, phone: e.target.value })}
+            />
+          </Field>
+
+          <Field label={`${t("donors.contributions")} (${currency})`} required>
+            <Input
+              type="number"
+              required
+              className="font-mono font-bold"
+              value={donorForm.total_contributions}
+              onChange={(e) =>
+                setDonorForm({
+                  ...donorForm,
+                  total_contributions: parseFloat(e.target.value) || 0,
+                })
+              }
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Register New Waqf Asset */}
+      <Drawer
+        open={isWaqfModalOpen}
+        onClose={() => setIsWaqfModalOpen(false)}
+        title={t("donors.add_waqf")}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={WAQF_CREATE_FORM_ID}
+              disabled={submittingWaqf}
+              className="flex-1"
+            >
+              {submittingWaqf ? t("common.loading") : t("common.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setIsWaqfModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={WAQF_CREATE_FORM_ID} onSubmit={handleCreateWaqf} className="space-y-4">
+          <Field label={t("donors.waqf_name")} required>
+            <Input
+              type="text"
+              required
+              value={waqfForm.waqf_name}
+              onChange={(e) => setWaqfForm({ ...waqfForm, waqf_name: e.target.value })}
+            />
+          </Field>
+
+          <Field label={t("donors.waqf_deed_no")} required>
+            <Input
+              type="text"
+              dir="ltr"
+              required
+              className="font-mono text-start"
+              value={waqfForm.waqf_deed_number}
+              onChange={(e) => setWaqfForm({ ...waqfForm, waqf_deed_number: e.target.value })}
+            />
+          </Field>
+
+          <Field label={`${t("donors.annual_rental")} (${currency})`} required>
+            <Input
+              type="number"
+              required
+              className="font-mono font-bold"
+              value={waqfForm.annual_rental_value}
+              onChange={(e) =>
+                setWaqfForm({
+                  ...waqfForm,
+                  annual_rental_value: parseFloat(e.target.value) || 0,
+                })
+              }
+            />
+          </Field>
+
+          <Field label={t("donors.waqf_conditions")} required>
+            <Textarea
+              required
+              rows={3}
+              value={waqfForm.waqf_condition_text}
+              onChange={(e) => setWaqfForm({ ...waqfForm, waqf_condition_text: e.target.value })}
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Edit Donor */}
+      <Drawer
+        open={editingDonor !== null}
+        onClose={() => setEditingDonor(null)}
+        title={tr("تعديل بيانات الداعم", "Edit donor")}
+        description={editingDonor?.name}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={DONOR_EDIT_FORM_ID}
+              disabled={submittingEditDonor}
+              className="flex-1"
+            >
+              {submittingEditDonor ? t("common.loading") : t("common.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setEditingDonor(null)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={DONOR_EDIT_FORM_ID} onSubmit={handleUpdateDonor} className="space-y-4">
+          <Field label={t("donors.donor_name")} required>
+            <Input
+              type="text"
+              required
+              value={editDonorForm.name}
+              onChange={(e) => setEditDonorForm({ ...editDonorForm, name: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.donor_type")} required>
+              <Select
+                value={editDonorForm.donor_type}
+                onChange={(e) =>
+                  setEditDonorForm({ ...editDonorForm, donor_type: e.target.value })
+                }
+              >
+                <option value="individual">{getDonorTypeMeta("individual").label}</option>
+                <option value="company">{getDonorTypeMeta("company").label}</option>
+                <option value="grantor_foundation">
+                  {getDonorTypeMeta("grantor_foundation").label}
+                </option>
+                <option value="government">{getDonorTypeMeta("government").label}</option>
+              </Select>
+            </Field>
+            <Field label={t("donors.donor_tier")} required>
+              <Select
+                value={editDonorForm.donor_tier}
+                onChange={(e) =>
+                  setEditDonorForm({ ...editDonorForm, donor_tier: e.target.value })
+                }
+              >
+                <option value="platinum">{getDonorTierMeta("platinum").label}</option>
+                <option value="gold">{getDonorTierMeta("gold").label}</option>
+                <option value="regular">{getDonorTierMeta("regular").label}</option>
+                <option value="one_time">{getDonorTierMeta("one_time").label}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.phone")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editDonorForm.phone}
+                onChange={(e) => setEditDonorForm({ ...editDonorForm, phone: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("البريد الإلكتروني", "Email")}>
+              <Input
+                type="email"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editDonorForm.email}
+                onChange={(e) => setEditDonorForm({ ...editDonorForm, email: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <Field label={`${t("donors.contributions")} (${currency})`} required>
+            <Input
+              type="number"
+              required
+              className="font-mono font-bold"
+              value={editDonorForm.total_contributions}
+              onChange={(e) =>
+                setEditDonorForm({
+                  ...editDonorForm,
+                  total_contributions: parseFloat(e.target.value) || 0,
+                })
+              }
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Edit Waqf Asset */}
+      <Drawer
+        open={editingWaqf !== null}
+        onClose={() => setEditingWaqf(null)}
+        title={tr("تعديل الأصل الوقفي", "Edit waqf asset")}
+        description={editingWaqf?.waqf_deed_number}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={WAQF_EDIT_FORM_ID}
+              disabled={submittingEditWaqf}
+              className="flex-1"
+            >
+              {submittingEditWaqf ? t("common.loading") : t("common.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setEditingWaqf(null)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        }
+      >
+        <form id={WAQF_EDIT_FORM_ID} onSubmit={handleUpdateWaqf} className="space-y-4">
+          <Field label={t("donors.waqf_name")} required>
+            <Input
+              type="text"
+              required
+              value={editWaqfForm.waqf_name}
+              onChange={(e) => setEditWaqfForm({ ...editWaqfForm, waqf_name: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.waqf_deed_no")} required>
+              <Input
+                type="text"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={editWaqfForm.waqf_deed_number}
+                onChange={(e) =>
+                  setEditWaqfForm({ ...editWaqfForm, waqf_deed_number: e.target.value })
+                }
+              />
+            </Field>
+            <Field label={`${t("donors.annual_rental")} (${currency})`} required>
+              <Input
+                type="number"
+                required
+                className="font-mono font-bold"
+                value={editWaqfForm.annual_rental_value}
+                onChange={(e) =>
+                  setEditWaqfForm({
+                    ...editWaqfForm,
+                    annual_rental_value: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+          </div>
+
+          <Field label={t("donors.waqf_conditions")} required>
+            <Textarea
+              required
+              rows={3}
+              value={editWaqfForm.waqf_condition_text}
+              onChange={(e) =>
+                setEditWaqfForm({ ...editWaqfForm, waqf_condition_text: e.target.value })
+              }
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER: Donor Statement & Contribution Certificate */}
+      <Drawer
+        open={showStatementModal && statementDonor !== null}
+        onClose={() => setShowStatementModal(false)}
+        title={t("donors.donor_statement_title")}
+        description={statementDonor?.name}
+        className="max-w-2xl"
+        footer={
+          <div className="flex gap-2">
+            <Button onClick={() => window.print()} className="flex-1">
+              <Printer className="w-4 h-4" />
+              <span>{t("donors.print_statement")}</span>
+            </Button>
+            <Button variant="secondary" onClick={() => setShowStatementModal(false)}>
+              {t("common.close")}
+            </Button>
+          </div>
+        }
+      >
+        {statementDonor && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-card bg-surface-muted border border-line flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-base font-bold text-ink">{statementDonor.name}</h4>
+                <p className="text-xs text-ink-muted font-mono mt-0.5" dir="ltr">
+                  {statementDonor.phone || "—"}
+                </p>
+              </div>
+              <div className="text-end">
+                <span className="text-2xs text-ink-muted block font-medium">
+                  {tr("إجمالي المساهمات", "Total contributions")}
+                </span>
+                <span className="font-mono font-bold text-success text-base tabular-nums">
+                  {Number(statementDonor.total_contributions).toLocaleString()} {currency}
+                </span>
+              </div>
+            </div>
+
+            {loadingStatement ? (
+              <div className="py-10 text-center">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto text-brand" />
+              </div>
+            ) : statementVouchers.length === 0 ? (
+              <EmptyState
+                icon={FileText}
+                title={tr("لا توجد سندات مسجلة", "No vouchers recorded")}
+                description={tr(
+                  "لم تُسجّل سندات قبض لهذا الداعم بعد.",
+                  "No receipt vouchers have been recorded for this donor yet."
+                )}
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-card border border-line">
+                <table className="w-full text-start text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold">
+                      <th className="px-3 py-2.5 text-start">{tr("رقم السند", "Voucher no.")}</th>
+                      <th className="px-3 py-2.5 text-start">{tr("التاريخ", "Date")}</th>
+                      <th className="px-3 py-2.5 text-start">
+                        {tr("المشروع / الغرض", "Project / purpose")}
+                      </th>
+                      <th className="px-3 py-2.5 text-end">{tr("المبلغ", "Amount")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {statementVouchers.map((v) => (
+                      <tr key={v.id} className="hover:bg-surface-muted/60 transition-colors">
+                        <td className="px-3 py-2.5 font-mono font-bold text-ink">
+                          {v.voucher_number}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-ink-muted">{v.voucher_date}</td>
+                        <td className="px-3 py-2.5 text-ink-soft">
+                          {v.cost_center?.center_name || tr("تبرع عام", "General donation")}
+                        </td>
+                        <td className="px-3 py-2.5 text-end font-mono font-bold text-success tabular-nums">
+                          {Number(v.amount).toLocaleString()} {currency}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="p-3 bg-success-soft border border-success/20 rounded-card text-success text-xs flex items-center gap-2">
+              <QrCode className="w-5 h-5 shrink-0" />
               <span>{t("donors.tax_deductible_note")}</span>
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{t("donors.print_statement")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowStatementModal(false)}
-                className="px-4 py-2 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
-              >
-                {t("common.close")}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
 
-      {/* MODAL: Waqf Conditions & Deed Details */}
-      {showWaqfDetailsModal && selectedWaqfForConditions && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <Landmark className="w-5 h-5 text-cyan-600" />
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("donors.waqf_modal_title")}
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowWaqfDetailsModal(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+      {/* DRAWER: Waqf Conditions & Deed Details */}
+      <Drawer
+        open={showWaqfDetailsModal && selectedWaqfForConditions !== null}
+        onClose={() => setShowWaqfDetailsModal(false)}
+        title={t("donors.waqf_modal_title")}
+        description={selectedWaqfForConditions?.waqf_deed_number}
+        className="max-w-lg"
+        footer={
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={() => setShowWaqfDetailsModal(false)}>
+              {t("common.close")}
+            </Button>
+          </div>
+        }
+      >
+        {selectedWaqfForConditions && (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 bg-surface-muted border border-line rounded-card space-y-1">
+              <span className="text-ink-muted font-mono text-2xs block">
+                {t("donors.waqf_deed_no")}: {selectedWaqfForConditions.waqf_deed_number}
+              </span>
+              <h4 className="text-sm font-bold text-ink">
+                {selectedWaqfForConditions.waqf_name}
+              </h4>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div className="p-3 bg-zinc-50 border border-zinc-200/70 rounded-xl space-y-1">
-                <span className="text-zinc-400 font-mono text-[10px]">
-                  {t("donors.waqf_deed_no")}: {selectedWaqfForConditions.waqf_deed_number}
+            <div className="space-y-1.5">
+              <span className="font-semibold text-ink-soft block">
+                {t("donors.waqf_conditions")}
+              </span>
+              <div className="p-3.5 bg-warning-soft border border-warning/25 rounded-card text-ink leading-relaxed text-xs">
+                {selectedWaqfForConditions.waqf_condition_text}
+              </div>
+            </div>
+
+            <div className="p-4 bg-surface-muted border border-line rounded-card space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted font-medium">
+                  {t("donors.disbursement_channel")}
                 </span>
-                <h4 className="text-sm font-bold text-zinc-900">
-                  {selectedWaqfForConditions.waqf_name}
-                </h4>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-semibold text-zinc-700 block">
-                  {t("donors.waqf_conditions")}:
+                <span className="font-bold text-ink">
+                  {selectedWaqfForConditions.cost_center?.center_name ||
+                    t("accounting.general_center") ||
+                    tr("برامج الأيتام والمساعدات", "General programs")}
                 </span>
-                <div className="p-3.5 bg-amber-50/60 border border-amber-200/80 rounded-xl text-amber-950 leading-relaxed text-[11px] font-medium">
-                  {selectedWaqfForConditions.waqf_condition_text}
-                </div>
               </div>
-
-              <div className="p-3 bg-zinc-50 border border-zinc-200/70 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 font-medium">
-                    {t("donors.disbursement_channel")}:
-                  </span>
-                  <span className="font-bold text-zinc-800">
-                    {selectedWaqfForConditions.cost_center?.center_name || t("accounting.general_center") || "برامج الأيتام والمساعدات"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 font-medium">
-                    {t("donors.condition_compliance")}:
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold text-[11px]">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>{t("donors.condition_compliant")}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowWaqfDetailsModal(false)}
-                  className="px-4 py-2 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
-                >
-                  {t("common.close")}
-                </button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted font-medium">
+                  {t("donors.condition_compliance")}
+                </span>
+                <Badge tone="success">
+                  <CheckCircle className="w-3 h-3" />
+                  <span>{t("donors.condition_compliant")}</span>
+                </Badge>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

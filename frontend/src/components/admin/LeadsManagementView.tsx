@@ -5,16 +5,17 @@ import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button, buttonVariants } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
-import {
-  UserPlus,
-  RefreshCw,
-  CheckCircle2,
-  Phone,
-  Mail,
-  Building2,
-  X,
-} from "lucide-react";
+import { UserPlus, RefreshCw, CheckCircle2, Phone, Mail, Building2, MessageCircle } from "lucide-react";
+
+type Tone = NonNullable<BadgeProps["tone"]>;
+type Status = "new" | "contacted" | "proposal_sent" | "converted" | "rejected";
 
 interface LeadItem {
   id: number;
@@ -24,7 +25,7 @@ interface LeadItem {
   contact_name: string;
   phone: string;
   email: string;
-  status: "new" | "contacted" | "proposal_sent" | "converted" | "rejected";
+  status: Status;
   notes: string | null;
   converted_tenant_id: number | null;
   created_at: string;
@@ -33,26 +34,32 @@ interface LeadItem {
 export function LeadsManagementView() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
   const { showToast } = useToast();
 
   const [leads, setLeads] = useState<LeadItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<"all" | Status>("all");
 
-  // 1-Click Convert Modal
   const [convertLead, setConvertLead] = useState<LeadItem | null>(null);
   const [subdomain, setSubdomain] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [durationMonths, setDurationMonths] = useState("12");
   const [converting, setConverting] = useState(false);
 
+  const statuses: Record<Status, { label: string; tone: Tone }> = {
+    new: { label: tr("جديد", "New"), tone: "info" },
+    contacted: { label: tr("تم التواصل", "Contacted"), tone: "warning" },
+    proposal_sent: { label: tr("أُرسل العرض", "Proposal sent"), tone: "brand" },
+    converted: { label: tr("مفعّل", "Converted"), tone: "success" },
+    rejected: { label: tr("مستبعد", "Rejected"), tone: "neutral" },
+  };
+
   const loadLeads = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiRequest("/admin/leads");
-      if (res?.success && Array.isArray(res.data)) {
-        setLeads(res.data);
-      }
+      if (res?.success && Array.isArray(res.data)) setLeads(res.data);
     } finally {
       setLoading(false);
     }
@@ -62,18 +69,15 @@ export function LeadsManagementView() {
     loadLeads();
   }, [loadLeads]);
 
-  const handleStatusChange = async (id: number, status: string) => {
+  const handleStatusChange = async (id: number, status: Status) => {
     try {
-      const res = await apiRequest(`/admin/leads/${id}`, {
-        method: "PUT",
-        body: JSON.stringify({ status }),
-      });
+      const res = await apiRequest(`/admin/leads/${id}`, { method: "PUT", body: JSON.stringify({ status }) });
       if (res?.success) {
-        setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status: status as any } : l)));
-        showToast(isAr ? "تم تحديث حالة الطلب" : "Lead status updated", "success");
+        setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
+        showToast(tr("تم تحديث الحالة", "Status updated"), "success");
       }
     } catch {
-      showToast(isAr ? "تعذر تحديث الحالة" : "Update failed", "error");
+      showToast(tr("تعذر تحديث الحالة", "Update failed"), "error");
     }
   };
 
@@ -91,167 +95,113 @@ export function LeadsManagementView() {
         }),
       });
       if (!res?.success) throw new Error(res?.message || "Conversion failed");
-      showToast(
-        isAr ? "تم تفعيل الجمعية وتهيئة دليل الحسابات بنجاح" : "Organization activated successfully",
-        "success"
-      );
+      showToast(tr("تم تفعيل الجمعية وتهيئة دليل الحسابات", "Organization activated"), "success");
       setConvertLead(null);
       setSubdomain("");
       setAdminPassword("");
       await loadLeads();
-    } catch (err: any) {
-      showToast(err?.message || (isAr ? "تعذر تفعيل الجمعية" : "Failed to convert"), "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : tr("تعذر التفعيل", "Failed to convert"), "error");
     } finally {
       setConverting(false);
     }
   };
 
-  const statusLabels: Record<string, { ar: string; en: string; cls: string }> = {
-    new: { ar: "جديد", en: "New", cls: "bg-sky-50 text-sky-800 border-sky-200" },
-    contacted: { ar: "تم التواصل", en: "Contacted", cls: "bg-amber-50 text-amber-800 border-amber-200" },
-    proposal_sent: { ar: "تم إرسال العرض", en: "Proposal Sent", cls: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-    converted: { ar: "تم التفعيل", en: "Converted", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-    rejected: { ar: "مستبعد", en: "Rejected", cls: "bg-zinc-100 text-zinc-600 border-zinc-200" },
-  };
-
   const filtered = filter === "all" ? leads : leads.filter((l) => l.status === filter);
+  const countOf = (s: Status) => leads.filter((l) => l.status === s).length;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "طلبات التفعيل والعملاء المحتملين (CRM)" : "Onboarding Leads CRM"}
-        subtitle={
-          isAr
-            ? "استقبال طلبات الجمعيات والأوقاف من الصفحة الرئيسية وتحويلها إلى حسابات مفعّلة بنقرة واحدة."
-            : "Manage incoming organization activation requests and convert them into active tenants."
-        }
+        title={tr("طلبات التفعيل", "Activation requests")}
+        subtitle={tr("طلبات الجمعيات والأوقاف من الصفحة الرئيسية، وتحويلها إلى حسابات مفعّلة.", "Requests from the landing page, converted into active accounts.")}
         actions={
-          <button
-            type="button"
-            onClick={loadLeads}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{isAr ? "تحديث" : "Refresh"}</span>
-          </button>
+          <Button variant="secondary" size="icon" onClick={loadLeads} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
         }
       />
 
-      {/* Status Filter Pills */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {["all", "new", "contacted", "proposal_sent", "converted", "rejected"].map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setFilter(st)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-              filter === st
-                ? "bg-[#1A365D] text-white border-[#1A365D]"
-                : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50"
-            }`}
-          >
-            {st === "all"
-              ? isAr
-                ? `الكل (${leads.length})`
-                : `All (${leads.length})`
-              : isAr
-              ? statusLabels[st].ar
-              : statusLabels[st].en}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: "all", label: tr("الكل", "All"), count: leads.length },
+          ...(Object.keys(statuses) as Status[]).map((s) => ({ id: s, label: statuses[s].label, count: countOf(s) })),
+        ]}
+      />
 
-      <SurfaceCard>
-        {loading ? (
-          <div className="py-12 flex justify-center">
-            <RefreshCw className="w-6 h-6 animate-spin text-[#1A365D]" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-12 text-center space-y-2">
-            <UserPlus className="w-8 h-8 text-zinc-300 mx-auto" />
-            <p className="text-xs font-semibold text-zinc-500">
-              {isAr ? "لا توجد طلبات تفعيل في هذا التصنيف بعد." : "No onboarding requests in this filter."}
-            </p>
-          </div>
-        ) : (
+      {!loading && filtered.length === 0 ? (
+        <EmptyState icon={UserPlus} title={tr("لا توجد طلبات في هذا التصنيف", "No requests in this filter")} />
+      ) : (
+        <SurfaceCard className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-start">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-zinc-200 text-zinc-500 font-semibold">
-                  <th className="py-3 px-3 text-start">{isAr ? "المنظمة والترخيص" : "Organization"}</th>
-                  <th className="py-3 px-3 text-start">{isAr ? "جهة التواصل" : "Contact"}</th>
-                  <th className="py-3 px-3 text-start">{isAr ? "الحالة" : "Status"}</th>
-                  <th className="py-3 px-3 text-end">{isAr ? "الإجراءات" : "Actions"}</th>
+                <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
+                  <th className="py-3 px-4 text-start">{tr("الجهة", "Organization")}</th>
+                  <th className="py-3 px-4 text-start">{tr("التواصل", "Contact")}</th>
+                  <th className="py-3 px-4 text-start">{tr("الحالة", "Status")}</th>
+                  <th className="py-3 px-4 text-end">{tr("الإجراءات", "Actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-line">
                 {filtered.map((lead) => {
-                  const cleanPhone = lead.phone.replace(/[^\d]/g, "");
-                  const waPhone = cleanPhone.startsWith("0") ? `966${cleanPhone.slice(1)}` : cleanPhone;
+                  const clean = lead.phone.replace(/[^\d]/g, "");
+                  const wa = clean.startsWith("0") ? `966${clean.slice(1)}` : clean;
                   return (
-                    <tr key={lead.id} className="hover:bg-zinc-50/70">
-                      <td className="py-3 px-3">
-                        <div className="font-bold text-zinc-900">{lead.organization_name}</div>
-                        <div className="text-[11px] text-zinc-500 font-mono mt-0.5">
-                          {lead.license_number || "—"} • {lead.org_type}
+                    <tr key={lead.id} className="hover:bg-surface-muted/60 align-top">
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-ink">{lead.organization_name}</p>
+                        <p dir="ltr" className="text-xs text-ink-muted font-mono mt-0.5 text-start">
+                          {lead.license_number || "—"} · {lead.org_type}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-semibold text-ink-soft">{lead.contact_name}</p>
+                        <div className="mt-1 space-y-0.5 text-xs text-ink-muted" dir="ltr">
+                          <p className="inline-flex items-center gap-1.5 me-3"><Phone className="w-3 h-3" />{lead.phone}</p>
+                          <p className="flex items-center gap-1.5"><Mail className="w-3 h-3" />{lead.email}</p>
                         </div>
                       </td>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-zinc-800">{lead.contact_name}</div>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 font-mono mt-0.5">
-                          <span className="inline-flex items-center gap-1" dir="ltr">
-                            <Phone className="w-3 h-3" /> {lead.phone}
-                          </span>
-                          <span className="inline-flex items-center gap-1" dir="ltr">
-                            <Mail className="w-3 h-3" /> {lead.email}
-                          </span>
-                        </div>
+                      <td className="py-3 px-4">
+                        {lead.status === "converted" ? (
+                          <Badge tone="success"><CheckCircle2 className="w-3 h-3" />{statuses.converted.label}</Badge>
+                        ) : (
+                          <Select
+                            aria-label={tr("الحالة", "Status")}
+                            value={lead.status}
+                            onChange={(e) => handleStatusChange(lead.id, e.target.value as Status)}
+                            className="h-8 w-36 text-xs"
+                          >
+                            {(Object.keys(statuses) as Status[]).map((s) => (
+                              <option key={s} value={s}>{statuses[s].label}</option>
+                            ))}
+                          </Select>
+                        )}
                       </td>
-                      <td className="py-3 px-3">
-                        <select
-                          value={lead.status}
-                          onChange={(e) => handleStatusChange(lead.id, e.target.value)}
-                          disabled={lead.status === "converted"}
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold bg-white cursor-pointer ${
-                            statusLabels[lead.status]?.cls || ""
-                          }`}
-                        >
-                          {Object.entries(statusLabels).map(([k, v]) => (
-                            <option key={k} value={k}>
-                              {isAr ? v.ar : v.en}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-3 text-end">
-                        <div className="inline-flex items-center gap-2">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-end gap-2">
                           <a
-                            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                              `السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يمنان بخصوص طلب تفعيل ${lead.organization_name}.`
-                            )}`}
+                            href={`https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يمنان بخصوص طلب تفعيل ${lead.organization_name}.`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold"
+                            className={buttonVariants({ variant: "secondary", size: "sm" })}
                           >
-                            {isAr ? "واتساب" : "WhatsApp"}
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            {tr("واتساب", "WhatsApp")}
                           </a>
-                          {lead.status !== "converted" ? (
-                            <button
-                              type="button"
+                          {lead.status !== "converted" && (
+                            <Button
+                              size="sm"
                               onClick={() => {
                                 setConvertLead(lead);
                                 setSubdomain(`ngo-${lead.id}`);
                               }}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-[11px] font-bold cursor-pointer"
                             >
                               <Building2 className="w-3.5 h-3.5" />
-                              <span>{isAr ? "تفعيل كجمعية" : "Activate"}</span>
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              {isAr ? "مفعّلة" : "Activated"}
-                            </span>
+                              {tr("تفعيل", "Activate")}
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -261,90 +211,35 @@ export function LeadsManagementView() {
               </tbody>
             </table>
           </div>
-        )}
-      </SurfaceCard>
-
-      {/* 1-Click Convert Lead to Active Tenant Modal */}
-      {convertLead && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-zinc-200 shadow-xl w-full max-w-md p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-zinc-900">
-                {isAr ? "تحويل الطلب إلى جمعية مفعّلة" : "Convert Lead to Active Organization"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setConvertLead(null)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs space-y-1">
-              <div className="font-bold text-zinc-900">{convertLead.organization_name}</div>
-              <div className="text-zinc-500 font-mono">{convertLead.email}</div>
-            </div>
-
-            <form onSubmit={handleConvertSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  {isAr ? "رابط البوابة المختصر (Slug)" : "Portal Slug"}
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  required
-                  value={subdomain}
-                  onChange={(e) => setSubdomain(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  {isAr ? "كلمة المرور المبدئية للمدير التنفيذي" : "Initial Admin Password"}
-                </label>
-                <input
-                  type="password"
-                  dir="ltr"
-                  minLength={6}
-                  required
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  {isAr ? "مدة الاشتراك (بالأشهر)" : "Subscription Months"}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={36}
-                  required
-                  value={durationMonths}
-                  onChange={(e) => setDurationMonths(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={converting}
-                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-              >
-                {converting
-                  ? isAr
-                    ? "جاري التهيئة والتفعيل..."
-                    : "Provisioning..."
-                  : isAr
-                  ? "تأكيد التفعيل وتهيئة الحسابات"
-                  : "Confirm & Provision"}
-              </button>
-            </form>
-          </div>
-        </div>
+        </SurfaceCard>
       )}
+
+      <Drawer
+        open={!!convertLead}
+        onClose={() => setConvertLead(null)}
+        title={tr("تفعيل الجمعية", "Activate organization")}
+        description={convertLead?.organization_name}
+        footer={
+          <div className="flex gap-2">
+            <Button type="submit" form="convert-form" variant="accent" disabled={converting} className="flex-1">
+              {converting ? tr("جارٍ التفعيل…", "Provisioning…") : tr("تأكيد التفعيل", "Confirm")}
+            </Button>
+            <Button variant="secondary" onClick={() => setConvertLead(null)}>{tr("إلغاء", "Cancel")}</Button>
+          </div>
+        }
+      >
+        <form id="convert-form" onSubmit={handleConvertSubmit} className="space-y-4">
+          <Field label={tr("رابط البوابة", "Portal slug")} required>
+            <Input required dir="ltr" className="font-mono" value={subdomain} onChange={(e) => setSubdomain(e.target.value)} />
+          </Field>
+          <Field label={tr("كلمة المرور المبدئية للمدير", "Initial admin password")} required hint={tr("6 أحرف على الأقل.", "At least 6 characters.")}>
+            <Input required dir="ltr" type="password" minLength={6} className="font-mono" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+          </Field>
+          <Field label={tr("مدة الاشتراك (أشهر)", "Subscription (months)")} required>
+            <Input required type="number" min={1} max={36} value={durationMonths} onChange={(e) => setDurationMonths(e.target.value)} />
+          </Field>
+        </form>
+      </Drawer>
     </div>
   );
 }

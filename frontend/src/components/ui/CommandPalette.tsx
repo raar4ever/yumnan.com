@@ -174,23 +174,28 @@ export function CommandPalette({
     );
   }, [commands, query]);
 
+  const handleClose = () => {
+    setQuery("");
+    setSelectedIndex(0);
+    onClose();
+  };
+
   useEffect(() => {
     if (isOpen) {
-      setQuery("");
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 30);
+      const timer = setTimeout(() => inputRef.current?.focus(), 30);
+      return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+  const safeSelectedIndex = filtered.length ? Math.min(selectedIndex, filtered.length - 1) : 0;
 
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        setQuery("");
+        setSelectedIndex(0);
         onClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -198,21 +203,23 @@ export function CommandPalette({
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setSelectedIndex((prev) => (filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0));
-      } else if (e.key === "Enter" && filtered[selectedIndex]) {
+      } else if (e.key === "Enter" && filtered[safeSelectedIndex]) {
         e.preventDefault();
-        filtered[selectedIndex].action();
+        setQuery("");
+        setSelectedIndex(0);
+        filtered[safeSelectedIndex].action();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, filtered, selectedIndex, onClose]);
+  }, [isOpen, filtered, safeSelectedIndex, onClose]);
 
   if (!isOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-[90] bg-zinc-950/40 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         className="w-full max-w-lg bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden"
@@ -225,7 +232,10 @@ export function CommandPalette({
             ref={inputRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
             placeholder={locale === "ar" ? "ابحث عن وحدة أو إجراء سريع..." : "Search modules or actions..."}
             className="flex-1 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent"
           />
@@ -261,7 +271,7 @@ export function CommandPalette({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                        isActive ? "bg-[#1A365D] text-white" : "bg-zinc-100 text-zinc-500"
+                        isActive ? "bg-brand text-white" : "bg-zinc-100 text-zinc-500"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -269,7 +279,7 @@ export function CommandPalette({
                     <span className="truncate font-semibold">{item.label}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] text-zinc-400">{item.category}</span>
+                    <span className="text-2xs text-zinc-400">{item.category}</span>
                     {isActive && <CornerDownLeft className="w-3 h-3 text-zinc-400" />}
                   </div>
                 </button>
@@ -279,7 +289,7 @@ export function CommandPalette({
         </div>
 
         {/* Footer Hints */}
-        <div className="px-4 py-2 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between text-[10px] text-zinc-400">
+        <div className="px-4 py-2 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between text-2xs text-zinc-400">
           <span>{locale === "ar" ? "استخدم الأسهم للتنقل وEnter للتنفيذ" : "Use arrows to navigate, Enter to select"}</span>
           <kbd className="px-1.5 py-0.5 rounded border border-zinc-200 bg-white font-mono text-zinc-500">ESC</kbd>
         </div>

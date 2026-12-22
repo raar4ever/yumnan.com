@@ -1,24 +1,28 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Field, Input } from "../ui/Field";
+import { Tabs, type TabItem } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
 import {
   ShieldAlert,
   Search,
   RefreshCw,
   Download,
-  Filter,
   Clock,
   User,
   Globe,
-  FileCheck2,
-  Lock,
-  ArrowRight,
   Eye,
-  X,
 } from "lucide-react";
+
+type Tone = NonNullable<BadgeProps["tone"]>;
 
 interface ActivityLogItem {
   id: number;
@@ -27,47 +31,103 @@ interface ActivityLogItem {
   module: string;
   action: string;
   description: string;
-  details: any;
+  details: unknown;
   ip_address: string | null;
   created_at: string;
 }
 
+interface ModuleOption {
+  id: string;
+  label: string;
+}
+
 interface AuditResponse {
   logs: ActivityLogItem[];
-  modules: { id: string; label: string }[];
+  modules: ModuleOption[];
+}
+
+const MODULE_LABELS: Record<string, string> = {
+  all: "كافة العمليات",
+  financial: "الإدارة المالية",
+  beneficiaries: "المستفيدون والمساعدات",
+  governance: "الحوكمة والمجالس",
+  fleet: "الحركة والأسطول",
+  hr: "الموارد البشرية",
+  inventory: "المخازن والمستودعات",
+  auth: "الأمان والوصول",
+};
+
+const ACTION_META: Record<string, { label: string; csvLabel: string; tone: Tone }> = {
+  approve: { label: "اعتماد", csvLabel: "اعتماد وموافقة", tone: "success" },
+  create: { label: "إنشاء", csvLabel: "إنشاء وإصدار", tone: "info" },
+  update: { label: "تعديل", csvLabel: "تحديث وتعديل", tone: "warning" },
+  delete: { label: "حذف", csvLabel: "حذف", tone: "danger" },
+  export: { label: "تصدير", csvLabel: "تصدير بيانات", tone: "brand" },
+  login: { label: "دخول", csvLabel: "تسجيل دخول", tone: "neutral" },
+};
+
+function getModuleLabel(mod: string, fallback?: string): string {
+  return MODULE_LABELS[mod] ?? fallback ?? mod;
+}
+
+function getActionMeta(action: string): { label: string; csvLabel: string; tone: Tone } {
+  return ACTION_META[action] ?? { label: action, csvLabel: action, tone: "neutral" };
+}
+
+function formatTimestamp(value: string): string {
+  return value.replace("T", " ").slice(0, 19);
 }
 
 export function AuditTrailView() {
-  const { t, locale } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
-  const [modules, setModules] = useState<{ id: string; label: string }[]>([]);
+  const [modules, setModules] = useState<ModuleOption[]>([]);
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [inspectingLog, setInspectingLog] = useState<ActivityLogItem | null>(null);
-
-  const fetchLogs = async () => {
-    try {
-      setLoading(true);
-      const url =
-        selectedModule === "all"
-          ? "/tenant/activity-logs"
-          : `/tenant/activity-logs?module=${selectedModule}`;
-      const res = await apiRequest<AuditResponse>(url);
-      setLogs(res.logs || []);
-      if (res.modules && res.modules.length > 0) {
-        setModules(res.modules);
-      }
-    } catch (err) {
-      console.error("Failed to fetch audit logs", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
-    fetchLogs();
-  }, [selectedModule]);
+    let cancelled = false;
+    const url =
+      selectedModule === "all"
+        ? "/tenant/activity-logs"
+        : `/tenant/activity-logs?module=${selectedModule}`;
+
+    apiRequest<AuditResponse>(url)
+      .then((res) => {
+        if (cancelled) return;
+        setLogs(res.logs || []);
+        if (res.modules && res.modules.length > 0) {
+          setModules(res.modules);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error("Failed to fetch audit logs", err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedModule, refreshTick]);
+
+  const handleModuleChange = (mod: string) => {
+    if (mod === selectedModule) return;
+    setLoading(true);
+    setSelectedModule(mod);
+  };
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setRefreshTick((prev) => prev + 1);
+  };
 
   const filteredLogs = logs.filter((log) => {
     if (!searchQuery.trim()) return true;
@@ -76,7 +136,9 @@ export function AuditTrailView() {
       log.description.toLowerCase().includes(q) ||
       log.user_name.toLowerCase().includes(q) ||
       log.module.toLowerCase().includes(q) ||
-      log.action.toLowerCase().includes(q)
+      log.action.toLowerCase().includes(q) ||
+      getModuleLabel(log.module).toLowerCase().includes(q) ||
+      getActionMeta(log.action).label.toLowerCase().includes(q)
     );
   });
 
@@ -92,327 +154,241 @@ export function AuditTrailView() {
     ];
     const rows = filteredLogs.map((l) => [
       l.id,
-      l.created_at.replace("T", " ").slice(0, 19),
+      formatTimestamp(l.created_at),
       l.user_name,
       getModuleLabel(l.module),
-      getActionLabel(l.action),
+      getActionMeta(l.action).csvLabel,
       l.description,
       l.ip_address || "127.0.0.1",
     ]);
     exportToCsv("سجل_التدقيق_والرقابة_الداخلية_يمنان", headers, rows);
   };
 
-  const getModuleLabel = (mod: string) => {
-    switch (mod) {
-      case "financial":
-        return "الإدارة المالية";
-      case "beneficiaries":
-        return "المستفيدين والمساعدات";
-      case "governance":
-        return "الحوكمة والمجالس";
-      case "fleet":
-        return "الحركة والأسطول";
-      case "hr":
-        return "الموارد البشرية";
-      case "inventory":
-        return "المخازن والمستودعات";
-      case "auth":
-        return "الأمان والوصول";
-      default:
-        return mod;
-    }
-  };
+  const tabItems: TabItem<string>[] = [
+    { id: "all", label: "كافة العمليات", count: logs.length },
+    ...modules
+      .filter((m) => m.id !== "all")
+      .map((m) => ({
+        id: m.id,
+        label: getModuleLabel(m.id, m.label),
+      })),
+  ];
 
-  const getActionBadge = (action: string) => {
-    switch (action) {
-      case "approve":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            اعتماد
-          </span>
-        );
-      case "create":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-            إنشاء
-          </span>
-        );
-      case "update":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-            تعديل
-          </span>
-        );
-      case "delete":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-            حذف
-          </span>
-        );
-      case "export":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-            تصدير
-          </span>
-        );
-      case "login":
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-700 border border-zinc-200">
-            دخول
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-600">
-            {action}
-          </span>
-        );
-    }
-  };
-
-  const getActionLabel = (action: string) => {
-    switch (action) {
-      case "approve":
-        return "اعتماد وموافقة";
-      case "create":
-        return "إنشاء وإصدار";
-      case "update":
-        return "تحديث وتعديل";
-      case "delete":
-        return "حذف";
-      case "export":
-        return "تصدير بيانات";
-      case "login":
-        return "تسجيل دخول";
-      default:
-        return action;
-    }
-  };
+  const hasActiveFilter = Boolean(searchQuery.trim()) || selectedModule !== "all";
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 p-6 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-zinc-900">سجل الرقابة والتدقيق الداخلي (Audit Trail)</h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
-                  متوافق مع NCNP
-                </span>
-              </div>
-              <p className="text-sm text-zinc-500 mt-0.5">
-                تتبع رقمي مشفر وغير قابل للتعديل لكافة الإجراءات والاعتمادات المالية والإدارية وحركات المستفيدين
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => fetchLogs()}
-              className="p-2.5 rounded-xl border border-zinc-200 text-zinc-600 hover:bg-zinc-50 transition-colors"
+      <PageHeader
+        title="سجل الرقابة والتدقيق"
+        subtitle="تتبع رقمي موثق وغير قابل للتعديل لكافة العمليات المالية والإدارية."
+        icon={<ShieldAlert className="w-5 h-5" />}
+        actions={
+          <>
+            <Button variant="primary" onClick={handleExport}>
+              <Download className="w-4 h-4" />
+              <span>تصدير السجل</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={handleRefresh}
+              aria-label="تحديث"
               title="تحديث"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-blue-600" : ""}`} />
-            </button>
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
-            <button
-              onClick={handleExport}
-              className="px-4 py-2 rounded-xl bg-zinc-800 text-white font-medium hover:bg-[#1A365D] transition-colors text-sm flex items-center gap-1.5 shadow-sm"
-            >
-              <Download className="w-4 h-4" />
-              <span>تصدير السجل إلى Excel</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <Tabs
+          items={tabItems}
+          value={selectedModule}
+          onChange={handleModuleChange}
+          className="overflow-x-auto max-w-full"
+        />
 
-      {/* Filters & Search */}
-      <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 pb-3">
-          {/* Module Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-            <button
-              onClick={() => setSelectedModule("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                selectedModule === "all"
-                  ? "bg-[#1A365D] text-white"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-              }`}
-            >
-              كافة العمليات ({logs.length})
-            </button>
-            {modules.map((m) => {
-              if (m.id === "all") return null;
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => setSelectedModule(m.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                    selectedModule === m.id
-                      ? "bg-[#1A365D] text-white"
-                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search bar */}
-          <div className="relative w-full sm:w-64 shrink-0">
-            <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 right-3 text-zinc-400" />
-            <input
-              type="text"
+        <Field label="بحث في السجل" className="w-full lg:w-72 shrink-0">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-ink-muted pointer-events-none" />
+            <Input
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="بحث في السجل..."
-              className="w-full pr-9 pl-3 py-1.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-zinc-50/50"
+              placeholder="ابحث بالمستخدم، الوحدة، أو البيان"
+              className="ps-9"
             />
           </div>
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead>
-              <tr className="bg-zinc-50 border-b border-zinc-200/80 text-zinc-600 font-medium text-xs">
-                <th className="py-3 px-4">رقم العملية</th>
-                <th className="py-3 px-4">التوقيت والتاريخ</th>
-                <th className="py-3 px-4">المستخدم والمنفّذ</th>
-                <th className="py-3 px-4">الوحدة / الإدارة</th>
-                <th className="py-3 px-4">نوع الإجراء</th>
-                <th className="py-3 px-4">بيان العملية وتفاصيل الرقابة</th>
-                <th className="py-3 px-4">عنوان IP</th>
-                <th className="py-3 px-4 text-center">التفاصيل</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-zinc-400">
-                    {loading ? "جاري تحميل سجلات الرقابة..." : "لا توجد حركات مسجلة مطابقة للبحث"}
-                  </td>
-                </tr>
-              ) : (
-                filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-zinc-50/80 transition-colors">
-                    <td className="py-3 px-4 font-mono text-xs text-zinc-500">
-                      #{String(log.id).padStart(5, "0")}
-                    </td>
-                    <td className="py-3 px-4 text-xs font-mono text-zinc-600">
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-zinc-400" />
-                        <span>{log.created_at.replace("T", " ").slice(0, 19)}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-zinc-900 text-xs">
-                      <div className="flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>{log.user_name}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-xs text-zinc-700">
-                      <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 font-medium">
-                        {getModuleLabel(log.module)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">{getActionBadge(log.action)}</td>
-                    <td className="py-3 px-4 text-zinc-800 text-xs font-medium max-w-md">
-                      {log.description}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-xs text-zinc-500">
-                      <div className="flex items-center gap-1">
-                        <Globe className="w-3 h-3 text-zinc-400" />
-                        <span>{log.ip_address || "127.0.0.1"}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {log.details ? (
-                        <button
-                          onClick={() => setInspectingLog(log)}
-                          className="p-1 text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                          title="عرض البيانات المصاحبة"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      ) : (
-                        <span className="text-zinc-300 text-xs">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        </Field>
       </div>
 
-      {/* Details Modal */}
-      {inspectingLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-lg border border-zinc-200 shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b border-zinc-100">
-              <div className="flex items-center gap-2">
-                <FileCheck2 className="w-5 h-5 text-blue-600" />
-                <h3 className="text-base font-bold text-zinc-900">
-                  تفاصيل العملية الرقابية #{inspectingLog.id}
-                </h3>
-              </div>
-              <button
-                onClick={() => setInspectingLog(null)}
-                className="p-1.5 text-zinc-400 hover:text-zinc-600 rounded-lg hover:bg-zinc-100"
+      {loading && filteredLogs.length === 0 ? (
+        <SurfaceCard className="py-14 text-center text-sm text-ink-muted">
+          جاري تحميل سجلات الرقابة...
+        </SurfaceCard>
+      ) : filteredLogs.length === 0 ? (
+        <EmptyState
+          icon={ShieldAlert}
+          title="لا توجد عمليات مسجلة"
+          description="لا توجد حركات مطابقة لمعايير التصفية الحالية."
+          action={
+            hasActiveFilter ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  handleModuleChange("all");
+                }}
               >
-                <X className="w-5 h-5" />
-              </button>
+                إعادة ضبط التصفية
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <SurfaceCard className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-start">
+              <thead>
+                <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold text-xs">
+                  <th className="py-3 px-4 text-start">رقم العملية</th>
+                  <th className="py-3 px-4 text-start">التوقيت</th>
+                  <th className="py-3 px-4 text-start">المنفّذ</th>
+                  <th className="py-3 px-4 text-start">الوحدة</th>
+                  <th className="py-3 px-4 text-start">الإجراء</th>
+                  <th className="py-3 px-4 text-start">بيان العملية</th>
+                  <th className="py-3 px-4 text-start">عنوان IP</th>
+                  <th className="py-3 px-4 text-center">التفاصيل</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredLogs.map((log) => {
+                  const actionMeta = getActionMeta(log.action);
+                  return (
+                    <tr key={log.id} className="hover:bg-surface-muted/60 transition-colors">
+                      <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
+                        <span dir="ltr">#{String(log.id).padStart(5, "0")}</span>
+                      </td>
+                      <td className="py-3 px-4 text-xs font-mono text-ink-soft tabular-nums">
+                        <div className="inline-flex items-center gap-1.5" dir="ltr">
+                          <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                          <span>{formatTimestamp(log.created_at)}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-ink text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                          <span>{log.user_name}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge tone="neutral">{getModuleLabel(log.module)}</Badge>
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge tone={actionMeta.tone}>{actionMeta.label}</Badge>
+                      </td>
+                      <td className="py-3 px-4 text-ink-soft text-xs font-medium max-w-md">
+                        {log.description}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-ink-muted">
+                        <div className="inline-flex items-center gap-1.5" dir="ltr">
+                          <Globe className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                          <span>{log.ip_address || "127.0.0.1"}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {log.details ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setInspectingLog(log)}
+                            aria-label="عرض التفاصيل"
+                            title="عرض التفاصيل"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                        ) : (
+                          <span className="text-ink-muted text-xs">-</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </SurfaceCard>
+      )}
+
+      <Drawer
+        open={Boolean(inspectingLog)}
+        onClose={() => setInspectingLog(null)}
+        title={
+          inspectingLog
+            ? `تفاصيل العملية #${String(inspectingLog.id).padStart(5, "0")}`
+            : ""
+        }
+        description={inspectingLog ? getModuleLabel(inspectingLog.module) : undefined}
+        footer={
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={() => setInspectingLog(null)}>
+              إغلاق
+            </Button>
+          </div>
+        }
+      >
+        {inspectingLog && (
+          <div className="space-y-5">
+            <div className="bg-surface-muted p-4 rounded-control border border-line text-xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">الوحدة</span>
+                <span className="font-semibold text-ink">
+                  {getModuleLabel(inspectingLog.module)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">الإجراء</span>
+                <Badge tone={getActionMeta(inspectingLog.action).tone}>
+                  {getActionMeta(inspectingLog.action).label}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">المنفّذ</span>
+                <span className="font-semibold text-ink">{inspectingLog.user_name}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">التوقيت</span>
+                <span dir="ltr" className="font-mono text-ink">
+                  {formatTimestamp(inspectingLog.created_at)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">عنوان IP</span>
+                <span dir="ltr" className="font-mono text-ink">
+                  {inspectingLog.ip_address || "127.0.0.1"}
+                </span>
+              </div>
             </div>
 
-            <div className="p-6 space-y-4">
-              <div className="bg-zinc-50 p-4 rounded-xl border border-zinc-200 text-xs space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">الوحدة:</span>
-                  <span className="font-bold text-zinc-800">{getModuleLabel(inspectingLog.module)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">المنفذ:</span>
-                  <span className="font-bold text-zinc-800">{inspectingLog.user_name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">التوقيت:</span>
-                  <span className="font-mono text-zinc-800">{inspectingLog.created_at}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">عنوان IP:</span>
-                  <span className="font-mono text-zinc-800">{inspectingLog.ip_address}</span>
-                </div>
-              </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-ink-soft">بيان العملية</p>
+              <p className="text-sm text-ink leading-relaxed">{inspectingLog.description}</p>
+            </div>
 
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1">
-                  البيانات التقنية المصاحبة (Payload):
-                </label>
-                <pre className="bg-[#1A365D] text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto max-h-48" dir="ltr">
-                  {JSON.stringify(inspectingLog.details, null, 2)}
-                </pre>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  onClick={() => setInspectingLog(null)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded-xl text-xs font-semibold"
-                >
-                  إغلاق
-                </button>
-              </div>
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-ink-soft">البيانات التقنية المصاحبة</p>
+              <pre
+                className="bg-night text-brand-fg p-4 rounded-control text-xs font-mono overflow-x-auto max-h-64"
+                dir="ltr"
+              >
+                {JSON.stringify(inspectingLog.details, null, 2)}
+              </pre>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

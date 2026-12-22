@@ -18,8 +18,8 @@ export default function LoginPage() {
 
   if (isLoading || user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
-        <RefreshCw className="w-7 h-7 text-[#059669] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <RefreshCw className="w-7 h-7 text-brand animate-spin" />
       </div>
     );
   }

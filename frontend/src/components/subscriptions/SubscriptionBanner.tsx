@@ -31,7 +31,7 @@ export function SubscriptionBanner() {
             {t("subscription.banner_expiring", { days: days_remaining })}
           </span>
         </div>
-        <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-md bg-white border border-amber-300 text-amber-800 shrink-0">
+        <span className="text-2xs font-mono font-semibold px-2.5 py-0.5 rounded-md bg-white border border-amber-300 text-amber-800 shrink-0">
           {t("subscription.valid_until")}: {cleanEndDate}
         </span>
       </div>
@@ -46,7 +46,7 @@ export function SubscriptionBanner() {
           <Clock className="w-5 h-5 text-amber-600 shrink-0 animate-pulse" />
           <div>
             <h3 className="text-xs font-bold">{t("subscription.pending")}</h3>
-            <p className="text-[11px] text-amber-800/90 mt-0.5">{t("subscription.banner_pending")}</p>
+            <p className="text-2xs text-amber-800/90 mt-0.5">{t("subscription.banner_pending")}</p>
           </div>
         </div>
       </div>
@@ -62,7 +62,7 @@ export function SubscriptionBanner() {
           <h3 className="text-xs font-bold">
             {subscription_status === "suspended" ? t("subscription.suspended") : t("subscription.expired")}
           </h3>
-          <p className="text-[11px] text-rose-800/90 mt-0.5">{t("subscription.banner_expired")}</p>
+          <p className="text-2xs text-rose-800/90 mt-0.5">{t("subscription.banner_expired")}</p>
         </div>
       </div>
     </div>

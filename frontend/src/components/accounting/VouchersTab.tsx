@@ -1,8 +1,16 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { KpiCard } from "../ui/KpiCard";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select, Textarea } from "../ui/Field";
 import {
   FileText,
   Plus,
@@ -12,12 +20,9 @@ import {
   TrendingDown,
   QrCode,
   Building2,
-  Calendar,
-  CreditCard,
-  User,
   X,
   RefreshCw,
-  Search
+  Search,
 } from "lucide-react";
 
 interface CostCenter {
@@ -76,14 +81,33 @@ interface VouchersData {
   };
 }
 
+type VoucherSubTab = "receipts" | "payments";
+type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
+
+interface ReceiptFormState {
+  donor_name: string;
+  donor_phone: string;
+  amount: string;
+  cost_center_id: string | number;
+  payment_method: string;
+  restriction_type: string;
+  notes: string;
+}
+
+const RECEIPT_FORM_ID = "new-receipt-voucher-form";
+
 export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
   const { t, locale } = useLanguage();
+  const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const currency = tr("ر.س", "SAR");
+
   const [data, setData] = useState<VouchersData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState<"receipts" | "payments">("receipts");
+  const [activeSubTab, setActiveSubTab] = useState<VoucherSubTab>("receipts");
   const [searchQuery, setSearchQuery] = useState("");
-  
-  // Modals
+
+  // Drawer & Print Preview
   const [isNewReceiptOpen, setIsNewReceiptOpen] = useState(false);
   const [selectedVoucherForPrint, setSelectedVoucherForPrint] = useState<{
     type: "receipt" | "payment";
@@ -91,7 +115,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
   } | null>(null);
 
   // Form State
-  const [receiptForm, setReceiptForm] = useState({
+  const [receiptForm, setReceiptForm] = useState<ReceiptFormState>({
     donor_name: "",
     donor_phone: "",
     amount: "",
@@ -102,23 +126,83 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchVouchers = async () => {
+  const fetchVouchers = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiRequest("/tenant/vouchers");
       if (res.success && res.data) {
-        setData(res.data);
+        setData(res.data as VouchersData);
       }
     } catch (e) {
       console.error("Failed to load vouchers", e);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchVouchers();
+    let active = true;
+    apiRequest("/tenant/vouchers")
+      .then((res) => {
+        if (active && res.success && res.data) {
+          setData(res.data as VouchersData);
+        }
+      })
+      .catch((e) => {
+        console.error("Failed to load vouchers", e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!selectedVoucherForPrint) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedVoucherForPrint(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedVoucherForPrint]);
+
+  const paymentMethodLabel = (method: string): string => {
+    const map: Record<string, string> = {
+      bank_transfer: tr("تحويل بنكي", "Bank transfer"),
+      bank: tr("تحويل بنكي", "Bank transfer"),
+      online: tr("دفع إلكتروني", "Online"),
+      cash: tr("نقدي", "Cash"),
+      pos: tr("نقطة بيع", "POS"),
+      check: tr("شيك", "Check"),
+      mada: tr("مدى", "Mada"),
+      apple_pay: "Apple Pay",
+      credit_card: tr("بطاقة ائتمانية", "Credit card"),
+      sarie: tr("تحويل سريع", "SARIE transfer"),
+    };
+    return map[method.toLowerCase()] || method;
+  };
+
+  const voucherStatusMeta = (status: string): { label: string; tone: BadgeTone } => {
+    const normalized = status.toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      approved: { label: tr("معتمد", "Approved"), tone: "success" },
+      issued: { label: tr("صادر", "Issued"), tone: "success" },
+      completed: { label: tr("مكتمل", "Completed"), tone: "success" },
+      paid: { label: tr("مدفوع", "Paid"), tone: "success" },
+      posted: { label: tr("مرحّل", "Posted"), tone: "success" },
+      pending: { label: tr("معلّق", "Pending"), tone: "warning" },
+      draft: { label: tr("مسودة", "Draft"), tone: "neutral" },
+      cancelled: { label: tr("ملغي", "Cancelled"), tone: "danger" },
+      void: { label: tr("ملغي", "Void"), tone: "danger" },
+      rejected: { label: tr("مرفوض", "Rejected"), tone: "danger" },
+    };
+    return map[normalized] || { label: status, tone: "neutral" };
+  };
 
   const handleCreateReceipt = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +215,9 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
         body: JSON.stringify({
           ...receiptForm,
           amount: parseFloat(receiptForm.amount),
-          cost_center_id: receiptForm.cost_center_id ? parseInt(String(receiptForm.cost_center_id)) : null,
+          cost_center_id: receiptForm.cost_center_id
+            ? parseInt(String(receiptForm.cost_center_id), 10)
+            : null,
         }),
       });
 
@@ -155,528 +241,518 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
     }
   };
 
-  const filteredReceipts = data?.receipt_vouchers.filter((rv) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      rv.voucher_number.toLowerCase().includes(q) ||
-      rv.donor_name.toLowerCase().includes(q) ||
-      (rv.cost_center && rv.cost_center.center_name.toLowerCase().includes(q))
-    );
-  }) || [];
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredPayments = data?.payment_vouchers.filter((pv) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      pv.voucher_number.toLowerCase().includes(q) ||
-      pv.payee_name.toLowerCase().includes(q) ||
-      (pv.cost_center && pv.cost_center.center_name.toLowerCase().includes(q))
-    );
-  }) || [];
+  const filteredReceipts =
+    data?.receipt_vouchers.filter((rv) => {
+      if (!normalizedQuery) return true;
+      return (
+        rv.voucher_number.toLowerCase().includes(normalizedQuery) ||
+        rv.donor_name.toLowerCase().includes(normalizedQuery) ||
+        Boolean(rv.cost_center && rv.cost_center.center_name.toLowerCase().includes(normalizedQuery))
+      );
+    }) || [];
+
+  const filteredPayments =
+    data?.payment_vouchers.filter((pv) => {
+      if (!normalizedQuery) return true;
+      return (
+        pv.voucher_number.toLowerCase().includes(normalizedQuery) ||
+        pv.payee_name.toLowerCase().includes(normalizedQuery) ||
+        Boolean(pv.cost_center && pv.cost_center.center_name.toLowerCase().includes(normalizedQuery))
+      );
+    }) || [];
+
+  const printStatus = selectedVoucherForPrint
+    ? voucherStatusMeta(selectedVoucherForPrint.voucher.status)
+    : null;
 
   return (
     <div className="space-y-6">
-      {/* Stat Cards */}
+      {/* KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-zinc-500 mb-2">
-            <span className="text-xs font-semibold">{t("vouchers.all_receipts_total")}</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl font-bold font-mono text-zinc-900">
-            {(data?.stats.total_receipts_amount || 0).toLocaleString()} {t("common.sar")}
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-zinc-500 mb-2">
-            <span className="text-xs font-semibold">{t("vouchers.all_payments_total")}</span>
-            <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
-              <TrendingDown className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl font-bold font-mono text-zinc-900">
-            {(data?.stats.total_payments_amount || 0).toLocaleString()} {t("common.sar")}
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-zinc-500 mb-2">
-            <span className="text-xs font-semibold">{t("vouchers.receipts_count")}</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <FileText className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl font-bold font-mono text-zinc-900">
-            {data?.stats.receipts_count || 0}
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-zinc-200/80 shadow-2xs">
-          <div className="flex items-center justify-between text-zinc-500 mb-2">
-            <span className="text-xs font-semibold">{t("vouchers.payments_count")}</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-xl font-bold font-mono text-zinc-900">
-            {data?.stats.payments_count || 0}
-          </div>
-        </div>
+        <KpiCard
+          label={tr("إجمالي المقبوضات", "Total receipts")}
+          value={(data?.stats.total_receipts_amount || 0).toLocaleString("en-US")}
+          unit={currency}
+          tone="emerald"
+          icon={<TrendingUp className="w-5 h-5" />}
+        />
+        <KpiCard
+          label={tr("إجمالي أوامر الصرف", "Total payments")}
+          value={(data?.stats.total_payments_amount || 0).toLocaleString("en-US")}
+          unit={currency}
+          tone="rose"
+          icon={<TrendingDown className="w-5 h-5" />}
+        />
+        <KpiCard
+          label={tr("سندات القبض", "Receipts count")}
+          value={data?.stats.receipts_count || 0}
+          tone="sky"
+          icon={<FileText className="w-5 h-5" />}
+        />
+        <KpiCard
+          label={tr("أوامر الصرف", "Payments count")}
+          value={data?.stats.payments_count || 0}
+          tone="amber"
+          icon={<CheckCircle2 className="w-5 h-5" />}
+        />
       </div>
 
-      {/* Sub-tabs & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-3 rounded-xl border border-zinc-200/80 shadow-2xs">
-        <div className="flex items-center gap-1.5 p-1 bg-zinc-100 rounded-lg">
-          <button
-            onClick={() => setActiveSubTab("receipts")}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === "receipts"
-                ? "bg-white text-zinc-900 shadow-2xs"
-                : "text-zinc-600 hover:text-zinc-900"
-            }`}
-          >
-            {t("vouchers.receipt_vouchers")} ({data?.stats.receipts_count || 0})
-          </button>
-          <button
-            onClick={() => setActiveSubTab("payments")}
-            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-              activeSubTab === "payments"
-                ? "bg-white text-zinc-900 shadow-2xs"
-                : "text-zinc-600 hover:text-zinc-900"
-            }`}
-          >
-            {t("vouchers.payment_vouchers")} ({data?.stats.payments_count || 0})
-          </button>
-        </div>
+      {/* Sub-tabs & Actions */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <Tabs
+          value={activeSubTab}
+          onChange={setActiveSubTab}
+          items={[
+            {
+              id: "receipts",
+              label: tr("سندات القبض", "Receipt vouchers"),
+              icon: TrendingUp,
+              count: data?.stats.receipts_count || 0,
+            },
+            {
+              id: "payments",
+              label: tr("أوامر الصرف", "Payment vouchers"),
+              icon: TrendingDown,
+              count: data?.stats.payments_count || 0,
+            },
+          ]}
+        />
 
-        <div className="flex items-center gap-2">
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-3 text-zinc-400" />
-            <input
-              type="text"
-              placeholder={t("common.search")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs ps-8 pe-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-            />
-          </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={tr("بحث", "Search")} className="w-full sm:w-64">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-ink-muted pointer-events-none" />
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="ps-9"
+              />
+            </div>
+          </Field>
 
-          <button
-            onClick={() => setIsNewReceiptOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={fetchVouchers}
+            aria-label={tr("تحديث", "Refresh")}
+            title={tr("تحديث", "Refresh")}
+            className="h-10 w-10"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t("vouchers.new_receipt")}</span>
-          </button>
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
+
+          <Button onClick={() => setIsNewReceiptOpen(true)}>
+            <Plus className="w-4 h-4" />
+            <span>{tr("سند قبض جديد", "New receipt")}</span>
+          </Button>
         </div>
       </div>
 
       {/* Tables View */}
       {loading ? (
-        <div className="flex items-center justify-center p-12 bg-white rounded-xl border border-zinc-200/80">
-          <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
-        </div>
+        <SurfaceCard className="flex items-center justify-center py-14">
+          <RefreshCw className="w-6 h-6 animate-spin text-brand" />
+        </SurfaceCard>
       ) : activeSubTab === "receipts" ? (
-        <div className="bg-white rounded-xl border border-zinc-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600">
-                <tr>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.voucher_number")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.voucher_date")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.donor_name")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.cost_center")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.payment_method")}</th>
-                  <th className="py-3 px-4 font-semibold text-end">{t("common.amount")}</th>
-                  <th className="py-3 px-4 font-semibold text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {filteredReceipts.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-400">
-                      {t("common.empty_state")}
-                    </td>
+        filteredReceipts.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title={tr("لا توجد سندات قبض", "No receipt vouchers")}
+            description={
+              normalizedQuery
+                ? tr("لم نعثر على نتائج مطابقة لبحثك.", "No matching vouchers found.")
+                : tr("أصدر أول سند قبض لتوثيق التبرعات.", "Issue your first receipt voucher to record donations.")
+            }
+            action={
+              !normalizedQuery ? (
+                <Button onClick={() => setIsNewReceiptOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{tr("سند قبض جديد", "New receipt")}</span>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <SurfaceCard className="p-0 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-sm">
+                <thead>
+                  <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                    <th className="py-3 px-4 text-start">{tr("رقم السند", "Voucher #")}</th>
+                    <th className="py-3 px-4 text-start">{tr("التاريخ", "Date")}</th>
+                    <th className="py-3 px-4 text-start">{tr("المتبرع", "Donor")}</th>
+                    <th className="py-3 px-4 text-start">{tr("مركز التكلفة", "Cost center")}</th>
+                    <th className="py-3 px-4 text-start">{tr("طريقة الدفع", "Method")}</th>
+                    <th className="py-3 px-4 text-end">{tr("المبلغ", "Amount")}</th>
+                    <th className="py-3 px-4 text-center">{tr("إجراء", "Action")}</th>
                   </tr>
-                ) : (
-                  filteredReceipts.map((rv) => (
-                    <tr key={rv.id} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono font-semibold text-emerald-700">
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {filteredReceipts.map((rv) => (
+                    <tr key={rv.id} className="hover:bg-surface-muted/60 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-success">
                         {rv.voucher_number}
                       </td>
-                      <td className="py-3 px-4 text-zinc-600">{rv.voucher_date}</td>
+                      <td className="py-3 px-4 text-ink-soft tabular-nums">{rv.voucher_date}</td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-zinc-900">{rv.donor_name}</div>
+                        <div className="font-semibold text-ink">{rv.donor_name}</div>
                         {rv.donor_phone && (
-                          <div className="text-[11px] text-zinc-400 font-mono">{rv.donor_phone}</div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-zinc-600">
-                        {rv.cost_center?.center_name || "-"}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/50">
-                          {t(`vouchers.method_${rv.payment_method}`) || rv.payment_method}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 font-mono font-bold text-zinc-900 text-end">
-                        {Number(rv.amount).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setSelectedVoucherForPrint({ type: "receipt", voucher: rv })}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded text-[11px] font-medium transition-all cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-zinc-600" />
-                          <span>{t("vouchers.print_voucher")}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-zinc-200/80 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-zinc-600">
-                <tr>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.voucher_number")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.voucher_date")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("beneficiaries.full_name")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("vouchers.cost_center")}</th>
-                  <th className="py-3 px-4 font-semibold text-start">{t("sarie.iban")}</th>
-                  <th className="py-3 px-4 font-semibold text-end">{t("common.amount")}</th>
-                  <th className="py-3 px-4 font-semibold text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {filteredPayments.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-400">
-                      {t("common.empty_state")}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredPayments.map((pv) => (
-                    <tr key={pv.id} className="hover:bg-zinc-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono font-semibold text-red-700">
-                        {pv.voucher_number}
-                      </td>
-                      <td className="py-3 px-4 text-zinc-600">{pv.voucher_date}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-zinc-900">{pv.payee_name}</div>
-                        {pv.beneficiary?.national_id && (
-                          <div className="text-[11px] text-zinc-400 font-mono">
-                            {pv.beneficiary.national_id}
+                          <div dir="ltr" className="text-2xs text-ink-muted font-mono text-start">
+                            {rv.donor_phone}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-zinc-600">
-                        {pv.cost_center?.center_name || "-"}
+                      <td className="py-3 px-4 text-ink-soft">
+                        {rv.cost_center?.center_name || "—"}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-zinc-500">
-                        {pv.beneficiary?.iban || "-"}
+                      <td className="py-3 px-4">
+                        <Badge tone="info">{paymentMethodLabel(rv.payment_method)}</Badge>
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-red-700 text-end">
-                        {Number(pv.amount).toLocaleString()} {t("common.sar")}
+                      <td className="py-3 px-4 font-mono font-bold text-ink text-end tabular-nums">
+                        {Number(rv.amount).toLocaleString("en-US")} {currency}
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setSelectedVoucherForPrint({ type: "payment", voucher: pv })}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded text-[11px] font-medium transition-all cursor-pointer"
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setSelectedVoucherForPrint({ type: "receipt", voucher: rv })}
                         >
-                          <Printer className="w-3.5 h-3.5 text-zinc-600" />
-                          <span>{t("vouchers.print_voucher")}</span>
-                        </button>
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>{tr("طباعة", "Print")}</span>
+                        </Button>
                       </td>
                     </tr>
-                  ))
-                )}
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </SurfaceCard>
+        )
+      ) : filteredPayments.length === 0 ? (
+        <EmptyState
+          icon={CheckCircle2}
+          title={tr("لا توجد أوامر صرف", "No payment vouchers")}
+          description={
+            normalizedQuery
+              ? tr("لم نعثر على نتائج مطابقة لبحثك.", "No matching vouchers found.")
+              : tr("ستظهر هنا أوامر الصرف المعتمدة للمستفيدين.", "Approved payment vouchers will appear here.")
+          }
+        />
+      ) : (
+        <SurfaceCard className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-sm">
+              <thead>
+                <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
+                  <th className="py-3 px-4 text-start">{tr("رقم الأمر", "Voucher #")}</th>
+                  <th className="py-3 px-4 text-start">{tr("التاريخ", "Date")}</th>
+                  <th className="py-3 px-4 text-start">{tr("المستفيد", "Payee")}</th>
+                  <th className="py-3 px-4 text-start">{tr("مركز التكلفة", "Cost center")}</th>
+                  <th className="py-3 px-4 text-start">{tr("الآيبان", "IBAN")}</th>
+                  <th className="py-3 px-4 text-end">{tr("المبلغ", "Amount")}</th>
+                  <th className="py-3 px-4 text-center">{tr("إجراء", "Action")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredPayments.map((pv) => (
+                  <tr key={pv.id} className="hover:bg-surface-muted/60 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-danger">
+                      {pv.voucher_number}
+                    </td>
+                    <td className="py-3 px-4 text-ink-soft tabular-nums">{pv.voucher_date}</td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-ink">{pv.payee_name}</div>
+                      {pv.beneficiary?.national_id && (
+                        <div className="text-2xs text-ink-muted font-mono">
+                          {pv.beneficiary.national_id}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-ink-soft">
+                      {pv.cost_center?.center_name || "—"}
+                    </td>
+                    <td dir="ltr" className="py-3 px-4 font-mono text-2xs text-ink-muted text-start">
+                      {pv.beneficiary?.iban || "—"}
+                    </td>
+                    <td className="py-3 px-4 font-mono font-bold text-danger text-end tabular-nums">
+                      {Number(pv.amount).toLocaleString("en-US")} {currency}
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSelectedVoucherForPrint({ type: "payment", voucher: pv })}
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{tr("طباعة", "Print")}</span>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </SurfaceCard>
       )}
 
-      {/* New Receipt Voucher Modal */}
-      {isNewReceiptOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-zinc-200 shadow-xl w-full max-w-lg overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100 bg-zinc-50/50">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-zinc-900 text-sm">
-                  {t("vouchers.new_receipt")}
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsNewReceiptOpen(false)}
-                className="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateReceipt} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {t("vouchers.donor_name")} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={receiptForm.donor_name}
-                  onChange={(e) => setReceiptForm({ ...receiptForm, donor_name: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    {t("vouchers.donor_phone")}
-                  </label>
-                  <input
-                    type="text"
-                    value={receiptForm.donor_phone}
-                    onChange={(e) => setReceiptForm({ ...receiptForm, donor_phone: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    placeholder="+9665xxxxxxxx"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    {t("common.amount")} ({t("common.sar")}) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={receiptForm.amount}
-                    onChange={(e) => setReceiptForm({ ...receiptForm, amount: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 font-mono font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    {t("vouchers.cost_center")}
-                  </label>
-                  <select
-                    value={receiptForm.cost_center_id}
-                    onChange={(e) => setReceiptForm({ ...receiptForm, cost_center_id: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  >
-                    <option value="">- {t("common.all")} -</option>
-                    {costCenters.map((cc) => (
-                      <option key={cc.id} value={cc.id}>
-                        {cc.center_name} ({cc.center_code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    {t("vouchers.payment_method")}
-                  </label>
-                  <select
-                    value={receiptForm.payment_method}
-                    onChange={(e) => setReceiptForm({ ...receiptForm, payment_method: e.target.value })}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  >
-                    <option value="bank_transfer">{t("vouchers.method_bank")}</option>
-                    <option value="online">{t("vouchers.method_online")}</option>
-                    <option value="cash">{t("vouchers.method_cash")}</option>
-                    <option value="pos">{t("vouchers.method_pos")}</option>
-                    <option value="check">{t("vouchers.method_check")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {t("vouchers.restriction_type")}
-                </label>
-                <select
-                  value={receiptForm.restriction_type}
-                  onChange={(e) => setReceiptForm({ ...receiptForm, restriction_type: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                >
-                  <option value="unrestricted">{t("accounting.unrestricted")}</option>
-                  <option value="temporarily_restricted">{t("accounting.temporarily_restricted")}</option>
-                  <option value="permanently_restricted">{t("accounting.permanently_restricted")}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {t("vouchers.notes")}
-                </label>
-                <textarea
-                  rows={2}
-                  value={receiptForm.notes}
-                  onChange={(e) => setReceiptForm({ ...receiptForm, notes: e.target.value })}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setIsNewReceiptOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-900 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+      {/* New Receipt Voucher Drawer */}
+      <Drawer
+        open={isNewReceiptOpen}
+        onClose={() => setIsNewReceiptOpen(false)}
+        title={tr("سند قبض جديد", "New receipt voucher")}
+        description={tr("توثيق تبرع جديد وإصدار سند قبض رسمي.", "Record a donation and issue an official receipt.")}
+        footer={
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              form={RECEIPT_FORM_ID}
+              disabled={submitting}
+              className="flex-1"
+            >
+              {submitting ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ وإصدار", "Save & issue")}
+            </Button>
+            <Button variant="secondary" onClick={() => setIsNewReceiptOpen(false)}>
+              {tr("إلغاء", "Cancel")}
+            </Button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <form id={RECEIPT_FORM_ID} onSubmit={handleCreateReceipt} className="space-y-4">
+          <Field label={tr("اسم المتبرع", "Donor name")} required>
+            <Input
+              type="text"
+              required
+              value={receiptForm.donor_name}
+              onChange={(e) => setReceiptForm({ ...receiptForm, donor_name: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("رقم الجوال", "Phone number")}>
+              <Input
+                type="text"
+                dir="ltr"
+                value={receiptForm.donor_phone}
+                onChange={(e) => setReceiptForm({ ...receiptForm, donor_phone: e.target.value })}
+              />
+            </Field>
+            <Field label={`${tr("المبلغ", "Amount")} (${currency})`} required>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                className="font-mono font-bold"
+                value={receiptForm.amount}
+                onChange={(e) => setReceiptForm({ ...receiptForm, amount: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("مركز التكلفة", "Cost center")}>
+              <Select
+                value={receiptForm.cost_center_id}
+                onChange={(e) => setReceiptForm({ ...receiptForm, cost_center_id: e.target.value })}
+              >
+                <option value="">{tr("عام (الكل)", "General")}</option>
+                {costCenters.map((cc) => (
+                  <option key={cc.id} value={cc.id}>
+                    {cc.center_name} ({cc.center_code})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label={tr("طريقة الدفع", "Payment method")}>
+              <Select
+                value={receiptForm.payment_method}
+                onChange={(e) => setReceiptForm({ ...receiptForm, payment_method: e.target.value })}
+              >
+                <option value="bank_transfer">{paymentMethodLabel("bank_transfer")}</option>
+                <option value="online">{paymentMethodLabel("online")}</option>
+                <option value="cash">{paymentMethodLabel("cash")}</option>
+                <option value="pos">{paymentMethodLabel("pos")}</option>
+                <option value="check">{paymentMethodLabel("check")}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <Field label={tr("نوع التقييد", "Restriction type")}>
+            <Select
+              value={receiptForm.restriction_type}
+              onChange={(e) => setReceiptForm({ ...receiptForm, restriction_type: e.target.value })}
+            >
+              <option value="unrestricted">{tr("غير مقيّد", "Unrestricted")}</option>
+              <option value="temporarily_restricted">
+                {tr("مقيّد مؤقتاً", "Temporarily restricted")}
+              </option>
+              <option value="permanently_restricted">
+                {tr("مقيّد دائماً", "Permanently restricted")}
+              </option>
+            </Select>
+          </Field>
+
+          <Field label={tr("الملاحظات", "Notes")}>
+            <Textarea
+              rows={3}
+              value={receiptForm.notes}
+              onChange={(e) => setReceiptForm({ ...receiptForm, notes: e.target.value })}
+            />
+          </Field>
+        </form>
+      </Drawer>
 
       {/* Official Printable Voucher Modal */}
-      {selectedVoucherForPrint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl w-full max-w-2xl overflow-hidden print:p-0 print:border-none print:shadow-none">
+      {selectedVoucherForPrint && printStatus && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-night/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr("معاينة وطباعة السند", "Voucher print preview")}
+        >
+          <div className="bg-surface rounded-card border border-line shadow-pop w-full max-w-2xl overflow-hidden print:p-0 print:border-none print:shadow-none">
             {/* Modal Actions Bar (hidden on print) */}
-            <div className="flex items-center justify-between px-6 py-3 border-b border-zinc-100 bg-zinc-50 print:hidden">
-              <span className="text-xs font-bold text-zinc-600">
-                {t("vouchers.print_voucher")}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-line bg-surface-muted print:hidden">
+              <span className="text-sm font-bold text-ink">
+                {tr("السند الرسمي", "Official voucher")}
               </span>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-                >
+                <Button size="sm" onClick={() => window.print()}>
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{t("vouchers.print_voucher")}</span>
-                </button>
-                <button
+                  <span>{tr("طباعة", "Print")}</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setSelectedVoucherForPrint(null)}
-                  className="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg"
+                  aria-label={tr("إغلاق", "Close")}
                 >
                   <X className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
             </div>
 
             {/* Branded Official Certificate Sheet */}
-            <div className="p-8 bg-white text-zinc-900 space-y-6">
+            <div className="p-8 bg-surface text-ink space-y-6">
               {/* Header */}
-              <div className="flex items-start justify-between border-b-2 border-emerald-600/30 pb-4">
+              <div className="flex items-start justify-between gap-4 border-b-2 border-brand/25 pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-6 h-6 text-emerald-700" />
-                    <h2 className="text-lg font-black text-emerald-950">
-                      {locale === "ar" ? t("public_portal.portal_title") : "Yumnan Model Orphan Care Association"}
+                    <Building2 className="w-6 h-6 text-brand shrink-0" />
+                    <h2 className="text-lg font-black text-brand">
+                      {isAr
+                        ? t("public_portal.portal_title")
+                        : "Yumnan Model Orphan Care Association"}
                     </h2>
                   </div>
-                  <div className="text-[11px] text-zinc-500 font-medium">
-                    {locale === "ar" ? t("settings.type_ncnp_license") + " - 1024" : "License No. 1024 - National Center for Non-Profit Sector (NCNP)"}
+                  <div className="text-2xs text-ink-muted font-medium">
+                    {isAr
+                      ? `${t("settings.type_ncnp_license")} - 1024`
+                      : "License No. 1024 - National Center for Non-Profit Sector (NCNP)"}
                   </div>
-                  <div className="text-[10px] text-zinc-400 font-mono">
-                    الرقم الضريبي: 310492817200003
+                  <div className="text-2xs text-ink-muted font-mono">
+                    {tr("الرقم الضريبي: 310492817200003", "VAT No: 310492817200003")}
                   </div>
                 </div>
 
-                <div className="text-end space-y-1 font-mono">
-                  <div className="inline-block px-3 py-1 rounded bg-zinc-100 border border-zinc-200 text-xs font-black text-zinc-800">
-                    {selectedVoucherForPrint.type === "receipt" ? "سند قبض رسمي معتمد" : "أمر صرف مساعدة معتمد"}
-                  </div>
-                  <div className="text-xs font-bold text-zinc-900">
+                <div className="text-end space-y-1.5 font-mono shrink-0">
+                  <Badge tone={selectedVoucherForPrint.type === "receipt" ? "brand" : "danger"}>
+                    {selectedVoucherForPrint.type === "receipt"
+                      ? tr("سند قبض رسمي", "Official receipt")
+                      : tr("أمر صرف معتمد", "Payment order")}
+                  </Badge>
+                  <div className="text-xs font-bold text-ink">
                     {selectedVoucherForPrint.voucher.voucher_number}
                   </div>
-                  <div className="text-[11px] text-zinc-500">
+                  <div className="text-2xs text-ink-muted">
                     {selectedVoucherForPrint.voucher.voucher_date}
                   </div>
                 </div>
               </div>
 
               {/* Amount Highlight Banner */}
-              <div className="bg-zinc-50 border border-zinc-200/80 rounded-xl p-4 flex items-center justify-between">
+              <div className="bg-surface-muted border border-line rounded-card p-4 flex items-center justify-between gap-4">
                 <div>
-                  <span className="text-xs text-zinc-500 font-semibold block mb-0.5">
-                    {t("common.amount")}
+                  <span className="text-xs text-ink-muted font-semibold block mb-0.5">
+                    {tr("المبلغ", "Amount")}
                   </span>
-                  <span className="text-2xl font-black font-mono text-zinc-900">
-                    {Number(selectedVoucherForPrint.voucher.amount).toLocaleString()} {t("common.sar")}
+                  <span className="text-2xl font-black font-mono text-ink tabular-nums">
+                    {Number(selectedVoucherForPrint.voucher.amount).toLocaleString("en-US")}{" "}
+                    {currency}
                   </span>
                 </div>
-                <div className="w-16 h-16 rounded-lg bg-white border border-zinc-200 flex items-center justify-center p-1 text-zinc-800">
+                <div className="w-16 h-16 rounded-control bg-surface border border-line flex items-center justify-center p-1 text-ink">
                   <QrCode className="w-12 h-12" />
                 </div>
               </div>
 
               {/* Details Grid */}
-              <div className="grid grid-cols-2 gap-4 text-xs bg-white">
-                <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/50 space-y-1">
-                  <span className="text-zinc-400 block font-medium">
-                    {selectedVoucherForPrint.type === "receipt" ? t("vouchers.donor_name") : t("beneficiaries.full_name")}
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                <div className="p-3 rounded-control border border-line bg-surface-muted/50 space-y-1">
+                  <span className="text-ink-muted block font-medium">
+                    {selectedVoucherForPrint.type === "receipt"
+                      ? tr("اسم المتبرع", "Donor name")
+                      : tr("اسم المستفيد", "Payee name")}
                   </span>
-                  <span className="font-bold text-zinc-900 text-sm block">
+                  <span className="font-bold text-ink text-sm block">
                     {selectedVoucherForPrint.type === "receipt"
                       ? (selectedVoucherForPrint.voucher as ReceiptVoucher).donor_name
                       : (selectedVoucherForPrint.voucher as PaymentVoucher).payee_name}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/50 space-y-1">
-                  <span className="text-zinc-400 block font-medium">{t("vouchers.cost_center")}</span>
-                  <span className="font-bold text-zinc-900 text-sm block">
-                    {selectedVoucherForPrint.voucher.cost_center?.center_name || "-"}
+                <div className="p-3 rounded-control border border-line bg-surface-muted/50 space-y-1">
+                  <span className="text-ink-muted block font-medium">
+                    {tr("مركز التكلفة", "Cost center")}
+                  </span>
+                  <span className="font-bold text-ink text-sm block">
+                    {selectedVoucherForPrint.voucher.cost_center?.center_name || "—"}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/50 space-y-1">
-                  <span className="text-zinc-400 block font-medium">{t("vouchers.payment_method")}</span>
-                  <span className="font-bold text-zinc-800 block uppercase">
-                    {selectedVoucherForPrint.voucher.payment_method}
+                <div className="p-3 rounded-control border border-line bg-surface-muted/50 space-y-1">
+                  <span className="text-ink-muted block font-medium">
+                    {tr("طريقة الدفع", "Payment method")}
+                  </span>
+                  <span className="font-bold text-ink block">
+                    {paymentMethodLabel(selectedVoucherForPrint.voucher.payment_method)}
                   </span>
                 </div>
 
-                <div className="p-3 rounded-lg border border-zinc-100 bg-zinc-50/50 space-y-1">
-                  <span className="text-zinc-400 block font-medium">{t("common.status")}</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
+                <div className="p-3 rounded-control border border-line bg-surface-muted/50 space-y-1">
+                  <span className="text-ink-muted block font-medium">
+                    {tr("الحالة", "Status")}
+                  </span>
+                  <Badge tone={printStatus.tone}>
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    {selectedVoucherForPrint.voucher.status}
-                  </span>
+                    <span>{printStatus.label}</span>
+                  </Badge>
                 </div>
               </div>
 
               {/* Verified Text */}
-              <div className="p-3 rounded-lg bg-emerald-50/60 border border-emerald-200/50 text-[11px] text-emerald-900 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="p-3 rounded-control bg-success-soft border border-success/20 text-2xs text-success flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{t("vouchers.zatca_ncnp_verified")}</span>
               </div>
 
               {/* Signature Blocks */}
-              <div className="pt-6 border-t border-zinc-200 grid grid-cols-3 gap-4 text-center text-xs">
+              <div className="pt-6 border-t border-line grid grid-cols-3 gap-4 text-center text-xs">
                 <div>
-                  <div className="font-bold text-zinc-700 mb-8">{t("vouchers.accountant_sig")}</div>
-                  <div className="h-0.5 w-24 mx-auto bg-zinc-300"></div>
+                  <div className="font-bold text-ink-soft mb-8">{t("vouchers.accountant_sig")}</div>
+                  <div className="h-0.5 w-24 mx-auto bg-line-strong" />
                 </div>
                 <div>
-                  <div className="font-bold text-zinc-700 mb-8">{t("vouchers.cfo_sig")}</div>
-                  <div className="h-0.5 w-24 mx-auto bg-zinc-300"></div>
+                  <div className="font-bold text-ink-soft mb-8">{t("vouchers.cfo_sig")}</div>
+                  <div className="h-0.5 w-24 mx-auto bg-line-strong" />
                 </div>
                 <div>
-                  <div className="font-bold text-zinc-700 mb-8">{t("vouchers.ceo_sig")}</div>
-                  <div className="h-0.5 w-24 mx-auto bg-zinc-300"></div>
+                  <div className="font-bold text-ink-soft mb-8">{t("vouchers.ceo_sig")}</div>
+                  <div className="h-0.5 w-24 mx-auto bg-line-strong" />
                 </div>
               </div>
             </div>

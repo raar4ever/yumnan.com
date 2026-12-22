@@ -274,7 +274,7 @@ export function LandingPage() {
   const currentRole = roleDetails[activeRoleTab];
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#0F172A] flex flex-col overflow-x-clip">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col overflow-x-clip">
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-zinc-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -283,21 +283,21 @@ export function LandingPage() {
           </Link>
 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-zinc-600">
-            <a href="#solutions" className="hover:text-[#1A365D] transition-colors">
+            <a href="#solutions" className="hover:text-brand transition-colors">
               {isAr ? "الجمعيات والأوقاف" : "Solutions"}
             </a>
-            <a href="#modules" className="hover:text-[#1A365D] transition-colors">
+            <a href="#modules" className="hover:text-brand transition-colors">
               {isAr ? "الوحدات الـ 14" : "All 14 Modules"}
             </a>
-            <a href="#roles" className="hover:text-[#1A365D] transition-colors">
+            <a href="#roles" className="hover:text-brand transition-colors">
               {isAr ? "الأدوار الوظيفية" : "By Role"}
             </a>
-            <a href="#faq" className="hover:text-[#1A365D] transition-colors">
+            <a href="#faq" className="hover:text-brand transition-colors">
               {isAr ? "الأسئلة الشائعة" : "FAQ"}
             </a>
             <Link
               href="/ngo/yumnan-demo"
-              className="px-3 py-1.5 rounded-full bg-emerald-50 text-[#059669] hover:bg-emerald-100 transition-colors font-bold"
+              className="px-3 py-1.5 rounded-full bg-brand/10 text-brand hover:bg-brand/15 transition-colors font-bold"
             >
               {isAr ? "البوابة النموذجية" : "Live Portal"}
             </Link>
@@ -314,7 +314,7 @@ export function LandingPage() {
             <span className="h-4 w-px bg-zinc-200" />
             <Link
               href={user ? "/dashboard" : "/login"}
-              className="text-xs font-bold text-[#1A365D] hover:text-[#059669] transition-colors px-2 py-1"
+              className="text-xs font-bold text-brand hover:text-brand-hover transition-colors px-2 py-1"
             >
               {user
                 ? isAr
@@ -326,7 +326,7 @@ export function LandingPage() {
             </Link>
             <a
               href="#request"
-              className="inline-flex items-center gap-2 ps-4 pe-1.5 py-1.5 rounded-full bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold shadow-xs transition-all"
+              className="inline-flex items-center gap-2 ps-4 pe-1.5 py-1.5 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-xs transition-all"
             >
               <span>{isAr ? "فعّل منظمتك" : "Activate Now"}</span>
               <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center">
@@ -366,21 +366,21 @@ export function LandingPage() {
               <a href="#roles" onClick={() => setMobileMenuOpen(false)} className="py-1.5">
                 {isAr ? "الأدوار الوظيفية" : "By Role"}
               </a>
-              <Link href="/ngo/yumnan-demo" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-[#059669]">
+              <Link href="/ngo/yumnan-demo" onClick={() => setMobileMenuOpen(false)} className="py-1.5 text-brand">
                 {isAr ? "البوابة النموذجية" : "Live Portal"}
               </Link>
             </div>
             <div className="pt-2 border-t border-zinc-100 flex flex-col gap-2">
               <Link
                 href={user ? "/dashboard" : "/login"}
-                className="w-full py-2.5 text-center rounded-full border border-zinc-200 text-xs font-bold text-[#1A365D]"
+                className="w-full py-2.5 text-center rounded-full border border-zinc-200 text-xs font-bold text-brand"
               >
                 {user ? (isAr ? "لوحة التحكم" : "Dashboard") : isAr ? "تسجيل الدخول" : "Sign In"}
               </Link>
               <a
                 href="#request"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-2.5 text-center rounded-full bg-[#1A365D] text-white text-xs font-bold"
+                className="w-full py-2.5 text-center rounded-full bg-brand text-white text-xs font-bold"
               >
                 {isAr ? "فعّل منظمتك" : "Activate Now"}
               </a>
@@ -391,39 +391,39 @@ export function LandingPage() {
 
       <main className="flex-1">
         {/* 1. Hero Section */}
-        <section className="relative pt-14 pb-12 sm:pt-20 sm:pb-16 bg-gradient-to-b from-[#F1F5FA] via-[#F7F9FC] to-[#F7F9FC]">
+        <section className="relative pt-14 pb-12 sm:pt-20 sm:pb-16 bg-gradient-to-b from-[#F1F5FA] via-canvas to-canvas">
           <div className="pointer-events-none hidden xl:block absolute inset-0 max-w-7xl mx-auto">
             <div className="absolute top-16 start-8 bg-white rounded-2xl border border-zinc-200/80 shadow-lg shadow-slate-900/5 px-3.5 py-2.5 flex items-center gap-2 -rotate-3">
-              <ShieldCheck className="w-4 h-4 text-[#059669]" />
-              <span className="text-[11px] font-bold text-[#1A365D]">NCNP</span>
+              <ShieldCheck className="w-4 h-4 text-brand" />
+              <span className="text-2xs font-bold text-brand">NCNP</span>
             </div>
             <div className="absolute top-44 start-14 bg-white rounded-2xl border border-zinc-200/80 shadow-lg shadow-slate-900/5 px-3.5 py-2.5 flex items-center gap-2 rotate-2">
-              <Receipt className="w-4 h-4 text-[#1A365D]" />
-              <span className="text-[11px] font-bold text-zinc-700">SARIE</span>
+              <Receipt className="w-4 h-4 text-brand" />
+              <span className="text-2xs font-bold text-zinc-700">SARIE</span>
             </div>
             <div className="absolute top-20 end-10 bg-white rounded-2xl border border-zinc-200/80 shadow-lg shadow-slate-900/5 px-3.5 py-2.5 flex items-center gap-2 rotate-3">
-              <Landmark className="w-4 h-4 text-[#059669]" />
-              <span className="text-[11px] font-bold text-[#1A365D]">{isAr ? "الأوقاف" : "Awqaf"}</span>
+              <Landmark className="w-4 h-4 text-brand" />
+              <span className="text-2xs font-bold text-brand">{isAr ? "الأوقاف" : "Awqaf"}</span>
             </div>
             <div className="absolute top-48 end-16 bg-white rounded-2xl border border-zinc-200/80 shadow-lg shadow-slate-900/5 px-3.5 py-2.5 flex items-center gap-2 -rotate-2">
-              <UserCog className="w-4 h-4 text-[#1A365D]" />
-              <span className="text-[11px] font-bold text-zinc-700">WPS • مدد</span>
+              <UserCog className="w-4 h-4 text-brand" />
+              <span className="text-2xs font-bold text-zinc-700">WPS • مدد</span>
             </div>
           </div>
 
           <div className="relative max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
-            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black text-[#0F172A] leading-[1.18]">
+            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-black text-ink leading-[1.18]">
               {isAr ? (
                 <>
                   النظام السحابي المتكامل لإدارة{" "}
-                  <span className="inline-block px-4 py-0.5 rounded-2xl bg-emerald-100/85 text-[#059669]">
+                  <span className="inline-block px-4 py-0.5 rounded-2xl bg-brand/10 text-brand">
                     الجمعيات والأوقاف
                   </span>
                 </>
               ) : (
                 <>
                   The Complete Cloud System for{" "}
-                  <span className="inline-block px-4 py-0.5 rounded-2xl bg-emerald-100/85 text-[#059669]">
+                  <span className="inline-block px-4 py-0.5 rounded-2xl bg-brand/10 text-brand">
                     Non-Profits & Awqaf
                   </span>
                 </>
@@ -439,7 +439,7 @@ export function LandingPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
               <a
                 href="#request"
-                className="inline-flex items-center gap-3 ps-6 pe-2 py-2 rounded-full bg-[#1A365D] hover:bg-[#122645] text-white text-sm font-bold shadow-lg shadow-[#1A365D]/20 transition-all"
+                className="inline-flex items-center gap-3 ps-6 pe-2 py-2 rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-bold shadow-lg shadow-brand/20 transition-all"
               >
                 <span>{isAr ? "اطلب تفعيل جمعيتك أو وقفك" : "Activate Your Organization"}</span>
                 <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
@@ -449,7 +449,7 @@ export function LandingPage() {
 
               <Link
                 href="/ngo/yumnan-demo"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-[#059669] hover:text-[#047857] underline underline-offset-4 decoration-emerald-300 hover:decoration-[#059669] transition-colors"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-hover underline underline-offset-4 decoration-brand/30 hover:decoration-brand transition-colors"
               >
                 <span>{isAr ? "استعرض البوابة النموذجية مباشرة" : "Explore Live Public Portal"}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -460,19 +460,19 @@ export function LandingPage() {
 
         {/* 2. Cinema-Scale Interactive Workspace Preview */}
         <section id="preview" className="pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-6xl mx-auto rounded-3xl bg-[#0F172A] p-2 sm:p-3.5 shadow-2xl shadow-slate-900/15 border border-slate-800">
+          <div className="max-w-6xl mx-auto rounded-3xl bg-ink p-2 sm:p-3.5 shadow-2xl shadow-slate-900/15 border border-slate-800">
             <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[420px] rounded-2xl overflow-hidden">
-              <div className="lg:col-span-3 bg-[#0F172A] text-white p-4 sm:p-5 flex flex-col justify-between gap-6">
+              <div className="lg:col-span-3 bg-ink text-white p-4 sm:p-5 flex flex-col justify-between gap-6">
                 <div className="space-y-5">
                   <div className="flex items-center gap-2.5 px-2">
-                    <div className="w-8 h-8 rounded-lg bg-[#059669] text-white flex items-center justify-center font-black text-sm">
+                    <div className="w-8 h-8 rounded-lg bg-accent text-white flex items-center justify-center font-black text-sm">
                       ي
                     </div>
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-white truncate">
                         {isAr ? "جمعية يُمْنان النموذجية" : "Yumnan Model NGO"}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono">NCNP-1024</div>
+                      <div className="text-2xs text-slate-400 font-mono">NCNP-1024</div>
                     </div>
                   </div>
 
@@ -491,7 +491,7 @@ export function LandingPage() {
                               : "text-slate-400 hover:text-white hover:bg-white/5"
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${active ? "text-emerald-400" : "text-slate-400"}`} />
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? "text-sky-200" : "text-slate-400"}`} />
                           <span>{isAr ? tab.labelAr : tab.labelEn}</span>
                         </button>
                       );
@@ -500,14 +500,14 @@ export function LandingPage() {
                 </div>
 
                 <div className="hidden lg:flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/6 border border-white/10">
-                  <div className="w-7 h-7 rounded-lg bg-[#1A365D] text-white flex items-center justify-center text-xs font-bold">
+                  <div className="w-7 h-7 rounded-lg bg-brand text-white flex items-center justify-center text-xs font-bold">
                     أ
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-white truncate">
                       {isAr ? "أحمد الشهري" : "Ahmed Al-Shehri"}
                     </div>
-                    <div className="text-[10px] text-emerald-400">
+                    <div className="text-2xs text-sky-200">
                       {isAr ? "المدير التنفيذي" : "Executive Director"}
                     </div>
                   </div>
@@ -532,20 +532,20 @@ export function LandingPage() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70">
+                      <div className="p-4 rounded-2xl bg-canvas border border-zinc-200/70">
                         <div className="text-xs text-zinc-500">{isAr ? "إجمالي التبرعات المحصلة" : "Total Donations"}</div>
                         <div className="text-2xl font-black text-zinc-900 mt-1.5 tabular-nums">1,485,000 <span className="text-xs font-medium text-zinc-500">{isAr ? "ر.س" : "SAR"}</span></div>
-                        <div className="text-[11px] font-semibold text-emerald-700 mt-1">+18.4%</div>
+                        <div className="text-2xs font-semibold text-emerald-700 mt-1">+18.4%</div>
                       </div>
-                      <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70">
+                      <div className="p-4 rounded-2xl bg-canvas border border-zinc-200/70">
                         <div className="text-xs text-zinc-500">{isAr ? "الأصول المقيدة (زكاة ومشاريع)" : "Restricted Assets"}</div>
-                        <div className="text-2xl font-black text-[#1A365D] mt-1.5 tabular-nums">920,400 <span className="text-xs font-medium text-zinc-500">{isAr ? "ر.س" : "SAR"}</span></div>
-                        <div className="text-[11px] font-medium text-zinc-500 mt-1">{isAr ? "3 مراكز تكلفة نشطة" : "3 active cost centers"}</div>
+                        <div className="text-2xl font-black text-brand mt-1.5 tabular-nums">920,400 <span className="text-xs font-medium text-zinc-500">{isAr ? "ر.س" : "SAR"}</span></div>
+                        <div className="text-2xs font-medium text-zinc-500 mt-1">{isAr ? "3 مراكز تكلفة نشطة" : "3 active cost centers"}</div>
                       </div>
-                      <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70">
+                      <div className="p-4 rounded-2xl bg-canvas border border-zinc-200/70">
                         <div className="text-xs text-zinc-500">{isAr ? "السيولة المتاحة بالبنوك" : "Available Cash"}</div>
                         <div className="text-2xl font-black text-zinc-900 mt-1.5 tabular-nums">615,200 <span className="text-xs font-medium text-zinc-500">{isAr ? "ر.س" : "SAR"}</span></div>
-                        <div className="text-[11px] font-semibold text-emerald-700 mt-1">{isAr ? "جاهزية الصرف الفوري" : "Ready for payout"}</div>
+                        <div className="text-2xs font-semibold text-emerald-700 mt-1">{isAr ? "جاهزية الصرف الفوري" : "Ready for payout"}</div>
                       </div>
                     </div>
 
@@ -559,7 +559,7 @@ export function LandingPage() {
                           <span className="text-xs font-bold text-zinc-800">{row.name}</span>
                           <div className="flex items-center gap-3 sm:w-64">
                             <div className="flex-1 h-2 rounded-full bg-zinc-100 overflow-hidden">
-                              <div className="h-full rounded-full bg-[#059669]" style={{ width: `${row.pct}%` }} />
+                              <div className="h-full rounded-full bg-accent" style={{ width: `${row.pct}%` }} />
                             </div>
                             <span className="text-xs font-mono font-semibold text-zinc-600 w-10 text-end">{row.pct}%</span>
                           </div>
@@ -584,16 +584,16 @@ export function LandingPage() {
                         { label: isAr ? "الشفافية والإفصاح" : "Transparency", score: "92%" },
                         { label: isAr ? "السلامة المالية" : "Financial Safety", score: "94%" },
                       ].map((item) => (
-                        <div key={item.label} className="p-5 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70">
+                        <div key={item.label} className="p-5 rounded-2xl bg-canvas border border-zinc-200/70">
                           <div className="text-xs text-zinc-500">{item.label}</div>
-                          <div className="text-3xl font-black text-[#059669] mt-2 tabular-nums">{item.score}</div>
+                          <div className="text-3xl font-black text-brand mt-2 tabular-nums">{item.score}</div>
                         </div>
                       ))}
                     </div>
                     <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-4">
                       <div>
                         <div className="text-xs font-bold text-emerald-950">{isAr ? "اجتماع مجلس الإدارة الدوري — النصاب مكتمل (7/7)" : "Quarterly Board Session — Quorum Met (7/7)"}</div>
-                        <div className="text-[11px] text-emerald-800 mt-0.5">{isAr ? "تم اعتماد المحضر والتصويت الرقمي وأرشفته تلقائياً" : "Minutes digitally signed and archived automatically"}</div>
+                        <div className="text-2xs text-emerald-800 mt-0.5">{isAr ? "تم اعتماد المحضر والتصويت الرقمي وأرشفته تلقائياً" : "Minutes digitally signed and archived automatically"}</div>
                       </div>
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                     </div>
@@ -607,7 +607,7 @@ export function LandingPage() {
                         <h3 className="text-lg font-bold text-zinc-900">{isAr ? "ملف المستفيد الموحد ولجنة المساعدات" : "Beneficiaries 360° & Aid Committee"}</h3>
                         <p className="text-xs text-zinc-500 mt-0.5">{isAr ? "دراسة الحالة، قرار اللجنة بنقرة واحدة، وتصدير مسير الصرف البنكي سريع" : "Case study, one-click committee approval, and SARIE payout export"}</p>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-[#1A365D]/10 text-[#1A365D] text-xs font-bold">SARIE Payout Ready</span>
+                      <span className="px-3 py-1 rounded-full bg-brand/10 text-brand text-xs font-bold">SARIE Payout Ready</span>
                     </div>
                     <div className="divide-y divide-zinc-100">
                       {[
@@ -617,7 +617,7 @@ export function LandingPage() {
                       ].map((row) => (
                         <div key={row.code} className="py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                           <div className="flex items-center gap-3">
-                            <span className="font-mono font-bold text-[#1A365D] bg-zinc-100 px-2.5 py-1 rounded-lg">{row.code}</span>
+                            <span className="font-mono font-bold text-brand bg-zinc-100 px-2.5 py-1 rounded-lg">{row.code}</span>
                             <span className="font-semibold text-zinc-800">{row.type}</span>
                           </div>
                           <div className="flex items-center gap-3">
@@ -643,12 +643,12 @@ export function LandingPage() {
                         { name: isAr ? "وقف برج البركة التجاري" : "Al-Barakah Commercial Waqf", deed: "DEED-440192", income: "420,000", note: isAr ? "تحصيل الأقساط 100% • مطابق لشرط الواقف" : "100% Collected • Compliant" },
                         { name: isAr ? "وقف مجمع الإحسان السكني" : "Al-Ihsan Residential Waqf", deed: "DEED-882104", income: "280,000", note: isAr ? "ريع مخصص لرعاية الأيتام والعلاج" : "Allocated to Orphan & Medical Care" },
                       ].map((w) => (
-                        <div key={w.deed} className="p-5 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70 space-y-2">
+                        <div key={w.deed} className="p-5 rounded-2xl bg-canvas border border-zinc-200/70 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-sm font-bold text-zinc-900">{w.name}</span>
-                            <span className="text-[10px] font-mono text-zinc-500">{w.deed}</span>
+                            <span className="text-2xs font-mono text-zinc-500">{w.deed}</span>
                           </div>
-                          <div className="text-2xl font-black text-[#1A365D] tabular-nums">
+                          <div className="text-2xl font-black text-brand tabular-nums">
                             {w.income} <span className="text-xs font-medium text-zinc-500">{isAr ? "ر.س / سنوياً" : "SAR / yr"}</span>
                           </div>
                           <div className="text-xs font-semibold text-emerald-700">{w.note}</div>
@@ -669,11 +669,11 @@ export function LandingPage() {
               {isAr ? "توافق كامل مع معايير ومنظومة القطاع غير الربحي والبنوك السعودية" : "Built for full alignment with Saudi non-profit & banking standards"}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm sm:text-base font-black text-zinc-400">
-              <span className="hover:text-[#1A365D] transition-colors">NCNP • المركز الوطني</span>
-              <span className="hover:text-[#1A365D] transition-colors">SARIE • سريع</span>
-              <span className="hover:text-[#1A365D] transition-colors">WPS • مدد</span>
-              <span className="hover:text-[#1A365D] transition-colors">Mada • مدى</span>
-              <span className="hover:text-[#1A365D] transition-colors">Apple Pay</span>
+              <span className="hover:text-brand transition-colors">NCNP • المركز الوطني</span>
+              <span className="hover:text-brand transition-colors">SARIE • سريع</span>
+              <span className="hover:text-brand transition-colors">WPS • مدد</span>
+              <span className="hover:text-brand transition-colors">Mada • مدى</span>
+              <span className="hover:text-brand transition-colors">Apple Pay</span>
             </div>
           </div>
         </section>
@@ -681,7 +681,7 @@ export function LandingPage() {
         {/* 4. Before vs After Comparison (Why Organizations Switch to Yumnan) */}
         <section className="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-10">
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A]">
+            <h2 className="text-2xl sm:text-3xl font-black text-ink">
               {isAr ? "لماذا تنتقل الجمعيات والأوقاف إلى يُمْنان؟" : "Why Associations & Awqaf Switch to Yumnan"}
             </h2>
             <p className="text-sm text-zinc-600 mt-2">
@@ -716,9 +716,9 @@ export function LandingPage() {
             </div>
 
             {/* After */}
-            <div className="bg-white rounded-3xl border-2 border-[#059669]/30 shadow-md shadow-emerald-900/5 p-6 sm:p-8 space-y-5">
+            <div className="bg-white rounded-3xl border-2 border-accent/30 shadow-md shadow-emerald-900/5 p-6 sm:p-8 space-y-5">
               <div className="flex items-center justify-between pb-4 border-b border-emerald-100">
-                <h3 className="text-base font-bold text-[#1A365D]">
+                <h3 className="text-base font-bold text-brand">
                   {isAr ? "منصة يُمْنان السحابية المتكاملة" : "Yumnan Unified Cloud"}
                 </h3>
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
@@ -733,7 +733,7 @@ export function LandingPage() {
                   isAr ? "بوابة عامة مستقلة للتبرع الإلكتروني وتحصيل الأوقاف مع سندات QR فورية." : "Standalone public giving portal & automated Waqf installment collection.",
                 ].map((pt) => (
                   <li key={pt} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -745,7 +745,7 @@ export function LandingPage() {
         {/* 5. Dedicated Solutions: الجمعيات الأهلية vs. الأوقاف */}
         <section id="solutions" className="pb-20 sm:pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-10">
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A]">
+            <h2 className="text-2xl sm:text-3xl font-black text-ink">
               {isAr ? "حلول مصممة للجمعيات الأهلية وللأوقاف" : "Purpose-Built for Associations & Endowments"}
             </h2>
             <p className="text-sm text-zinc-600 mt-2">
@@ -755,12 +755,12 @@ export function LandingPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Associations Card */}
-            <div className="bg-white rounded-3xl border border-zinc-200 p-7 sm:p-9 space-y-5 hover:border-[#1A365D]/40 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-[#1A365D] text-white flex items-center justify-center">
+            <div className="bg-white rounded-3xl border border-zinc-200 p-7 sm:p-9 space-y-5 hover:border-brand/40 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-brand text-white flex items-center justify-center">
                 <Building2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-xl font-black text-[#0F172A]">
+                <h3 className="text-xl font-black text-ink">
                   {isAr ? "للجمعيات الأهلية والمؤسسات الخيرية" : "For Non-Profit Associations"}
                 </h3>
                 <p className="text-sm text-zinc-600 mt-1.5 leading-relaxed">
@@ -777,7 +777,7 @@ export function LandingPage() {
                   isAr ? "بوابة تبرع عامة بمدى وApple Pay" : "Public Mada & Apple Pay portal",
                 ].map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
                     <span>{f}</span>
                   </li>
                 ))}
@@ -785,12 +785,12 @@ export function LandingPage() {
             </div>
 
             {/* Awqaf Card */}
-            <div className="bg-white rounded-3xl border border-zinc-200 p-7 sm:p-9 space-y-5 hover:border-[#059669]/50 transition-colors">
-              <div className="w-12 h-12 rounded-2xl bg-[#059669] text-white flex items-center justify-center">
+            <div className="bg-white rounded-3xl border border-zinc-200 p-7 sm:p-9 space-y-5 hover:border-accent/50 transition-colors">
+              <div className="w-12 h-12 rounded-2xl bg-accent text-white flex items-center justify-center">
                 <Landmark className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-xl font-black text-[#0F172A]">
+                <h3 className="text-xl font-black text-ink">
                   {isAr ? "للأوقاف والكيانات الوقفية والنظّار" : "For Awqaf & Endowment Entities"}
                 </h3>
                 <p className="text-sm text-zinc-600 mt-1.5 leading-relaxed">
@@ -807,7 +807,7 @@ export function LandingPage() {
                   isAr ? "محاضر مجلس النظارة والتدقيق" : "Trustees board minutes & audit",
                 ].map((f) => (
                   <li key={f} className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
                     <span>{f}</span>
                   </li>
                 ))}
@@ -817,17 +817,17 @@ export function LandingPage() {
         </section>
 
         {/* 6. Complete 14-Module Platform Map (Dark Obsidian Band) */}
-        <section id="modules" className="bg-[#0B1220] text-white py-20 sm:py-28">
+        <section id="modules" className="bg-night text-white py-20 sm:py-28">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
             <div className="max-w-3xl space-y-3">
               <h2 className="text-3xl sm:text-4xl font-black leading-[1.2]">
                 {isAr ? (
                   <>
-                    منظومة كاملة من <span className="text-emerald-400">14 وحدة تشغيلية</span>
+                    منظومة كاملة من <span className="text-sky-200">14 وحدة تشغيلية</span>
                   </>
                 ) : (
                   <>
-                    Complete Suite of <span className="text-emerald-400">14 Integrated Modules</span>
+                    Complete Suite of <span className="text-sky-200">14 Integrated Modules</span>
                   </>
                 )}
               </h2>
@@ -842,7 +842,7 @@ export function LandingPage() {
               {moduleClusters.map((cluster) => (
                 <div key={cluster.num} className="space-y-4">
                   <div className="flex items-center gap-3 pb-3 border-b border-white/10">
-                    <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-lg">
+                    <span className="text-xs font-mono font-bold text-sky-200 bg-emerald-500/15 px-2.5 py-1 rounded-lg">
                       {cluster.num}
                     </span>
                     <h3 className="text-lg font-bold text-white">
@@ -858,7 +858,7 @@ export function LandingPage() {
                           key={item.en}
                           className="rounded-2xl bg-white/5 border border-white/10 hover:border-emerald-400/40 p-5 space-y-2.5 transition-colors"
                         >
-                          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                          <div className="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center">
                             <Icon className="w-4 h-4" />
                           </div>
                           <h4 className="text-sm font-bold text-white">
@@ -880,7 +880,7 @@ export function LandingPage() {
         {/* 7. Role-Based Value Switcher */}
         <section id="roles" className="py-16 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A]">
+            <h2 className="text-2xl sm:text-3xl font-black text-ink">
               {isAr ? "كيف تخدم يُمْنان كل فرد في فريقك؟" : "Designed for Every Role in Your Team"}
             </h2>
             <p className="text-sm text-zinc-600">
@@ -898,7 +898,7 @@ export function LandingPage() {
                   onClick={() => setActiveRoleTab(rk)}
                   className={`px-4 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                     active
-                      ? "bg-[#1A365D] text-white shadow-sm"
+                      ? "bg-brand text-white shadow-sm"
                       : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
                   }`}
                 >
@@ -909,13 +909,13 @@ export function LandingPage() {
           </div>
 
           <div className="bg-white rounded-3xl border border-zinc-200/80 shadow-sm p-6 sm:p-10 space-y-6">
-            <h3 className="text-lg sm:text-xl font-black text-[#1A365D]">
+            <h3 className="text-lg sm:text-xl font-black text-brand">
               {isAr ? currentRole.headlineAr : currentRole.headlineEn}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {(isAr ? currentRole.pointsAr : currentRole.pointsEn).map((pt) => (
-                <div key={pt} className="p-4 rounded-2xl bg-[#F8FAFC] border border-zinc-200/70 flex items-start gap-2.5 text-xs sm:text-sm text-zinc-700 leading-relaxed">
-                  <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                <div key={pt} className="p-4 rounded-2xl bg-canvas border border-zinc-200/70 flex items-start gap-2.5 text-xs sm:text-sm text-zinc-700 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 text-brand shrink-0 mt-0.5" />
                   <span>{pt}</span>
                 </div>
               ))}
@@ -926,7 +926,7 @@ export function LandingPage() {
         {/* 8. FAQ Accordion */}
         <section id="faq" className="pb-16 sm:pb-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
-            <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A]">
+            <h2 className="text-2xl sm:text-3xl font-black text-ink">
               {isAr ? "الأسئلة الشائعة" : "Frequently Asked Questions"}
             </h2>
           </div>
@@ -961,7 +961,7 @@ export function LandingPage() {
         <section id="request" className="pb-20 sm:pb-24 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-white rounded-3xl border border-zinc-200/80 shadow-sm p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-5 space-y-3">
-              <h2 className="text-2xl sm:text-3xl font-black text-[#0F172A]">
+              <h2 className="text-2xl sm:text-3xl font-black text-ink">
                 {isAr ? "فعّل جمعيتك أو وقفك الآن" : "Activate Your Organization"}
               </h2>
               <p className="text-sm text-zinc-600 leading-relaxed">
@@ -971,11 +971,11 @@ export function LandingPage() {
               </p>
               <div className="pt-2 space-y-2 text-xs text-zinc-600">
                 <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#059669] shrink-0" />
+                  <Lock className="w-4 h-4 text-brand shrink-0" />
                   <span>{isAr ? "عزل بيانات تام وصلاحيات دقيقة لكل دور" : "Strict tenant isolation & backend RBAC"}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4 text-[#059669] shrink-0" />
+                  <FileCheck2 className="w-4 h-4 text-brand shrink-0" />
                   <span>{isAr ? "دليل حسابات غير ربحي مهيأ مسبقاً" : "Pre-configured non-profit Chart of Accounts"}</span>
                 </div>
               </div>
@@ -1003,7 +1003,7 @@ export function LandingPage() {
                     <select
                       value={requestForm.orgType}
                       onChange={(e) => setRequestForm({ ...requestForm, orgType: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs text-zinc-900 bg-white focus:outline-none focus:border-[#059669]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs text-zinc-900 bg-white focus:outline-none focus:border-accent"
                     >
                       <option value="association">{isAr ? "جمعية أهلية" : "Non-Profit Association"}</option>
                       <option value="waqf">{isAr ? "وقف / كيان وقفي" : "Waqf / Endowment"}</option>
@@ -1020,7 +1020,7 @@ export function LandingPage() {
                       required
                       value={requestForm.licenseNumber}
                       onChange={(e) => setRequestForm({ ...requestForm, licenseNumber: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-[#059669]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1032,7 +1032,7 @@ export function LandingPage() {
                       required
                       value={requestForm.orgName}
                       onChange={(e) => setRequestForm({ ...requestForm, orgName: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-[#059669]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div>
@@ -1045,7 +1045,7 @@ export function LandingPage() {
                       required
                       value={requestForm.phone}
                       onChange={(e) => setRequestForm({ ...requestForm, phone: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-[#059669]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div>
@@ -1058,13 +1058,13 @@ export function LandingPage() {
                       required
                       value={requestForm.email}
                       onChange={(e) => setRequestForm({ ...requestForm, email: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-[#059669]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-xs font-mono text-start text-zinc-900 focus:outline-none focus:border-accent"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <button
                       type="submit"
-                      className="w-full py-3 rounded-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                      className="w-full py-3 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
                     >
                       {isAr ? "إرسال طلب التفعيل" : "Submit Activation Request"}
                     </button>
@@ -1084,10 +1084,10 @@ export function LandingPage() {
               <BrandLogo variant="wordmark" size="sm" />
             </Link>
             <div className="flex items-center gap-5 font-medium">
-              <Link href="/login" className="hover:text-[#1A365D]">
+              <Link href="/login" className="hover:text-brand">
                 {isAr ? "تسجيل الدخول" : "Sign In"}
               </Link>
-              <Link href="/ngo/yumnan-demo" className="hover:text-[#1A365D]">
+              <Link href="/ngo/yumnan-demo" className="hover:text-brand">
                 {isAr ? "البوابة النموذجية" : "Live Portal"}
               </Link>
             </div>

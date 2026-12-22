@@ -6,6 +6,10 @@ import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { EmptyState } from "../ui/EmptyState";
 import {
   Eye,
   Users,
@@ -28,47 +32,95 @@ import {
   CartesianGrid,
 } from "recharts";
 
+type PeriodDays = 7 | 30 | 90;
+type PeriodKey = "7" | "30" | "90";
+
+interface VisitsKpis {
+  total_views: number;
+  unique_visitors: number;
+  today_views: number;
+  today_unique: number;
+  mobile_share: number;
+}
+
+interface DailySeriesPoint {
+  date: string;
+  views: number;
+  visitors: number;
+}
+
+interface TopPageItem {
+  path: string;
+  views: number;
+  visitors: number;
+  share: number;
+}
+
+interface TrafficSourceItem {
+  source: string;
+  views: number;
+  share: number;
+}
+
+interface DeviceShareItem {
+  device: string;
+  views: number;
+  share: number;
+}
+
+interface BrowserCountItem {
+  browser: string;
+  views: number;
+}
+
+interface RecentVisitItem {
+  id: number;
+  path: string;
+  page_title: string | null;
+  referrer_host: string | null;
+  utm_source: string | null;
+  device_type: string;
+  browser: string | null;
+  os: string | null;
+  created_at: string;
+}
+
 interface VisitsSummary {
   days: number;
   gtm_id: string;
   google_analytics_id: string | null;
-  kpis: {
-    total_views: number;
-    unique_visitors: number;
-    today_views: number;
-    today_unique: number;
-    mobile_share: number;
-  };
-  daily_series: { date: string; views: number; visitors: number }[];
-  top_pages: { path: string; views: number; visitors: number; share: number }[];
-  sources: { source: string; views: number; share: number }[];
-  devices: { device: string; views: number; share: number }[];
-  browsers: { browser: string; views: number }[];
-  recent_visits: {
-    id: number;
-    path: string;
-    page_title: string | null;
-    referrer_host: string | null;
-    utm_source: string | null;
-    device_type: string;
-    browser: string | null;
-    os: string | null;
-    created_at: string;
-  }[];
+  kpis: VisitsKpis;
+  daily_series: DailySeriesPoint[];
+  top_pages: TopPageItem[];
+  sources: TrafficSourceItem[];
+  devices: DeviceShareItem[];
+  browsers: BrowserCountItem[];
+  recent_visits: RecentVisitItem[];
+}
+
+interface VisitsApiResponse {
+  success?: boolean;
+  data?: VisitsSummary;
+}
+
+function DeviceIcon({ type }: { type: string }) {
+  if (type === "mobile") return <Smartphone className="w-3.5 h-3.5 text-success" />;
+  if (type === "tablet") return <Tablet className="w-3.5 h-3.5 text-warning" />;
+  return <Monitor className="w-3.5 h-3.5 text-brand" />;
 }
 
 export function VisitsAnalyticsView() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
 
-  const [days, setDays] = useState<7 | 30 | 90>(30);
+  const [days, setDays] = useState<PeriodDays>(30);
   const [data, setData] = useState<VisitsSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchAnalytics = useCallback(async (period: 7 | 30 | 90) => {
+  const loadAnalytics = useCallback(async (period: PeriodDays) => {
     try {
-      setLoading(true);
-      const res = await apiRequest(`/admin/analytics/visits?days=${period}`);
+      const res = (await apiRequest(`/admin/analytics/visits?days=${period}`)) as VisitsApiResponse | null;
       if (res?.success && res?.data) {
         setData(res.data);
       }
@@ -80,93 +132,117 @@ export function VisitsAnalyticsView() {
   }, []);
 
   useEffect(() => {
-    fetchAnalytics(days);
-  }, [days, fetchAnalytics]);
+    let active = true;
+    apiRequest(`/admin/analytics/visits?days=${days}`)
+      .then((res) => {
+        const typed = res as VisitsApiResponse | null;
+        if (active && typed?.success && typed?.data) {
+          setData(typed.data);
+        }
+      })
+      .catch((e) => {
+        console.error("Failed to fetch visits analytics", e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [days]);
+
+  const handlePeriodChange = (val: PeriodKey) => {
+    const next = Number(val) as PeriodDays;
+    if (next !== days) {
+      setLoading(true);
+      setDays(next);
+    }
+  };
+
+  const handleRefresh = () => {
+    setLoading(true);
+    void loadAnalytics(days);
+  };
 
   const deviceLabel = (d: string) => {
-    if (d === "mobile") return isAr ? "جوال" : "Mobile";
-    if (d === "tablet") return isAr ? "جهاز لوحي" : "Tablet";
-    return isAr ? "حاسوب" : "Desktop";
+    if (d === "mobile") return tr("جوال", "Mobile");
+    if (d === "tablet") return tr("جهاز لوحي", "Tablet");
+    if (d === "desktop") return tr("حاسوب", "Desktop");
+    if (d === "unknown") return tr("غير محدد", "Unknown");
+    return tr("حاسوب", "Desktop");
   };
 
-  const DeviceIcon = ({ type }: { type: string }) => {
-    if (type === "mobile") return <Smartphone className="w-3.5 h-3.5 text-emerald-600" />;
-    if (type === "tablet") return <Tablet className="w-3.5 h-3.5 text-amber-600" />;
-    return <Monitor className="w-3.5 h-3.5 text-[#1A365D]" />;
+  const sourceLabel = (s: string) => {
+    if (s.toLowerCase() === "direct") return tr("مباشر", "Direct");
+    return s;
   };
+
+  const hasDevicesOrBrowsers = (data?.devices?.length ?? 0) > 0 || (data?.browsers?.length ?? 0) > 0;
+  const recentVisits = data?.recent_visits ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "مراقبة الزيارات والتحليلات" : "Traffic & Visits Analytics"}
-        subtitle={
-          isAr
-            ? "متابعة حية لزيارات المنصة، الصفحات الأكثر تصفحاً، مصادر الزوار، وحالة الربط مع Google Tag Manager."
-            : "Live platform traffic, top pages, referral sources, and Google Tag Manager connectivity."
-        }
+        title={tr("تحليلات الزيارات", "Visits Analytics")}
+        subtitle={tr(
+          "متابعة الزيارات، الصفحات الأعلى، مصادر الزوار، وربط Google Tag Manager.",
+          "Live traffic, top pages, referral sources, and Google Tag Manager status."
+        )}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold font-mono">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+          <>
+            <Badge tone="success" className="font-mono">
+              <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{data?.gtm_id || "GTM-NWQ2BK6X"}</span>
-            </span>
-
-            <div className="inline-flex items-center p-1 rounded-xl bg-white border border-zinc-200">
-              {([7, 30, 90] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setDays(p)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                    days === p
-                      ? "bg-[#1A365D] text-white"
-                      : "text-zinc-600 hover:text-zinc-900"
-                  }`}
-                >
-                  {isAr ? `${p} يوم` : `${p}d`}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => fetchAnalytics(days)}
-              className="p-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-600 cursor-pointer"
-              title={isAr ? "تحديث" : "Refresh"}
+            </Badge>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={handleRefresh}
+              aria-label={tr("تحديث", "Refresh")}
+              title={tr("تحديث", "Refresh")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
+            </Button>
+          </>
         }
+      />
+
+      <Tabs
+        value={String(days) as PeriodKey}
+        onChange={handlePeriodChange}
+        items={[
+          { id: "7", label: tr("7 أيام", "7d") },
+          { id: "30", label: tr("30 يوماً", "30d") },
+          { id: "90", label: tr("90 يوماً", "90d") },
+        ]}
       />
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label={isAr ? `إجمالي الزيارات (${days} يوم)` : `Total Page Views (${days}d)`}
+          label={tr(`إجمالي الزيارات (${days} يوم)`, `Total Views (${days}d)`)}
           value={(data?.kpis.total_views ?? 0).toLocaleString()}
           icon={<Eye className="w-4 h-4" />}
           tone="navy"
         />
         <KpiCard
-          label={isAr ? "الزوار الفريدون" : "Unique Visitors"}
+          label={tr("الزوار الفريدون", "Unique Visitors")}
           value={(data?.kpis.unique_visitors ?? 0).toLocaleString()}
           icon={<Users className="w-4 h-4" />}
           tone="emerald"
         />
         <KpiCard
-          label={isAr ? "زيارات اليوم" : "Views Today"}
+          label={tr("زيارات اليوم", "Views Today")}
           value={(data?.kpis.today_views ?? 0).toLocaleString()}
-          subtext={
-            isAr
-              ? `${data?.kpis.today_unique ?? 0} زائر فريد اليوم`
-              : `${data?.kpis.today_unique ?? 0} unique today`
-          }
+          subtext={tr(
+            `${data?.kpis.today_unique ?? 0} زائر فريد اليوم`,
+            `${data?.kpis.today_unique ?? 0} unique today`
+          )}
           icon={<Activity className="w-4 h-4" />}
           tone="sky"
         />
         <KpiCard
-          label={isAr ? "زيارات الجوال" : "Mobile Traffic"}
+          label={tr("زيارات الجوال", "Mobile Traffic")}
           value={`${data?.kpis.mobile_share ?? 0}%`}
           icon={<Smartphone className="w-4 h-4" />}
           tone="amber"
@@ -175,25 +251,23 @@ export function VisitsAnalyticsView() {
 
       {/* Daily Trend Chart */}
       <SurfaceCard>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-bold text-zinc-900">
-              {isAr ? "منحنى الزيارات اليومية" : "Daily Traffic Trend"}
+            <h3 className="text-sm font-bold text-ink">
+              {tr("منحنى الزيارات اليومية", "Daily Traffic Trend")}
             </h3>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              {isAr
-                ? "مقارنة إجمالي مشاهدات الصفحات بعدد الزوار الفريدين يومياً."
-                : "Daily page views compared against unique visitors."}
+            <p className="text-xs text-ink-muted mt-0.5">
+              {tr("مشاهدات الصفحات مقابل الزوار الفريدين يومياً.", "Daily page views versus unique visitors.")}
             </p>
           </div>
-          <div className="flex items-center gap-4 text-[11px] font-semibold">
-            <span className="flex items-center gap-1.5 text-[#1A365D]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1A365D]" />
-              {isAr ? "المشاهدات" : "Views"}
+          <div className="flex items-center gap-4 text-2xs font-semibold">
+            <span className="flex items-center gap-1.5 text-brand">
+              <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+              {tr("المشاهدات", "Views")}
             </span>
-            <span className="flex items-center gap-1.5 text-emerald-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
-              {isAr ? "الزوار الفريدون" : "Unique"}
+            <span className="flex items-center gap-1.5 text-accent">
+              <span className="w-2.5 h-2.5 rounded-full bg-accent" />
+              {tr("الزوار الفريدون", "Unique")}
             </span>
           </div>
         </div>
@@ -203,33 +277,53 @@ export function VisitsAnalyticsView() {
             <AreaChart data={data?.daily_series || []} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1A365D" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="#1A365D" stopOpacity={0.01} />
+                  <stop offset="5%" stopColor="var(--color-brand)" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="var(--color-brand)" stopOpacity={0.01} />
                 </linearGradient>
                 <linearGradient id="visitorsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                  <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 11, fill: "#64748B" }}
-                tickFormatter={(v) => String(v).slice(5)}
+                tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                tickFormatter={(v: string | number) => String(v).slice(5)}
                 axisLine={false}
                 tickLine={false}
               />
-              <YAxis tick={{ fontSize: 11, fill: "#64748B" }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <YAxis
+                tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                axisLine={false}
+                tickLine={false}
+                allowDecimals={false}
+              />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: "12px",
+                  backgroundColor: "var(--color-surface)",
+                  border: "1px solid var(--color-line)",
+                  borderRadius: "var(--radius-control)",
                   fontSize: "12px",
+                  color: "var(--color-ink)",
                 }}
               />
-              <Area type="monotone" dataKey="views" stroke="#1A365D" strokeWidth={2.2} fill="url(#viewsGrad)" />
-              <Area type="monotone" dataKey="visitors" stroke="#059669" strokeWidth={2.2} fill="url(#visitorsGrad)" />
+              <Area
+                type="monotone"
+                dataKey="views"
+                name={tr("المشاهدات", "Views")}
+                stroke="var(--color-brand)"
+                strokeWidth={2.2}
+                fill="url(#viewsGrad)"
+              />
+              <Area
+                type="monotone"
+                dataKey="visitors"
+                name={tr("الزوار الفريدون", "Unique Visitors")}
+                stroke="var(--color-accent)"
+                strokeWidth={2.2}
+                fill="url(#visitorsGrad)"
+              />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -238,29 +332,31 @@ export function VisitsAnalyticsView() {
       {/* Top Pages & Sources / Devices */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SurfaceCard>
-          <h3 className="text-sm font-bold text-zinc-900 mb-4">
-            {isAr ? "أكثر الصفحات زيارة" : "Top Visited Pages"}
+          <h3 className="text-sm font-bold text-ink mb-4">
+            {tr("أكثر الصفحات زيارة", "Top Visited Pages")}
           </h3>
           {!data?.top_pages?.length ? (
-            <div className="py-10 text-center text-xs text-zinc-400">
-              {isAr ? "لا توجد زيارات مسجلة في هذه الفترة بعد." : "No visits recorded in this period yet."}
-            </div>
+            <EmptyState
+              icon={Eye}
+              title={tr("لا توجد زيارات في هذه الفترة", "No visits in this period")}
+              description={tr("ستظهر الصفحات الأكثر زيارة هنا تلقائياً.", "Most visited pages will appear here.")}
+            />
           ) : (
             <div className="space-y-3">
               {data.top_pages.map((p) => (
                 <div key={p.path} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-mono font-semibold text-zinc-800 truncate" dir="ltr">
+                    <span className="font-mono font-semibold text-ink truncate" dir="ltr">
                       {p.path}
                     </span>
-                    <div className="flex items-center gap-3 shrink-0 font-mono">
-                      <span className="font-bold text-[#1A365D]">{p.views}</span>
-                      <span className="text-[11px] text-zinc-400 w-10 text-end">{p.share}%</span>
+                    <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                      <span className="font-bold text-brand">{p.views}</span>
+                      <span className="text-2xs text-ink-muted w-10 text-end">{p.share}%</span>
                     </div>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-surface-muted overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#1A365D]"
+                      className="h-full rounded-full bg-brand"
                       style={{ width: `${Math.max(4, p.share)}%` }}
                     />
                   </div>
@@ -272,26 +368,31 @@ export function VisitsAnalyticsView() {
 
         <div className="space-y-6">
           <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">
-              {isAr ? "مصادر الزيارات (Referrers & UTM)" : "Traffic Sources"}
+            <h3 className="text-sm font-bold text-ink mb-4">
+              {tr("مصادر الزيارات", "Traffic Sources")}
             </h3>
             {!data?.sources?.length ? (
-              <div className="py-6 text-center text-xs text-zinc-400">
-                {isAr ? "بانتظار تسجيل المصادر." : "Waiting for traffic sources."}
-              </div>
+              <EmptyState
+                icon={Globe}
+                title={tr("لا توجد مصادر مسجّلة", "No traffic sources yet")}
+                description={tr("ستظهر مصادر الزوار عند تسجيلها.", "Referral and UTM sources will appear here.")}
+              />
             ) : (
               <div className="space-y-2.5">
                 {data.sources.map((s) => (
-                  <div key={s.source} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-zinc-50/70 border border-zinc-100">
+                  <div
+                    key={s.source}
+                    className="flex items-center justify-between text-xs p-2.5 rounded-control bg-surface-muted border border-line"
+                  >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Globe className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                      <span className="font-semibold text-zinc-800 truncate">{s.source}</span>
+                      <Globe className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                      <span className="font-semibold text-ink truncate">{sourceLabel(s.source)}</span>
                     </div>
-                    <div className="flex items-center gap-2 font-mono shrink-0">
-                      <span className="font-bold text-zinc-900">{s.views}</span>
-                      <span className="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-bold">
+                    <div className="flex items-center gap-2 font-mono shrink-0 tabular-nums">
+                      <span className="font-bold text-ink">{s.views}</span>
+                      <Badge tone="success" className="font-mono tabular-nums">
                         {s.share}%
-                      </span>
+                      </Badge>
                     </div>
                   </div>
                 ))}
@@ -300,84 +401,95 @@ export function VisitsAnalyticsView() {
           </SurfaceCard>
 
           <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">
-              {isAr ? "الأجهزة والمتصفحات" : "Devices & Browsers"}
+            <h3 className="text-sm font-bold text-ink mb-4">
+              {tr("الأجهزة والمتصفحات", "Devices & Browsers")}
             </h3>
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              {(data?.devices || []).map((d) => (
-                <div key={d.device} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/70 text-center space-y-1">
-                  <div className="flex justify-center">
-                    <DeviceIcon type={d.device} />
-                  </div>
-                  <div className="text-[11px] font-semibold text-zinc-600">{deviceLabel(d.device)}</div>
-                  <div className="text-sm font-black font-mono text-zinc-900">{d.share}%</div>
+            {!hasDevicesOrBrowsers ? (
+              <EmptyState
+                icon={Monitor}
+                title={tr("لا توجد بيانات أجهزة", "No device data yet")}
+              />
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-3 mb-4">
+                  {(data?.devices || []).map((d) => (
+                    <div
+                      key={d.device}
+                      className="p-3 rounded-control bg-surface-muted border border-line text-center space-y-1"
+                    >
+                      <div className="flex justify-center">
+                        <DeviceIcon type={d.device} />
+                      </div>
+                      <div className="text-2xs font-semibold text-ink-soft">{deviceLabel(d.device)}</div>
+                      <div className="text-sm font-black font-mono text-ink tabular-nums">{d.share}%</div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(data?.browsers || []).map((b) => (
-                <span
-                  key={b.browser}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-zinc-200 text-[11px] font-semibold text-zinc-700"
-                >
-                  <span>{b.browser}</span>
-                  <span className="font-mono text-zinc-400">{b.views}</span>
-                </span>
-              ))}
-            </div>
+                <div className="flex flex-wrap gap-2">
+                  {(data?.browsers || []).map((b) => (
+                    <Badge key={b.browser} tone="neutral">
+                      <span>{b.browser}</span>
+                      <span className="font-mono text-ink-muted tabular-nums">{b.views}</span>
+                    </Badge>
+                  ))}
+                </div>
+              </>
+            )}
           </SurfaceCard>
         </div>
       </div>
 
       {/* Recent Live Visits Table */}
-      <SurfaceCard>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-zinc-900">
-            {isAr ? "أحدث الزيارات المسجّلة" : "Recent Live Visits"}
+      <SurfaceCard className="p-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line">
+          <h3 className="text-sm font-bold text-ink">
+            {tr("أحدث الزيارات", "Recent Visits")}
           </h3>
-          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+          <Badge tone="neutral">
             <Clock className="w-3.5 h-3.5" />
-            {isAr ? "آخر 25 زيارة" : "Last 25 visits"}
-          </span>
+            <span>{tr("آخر 25 زيارة", "Last 25 visits")}</span>
+          </Badge>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-start">
-            <thead>
-              <tr className="border-b border-zinc-200 text-zinc-500 font-semibold">
-                <th className="py-2.5 px-3 text-start">{isAr ? "المسار" : "Path"}</th>
-                <th className="py-2.5 px-3 text-start">{isAr ? "المصدر" : "Source"}</th>
-                <th className="py-2.5 px-3 text-start">{isAr ? "الجهاز" : "Device"}</th>
-                <th className="py-2.5 px-3 text-start">{isAr ? "المتصفح / النظام" : "Browser / OS"}</th>
-                <th className="py-2.5 px-3 text-end">{isAr ? "الوقت" : "Timestamp"}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {(data?.recent_visits || []).length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-zinc-400">
-                    {isAr ? "لم تُسجّل زيارات بعد." : "No visits recorded yet."}
-                  </td>
+        {recentVisits.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              icon={Clock}
+              title={tr("لا توجد زيارات مسجّلة", "No visits recorded yet")}
+              description={tr("ستظهر أحدث الزيارات الحية هنا تلقائياً.", "Recent live visits will appear here.")}
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-start">
+              <thead>
+                <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
+                  <th className="py-3 px-4 text-start">{tr("المسار", "Path")}</th>
+                  <th className="py-3 px-4 text-start">{tr("المصدر", "Source")}</th>
+                  <th className="py-3 px-4 text-start">{tr("الجهاز", "Device")}</th>
+                  <th className="py-3 px-4 text-start">{tr("المتصفح / النظام", "Browser / OS")}</th>
+                  <th className="py-3 px-4 text-end">{tr("الوقت", "Timestamp")}</th>
                 </tr>
-              ) : (
-                data!.recent_visits.map((v) => (
-                  <tr key={v.id} className="hover:bg-zinc-50/70">
-                    <td className="py-2.5 px-3 font-mono font-semibold text-[#1A365D]" dir="ltr">
+              </thead>
+              <tbody className="divide-y divide-line">
+                {recentVisits.map((v) => (
+                  <tr key={v.id} className="hover:bg-surface-muted/60">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-brand" dir="ltr">
                       {v.path}
                     </td>
-                    <td className="py-2.5 px-3 text-zinc-600">
-                      {v.utm_source || v.referrer_host || (isAr ? "مباشر" : "Direct")}
+                    <td className="py-3 px-4 text-xs text-ink-soft">
+                      {sourceLabel(v.utm_source || v.referrer_host || "direct")}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <span className="inline-flex items-center gap-1.5 text-zinc-700 font-medium">
+                    <td className="py-3 px-4 text-xs">
+                      <span className="inline-flex items-center gap-1.5 text-ink-soft font-medium">
                         <DeviceIcon type={v.device_type} />
                         {deviceLabel(v.device_type)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-zinc-600 font-mono">
+                    <td className="py-3 px-4 text-xs text-ink-muted font-mono">
                       {[v.browser, v.os].filter(Boolean).join(" / ") || "—"}
                     </td>
-                    <td className="py-2.5 px-3 text-end font-mono text-zinc-500" dir="ltr">
+                    <td className="py-3 px-4 text-end text-xs font-mono text-ink-muted tabular-nums" dir="ltr">
                       {new Date(v.created_at).toLocaleString(isAr ? "ar-SA" : "en-US", {
                         month: "short",
                         day: "numeric",
@@ -386,11 +498,11 @@ export function VisitsAnalyticsView() {
                       })}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </SurfaceCard>
     </div>
   );

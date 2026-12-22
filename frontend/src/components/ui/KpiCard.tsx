@@ -12,7 +12,7 @@ interface KpiCardProps {
 }
 
 const toneMap: Record<NonNullable<KpiCardProps["tone"]>, string> = {
-  navy: "bg-[#1A365D]/10 text-[#1A365D]",
+  navy: "bg-brand/10 text-brand",
   emerald: "bg-emerald-50 text-emerald-700",
   amber: "bg-amber-50 text-amber-700",
   rose: "bg-rose-50 text-rose-700",
@@ -40,7 +40,7 @@ export function KpiCard({
             {unit && <span className="text-xs font-medium text-zinc-500">{unit}</span>}
           </div>
           {subtext && (
-            <p className="text-[11px] font-medium text-zinc-500 mt-1.5">{subtext}</p>
+            <p className="text-2xs font-medium text-zinc-500 mt-1.5">{subtext}</p>
           )}
         </div>
         {icon && (

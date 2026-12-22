@@ -1,26 +1,50 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
-import { 
-  Users, 
-  RefreshCw, 
-  UserPlus, 
-  HeartHandshake, 
-  Search, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  AlertCircle,
-  X,
+import { cn } from "../../lib/cn";
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Field, Input, Select, Textarea } from "../ui/Field";
+import { Tabs, type TabItem } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import {
+  Users,
+  RefreshCw,
+  UserPlus,
+  HeartHandshake,
+  Search,
+  CheckCircle2,
   Download,
   Copy,
   Check,
-  Pencil
+  Pencil,
+  ShieldCheck,
+  Clock,
 } from "lucide-react";
+
+type BeneficiaryTab = "directory" | "aid_board";
+type BadgeTone = NonNullable<BadgeProps["tone"]>;
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+interface BeneficiaryDependent {
+  id: number;
+  full_name?: string;
+  relationship?: string;
+  national_id?: string;
+  birth_date?: string;
+}
 
 interface BeneficiaryItem {
   id: number;
@@ -35,7 +59,15 @@ interface BeneficiaryItem {
   poverty_line_gap: number;
   social_status_category: string;
   status: string;
-  dependents?: Array<any>;
+  dependents?: BeneficiaryDependent[];
+}
+
+interface AidDecisionItem {
+  id: number;
+  decision_type: string;
+  approved_amount: number;
+  notes: string;
+  decision_date: string;
 }
 
 interface AidRequestItem {
@@ -57,67 +89,162 @@ interface AidRequestItem {
     id: number;
     name: string;
   };
-  decisions?: Array<{
-    id: number;
-    decision_type: string;
-    approved_amount: number;
-    notes: string;
-    decision_date: string;
-  }>;
+  decisions?: AidDecisionItem[];
+}
+
+interface SarieRecord {
+  sequence: number | string;
+  beneficiary_name: string;
+  bank_name: string;
+  iban: string;
+  amount: number;
+}
+
+interface SarieExportData {
+  batch_reference: string;
+  filename?: string;
+  sarie_file_content: string;
+  summary: {
+    total_beneficiaries: number;
+    total_amount: number;
+  };
+  records: SarieRecord[];
+}
+
+interface BeneficiaryFormState {
+  full_name: string;
+  national_id: string;
+  phone: string;
+  marital_status: string;
+  family_members_count: number;
+  monthly_income: number;
+  monthly_expenses: number;
+  social_status_category: string;
+}
+
+interface EditBeneficiaryFormState extends BeneficiaryFormState {
+  status: string;
+}
+
+interface DecisionFormState {
+  decision_type: string;
+  approved_amount: number;
+  notes: string;
+  decision_date: string;
+}
+
+const KNOWN_CATEGORIES = new Set([
+  "impoverished",
+  "orphans",
+  "widows",
+  "special_needs",
+  "chronic_illness",
+]);
+
+const KNOWN_AID_TYPES = new Set([
+  "financial_cash",
+  "rent_relief",
+  "medical_support",
+  "educational",
+  "food_basket",
+  "emergency",
+]);
+
+const INITIAL_CREATE_FORM: BeneficiaryFormState = {
+  full_name: "",
+  national_id: "",
+  phone: "",
+  marital_status: "married",
+  family_members_count: 4,
+  monthly_income: 3000,
+  monthly_expenses: 5500,
+  social_status_category: "impoverished",
+};
+
+const INITIAL_EDIT_FORM: EditBeneficiaryFormState = {
+  ...INITIAL_CREATE_FORM,
+  status: "active",
+};
+
+function todayIsoDate(): string {
+  return new Date().toISOString().split("T")[0];
 }
 
 export function BeneficiariesView() {
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"directory" | "aid_board">("directory");
+  const { t, locale } = useLanguage();
+  const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+
+  const [activeTab, setActiveTab] = useState<BeneficiaryTab>("directory");
   const [beneficiaries, setBeneficiaries] = useState<BeneficiaryItem[]>([]);
   const [aidRequests, setAidRequests] = useState<AidRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
-  // Modal states
+  // Create Drawer State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [submittingBeneficiary, setSubmittingBeneficiary] = useState(false);
-  const [formData, setFormData] = useState({
-    full_name: "",
-    national_id: "",
-    phone: "",
-    marital_status: "married",
-    family_members_count: 4,
-    monthly_income: 3000,
-    monthly_expenses: 5500,
-    social_status_category: "impoverished",
-  });
+  const [formData, setFormData] = useState<BeneficiaryFormState>(INITIAL_CREATE_FORM);
 
-  // Decision Modal State
+  // Edit Drawer State
+  const [editingBeneficiary, setEditingBeneficiary] = useState<BeneficiaryItem | null>(null);
+  const [submittingEditBeneficiary, setSubmittingEditBeneficiary] = useState(false);
+  const [editFormData, setEditFormData] = useState<EditBeneficiaryFormState>(INITIAL_EDIT_FORM);
+
+  // Decision Drawer State
   const [selectedAidRequest, setSelectedAidRequest] = useState<AidRequestItem | null>(null);
   const [submittingDecision, setSubmittingDecision] = useState(false);
-  const [decisionForm, setDecisionForm] = useState({
+  const [decisionForm, setDecisionForm] = useState<DecisionFormState>({
     decision_type: "full_approval",
     approved_amount: 0,
     notes: "",
-    decision_date: new Date().toISOString().split("T")[0],
+    decision_date: todayIsoDate(),
   });
 
-  // SARIE Payouts State
-  const [sarieModalData, setSarieModalData] = useState<any | null>(null);
+  // SARIE Payouts Drawer State
+  const [sarieModalData, setSarieModalData] = useState<SarieExportData | null>(null);
   const [exportingSarie, setExportingSarie] = useState(false);
   const [copiedSarie, setCopiedSarie] = useState(false);
 
-  // Edit Beneficiary Modal State
-  const [editingBeneficiary, setEditingBeneficiary] = useState<BeneficiaryItem | null>(null);
-  const [submittingEditBeneficiary, setSubmittingEditBeneficiary] = useState(false);
-  const [editFormData, setEditFormData] = useState({
-    full_name: "",
-    national_id: "",
-    phone: "",
-    marital_status: "married",
-    family_members_count: 4,
-    monthly_income: 3000,
-    monthly_expenses: 5500,
-    social_status_category: "impoverished",
-    status: "active",
-  });
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [benRes, reqRes] = await Promise.all([
+        apiRequest<ApiResponse<BeneficiaryItem[]>>("/tenant/beneficiaries"),
+        apiRequest<ApiResponse<AidRequestItem[]>>("/tenant/aid-requests"),
+      ]);
+      if (benRes.success && Array.isArray(benRes.data)) setBeneficiaries(benRes.data);
+      if (reqRes.success && Array.isArray(reqRes.data)) setAidRequests(reqRes.data);
+    } catch (err: unknown) {
+      console.error("Failed to load beneficiaries data", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const [benRes, reqRes] = await Promise.all([
+          apiRequest<ApiResponse<BeneficiaryItem[]>>("/tenant/beneficiaries"),
+          apiRequest<ApiResponse<AidRequestItem[]>>("/tenant/aid-requests"),
+        ]);
+        if (!active) return;
+        if (benRes.success && Array.isArray(benRes.data)) setBeneficiaries(benRes.data);
+        if (reqRes.success && Array.isArray(reqRes.data)) setAidRequests(reqRes.data);
+      } catch (err: unknown) {
+        console.error("Failed to load beneficiaries data", err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleOpenEditModal = (b: BeneficiaryItem) => {
     setEditingBeneficiary(b);
@@ -134,105 +261,46 @@ export function BeneficiariesView() {
     });
   };
 
-  const handleUpdateBeneficiary = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingBeneficiary) return;
-    setSubmittingEditBeneficiary(true);
-    try {
-      const res = await apiRequest(`/tenant/beneficiaries/${editingBeneficiary.id}`, {
-        method: "PUT",
-        body: JSON.stringify(editFormData),
-      });
-      if (res.success) {
-        setEditingBeneficiary(null);
-        await fetchData();
-      }
-    } catch (e) {
-      console.error("Failed to update beneficiary", e);
-    } finally {
-      setSubmittingEditBeneficiary(false);
-    }
-  };
-
-
-  const handleExportSarie = async () => {
-    try {
-      setExportingSarie(true);
-      const res = await apiRequest("/tenant/aid-requests/export-sarie-payouts");
-      if (res.success && res.data) {
-        setSarieModalData(res.data);
-      }
-    } catch (e) {
-      console.error("Failed to export SARIE file", e);
-    } finally {
-      setExportingSarie(false);
-    }
-  };
-
-  const handleDownloadSarieFile = () => {
-    if (!sarieModalData) return;
-    const element = document.createElement("a");
-    const file = new Blob([sarieModalData.sarie_file_content], { type: "text/plain;charset=utf-8" });
-    element.href = URL.createObjectURL(file);
-    element.download = sarieModalData.filename || "SARIE_PAYOUTS.txt";
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-  };
-
-  const handleCopySarie = () => {
-    if (!sarieModalData) return;
-    navigator.clipboard.writeText(sarieModalData.sarie_file_content);
-    setCopiedSarie(true);
-    setTimeout(() => setCopiedSarie(false), 2000);
-  };
-
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [benRes, reqRes] = await Promise.all([
-        apiRequest("/tenant/beneficiaries"),
-        apiRequest("/tenant/aid-requests"),
-      ]);
-      if (benRes.success) setBeneficiaries(benRes.data);
-      if (reqRes.success) setAidRequests(reqRes.data);
-    } catch (e) {
-      console.error("Failed to load beneficiaries data", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   const handleCreateBeneficiary = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmittingBeneficiary(true);
     try {
-      const res = await apiRequest("/tenant/beneficiaries", {
+      const res = await apiRequest<ApiResponse<unknown>>("/tenant/beneficiaries", {
         method: "POST",
         body: JSON.stringify(formData),
       });
       if (res.success) {
         setIsAddModalOpen(false);
-        setFormData({
-          full_name: "",
-          national_id: "",
-          phone: "",
-          marital_status: "married",
-          family_members_count: 4,
-          monthly_income: 3000,
-          monthly_expenses: 5500,
-          social_status_category: "impoverished",
-        });
+        setFormData(INITIAL_CREATE_FORM);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to create beneficiary", e);
+    } catch (err: unknown) {
+      console.error("Failed to create beneficiary", err);
     } finally {
       setSubmittingBeneficiary(false);
+    }
+  };
+
+  const handleUpdateBeneficiary = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBeneficiary) return;
+    setSubmittingEditBeneficiary(true);
+    try {
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/tenant/beneficiaries/${editingBeneficiary.id}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(editFormData),
+        }
+      );
+      if (res.success) {
+        setEditingBeneficiary(null);
+        await fetchData();
+      }
+    } catch (err: unknown) {
+      console.error("Failed to update beneficiary", err);
+    } finally {
+      setSubmittingEditBeneficiary(false);
     }
   };
 
@@ -242,7 +310,7 @@ export function BeneficiariesView() {
       decision_type: "full_approval",
       approved_amount: req.requested_amount,
       notes: "",
-      decision_date: new Date().toISOString().split("T")[0],
+      decision_date: todayIsoDate(),
     });
   };
 
@@ -251,909 +319,1011 @@ export function BeneficiariesView() {
     if (!selectedAidRequest) return;
     setSubmittingDecision(true);
     try {
-      const res = await apiRequest(`/tenant/aid-requests/${selectedAidRequest.id}/decision`, {
-        method: "POST",
-        body: JSON.stringify(decisionForm),
-      });
+      const res = await apiRequest<ApiResponse<unknown>>(
+        `/tenant/aid-requests/${selectedAidRequest.id}/decision`,
+        {
+          method: "POST",
+          body: JSON.stringify(decisionForm),
+        }
+      );
       if (res.success) {
         setSelectedAidRequest(null);
         await fetchData();
       }
-    } catch (e) {
-      console.error("Failed to record decision", e);
+    } catch (err: unknown) {
+      console.error("Failed to record decision", err);
     } finally {
       setSubmittingDecision(false);
     }
   };
 
+  const handleExportSarie = async () => {
+    try {
+      setExportingSarie(true);
+      const res = await apiRequest<ApiResponse<SarieExportData>>(
+        "/tenant/aid-requests/export-sarie-payouts"
+      );
+      if (res.success && res.data) {
+        setSarieModalData(res.data);
+      }
+    } catch (err: unknown) {
+      console.error("Failed to export SARIE file", err);
+    } finally {
+      setExportingSarie(false);
+    }
+  };
+
+  const handleDownloadSarieFile = () => {
+    if (!sarieModalData) return;
+    const element = document.createElement("a");
+    const file = new Blob([sarieModalData.sarie_file_content], {
+      type: "text/plain;charset=utf-8",
+    });
+    element.href = URL.createObjectURL(file);
+    element.download = sarieModalData.filename || "SARIE_PAYOUTS.txt";
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
+  };
+
+  const handleCopySarie = () => {
+    if (!sarieModalData) return;
+    void navigator.clipboard.writeText(sarieModalData.sarie_file_content);
+    setCopiedSarie(true);
+    setTimeout(() => setCopiedSarie(false), 2000);
+  };
+
+  const getCategoryLabel = (category: string): string => {
+    if (KNOWN_CATEGORIES.has(category)) {
+      return t(`beneficiaries.cat_${category}`);
+    }
+    return tr("أخرى", "Other");
+  };
+
+  const getBeneficiaryStatusMeta = (status: string): { label: string; tone: BadgeTone } => {
+    const normalized = status?.toLowerCase();
+    if (normalized === "active") return { label: tr("نشط", "Active"), tone: "success" };
+    if (normalized === "suspended") return { label: tr("موقوف", "Suspended"), tone: "warning" };
+    if (normalized === "archived") return { label: tr("مؤرشف", "Archived"), tone: "neutral" };
+    if (normalized === "inactive") return { label: tr("غير نشط", "Inactive"), tone: "neutral" };
+    return { label: tr("غير محدد", "Unspecified"), tone: "neutral" };
+  };
+
+  const getAidTypeLabel = (aidType: string): string => {
+    if (KNOWN_AID_TYPES.has(aidType)) {
+      return t(`beneficiaries.aid_${aidType}`);
+    }
+    const fallbacks: Record<string, string> = {
+      cash: tr("مساعدة نقدية", "Cash aid"),
+      in_kind: tr("مساعدة عينية", "In-kind aid"),
+      housing: tr("دعم سكني", "Housing support"),
+      medical: tr("دعم صحي", "Medical support"),
+      food: tr("سلة غذائية", "Food basket"),
+    };
+    return fallbacks[aidType?.toLowerCase()] ?? tr("مساعدة عامة", "General aid");
+  };
+
+  const getAidStatusMeta = (status: string): { label: string; tone: BadgeTone } => {
+    const normalized = status?.toLowerCase();
+    switch (normalized) {
+      case "approved":
+        return { label: t("beneficiaries.status_approved"), tone: "success" };
+      case "disbursed":
+        return { label: tr("تم الصرف", "Disbursed"), tone: "success" };
+      case "rejected":
+        return { label: t("beneficiaries.status_rejected"), tone: "danger" };
+      case "committee_review":
+        return { label: t("beneficiaries.status_committee_review"), tone: "warning" };
+      case "under_study":
+        return { label: t("beneficiaries.status_under_study"), tone: "info" };
+      case "submitted":
+        return { label: t("beneficiaries.status_submitted"), tone: "brand" };
+      case "deferred":
+        return { label: tr("مؤجل", "Deferred"), tone: "neutral" };
+      case "pending":
+        return { label: tr("قيد المراجعة", "Pending"), tone: "warning" };
+      default:
+        return { label: tr("قيد المعالجة", "In progress"), tone: "neutral" };
+    }
+  };
+
   const filteredBeneficiaries = beneficiaries.filter((b) => {
+    const query = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      b.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.national_id.includes(searchQuery) ||
-      b.file_number.toLowerCase().includes(searchQuery.toLowerCase());
+      !query ||
+      b.full_name.toLowerCase().includes(query) ||
+      b.national_id.includes(query) ||
+      b.file_number.toLowerCase().includes(query);
     const matchesCategory =
       categoryFilter === "all" || b.social_status_category === categoryFilter;
     return matchesSearch && matchesCategory;
   });
 
+  const activeBeneficiariesCount = beneficiaries.filter(
+    (b) => b.status?.toLowerCase() === "active"
+  ).length;
+
+  const pendingAidCount = aidRequests.filter((req) =>
+    ["submitted", "under_study", "committee_review", "pending"].includes(req.status?.toLowerCase())
+  ).length;
+
+  const handleExportCsv = () => {
+    const headers = [
+      "رقم الملف",
+      "الاسم الكامل",
+      "الهوية الوطنية",
+      "رقم الجوال",
+      "التصنيف",
+      "أفراد الأسرة",
+      "فجوة الفقر (ر.س)",
+      "الحالة",
+    ];
+    const rows = filteredBeneficiaries.map((b) => [
+      b.file_number,
+      b.full_name,
+      b.national_id,
+      b.phone,
+      getCategoryLabel(b.social_status_category),
+      b.family_members_count,
+      b.poverty_line_gap,
+      getBeneficiaryStatusMeta(b.status).label,
+    ]);
+    exportToCsv("دليل_المستفيدين_يمنان", headers, rows);
+  };
+
+  const tabs: TabItem<BeneficiaryTab>[] = [
+    {
+      id: "directory",
+      label: t("beneficiaries.tab_directory"),
+      icon: Users,
+      count: beneficiaries.length,
+    },
+    {
+      id: "aid_board",
+      label: t("beneficiaries.tab_aid_board"),
+      icon: HeartHandshake,
+      count: aidRequests.length,
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header & Main Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200/70">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-zinc-900">
-            {t("beneficiaries.title")}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">{t("beneficiaries.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50 shadow-2xs transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${loading ? "animate-spin" : ""}`} />
-            <span>{t("common.refresh")}</span>
-          </button>
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>{t("beneficiaries.add_beneficiary")}</span>
-          </button>
-        </div>
+      <PageHeader
+        icon={<Users className="w-5 h-5" />}
+        title={t("beneficiaries.title")}
+        subtitle={t("beneficiaries.subtitle")}
+        actions={
+          <>
+            <Button onClick={() => setIsAddModalOpen(true)}>
+              <UserPlus className="w-4 h-4" />
+              <span>{t("beneficiaries.add_beneficiary")}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={fetchData}
+              disabled={loading}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+            >
+              <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+            </Button>
+          </>
+        }
+      />
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          label={tr("إجمالي المستفيدين", "Total beneficiaries")}
+          value={beneficiaries.length}
+          subtext={tr("ملف مسجّل", "Registered files")}
+          icon={<Users className="w-5 h-5" />}
+          tone="navy"
+        />
+        <KpiCard
+          label={tr("الملفات النشطة", "Active files")}
+          value={activeBeneficiariesCount}
+          subtext={tr("نشط", "Active")}
+          icon={<ShieldCheck className="w-5 h-5" />}
+          tone="emerald"
+        />
+        <KpiCard
+          label={tr("طلبات المساعدة", "Aid requests")}
+          value={aidRequests.length}
+          subtext={tr("إجمالي الطلبات", "All requests")}
+          icon={<HeartHandshake className="w-5 h-5" />}
+          tone="sky"
+        />
+        <KpiCard
+          label={tr("بانتظار القرار", "Pending review")}
+          value={pendingAidCount}
+          subtext={tr("تحت الإجراء", "In review")}
+          icon={<Clock className="w-5 h-5" />}
+          tone="amber"
+        />
       </div>
 
-      {/* Sub-Tabs Navigation */}
-      <div className="flex items-center gap-1.5 p-1 bg-zinc-100/80 rounded-xl w-fit border border-zinc-200/60">
-        <button
-          onClick={() => setActiveTab("directory")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === "directory"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <Users className="w-3.5 h-3.5 text-emerald-600" />
-          <span>{t("beneficiaries.tab_directory")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-zinc-100 text-zinc-600 font-mono">
-            {beneficiaries.length}
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("aid_board")}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === "aid_board"
-              ? "bg-white text-zinc-900 shadow-2xs"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          <HeartHandshake className="w-3.5 h-3.5 text-cyan-600" />
-          <span>{t("beneficiaries.tab_aid_board")}</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-cyan-50 text-cyan-700 font-mono">
-            {aidRequests.length}
-          </span>
-        </button>
-      </div>
+      {/* Navigation Tabs */}
+      <Tabs items={tabs} value={activeTab} onChange={setActiveTab} className="w-fit" />
 
       {/* TAB 1: Beneficiaries Directory */}
       {activeTab === "directory" && (
-        <div className="surface-card bg-white overflow-hidden space-y-4 p-5">
-          {/* Filters & Search */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 absolute inset-y-0 start-3 my-auto text-zinc-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("common.search")}
-                className="w-full ps-9 pe-3 py-1.5 bg-zinc-50/70 border border-zinc-200 rounded-lg text-xs text-zinc-800 placeholder-zinc-400 focus:outline-hidden focus:border-zinc-400"
-              />
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full sm:w-auto px-3 py-1.5 bg-zinc-50/70 border border-zinc-200 rounded-lg text-xs text-zinc-700 focus:outline-hidden"
-              >
-                <option value="all">{t("common.all")}</option>
-                <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
-                <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
-                <option value="widows">{t("beneficiaries.cat_widows")}</option>
-                <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
-                <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
-              </select>
+        <div className="space-y-4">
+          <SurfaceCard>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
+                <Field label={t("common.search")}>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={tr("الاسم، الهوية، أو رقم الملف", "Name, ID, or file no.")}
+                      className="ps-9"
+                    />
+                  </div>
+                </Field>
 
-              <button
-                onClick={() => {
-                  const headers = ["رقم الملف", "الاسم الكامل", "الهوية الوطنية", "رقم الجوال", "التصنيف", "أفراد الأسرة", "فجوة الفقر (ر.س)", "الحالة"];
-                  const rows = filteredBeneficiaries.map((b) => [
-                    b.file_number,
-                    b.full_name,
-                    b.national_id,
-                    b.phone,
-                    b.social_status_category,
-                    b.family_members_count,
-                    b.poverty_line_gap,
-                    b.status,
-                  ]);
-                  exportToCsv("دليل_المستفيدين_يمنان", headers, rows);
-                }}
-                className="px-2.5 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs font-semibold text-zinc-700 hover:bg-zinc-50 flex items-center gap-1.5 shrink-0 transition-colors shadow-2xs"
-                title="تصدير إلى Excel"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">تصدير Excel</span>
-              </button>
-            </div>
-          </div>
+                <Field label={t("beneficiaries.category")}>
+                  <Select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                  >
+                    <option value="all">{t("common.all")}</option>
+                    <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
+                    <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
+                    <option value="widows">{t("beneficiaries.cat_widows")}</option>
+                    <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
+                    <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
+                  </Select>
+                </Field>
+              </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto border border-zinc-100 rounded-xl">
-            <table className="w-full text-start text-xs border-collapse">
-              <thead>
-                <tr className="bg-zinc-50/80 text-[11px] font-semibold text-zinc-500 border-b border-zinc-200">
-                  <th className="px-4 py-2.5 text-start">{t("beneficiaries.file_no")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("beneficiaries.name")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("beneficiaries.national_id")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("beneficiaries.phone")}</th>
-                  <th className="px-4 py-2.5 text-start">{t("beneficiaries.category")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("beneficiaries.family_count")}</th>
-                  <th className="px-4 py-2.5 text-end">{t("beneficiaries.poverty_gap")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.status")}</th>
-                  <th className="px-4 py-2.5 text-center">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-zinc-400">
-                      <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
-                      {t("common.loading")}
-                    </td>
-                  </tr>
-                ) : filteredBeneficiaries.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-12 text-center text-zinc-400">
-                      {t("common.empty_state")}
-                    </td>
-                  </tr>
+              <Button
+                variant="secondary"
+                onClick={handleExportCsv}
+                disabled={filteredBeneficiaries.length === 0}
+                title={tr("تصدير إلى Excel", "Export to Excel")}
+              >
+                <Download className="w-4 h-4" />
+                <span>{tr("تصدير Excel", "Export Excel")}</span>
+              </Button>
+            </div>
+          </SurfaceCard>
+
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : filteredBeneficiaries.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={
+                beneficiaries.length === 0
+                  ? tr("لا يوجد مستفيدون بعد", "No beneficiaries yet")
+                  : t("common.empty_state")
+              }
+              description={
+                beneficiaries.length === 0
+                  ? tr("سجّل أول مستفيد لبناء السجل الموحد.", "Register your first beneficiary to get started.")
+                  : tr("جرّب تعديل البحث أو اختيار فئة أخرى.", "Try adjusting your search or category filter.")
+              }
+              action={
+                beneficiaries.length === 0 ? (
+                  <Button onClick={() => setIsAddModalOpen(true)}>
+                    <UserPlus className="w-4 h-4" />
+                    <span>{t("beneficiaries.add_beneficiary")}</span>
+                  </Button>
                 ) : (
-                  filteredBeneficiaries.map((b) => (
-                    <tr key={b.id} className="hover:bg-zinc-50/60 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-zinc-800">{b.file_number}</td>
-                      <td className="px-4 py-3 font-bold text-zinc-900">{b.full_name}</td>
-                      <td className="px-4 py-3 font-mono text-zinc-600">{b.national_id}</td>
-                      <td className="px-4 py-3 font-mono text-zinc-600" dir="ltr">{b.phone}</td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-                          {t(`beneficiaries.cat_${b.social_status_category}`) || b.social_status_category}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center font-bold text-zinc-700">{b.family_members_count}</td>
-                      <td className="px-4 py-3 text-end font-mono font-bold text-rose-600">
-                        {Number(b.poverty_line_gap).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-zinc-100 text-zinc-700 uppercase">
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditModal(b)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-100 hover:bg-emerald-50 text-zinc-600 hover:text-emerald-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                          <span>{t("common.edit")}</span>
-                        </button>
-                      </td>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCategoryFilter("all");
+                    }}
+                  >
+                    {tr("عرض الكل", "Show all")}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-surface-muted text-xs font-semibold text-ink-muted border-b border-line">
+                      <th className="px-4 py-3 text-start">{t("beneficiaries.file_no")}</th>
+                      <th className="px-4 py-3 text-start">{t("beneficiaries.name")}</th>
+                      <th className="px-4 py-3 text-start">{t("beneficiaries.national_id")}</th>
+                      <th className="px-4 py-3 text-start">{t("beneficiaries.phone")}</th>
+                      <th className="px-4 py-3 text-start">{t("beneficiaries.category")}</th>
+                      <th className="px-4 py-3 text-center">{t("beneficiaries.family_count")}</th>
+                      <th className="px-4 py-3 text-end">{t("beneficiaries.poverty_gap")}</th>
+                      <th className="px-4 py-3 text-center">{t("common.status")}</th>
+                      <th className="px-4 py-3 text-end">{t("common.actions")}</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {filteredBeneficiaries.map((b) => {
+                      const statusMeta = getBeneficiaryStatusMeta(b.status);
+                      return (
+                        <tr
+                          key={b.id}
+                          className="hover:bg-surface-muted/60 transition-colors"
+                        >
+                          <td className="px-4 py-3 font-mono text-xs font-bold text-ink">
+                            {b.file_number}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-ink">{b.full_name}</td>
+                          <td className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums">
+                            {b.national_id}
+                          </td>
+                          <td
+                            className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums"
+                            dir="ltr"
+                          >
+                            {b.phone}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge tone="brand">
+                              {getCategoryLabel(b.social_status_category)}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
+                            {b.family_members_count}
+                          </td>
+                          <td className="px-4 py-3 text-end font-mono text-xs font-bold text-danger tabular-nums">
+                            {Number(b.poverty_line_gap).toLocaleString()} {t("common.sar")}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-end">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleOpenEditModal(b)}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>{t("common.edit")}</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
       {/* TAB 2: Aid Approval Committee Board */}
       {activeTab === "aid_board" && (
-        <div className="surface-card bg-white p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-zinc-100 gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-zinc-900">{t("beneficiaries.tab_aid_board")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">{t("beneficiaries.research_report")}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-mono text-zinc-400">
-                {aidRequests.length} {t("beneficiaries.request_no")}
-              </span>
-              <button
-                onClick={handleExportSarie}
-                disabled={exportingSarie}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{exportingSarie ? t("common.loading") : t("sarie.export_sarie")}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {aidRequests.map((req) => {
-              const isApproved = req.status === "approved";
-              const isRejected = req.status === "rejected";
-              const isPending = req.status === "committee_review" || req.status === "under_study" || req.status === "submitted";
-
-              return (
-                <div
-                  key={req.id}
-                  className="p-4 rounded-xl border border-zinc-200/80 bg-zinc-50/40 hover:bg-white hover:border-zinc-300 transition-all space-y-3 shadow-2xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-zinc-800">
-                          {req.request_number}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200/70">
-                          {t(`beneficiaries.aid_${req.aid_type}`) || req.aid_type}
-                        </span>
-                      </div>
-                      <h3 className="text-sm font-bold text-zinc-900 mt-1">
-                        {req.beneficiary?.full_name}
-                      </h3>
-                      <p className="text-[11px] font-mono text-zinc-400">
-                        {t("beneficiaries.file_no")}: {req.beneficiary?.file_number}
-                      </p>
-                    </div>
-
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                        isApproved
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : isRejected
-                          ? "bg-rose-50 text-rose-700 border border-rose-200"
-                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                      }`}
-                    >
-                      {t(`beneficiaries.status_${req.status}`) || req.status}
-                    </span>
-                  </div>
-
-                  {/* Financials Breakdown */}
-                  <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-white border border-zinc-200/60 text-xs">
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">{t("beneficiaries.requested_amount")}</span>
-                      <span className="font-mono font-bold text-zinc-800">
-                        {Number(req.requested_amount).toLocaleString()} {t("common.sar")}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-400 block">{t("beneficiaries.recommended_amount")}</span>
-                      <span className="font-mono font-bold text-emerald-600">
-                        {Number(req.recommended_amount).toLocaleString()} {t("common.sar")}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Field Study Note */}
-                  {req.research_report && (
-                    <p className="text-[11px] text-zinc-600 bg-zinc-100/60 p-2 rounded-lg leading-relaxed border border-zinc-200/50">
-                      <span className="font-semibold text-zinc-700 block mb-0.5">
-                        {t("beneficiaries.research_report")}:
-                      </span>
-                      {req.research_report}
-                    </p>
-                  )}
-
-                  {/* Latest Committee Decision if any */}
-                  {req.decisions && req.decisions.length > 0 && (
-                    <div className="text-[11px] text-zinc-500 bg-emerald-50/40 p-2 rounded-lg border border-emerald-100">
-                      <span className="font-semibold text-emerald-800 block">
-                        {t("beneficiaries.decision_notes")}:
-                      </span>
-                      {req.decisions[0].notes || t("beneficiaries.decision_success")}
-                    </div>
-                  )}
-
-                  {/* Decision Trigger Button */}
-                  <div className="pt-1 flex justify-end">
-                    <button
-                      onClick={() => handleOpenDecisionModal(req)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>{t("beneficiaries.committee_action")}</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 1: Register New Beneficiary */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <h3 className="text-sm font-bold text-zinc-900">
-                {t("beneficiaries.add_beneficiary_title")}
-              </h3>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateBeneficiary} className="space-y-3.5 text-xs">
+        <div className="space-y-4">
+          <SurfaceCard>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.full_name}
-                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.national_id")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.national_id}
-                    onChange={(e) => setFormData({ ...formData, national_id: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.phone")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                    dir="ltr"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.marital_status")}
-                  </label>
-                  <select
-                    value={formData.marital_status}
-                    onChange={(e) => setFormData({ ...formData, marital_status: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                  >
-                    <option value="married">{t("beneficiaries.marital_married")}</option>
-                    <option value="single">{t("beneficiaries.marital_single")}</option>
-                    <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
-                    <option value="divorced">{t("beneficiaries.marital_divorced")}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.family_count")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={formData.family_members_count}
-                    onChange={(e) =>
-                      setFormData({ ...formData, family_members_count: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.monthly_income")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={formData.monthly_income}
-                    onChange={(e) =>
-                      setFormData({ ...formData, monthly_income: parseFloat(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.monthly_expenses")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={formData.monthly_expenses}
-                    onChange={(e) =>
-                      setFormData({ ...formData, monthly_expenses: parseFloat(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.category")}
-                </label>
-                <select
-                  value={formData.social_status_category}
-                  onChange={(e) => setFormData({ ...formData, social_status_category: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                >
-                  <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
-                  <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
-                  <option value="widows">{t("beneficiaries.cat_widows")}</option>
-                  <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
-                  <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingBeneficiary}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingBeneficiary ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 1.5: Edit Beneficiary */}
-      {editingBeneficiary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("beneficiaries.edit_beneficiary_title") || "تعديل بيانات المستفيد"}
-                </h3>
-                <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
-                  {editingBeneficiary.file_number}
+                <h2 className="text-base font-bold text-ink">{t("beneficiaries.tab_aid_board")}</h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {t("beneficiaries.research_report")}
                 </p>
               </div>
-              <button
-                onClick={() => setEditingBeneficiary(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleUpdateBeneficiary} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.name")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editFormData.full_name}
-                  onChange={(e) => setEditFormData({ ...editFormData, full_name: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.national_id")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editFormData.national_id}
-                    onChange={(e) => setEditFormData({ ...editFormData, national_id: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.phone")}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editFormData.phone}
-                    onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                    dir="ltr"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.marital_status")}
-                  </label>
-                  <select
-                    value={editFormData.marital_status}
-                    onChange={(e) => setEditFormData({ ...editFormData, marital_status: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                  >
-                    <option value="married">{t("beneficiaries.marital_married")}</option>
-                    <option value="single">{t("beneficiaries.marital_single")}</option>
-                    <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
-                    <option value="divorced">{t("beneficiaries.marital_divorced")}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.family_count")}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={editFormData.family_members_count}
-                    onChange={(e) =>
-                      setEditFormData({ ...editFormData, family_members_count: parseInt(e.target.value) || 1 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("common.status")}
-                  </label>
-                  <select
-                    value={editFormData.status}
-                    onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                  >
-                    <option value="active">Active (نشط)</option>
-                    <option value="suspended">Suspended (موقوف)</option>
-                    <option value="archived">Archived (مؤرشف)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.monthly_income")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={editFormData.monthly_income}
-                    onChange={(e) =>
-                      setEditFormData({ ...editFormData, monthly_income: parseFloat(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block text-zinc-600 font-medium mb-1">
-                    {t("beneficiaries.monthly_expenses")} ({t("common.sar")})
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={editFormData.monthly_expenses}
-                    onChange={(e) =>
-                      setEditFormData({ ...editFormData, monthly_expenses: parseFloat(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.category")}
-                </label>
-                <select
-                  value={editFormData.social_status_category}
-                  onChange={(e) => setEditFormData({ ...editFormData, social_status_category: e.target.value })}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
+              <div className="flex items-center gap-3">
+                <Badge tone="neutral" className="font-mono tabular-nums">
+                  {aidRequests.length} {tr("طلب", "requests")}
+                </Badge>
+                <Button
+                  variant="accent"
+                  onClick={handleExportSarie}
+                  disabled={exportingSarie}
                 >
-                  <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
-                  <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
-                  <option value="widows">{t("beneficiaries.cat_widows")}</option>
-                  <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
-                  <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingBeneficiary(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEditBeneficiary}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingEditBeneficiary ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: Aid Committee Decision Session */}
-      {selectedAidRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div>
-                <h3 className="text-sm font-bold text-zinc-900">
-                  {t("beneficiaries.decision_modal_title")}
-                </h3>
-                <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
-                  {selectedAidRequest.request_number} — {selectedAidRequest.beneficiary?.full_name}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedAidRequest(null)}
-                className="text-zinc-400 hover:text-zinc-600 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitDecision} className="space-y-3.5 text-xs">
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.decision_type")}
-                </label>
-                <select
-                  value={decisionForm.decision_type}
-                  onChange={(e) => {
-                    const dType = e.target.value;
-                    let amount = selectedAidRequest.requested_amount;
-                    if (dType === "rejection") amount = 0;
-                    else if (dType === "partial_approval") amount = Math.round(amount * 0.75);
-                    setDecisionForm({ ...decisionForm, decision_type: dType, approved_amount: amount });
-                  }}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                >
-                  <option value="full_approval">{t("beneficiaries.dec_full_approval")}</option>
-                  <option value="partial_approval">{t("beneficiaries.dec_partial_approval")}</option>
-                  <option value="rejection">{t("beneficiaries.dec_rejection")}</option>
-                  <option value="deferred">{t("beneficiaries.dec_deferred")}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.approved_amount")} ({t("common.sar")})
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  disabled={decisionForm.decision_type === "rejection"}
-                  value={decisionForm.approved_amount}
-                  onChange={(e) =>
-                    setDecisionForm({
-                      ...decisionForm,
-                      approved_amount: parseFloat(e.target.value) || 0,
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono font-bold text-zinc-800 focus:bg-white focus:outline-hidden disabled:bg-zinc-100 disabled:text-zinc-400"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.decision_date")}
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={decisionForm.decision_date}
-                  onChange={(e) =>
-                    setDecisionForm({ ...decisionForm, decision_date: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block text-zinc-600 font-medium mb-1">
-                  {t("beneficiaries.decision_notes")}
-                </label>
-                <textarea
-                  rows={3}
-                  value={decisionForm.notes}
-                  onChange={(e) => setDecisionForm({ ...decisionForm, notes: e.target.value })}
-                  placeholder={t("beneficiaries.decision_notes")}
-                  className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAidRequest(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingDecision}
-                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
-                >
-                  {submittingDecision ? t("common.loading") : t("common.confirm")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: SARIE Banking Batch Payouts Modal */}
-      {sarieModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100 bg-zinc-50/60">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
                   <Download className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-zinc-900">{t("sarie.modal_title")}</h3>
-                  <p className="text-[11px] text-zinc-500">{t("sarie.modal_desc")}</p>
-                </div>
+                  <span>{exportingSarie ? t("common.loading") : t("sarie.export_sarie")}</span>
+                </Button>
               </div>
-              <button
-                onClick={() => setSarieModalData(null)}
-                className="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg"
+            </div>
+          </SurfaceCard>
+
+          {loading ? (
+            <SurfaceCard className="py-14 text-center">
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            </SurfaceCard>
+          ) : aidRequests.length === 0 ? (
+            <EmptyState
+              icon={HeartHandshake}
+              title={tr("لا توجد طلبات مساعدة حالياً", "No aid requests yet")}
+              description={tr(
+                "ستظهر طلبات المستفيدين وتقارير الباحثين هنا فور تقديمها.",
+                "Beneficiary aid requests and researcher reports will appear here."
+              )}
+              action={
+                <Button variant="secondary" onClick={fetchData}>
+                  <RefreshCw className="w-4 h-4" />
+                  <span>{t("common.refresh")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {aidRequests.map((req) => {
+                const statusMeta = getAidStatusMeta(req.status);
+                return (
+                  <SurfaceCard key={req.id} className="space-y-4 flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-ink-soft">
+                              {req.request_number}
+                            </span>
+                            <Badge tone="info">{getAidTypeLabel(req.aid_type)}</Badge>
+                          </div>
+                          <h3 className="text-sm font-bold text-ink mt-1.5 truncate">
+                            {req.beneficiary?.full_name || "—"}
+                          </h3>
+                          <p className="text-2xs font-mono text-ink-muted mt-0.5">
+                            {t("beneficiaries.file_no")}: {req.beneficiary?.file_number || "—"}
+                          </p>
+                        </div>
+
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                      </div>
+
+                      {/* Financials Breakdown */}
+                      <div className="grid grid-cols-2 gap-3 p-3 rounded-control bg-surface-muted/70 border border-line">
+                        <div>
+                          <span className="text-2xs text-ink-muted block">
+                            {t("beneficiaries.requested_amount")}
+                          </span>
+                          <span className="text-sm font-mono font-bold text-ink tabular-nums">
+                            {Number(req.requested_amount).toLocaleString()} {t("common.sar")}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">
+                            {t("beneficiaries.recommended_amount")}
+                          </span>
+                          <span className="text-sm font-mono font-bold text-success tabular-nums">
+                            {Number(req.recommended_amount).toLocaleString()} {t("common.sar")}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Field Study Note */}
+                      {req.research_report && (
+                        <div className="text-xs text-ink-soft bg-surface-muted/50 p-3 rounded-control leading-relaxed border border-line">
+                          <span className="text-2xs font-semibold text-ink block mb-1">
+                            {t("beneficiaries.research_report")}
+                          </span>
+                          {req.research_report}
+                        </div>
+                      )}
+
+                      {/* Latest Committee Decision */}
+                      {req.decisions && req.decisions.length > 0 && (
+                        <div className="text-xs text-success bg-success-soft p-3 rounded-control border border-success/20">
+                          <span className="text-2xs font-semibold block mb-0.5">
+                            {t("beneficiaries.decision_notes")}
+                          </span>
+                          {req.decisions[0].notes || t("beneficiaries.decision_success")}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Decision Trigger */}
+                    <div className="pt-3 border-t border-line flex justify-end">
+                      <Button size="sm" onClick={() => handleOpenDecisionModal(req)}>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{t("beneficiaries.committee_action")}</span>
+                      </Button>
+                    </div>
+                  </SurfaceCard>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DRAWER 1: Register New Beneficiary */}
+      <Drawer
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title={t("beneficiaries.add_beneficiary_title")}
+        description={tr("أدخل البيانات الأساسية والوضع الاجتماعي والمالي.", "Enter personal, social, and financial details.")}
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="add-beneficiary-form"
+              disabled={submittingBeneficiary}
+            >
+              {submittingBeneficiary ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id="add-beneficiary-form" onSubmit={handleCreateBeneficiary} className="space-y-4">
+          <Field label={t("beneficiaries.name")} required>
+            <Input
+              type="text"
+              required
+              value={formData.full_name}
+              onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("beneficiaries.national_id")} required>
+              <Input
+                type="text"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={formData.national_id}
+                onChange={(e) => setFormData({ ...formData, national_id: e.target.value })}
+              />
+            </Field>
+            <Field label={t("beneficiaries.phone")} required>
+              <Input
+                type="text"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("beneficiaries.marital_status")}>
+              <Select
+                value={formData.marital_status}
+                onChange={(e) => setFormData({ ...formData, marital_status: e.target.value })}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                <option value="married">{t("beneficiaries.marital_married")}</option>
+                <option value="single">{t("beneficiaries.marital_single")}</option>
+                <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
+                <option value="divorced">{t("beneficiaries.marital_divorced")}</option>
+              </Select>
+            </Field>
+            <Field label={t("beneficiaries.family_count")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                className="font-mono"
+                value={formData.family_members_count}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    family_members_count: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+              />
+            </Field>
+          </div>
 
-            <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
-              {/* Batch Summary Cards */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/70">
-                  <span className="text-[10px] text-zinc-400 block mb-0.5">{t("sarie.batch_ref")}</span>
-                  <span className="font-mono font-bold text-zinc-900">{sarieModalData.batch_reference}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/70">
-                  <span className="text-[10px] text-zinc-400 block mb-0.5">{t("sarie.total_beneficiaries")}</span>
-                  <span className="font-mono font-bold text-zinc-900">{sarieModalData.summary.total_beneficiaries}</span>
-                </div>
-                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/60">
-                  <span className="text-[10px] text-emerald-700 block mb-0.5">{t("sarie.total_disbursement")}</span>
-                  <span className="font-mono font-bold text-emerald-950">
-                    {Number(sarieModalData.summary.total_amount).toLocaleString()} {t("common.sar")}
-                  </span>
-                </div>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={`${t("beneficiaries.monthly_income")} (${t("common.sar")})`} required>
+              <Input
+                type="number"
+                min={0}
+                required
+                className="font-mono"
+                value={formData.monthly_income}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    monthly_income: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+            <Field label={`${t("beneficiaries.monthly_expenses")} (${t("common.sar")})`} required>
+              <Input
+                type="number"
+                min={0}
+                required
+                className="font-mono"
+                value={formData.monthly_expenses}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    monthly_expenses: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+          </div>
 
-              {/* Beneficiaries List */}
-              <div className="border border-zinc-200/80 rounded-xl overflow-hidden">
-                <div className="bg-zinc-50 px-4 py-2 border-b border-zinc-200 text-zinc-600 font-semibold text-[11px]">
-                  {t("beneficiaries.directory_title")}
-                </div>
-                <div className="max-h-48 overflow-y-auto">
-                  <table className="w-full text-start text-[11px]">
-                    <thead className="bg-zinc-50/50 text-zinc-500 border-b border-zinc-100">
-                      <tr>
-                        <th className="py-2 px-3 text-start">#</th>
-                        <th className="py-2 px-3 text-start">{t("beneficiaries.full_name")}</th>
-                        <th className="py-2 px-3 text-start">{t("sarie.bank_name")}</th>
-                        <th className="py-2 px-3 text-start">{t("sarie.iban")}</th>
-                        <th className="py-2 px-3 text-end">{t("common.amount")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-100">
-                      {sarieModalData.records.map((rec: any) => (
-                        <tr key={rec.sequence} className="hover:bg-zinc-50/60">
-                          <td className="py-2 px-3 font-mono text-zinc-400">{rec.sequence}</td>
-                          <td className="py-2 px-3 font-medium text-zinc-800">{rec.beneficiary_name}</td>
-                          <td className="py-2 px-3 text-zinc-600">{rec.bank_name}</td>
-                          <td className="py-2 px-3 font-mono text-zinc-500">{rec.iban}</td>
-                          <td className="py-2 px-3 font-mono font-bold text-emerald-600 text-end">
-                            {Number(rec.amount).toLocaleString()} {t("common.sar")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+          <Field label={t("beneficiaries.category")}>
+            <Select
+              value={formData.social_status_category}
+              onChange={(e) =>
+                setFormData({ ...formData, social_status_category: e.target.value })
+              }
+            >
+              <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
+              <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
+              <option value="widows">{t("beneficiaries.cat_widows")}</option>
+              <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
+              <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
+            </Select>
+          </Field>
+        </form>
+      </Drawer>
 
-              {/* Raw File Preview */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                  <span className="font-semibold">{t("sarie.modal_title")} (.txt)</span>
-                  <button
-                    type="button"
-                    onClick={handleCopySarie}
-                    className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                  >
-                    {copiedSarie ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                    <span>{t("sarie.copy_content")}</span>
-                  </button>
-                </div>
-                <div className="p-3 rounded-lg bg-[#1A365D] text-zinc-200 font-mono text-[10px] overflow-x-auto whitespace-pre leading-relaxed border border-zinc-800">
-                  {sarieModalData.sarie_file_content}
-                </div>
-              </div>
-            </div>
+      {/* DRAWER 2: Edit Beneficiary */}
+      <Drawer
+        open={editingBeneficiary !== null}
+        onClose={() => setEditingBeneficiary(null)}
+        title={tr("تعديل بيانات المستفيد", "Edit beneficiary")}
+        description={editingBeneficiary?.file_number}
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setEditingBeneficiary(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="edit-beneficiary-form"
+              disabled={submittingEditBeneficiary}
+            >
+              {submittingEditBeneficiary ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id="edit-beneficiary-form" onSubmit={handleUpdateBeneficiary} className="space-y-4">
+          <Field label={t("beneficiaries.name")} required>
+            <Input
+              type="text"
+              required
+              value={editFormData.full_name}
+              onChange={(e) => setEditFormData({ ...editFormData, full_name: e.target.value })}
+            />
+          </Field>
 
-            {/* Modal Footer */}
-            <div className="flex items-center justify-between px-6 py-3 border-t border-zinc-100 bg-zinc-50/50">
-              <span className="text-[11px] font-mono text-zinc-400">
-                {sarieModalData.filename}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("beneficiaries.national_id")} required>
+              <Input
+                type="text"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={editFormData.national_id}
+                onChange={(e) => setEditFormData({ ...editFormData, national_id: e.target.value })}
+              />
+            </Field>
+            <Field label={t("beneficiaries.phone")} required>
+              <Input
+                type="text"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={editFormData.phone}
+                onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label={t("beneficiaries.marital_status")}>
+              <Select
+                value={editFormData.marital_status}
+                onChange={(e) =>
+                  setEditFormData({ ...editFormData, marital_status: e.target.value })
+                }
+              >
+                <option value="married">{t("beneficiaries.marital_married")}</option>
+                <option value="single">{t("beneficiaries.marital_single")}</option>
+                <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
+                <option value="divorced">{t("beneficiaries.marital_divorced")}</option>
+              </Select>
+            </Field>
+
+            <Field label={t("beneficiaries.family_count")} required>
+              <Input
+                type="number"
+                min={1}
+                required
+                className="font-mono"
+                value={editFormData.family_members_count}
+                onChange={(e) =>
+                  setEditFormData({
+                    ...editFormData,
+                    family_members_count: parseInt(e.target.value, 10) || 1,
+                  })
+                }
+              />
+            </Field>
+
+            <Field label={t("common.status")}>
+              <Select
+                value={editFormData.status}
+                onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
+              >
+                <option value="active">{tr("نشط", "Active")}</option>
+                <option value="suspended">{tr("موقوف", "Suspended")}</option>
+                <option value="archived">{tr("مؤرشف", "Archived")}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={`${t("beneficiaries.monthly_income")} (${t("common.sar")})`} required>
+              <Input
+                type="number"
+                min={0}
+                required
+                className="font-mono"
+                value={editFormData.monthly_income}
+                onChange={(e) =>
+                  setEditFormData({
+                    ...editFormData,
+                    monthly_income: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+            <Field label={`${t("beneficiaries.monthly_expenses")} (${t("common.sar")})`} required>
+              <Input
+                type="number"
+                min={0}
+                required
+                className="font-mono"
+                value={editFormData.monthly_expenses}
+                onChange={(e) =>
+                  setEditFormData({
+                    ...editFormData,
+                    monthly_expenses: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+          </div>
+
+          <Field label={t("beneficiaries.category")}>
+            <Select
+              value={editFormData.social_status_category}
+              onChange={(e) =>
+                setEditFormData({ ...editFormData, social_status_category: e.target.value })
+              }
+            >
+              <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
+              <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
+              <option value="widows">{t("beneficiaries.cat_widows")}</option>
+              <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
+              <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
+            </Select>
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* DRAWER 3: Aid Committee Decision Session */}
+      <Drawer
+        open={selectedAidRequest !== null}
+        onClose={() => setSelectedAidRequest(null)}
+        title={t("beneficiaries.decision_modal_title")}
+        description={
+          selectedAidRequest
+            ? `${selectedAidRequest.request_number} — ${selectedAidRequest.beneficiary?.full_name ?? ""}`
+            : undefined
+        }
+        className="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setSelectedAidRequest(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="aid-decision-form"
+              disabled={submittingDecision}
+            >
+              {submittingDecision ? t("common.loading") : t("common.confirm")}
+            </Button>
+          </div>
+        }
+      >
+        {selectedAidRequest && (
+          <form id="aid-decision-form" onSubmit={handleSubmitDecision} className="space-y-4">
+            <Field label={t("beneficiaries.decision_type")}>
+              <Select
+                value={decisionForm.decision_type}
+                onChange={(e) => {
+                  const dType = e.target.value;
+                  let amount = selectedAidRequest.requested_amount;
+                  if (dType === "rejection") amount = 0;
+                  else if (dType === "partial_approval") amount = Math.round(amount * 0.75);
+                  setDecisionForm({
+                    ...decisionForm,
+                    decision_type: dType,
+                    approved_amount: amount,
+                  });
+                }}
+              >
+                <option value="full_approval">{t("beneficiaries.dec_full_approval")}</option>
+                <option value="partial_approval">{t("beneficiaries.dec_partial_approval")}</option>
+                <option value="rejection">{t("beneficiaries.dec_rejection")}</option>
+                <option value="deferred">{t("beneficiaries.dec_deferred")}</option>
+              </Select>
+            </Field>
+
+            <Field label={`${t("beneficiaries.approved_amount")} (${t("common.sar")})`} required>
+              <Input
+                type="number"
+                min={0}
+                required
+                disabled={decisionForm.decision_type === "rejection"}
+                className="font-mono font-bold"
+                value={decisionForm.approved_amount}
+                onChange={(e) =>
+                  setDecisionForm({
+                    ...decisionForm,
+                    approved_amount: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+
+            <Field label={t("beneficiaries.decision_date")} required>
+              <Input
+                type="date"
+                required
+                className="font-mono"
+                value={decisionForm.decision_date}
+                onChange={(e) =>
+                  setDecisionForm({ ...decisionForm, decision_date: e.target.value })
+                }
+              />
+            </Field>
+
+            <Field label={t("beneficiaries.decision_notes")}>
+              <Textarea
+                rows={3}
+                value={decisionForm.notes}
+                onChange={(e) => setDecisionForm({ ...decisionForm, notes: e.target.value })}
+              />
+            </Field>
+          </form>
+        )}
+      </Drawer>
+
+      {/* DRAWER 4: SARIE Banking Batch Payouts */}
+      <Drawer
+        open={sarieModalData !== null}
+        onClose={() => setSarieModalData(null)}
+        title={t("sarie.modal_title")}
+        description={t("sarie.modal_desc")}
+        className="max-w-2xl"
+        footer={
+          sarieModalData ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-2xs font-mono text-ink-muted">
+                {sarieModalData.filename || "SARIE_PAYOUTS.txt"}
               </span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSarieModalData(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-zinc-200 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 cursor-pointer"
-                >
+                <Button variant="secondary" onClick={() => setSarieModalData(null)}>
                   {t("common.cancel")}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadSarieFile}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
+                </Button>
+                <Button variant="accent" onClick={handleDownloadSarieFile}>
+                  <Download className="w-4 h-4" />
                   <span>{t("sarie.download_btn")}</span>
-                </button>
+                </Button>
               </div>
             </div>
+          ) : undefined
+        }
+      >
+        {sarieModalData && (
+          <div className="space-y-4">
+            {/* Batch Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-control bg-surface-muted border border-line">
+                <span className="text-2xs text-ink-muted block mb-0.5">
+                  {t("sarie.batch_ref")}
+                </span>
+                <span className="text-sm font-mono font-bold text-ink">
+                  {sarieModalData.batch_reference}
+                </span>
+              </div>
+              <div className="p-3 rounded-control bg-surface-muted border border-line">
+                <span className="text-2xs text-ink-muted block mb-0.5">
+                  {t("sarie.total_beneficiaries")}
+                </span>
+                <span className="text-sm font-mono font-bold text-ink tabular-nums">
+                  {sarieModalData.summary.total_beneficiaries}
+                </span>
+              </div>
+              <div className="p-3 rounded-control bg-success-soft border border-success/20">
+                <span className="text-2xs text-success block mb-0.5">
+                  {t("sarie.total_disbursement")}
+                </span>
+                <span className="text-sm font-mono font-bold text-success tabular-nums">
+                  {Number(sarieModalData.summary.total_amount).toLocaleString()} {t("common.sar")}
+                </span>
+              </div>
+            </div>
+
+            {/* Beneficiaries Payouts Table */}
+            <div className="border border-line rounded-card overflow-hidden">
+              <div className="bg-surface-muted px-4 py-2.5 border-b border-line text-ink-soft font-semibold text-xs">
+                {t("beneficiaries.tab_directory")}
+              </div>
+              <div className="max-h-56 overflow-y-auto overflow-x-auto">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-surface-muted/60 text-ink-muted border-b border-line">
+                    <tr>
+                      <th className="py-2 px-3 text-start">#</th>
+                      <th className="py-2 px-3 text-start">{t("beneficiaries.name")}</th>
+                      <th className="py-2 px-3 text-start">{t("sarie.bank_name")}</th>
+                      <th className="py-2 px-3 text-start">{t("sarie.iban")}</th>
+                      <th className="py-2 px-3 text-end">{t("common.amount")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {sarieModalData.records.map((rec) => (
+                      <tr key={rec.sequence} className="hover:bg-surface-muted/50">
+                        <td className="py-2 px-3 font-mono text-ink-muted tabular-nums">
+                          {rec.sequence}
+                        </td>
+                        <td className="py-2 px-3 font-medium text-ink">
+                          {rec.beneficiary_name}
+                        </td>
+                        <td className="py-2 px-3 text-ink-soft">{rec.bank_name}</td>
+                        <td className="py-2 px-3 font-mono text-ink-muted" dir="ltr">
+                          {rec.iban}
+                        </td>
+                        <td className="py-2 px-3 font-mono font-bold text-success text-end tabular-nums">
+                          {Number(rec.amount).toLocaleString()} {t("common.sar")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Raw File Preview */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink-soft">
+                  {t("sarie.modal_title")} (.txt)
+                </span>
+                <Button variant="ghost" size="sm" onClick={handleCopySarie}>
+                  {copiedSarie ? (
+                    <Check className="w-3.5 h-3.5 text-success" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{t("sarie.copy_content")}</span>
+                </Button>
+              </div>
+              <pre
+                dir="ltr"
+                className="p-3 rounded-control bg-night text-white/90 font-mono text-2xs overflow-x-auto whitespace-pre leading-relaxed border border-night-soft"
+              >
+                {sarieModalData.sarie_file_content}
+              </pre>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

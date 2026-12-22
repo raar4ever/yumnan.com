@@ -21,7 +21,7 @@ function PublicNgoContent() {
   const isDemo = slug === "yumnan-demo" || slug.startsWith("demo");
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] flex flex-col overflow-x-clip">
+    <div className="min-h-screen bg-canvas flex flex-col overflow-x-clip">
       {/* Unified Frosted Platform Header */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-zinc-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -32,7 +32,7 @@ function PublicNgoContent() {
           <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               href="/"
-              className="hidden sm:inline text-xs font-semibold text-zinc-600 hover:text-[#1A365D] transition-colors px-2 py-1"
+              className="hidden sm:inline text-xs font-semibold text-zinc-600 hover:text-brand transition-colors px-2 py-1"
             >
               {isAr ? "الرئيسية" : "Home"}
             </Link>
@@ -48,7 +48,7 @@ function PublicNgoContent() {
 
             <Link
               href={user ? "/dashboard" : "/login"}
-              className="inline-flex items-center gap-2 ps-4 pe-1.5 py-1.5 rounded-full bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold shadow-xs transition-all"
+              className="inline-flex items-center gap-2 ps-4 pe-1.5 py-1.5 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-xs transition-all"
             >
               <span>
                 {user
@@ -81,7 +81,7 @@ function PublicNgoContent() {
             </div>
             <Link
               href="/#pricing"
-              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-[11px] font-bold transition-colors"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-2xs font-bold transition-colors"
             >
               <span>{isAr ? "اشترك لجمعيتك" : "Get This for Your NGO"}</span>
               <DiagArrow className="w-3 h-3" />
@@ -109,10 +109,10 @@ function PublicNgoContent() {
               <BrandLogo variant="wordmark" size="sm" />
             </Link>
             <div className="flex items-center gap-5 font-medium">
-              <Link href="/" className="hover:text-[#1A365D]">
+              <Link href="/" className="hover:text-brand">
                 {isAr ? "الصفحة الرئيسية" : "Homepage"}
               </Link>
-              <Link href="/login" className="hover:text-[#1A365D]">
+              <Link href="/login" className="hover:text-brand">
                 {isAr ? "تسجيل الدخول" : "Sign In"}
               </Link>
             </div>
@@ -131,7 +131,7 @@ function PublicNgoContent() {
 
 export default function PublicNgoPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
       <PublicNgoContent />
     </Suspense>
   );

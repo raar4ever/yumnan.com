@@ -1,26 +1,43 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { 
-  Settings as SettingsIcon, 
-  Building2, 
-  ShieldCheck, 
-  Users, 
-  RefreshCw, 
-  Plus, 
-  FileText, 
-  Globe, 
-  Calendar, 
-  CheckCircle2, 
-  Clock, 
-  Save, 
-  X,
-  Mail,
-  Phone,
-  UserCheck
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Field, Input, Select, Textarea } from "../ui/Field";
+import { Tabs, type TabItem } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { cn } from "../../lib/cn";
+import {
+  Settings as SettingsIcon,
+  Building2,
+  ShieldCheck,
+  Users,
+  RefreshCw,
+  Plus,
+  FileText,
+  Globe,
+  CheckCircle2,
+  Clock,
+  Save,
+  UserCheck,
+  Lock,
 } from "lucide-react";
+
+type SettingsTab = "profile" | "transparency" | "users";
+
+type DocumentType =
+  | "annual_report"
+  | "financial_audit"
+  | "bylaws"
+  | "board_formation"
+  | "ncnp_license";
+
+type UserRole = "admin" | "employee" | "researcher" | "board_member";
 
 interface TenantData {
   id: number;
@@ -70,14 +87,81 @@ interface SettingsResponse {
   };
 }
 
+interface ProfileFormState {
+  ngo_name: string;
+  national_address: string;
+  tax_number: string;
+  domain_subdomain: string;
+  notes: string;
+}
+
+interface DocFormState {
+  title: string;
+  document_type: DocumentType;
+  year: number;
+  file_url: string;
+  published_date: string;
+  is_public: boolean;
+  description: string;
+}
+
+interface UserFormState {
+  name: string;
+  email: string;
+  phone: string;
+  national_id: string;
+  user_type: UserRole;
+  password: string;
+}
+
+const DOC_TYPE_TONES: Record<DocumentType, NonNullable<BadgeProps["tone"]>> = {
+  annual_report: "success",
+  financial_audit: "info",
+  bylaws: "brand",
+  board_formation: "warning",
+  ncnp_license: "brand",
+};
+
+const KNOWN_ROLES: ReadonlySet<string> = new Set<UserRole>([
+  "admin",
+  "employee",
+  "researcher",
+  "board_member",
+]);
+
+function createInitialDocForm(): DocFormState {
+  return {
+    title: "",
+    document_type: "annual_report",
+    year: new Date().getFullYear(),
+    file_url: "/reports/document.pdf",
+    published_date: new Date().toISOString().split("T")[0],
+    is_public: true,
+    description: "",
+  };
+}
+
+function createInitialUserForm(): UserFormState {
+  return {
+    name: "",
+    email: "",
+    phone: "+9665",
+    national_id: "",
+    user_type: "employee",
+    password: "Password123!",
+  };
+}
+
 export function SettingsView() {
-  const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"profile" | "transparency" | "users">("profile");
+  const { locale, t } = useLanguage();
+  const isAr = locale === "ar";
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Profile Form
-  const [profileForm, setProfileForm] = useState({
+  const [profileForm, setProfileForm] = useState<ProfileFormState>({
     ngo_name: "",
     national_address: "",
     tax_number: "",
@@ -87,55 +171,59 @@ export function SettingsView() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSavedSuccess, setProfileSavedSuccess] = useState(false);
 
-  // New Document Modal
+  // New Document Drawer
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [submittingDoc, setSubmittingDoc] = useState(false);
-  const [docForm, setDocForm] = useState({
-    title: "",
-    document_type: "annual_report",
-    year: new Date().getFullYear(),
-    file_url: "/reports/document.pdf",
-    published_date: new Date().toISOString().split("T")[0],
-    is_public: true,
-    description: "",
-  });
+  const [docForm, setDocForm] = useState<DocFormState>(createInitialDocForm);
 
-  // New User Modal
+  // New User Drawer
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [submittingUser, setSubmittingUser] = useState(false);
-  const [userForm, setUserForm] = useState({
-    name: "",
-    email: "",
-    phone: "+9665",
-    national_id: "",
-    user_type: "employee",
-    password: "Password123!",
-  });
+  const [userForm, setUserForm] = useState<UserFormState>(createInitialUserForm);
 
-  const fetchData = async () => {
+  const applyResponse = useCallback((payload: SettingsResponse) => {
+    setData(payload);
+    setProfileForm({
+      ngo_name: payload.tenant.ngo_name || "",
+      national_address: payload.tenant.national_address || "",
+      tax_number: payload.tenant.tax_number || "",
+      domain_subdomain: payload.tenant.domain_subdomain || "",
+      notes: payload.tenant.notes || "",
+    });
+  }, []);
+
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiRequest("/tenant/settings");
       if (res && res.data) {
-        setData(res.data);
-        setProfileForm({
-          ngo_name: res.data.tenant.ngo_name || "",
-          national_address: res.data.tenant.national_address || "",
-          tax_number: res.data.tenant.tax_number || "",
-          domain_subdomain: res.data.tenant.domain_subdomain || "",
-          notes: res.data.tenant.notes || "",
-        });
+        applyResponse(res.data as SettingsResponse);
       }
     } catch (err) {
       console.error("Failed to load settings:", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, [applyResponse]);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    let active = true;
+    apiRequest("/tenant/settings")
+      .then((res) => {
+        if (active && res && res.data) {
+          applyResponse(res.data as SettingsResponse);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load settings:", err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyResponse]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,15 +252,7 @@ export function SettingsView() {
         body: JSON.stringify(docForm),
       });
       setIsDocModalOpen(false);
-      setDocForm({
-        title: "",
-        document_type: "annual_report",
-        year: new Date().getFullYear(),
-        file_url: "/reports/document.pdf",
-        published_date: new Date().toISOString().split("T")[0],
-        is_public: true,
-        description: "",
-      });
+      setDocForm(createInitialDocForm());
       await fetchData();
     } catch (err) {
       console.error("Failed to publish document:", err);
@@ -190,14 +270,7 @@ export function SettingsView() {
         body: JSON.stringify(userForm),
       });
       setIsUserModalOpen(false);
-      setUserForm({
-        name: "",
-        email: "",
-        phone: "+9665",
-        national_id: "",
-        user_type: "employee",
-        password: "Password123!",
-      });
+      setUserForm(createInitialUserForm());
       await fetchData();
     } catch (err) {
       console.error("Failed to create user:", err);
@@ -207,475 +280,511 @@ export function SettingsView() {
   };
 
   const getDocTypeBadge = (type: string) => {
-    switch (type) {
-      case "annual_report":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{t("settings.type_annual_report")}</span>;
-      case "financial_audit":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-500/20">{t("settings.type_financial_audit")}</span>;
-      case "bylaws":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-500/20">{t("settings.type_bylaws")}</span>;
-      default:
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-zinc-500 border border-slate-500/20">{type}</span>;
-    }
+    const isKnown = type in DOC_TYPE_TONES;
+    const tone: NonNullable<BadgeProps["tone"]> = isKnown
+      ? DOC_TYPE_TONES[type as DocumentType]
+      : "neutral";
+    const label = isKnown
+      ? t(`settings.type_${type}`)
+      : isAr
+      ? "وثيقة إفصاح"
+      : "Disclosure";
+    return <Badge tone={tone}>{label}</Badge>;
   };
+
+  const getRoleLabel = (role: string) => {
+    if (KNOWN_ROLES.has(role)) {
+      return t(`settings.role_${role}`);
+    }
+    return isAr ? "مستخدم" : "User";
+  };
+
+  const getSubscriptionBadge = () => {
+    const status = data?.subscription_summary.status?.toLowerCase();
+    if (status === "active") {
+      return <Badge tone="success">{isAr ? "نشط" : "Active"}</Badge>;
+    }
+    if (status === "trial") {
+      return <Badge tone="info">{isAr ? "تجريبي" : "Trial"}</Badge>;
+    }
+    if (status === "expired") {
+      return <Badge tone="danger">{isAr ? "منتهي" : "Expired"}</Badge>;
+    }
+    if (status === "suspended") {
+      return <Badge tone="warning">{isAr ? "موقوف" : "Suspended"}</Badge>;
+    }
+    return data?.subscription_summary.is_activated ? (
+      <Badge tone="success">{isAr ? "مفعل" : "Active"}</Badge>
+    ) : (
+      <Badge tone="neutral">{isAr ? "غير مفعل" : "Inactive"}</Badge>
+    );
+  };
+
+  const tabs: TabItem<SettingsTab>[] = [
+    { id: "profile", label: t("settings.tab_profile"), icon: Building2 },
+    {
+      id: "transparency",
+      label: t("settings.tab_transparency"),
+      icon: ShieldCheck,
+      count: data?.disclosures.length,
+    },
+    {
+      id: "users",
+      label: t("settings.tab_users"),
+      icon: Users,
+      count: data?.users.length,
+    },
+  ];
+
+  const disclosures = data?.disclosures ?? [];
+  const users = data?.users ?? [];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
-            <SettingsIcon className="w-7 h-7 text-emerald-700" />
-            {t("settings.title")}
-          </h1>
-          <p className="text-sm text-zinc-500 mt-1">{t("settings.subtitle")}</p>
-        </div>
+      <PageHeader
+        icon={<SettingsIcon className="w-5 h-5" />}
+        title={t("settings.title")}
+        subtitle={t("settings.subtitle")}
+        actions={
+          <>
+            {activeTab === "transparency" && (
+              <Button onClick={() => setIsDocModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("settings.add_document")}</span>
+              </Button>
+            )}
+            {activeTab === "users" && (
+              <Button onClick={() => setIsUserModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("settings.add_user")}</span>
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={fetchData}
+              aria-label={isAr ? "تحديث" : "Refresh"}
+              title={isAr ? "تحديث" : "Refresh"}
+            >
+              <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+            </Button>
+          </>
+        }
+      />
 
-        <button
-          onClick={fetchData}
-          className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition self-end md:self-auto"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-        </button>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-zinc-200 pb-3">
-        <button
-          onClick={() => setActiveTab("profile")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "profile"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          {t("settings.tab_profile")}
-        </button>
-
-        <button
-          onClick={() => setActiveTab("transparency")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "transparency"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          {t("settings.tab_transparency")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
-            {data?.disclosures.length ?? 0}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
-            activeTab === "users"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          {t("settings.tab_users")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
-            {data?.users.length ?? 0}
-          </span>
-        </button>
-      </div>
+      <Tabs items={tabs} value={activeTab} onChange={setActiveTab} />
 
       {/* Tab 1: Profile */}
       {activeTab === "profile" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-zinc-200 shadow-xl space-y-5">
-            <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-emerald-700" />
-              {t("settings.tab_profile")}
-            </h2>
+          <SurfaceCard className="lg:col-span-2 space-y-5">
+            <div className="flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-brand" />
+              <h2 className="text-base font-bold text-ink">{t("settings.tab_profile")}</h2>
+            </div>
 
             {profileSavedSuccess && (
-              <div className="p-3 bg-emerald-500/15 border border-emerald-200 rounded-xl text-emerald-700 text-sm flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                {t("common.success")}
+              <div className="p-3 bg-success-soft border border-success/20 rounded-control text-success text-sm font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{t("common.success")}</span>
               </div>
             )}
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.ngo_name")}</label>
-                  <input
+                <Field label={t("settings.ngo_name")} required>
+                  <Input
                     type="text"
                     required
                     value={profileForm.ngo_name}
-                    onChange={(e) => setProfileForm({ ...profileForm, ngo_name: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, ngo_name: e.target.value })
+                    }
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.license_number")}</label>
-                  <input
+                <Field label={t("settings.license_number")}>
+                  <Input
                     type="text"
+                    dir="ltr"
                     disabled
                     value={data?.tenant.license_number || ""}
-                    className="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-500 font-mono cursor-not-allowed"
+                    className="font-mono cursor-not-allowed"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.tax_number")}</label>
-                  <input
+                <Field label={t("settings.tax_number")}>
+                  <Input
                     type="text"
+                    dir="ltr"
                     value={profileForm.tax_number}
-                    onChange={(e) => setProfileForm({ ...profileForm, tax_number: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, tax_number: e.target.value })
+                    }
+                    className="font-mono"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.subdomain")}</label>
-                  <input
+                <Field
+                  label={t("settings.subdomain")}
+                  hint={isAr ? "مثال: example.yumnan.com" : "e.g. example.yumnan.com"}
+                >
+                  <Input
                     type="text"
+                    dir="ltr"
                     value={profileForm.domain_subdomain}
-                    onChange={(e) => setProfileForm({ ...profileForm, domain_subdomain: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                    placeholder="example.yumnan.com"
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, domain_subdomain: e.target.value })
+                    }
+                    className="font-mono"
                   />
-                </div>
+                </Field>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.national_address")}</label>
-                <textarea
+              <Field label={t("settings.national_address")}>
+                <Textarea
                   rows={2}
                   value={profileForm.national_address}
-                  onChange={(e) => setProfileForm({ ...profileForm, national_address: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, national_address: e.target.value })
+                  }
                 />
-              </div>
+              </Field>
 
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/25 transition disabled:opacity-50"
-                >
+              <div className="flex justify-end pt-4 border-t border-line">
+                <Button type="submit" disabled={savingProfile}>
                   <Save className="w-4 h-4" />
-                  {savingProfile ? t("common.loading") : t("settings.save_profile")}
-                </button>
+                  <span>
+                    {savingProfile ? t("common.loading") : t("settings.save_profile")}
+                  </span>
+                </Button>
               </div>
             </form>
-          </div>
+          </SurfaceCard>
 
           {/* Subscription Validity Box */}
-          <div className="bg-white p-6 rounded-2xl border border-zinc-200 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-700" />
-              {t("settings.subscription_title")}
-            </h3>
+          <SurfaceCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-brand" />
+                <span>{t("settings.subscription_title")}</span>
+              </h3>
+              {data && getSubscriptionBadge()}
+            </div>
 
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
-              <div className="text-xs text-emerald-700 font-medium">{t("settings.activated_period")}</div>
-              <div className="text-lg font-bold text-zinc-900 font-mono">
-                {(data?.subscription_summary.end_date ? String(data.subscription_summary.end_date).slice(0, 10) : "—")}
+            <div className="p-4 rounded-control bg-success-soft border border-success/20 space-y-2">
+              <div className="text-xs text-success font-semibold">
+                {t("settings.activated_period")}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold pt-1">
+              <div className="text-lg font-bold text-ink font-mono tabular-nums">
+                {data?.subscription_summary.end_date
+                  ? String(data.subscription_summary.end_date).slice(0, 10)
+                  : "—"}
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-success font-semibold pt-1">
                 <Clock className="w-4 h-4" />
-                {data?.subscription_summary.days_remaining} {t("common.days")}
+                <span className="tabular-nums">
+                  {data?.subscription_summary.days_remaining ?? 0} {t("common.days")}
+                </span>
               </div>
             </div>
 
-            <div className="text-xs text-zinc-500 leading-relaxed border-t border-zinc-200 pt-4">
-              {data?.tenant.notes || "الترخيص معتمد سارياً تحت إشراف المركز الوطني لتنمية القطاع غير الربحي."}
-            </div>
-          </div>
+            <p className="text-xs text-ink-muted leading-relaxed border-t border-line pt-4">
+              {data?.tenant.notes ||
+                (isAr
+                  ? "ترخيص سارٍ ومعتمد من المركز الوطني لتنمية القطاع غير الربحي."
+                  : "Active license regulated by the National Center for Non-Profit Sector.")}
+            </p>
+          </SurfaceCard>
         </div>
       )}
 
       {/* Tab 2: Transparency & Disclosures */}
       {activeTab === "transparency" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-zinc-200">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900">{t("settings.tab_transparency")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">الوثائق والتقارير المنشورة للعامة للامتثال لمعايير الإفصاح والشفافية</p>
+          {disclosures.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title={isAr ? "لا توجد وثائق إفصاح" : "No disclosures published"}
+              description={
+                isAr
+                  ? "انشر التقارير والقوائم المالية في بوابة الشفافية."
+                  : "Publish reports and financial audits to the transparency hub."
+              }
+              action={
+                <Button onClick={() => setIsDocModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{t("settings.add_document")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {disclosures.map((doc) => (
+                <SurfaceCard key={doc.id} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    {getDocTypeBadge(doc.document_type)}
+                    <span className="text-xs font-mono text-ink-muted tabular-nums">
+                      {doc.year || "—"}
+                    </span>
+                  </div>
+
+                  <h3 className="font-bold text-ink text-sm line-clamp-1">{doc.title}</h3>
+                  <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                    {doc.description ||
+                      (isAr
+                        ? "وثيقة مفصح عنها وفق معايير المركز الوطني."
+                        : "Disclosed in compliance with NCNP standards.")}
+                  </p>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-line text-xs">
+                    <span className="text-ink-muted font-mono tabular-nums">
+                      {doc.published_date}
+                    </span>
+                    <Badge tone={doc.is_public ? "success" : "neutral"}>
+                      {doc.is_public ? (
+                        <Globe className="w-3 h-3" />
+                      ) : (
+                        <Lock className="w-3 h-3" />
+                      )}
+                      <span>
+                        {doc.is_public
+                          ? isAr
+                            ? "عام"
+                            : "Public"
+                          : isAr
+                          ? "داخلي"
+                          : "Internal"}
+                      </span>
+                    </Badge>
+                  </div>
+                </SurfaceCard>
+              ))}
             </div>
-            <button
-              onClick={() => setIsDocModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/25 transition"
-            >
-              <Plus className="w-4 h-4" />
-              {t("settings.add_document")}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(data?.disclosures || []).map((doc) => (
-              <div key={doc.id} className="bg-white p-5 rounded-2xl border border-zinc-200 hover:border-zinc-200 transition space-y-3">
-                <div className="flex items-center justify-between">
-                  {getDocTypeBadge(doc.document_type)}
-                  <span className="text-xs font-mono text-zinc-500">{doc.year || "—"}</span>
-                </div>
-
-                <h3 className="font-bold text-zinc-900 text-sm line-clamp-1">{doc.title}</h3>
-                <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">{doc.description || "وثيقة معتمدة ومفصح عنها وفق متطلبات المركز الوطني."}</p>
-
-                <div className="flex items-center justify-between pt-3 border-t border-zinc-200 text-xs">
-                  <span className="text-slate-500 font-mono">{doc.published_date}</span>
-                  <span className="text-emerald-700 font-medium flex items-center gap-1">
-                    <Globe className="w-3.5 h-3.5" />
-                    {t("settings.is_public")}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+          )}
         </div>
       )}
 
       {/* Tab 3: Users */}
       {activeTab === "users" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-zinc-200">
-            <div>
-              <h2 className="text-base font-bold text-zinc-900">{t("settings.tab_users")}</h2>
-              <p className="text-xs text-zinc-500 mt-0.5">الحسابات المصرح لها بالدخول وفق مصفوفة الأدوار والصلاحيات</p>
-            </div>
-            <button
-              onClick={() => setIsUserModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/25 transition"
-            >
-              <Plus className="w-4 h-4" />
-              {t("settings.add_user")}
-            </button>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-start text-sm">
-                <thead>
-                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
-                    <th className="py-3.5 px-4 text-start">{t("settings.user_name")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("settings.user_email")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("settings.user_phone")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("settings.user_role")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {(data?.users || []).map((u) => (
-                    <tr key={u.id} className="hover:bg-zinc-50 transition">
-                      <td className="py-3.5 px-4 font-semibold text-zinc-900 flex items-center gap-2">
-                        <UserCheck className="w-4 h-4 text-emerald-700" />
-                        {u.name}
-                      </td>
-                      <td className="py-3.5 px-4 text-zinc-700 font-mono text-xs">{u.email}</td>
-                      <td className="py-3.5 px-4 text-zinc-700 font-mono text-xs">{u.phone}</td>
-                      <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-200">
-                          {t(`settings.role_${u.user_type}`) || u.user_type}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          {t("hr.status_active")}
-                        </span>
-                      </td>
+          {users.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={isAr ? "لا يوجد مستخدمون" : "No team members"}
+              description={
+                isAr
+                  ? "أضف حسابات فريق العمل وحدد الصلاحيات."
+                  : "Add team accounts and assign roles."
+              }
+              action={
+                <Button onClick={() => setIsUserModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>{t("settings.add_user")}</span>
+                </Button>
+              }
+            />
+          ) : (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-surface-muted/60 text-ink-muted text-xs font-semibold">
+                      <th className="py-3.5 px-4 text-start">{t("settings.user_name")}</th>
+                      <th className="py-3.5 px-4 text-start">{t("settings.user_email")}</th>
+                      <th className="py-3.5 px-4 text-start">{t("settings.user_phone")}</th>
+                      <th className="py-3.5 px-4 text-start">{t("settings.user_role")}</th>
+                      <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {users.map((u) => (
+                      <tr key={u.id} className="hover:bg-surface-muted/50 transition-colors">
+                        <td className="py-3.5 px-4 font-semibold text-ink">
+                          <span className="inline-flex items-center gap-2">
+                            <UserCheck className="w-4 h-4 text-brand shrink-0" />
+                            <span>{u.name}</span>
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-ink-soft font-mono text-xs">{u.email}</td>
+                        <td className="py-3.5 px-4 text-ink-soft font-mono text-xs tabular-nums">
+                          {u.phone}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <Badge tone="neutral">{getRoleLabel(u.user_type)}</Badge>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <Badge tone={u.is_active ? "success" : "neutral"}>
+                            {u.is_active
+                              ? t("hr.status_active")
+                              : isAr
+                              ? "غير نشط"
+                              : "Inactive"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
         </div>
       )}
 
-      {/* Modal 1: Add Document */}
-      {isDocModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-700" />
-                {t("settings.add_document")}
-              </h3>
-              <button
-                onClick={() => setIsDocModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
+      {/* Drawer 1: Add Document */}
+      <Drawer
+        open={isDocModalOpen}
+        onClose={() => setIsDocModalOpen(false)}
+        title={t("settings.add_document")}
+        description={
+          isAr
+            ? "وثائق وتقارير بوابة الإفصاح والشفافية."
+            : "Public transparency and compliance documents."
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsDocModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="add-document-form" disabled={submittingDoc}>
+              {submittingDoc ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id="add-document-form" onSubmit={handleCreateDocument} className="space-y-4">
+          <Field label={t("settings.doc_title")} required>
+            <Input
+              type="text"
+              required
+              value={docForm.title}
+              onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("settings.doc_type")}>
+              <Select
+                value={docForm.document_type}
+                onChange={(e) =>
+                  setDocForm({
+                    ...docForm,
+                    document_type: e.target.value as DocumentType,
+                  })
+                }
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                <option value="annual_report">{t("settings.type_annual_report")}</option>
+                <option value="financial_audit">{t("settings.type_financial_audit")}</option>
+                <option value="bylaws">{t("settings.type_bylaws")}</option>
+                <option value="board_formation">{t("settings.type_board_formation")}</option>
+                <option value="ncnp_license">{t("settings.type_ncnp_license")}</option>
+              </Select>
+            </Field>
 
-            <form onSubmit={handleCreateDocument} className="space-y-4 mt-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_title")}</label>
-                <input
-                  type="text"
-                  required
-                  value={docForm.title}
-                  onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_type")}</label>
-                  <select
-                    value={docForm.document_type}
-                    onChange={(e) => setDocForm({ ...docForm, document_type: e.target.value as any })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="annual_report">{t("settings.type_annual_report")}</option>
-                    <option value="financial_audit">{t("settings.type_financial_audit")}</option>
-                    <option value="bylaws">{t("settings.type_bylaws")}</option>
-                    <option value="board_formation">{t("settings.type_board_formation")}</option>
-                    <option value="ncnp_license">{t("settings.type_ncnp_license")}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_year")}</label>
-                  <input
-                    type="number"
-                    value={docForm.year}
-                    onChange={(e) => setDocForm({ ...docForm, year: Number(e.target.value) })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_url")}</label>
-                <input
-                  type="text"
-                  value={docForm.file_url}
-                  onChange={(e) => setDocForm({ ...docForm, file_url: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsDocModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingDoc}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/25 transition disabled:opacity-50"
-                >
-                  {submittingDoc ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+            <Field label={t("settings.doc_year")}>
+              <Input
+                type="number"
+                value={docForm.year}
+                onChange={(e) => setDocForm({ ...docForm, year: Number(e.target.value) })}
+                className="font-mono"
+              />
+            </Field>
           </div>
-        </div>
-      )}
 
-      {/* Modal 2: Add User */}
-      {isUserModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
-              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-700" />
-                {t("settings.add_user")}
-              </h3>
-              <button
-                onClick={() => setIsUserModalOpen(false)}
-                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
+          <Field label={t("settings.doc_url")}>
+            <Input
+              type="text"
+              dir="ltr"
+              value={docForm.file_url}
+              onChange={(e) => setDocForm({ ...docForm, file_url: e.target.value })}
+              className="font-mono"
+            />
+          </Field>
+        </form>
+      </Drawer>
+
+      {/* Drawer 2: Add User */}
+      <Drawer
+        open={isUserModalOpen}
+        onClose={() => setIsUserModalOpen(false)}
+        title={t("settings.add_user")}
+        description={
+          isAr
+            ? "إنشاء حساب جديد وتحديد الدور والصلاحية."
+            : "Create a team account and assign a role."
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setIsUserModalOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" form="add-user-form" disabled={submittingUser}>
+              {submittingUser ? t("common.loading") : t("common.save")}
+            </Button>
+          </div>
+        }
+      >
+        <form id="add-user-form" onSubmit={handleCreateUser} className="space-y-4">
+          <Field label={t("settings.user_name")} required>
+            <Input
+              type="text"
+              required
+              value={userForm.name}
+              onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
+            />
+          </Field>
+
+          <Field label={t("settings.user_email")} required>
+            <Input
+              type="email"
+              dir="ltr"
+              required
+              value={userForm.email}
+              onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+              className="font-mono"
+            />
+          </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={t("settings.user_phone")} required>
+              <Input
+                type="text"
+                dir="ltr"
+                required
+                value={userForm.phone}
+                onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+
+            <Field label={t("settings.user_role")}>
+              <Select
+                value={userForm.user_type}
+                onChange={(e) =>
+                  setUserForm({ ...userForm, user_type: e.target.value as UserRole })
+                }
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateUser} className="space-y-4 mt-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_name")}</label>
-                <input
-                  type="text"
-                  required
-                  value={userForm.name}
-                  onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_email")}</label>
-                <input
-                  type="email"
-                  required
-                  value={userForm.email}
-                  onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_phone")}</label>
-                  <input
-                    type="text"
-                    required
-                    value={userForm.phone}
-                    onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_role")}</label>
-                  <select
-                    value={userForm.user_type}
-                    onChange={(e) => setUserForm({ ...userForm, user_type: e.target.value })}
-                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="admin">{t("settings.role_admin")}</option>
-                    <option value="employee">{t("settings.role_employee")}</option>
-                    <option value="researcher">{t("settings.role_researcher")}</option>
-                    <option value="board_member">{t("settings.role_board_member")}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.password")}</label>
-                <input
-                  type="password"
-                  required
-                  value={userForm.password}
-                  onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => setIsUserModalOpen(false)}
-                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingUser}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-600/25 transition disabled:opacity-50"
-                >
-                  {submittingUser ? t("common.loading") : t("common.save")}
-                </button>
-              </div>
-            </form>
+                <option value="admin">{t("settings.role_admin")}</option>
+                <option value="employee">{t("settings.role_employee")}</option>
+                <option value="researcher">{t("settings.role_researcher")}</option>
+                <option value="board_member">{t("settings.role_board_member")}</option>
+              </Select>
+            </Field>
           </div>
-        </div>
-      )}
+
+          <Field label={t("settings.password")} required>
+            <Input
+              type="password"
+              dir="ltr"
+              required
+              value={userForm.password}
+              onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+              className="font-mono"
+            />
+          </Field>
+        </form>
+      </Drawer>
     </div>
   );
 }

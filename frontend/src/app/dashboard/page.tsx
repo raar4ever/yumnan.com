@@ -35,12 +35,17 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, tenant, isLoading } = useAuth();
   const { t } = useLanguage();
-  const [currentTab, setCurrentTab] = useState<string>("dashboard");
+  const [tabOverride, setCurrentTab] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
-  const [activeRole, setActiveRole] = useState<string>("admin");
+  const [roleOverride, setActiveRole] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+
+  const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");
+  const defaultTab = user?.user_type === "super_admin" ? "admin-overview" : "dashboard";
+  const activeRole = roleOverride ?? defaultRole;
+  const currentTab = tabOverride ?? defaultTab;
 
   // Redirect unauthenticated users to /login
   useEffect(() => {
@@ -48,14 +53,6 @@ export default function DashboardPage() {
       router.replace("/login");
     }
   }, [isLoading, user, router]);
-
-  // Sync activeRole with authenticated user's real backend user_type
-  useEffect(() => {
-    if (user?.user_type) {
-      setActiveRole(user.user_type === "super_admin" ? "admin" : user.user_type);
-      setCurrentTab(user.user_type === "super_admin" ? "admin-overview" : "dashboard");
-    }
-  }, [user?.id, user?.user_type]);
 
   // Keyboard shortcuts: ⌘B/Ctrl+B (toggle sidebar) & ⌘K/Ctrl+K (Command Palette)
   useEffect(() => {
@@ -75,8 +72,8 @@ export default function DashboardPage() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
-        <RefreshCw className="w-7 h-7 text-[#059669] animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <RefreshCw className="w-7 h-7 text-brand animate-spin" />
       </div>
     );
   }
@@ -101,7 +98,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] overflow-x-clip">
+    <div className="min-h-screen flex bg-canvas overflow-x-clip">
       <Sidebar
         currentTab={
           isSuperAdmin && !isInspecting
@@ -148,7 +145,7 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold">
+                    <span className="text-2xs px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold">
                       {t("admin.inspecting_mode")}
                     </span>
                     <span className="text-sm font-bold text-white">{inspectedTenant.ngo_name}</span>

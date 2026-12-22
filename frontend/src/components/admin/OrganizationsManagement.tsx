@@ -1,27 +1,29 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
-import { DashboardSkeleton } from "../ui/DashboardSkeleton";
+import { PageHeader } from "../ui/PageHeader";
+import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { Tabs } from "../ui/Tabs";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Textarea } from "../ui/Field";
 import { RowActionMenu } from "../ui/RowActionMenu";
-import { Plus } from "lucide-react";
 import {
-  Building2,
-  ShieldCheck,
-  Clock,
   AlertTriangle,
-  RefreshCw,
-  History,
-  CheckCircle,
-  XCircle,
-  Users,
-  Search,
-  Filter,
-  ChevronRight,
-  ShieldAlert,
+  Building2,
+  Clock,
   ExternalLink,
+  History,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
 } from "lucide-react";
 
 export interface TenantData {
@@ -53,84 +55,147 @@ interface OrganizationsManagementProps {
   onInspectTenant?: (tenant: TenantData) => void;
 }
 
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+interface TenantDetailPayload {
+  logs?: SubscriptionLog[];
+}
+
+interface CreateTenantForm {
+  ngo_name: string;
+  license_number: string;
+  domain_subdomain: string;
+  national_address: string;
+  tax_number: string;
+  admin_name: string;
+  admin_email: string;
+  admin_phone: string;
+  admin_password: string;
+  period_months: number;
+  notes: string;
+}
+
+type StatusFilter = "all" | "active" | "pending" | "suspended";
+type DrawerKind = "create" | "activate" | "suspend" | "logs" | null;
+type BadgeTone = NonNullable<BadgeProps["tone"]>;
+
+const EMPTY_CREATE_FORM: CreateTenantForm = {
+  ngo_name: "",
+  license_number: "",
+  domain_subdomain: "",
+  national_address: "",
+  tax_number: "",
+  admin_name: "",
+  admin_email: "",
+  admin_phone: "",
+  admin_password: "",
+  period_months: 12,
+  notes: "",
+};
+
+const PERIOD_OPTIONS = [6, 12, 24] as const;
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 export function OrganizationsManagement({ onInspectTenant }: OrganizationsManagementProps) {
   const { t, locale } = useLanguage();
   const { showToast } = useToast();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
+
   const [tenants, setTenants] = useState<TenantData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>("all");
 
-  // Create New Organization Modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    ngo_name: "",
-    license_number: "",
-    domain_subdomain: "",
-    national_address: "",
-    tax_number: "",
-    admin_name: "",
-    admin_email: "",
-    admin_phone: "",
-    admin_password: "",
-    period_months: 12,
-    notes: "",
-  });
-
+  const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [createForm, setCreateForm] = useState<CreateTenantForm>(EMPTY_CREATE_FORM);
   const [selectedTenant, setSelectedTenant] = useState<TenantData | null>(null);
-  const [showActivateModal, setShowActivateModal] = useState(false);
-  const [showSuspendModal, setShowSuspendModal] = useState(false);
-  const [showLogsModal, setShowLogsModal] = useState(false);
   const [logs, setLogs] = useState<SubscriptionLog[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
 
-  // Form states
   const [periodMonths, setPeriodMonths] = useState<number>(12);
   const [activationNotes, setActivationNotes] = useState<string>("");
   const [suspendReason, setSuspendReason] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchTenants = async () => {
+  const fetchTenants = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiRequest("/admin/tenants");
-      if (res.success) {
+      const res = await apiRequest<ApiResponse<TenantData[]>>("/admin/tenants");
+      if (res.success && Array.isArray(res.data)) {
         setTenants(res.data);
       }
-    } catch (e) {
-      console.error("Failed to fetch tenants", e);
+    } catch (err: unknown) {
+      console.error("Failed to fetch tenants", err);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchTenants();
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const res = await apiRequest<ApiResponse<TenantData[]>>("/admin/tenants");
+        if (active && res.success && Array.isArray(res.data)) {
+          setTenants(res.data);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to fetch tenants", err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadInitial();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const closeDrawer = () => {
+    setDrawer(null);
+  };
+
+  const handleOpenCreate = () => {
+    setCreateForm(EMPTY_CREATE_FORM);
+    setDrawer("create");
+  };
 
   const handleOpenActivate = (tenant: TenantData) => {
     setSelectedTenant(tenant);
     setPeriodMonths(12);
     setActivationNotes("");
-    setShowActivateModal(true);
+    setDrawer("activate");
   };
 
   const handleOpenSuspend = (tenant: TenantData) => {
     setSelectedTenant(tenant);
     setSuspendReason("");
-    setShowSuspendModal(true);
+    setDrawer("suspend");
   };
 
   const handleOpenLogs = async (tenant: TenantData) => {
     setSelectedTenant(tenant);
-    setShowLogsModal(true);
+    setLogs([]);
+    setLogsLoading(true);
+    setDrawer("logs");
     try {
-      const res = await apiRequest(`/admin/tenants/${tenant.id}`);
-      if (res.success && res.data.logs) {
+      const res = await apiRequest<ApiResponse<TenantDetailPayload>>(`/admin/tenants/${tenant.id}`);
+      if (res.success && Array.isArray(res.data?.logs)) {
         setLogs(res.data.logs);
       }
-    } catch (e) {
-      console.error("Failed to load logs", e);
+    } catch (err: unknown) {
+      console.error("Failed to load logs", err);
+    } finally {
+      setLogsLoading(false);
     }
   };
 
@@ -140,17 +205,19 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
     setSubmitting(true);
     try {
-      await apiRequest(`/admin/tenants/${selectedTenant.id}/activate-subscription`, {
+      await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}/activate-subscription`, {
         method: "POST",
         body: JSON.stringify({
           period_months: periodMonths,
           notes: activationNotes,
         }),
       });
-      setShowActivateModal(false);
+      closeDrawer();
+      showToast(tr("تم تفعيل الاشتراك بنجاح", "Subscription activated"), "success");
       await fetchTenants();
-    } catch (e) {
-      console.error("Failed to activate", e);
+    } catch (err: unknown) {
+      console.error("Failed to activate", err);
+      showToast(getErrorMessage(err, tr("تعذر تفعيل الاشتراك", "Activation failed")), "error");
     } finally {
       setSubmitting(false);
     }
@@ -162,26 +229,51 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
     setSubmitting(true);
     try {
-      await apiRequest(`/admin/tenants/${selectedTenant.id}/suspend-subscription`, {
+      await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}/suspend-subscription`, {
         method: "POST",
         body: JSON.stringify({
           reason: suspendReason,
         }),
       });
-      setShowSuspendModal(false);
+      closeDrawer();
+      showToast(tr("تم إيقاف الاشتراك", "Subscription suspended"), "success");
       await fetchTenants();
-    } catch (e) {
-      console.error("Failed to suspend", e);
+    } catch (err: unknown) {
+      console.error("Failed to suspend", err);
+      showToast(getErrorMessage(err, tr("تعذر إيقاف الاشتراك", "Suspension failed")), "error");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Filtered tenants
+  const handleCreateTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiRequest<ApiResponse<unknown>>("/admin/tenants", {
+        method: "POST",
+        body: JSON.stringify(createForm),
+      });
+      closeDrawer();
+      setCreateForm(EMPTY_CREATE_FORM);
+      showToast(
+        tr("تم تسجيل الجمعية وتفعيل اشتراكها بنجاح", "Organization created and activated successfully"),
+        "success"
+      );
+      await fetchTenants();
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, tr("فشل تسجيل الجمعية", "Failed to create organization")), "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const filteredTenants = tenants.filter((item) => {
+    const query = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      item.ngo_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.license_number.toLowerCase().includes(searchQuery.toLowerCase());
+      !query ||
+      item.ngo_name.toLowerCase().includes(query) ||
+      item.license_number.toLowerCase().includes(query);
 
     if (filterStatus === "active") return matchesSearch && item.subscription_status === "active" && item.is_activated;
     if (filterStatus === "pending") return matchesSearch && (item.subscription_status === "pending" || !item.is_activated);
@@ -190,290 +282,354 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     return matchesSearch;
   });
 
-  const handleCreateTenant = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await apiRequest("/admin/tenants", {
-        method: "POST",
-        body: JSON.stringify(createForm),
-      });
-      setShowCreateModal(false);
-      setCreateForm({
-        ngo_name: "",
-        license_number: "",
-        domain_subdomain: "",
-        national_address: "",
-        tax_number: "",
-        admin_name: "",
-        admin_email: "",
-        admin_phone: "",
-        admin_password: "",
-        period_months: 12,
-        notes: "",
-      });
-      showToast(
-        isAr ? "تم تسجيل الجمعية وتفعيل اشتراكها بنجاح" : "Organization created and activated successfully",
-        "success"
-      );
-      await fetchTenants();
-    } catch (err: any) {
-      showToast(err?.message || (isAr ? "فشل تسجيل الجمعية" : "Failed to create organization"), "error");
-    } finally {
-      setSubmitting(false);
+  const totalCount = tenants.length;
+  const activeCount = tenants.filter((item) => item.subscription_status === "active" && item.is_activated).length;
+  const pendingCount = tenants.filter((item) => item.subscription_status === "pending" || !item.is_activated).length;
+  const suspendedCount = tenants.filter((item) => item.subscription_status === "suspended").length;
+
+  const getTenantStatusMeta = (item: TenantData): { label: string; tone: BadgeTone } => {
+    if (item.subscription_status === "suspended") {
+      return { label: t("subscription.suspended"), tone: "danger" };
     }
+    if (item.subscription_status === "expired") {
+      return { label: tr("منتهي", "Expired"), tone: "neutral" };
+    }
+    if (item.subscription_status === "active" && item.is_activated) {
+      return { label: t("subscription.active"), tone: "success" };
+    }
+    return { label: t("subscription.pending"), tone: "warning" };
   };
 
-  const totalCount = tenants.length;
-  const activeCount = tenants.filter((t) => t.subscription_status === "active" && t.is_activated).length;
-  const pendingCount = tenants.filter((t) => t.subscription_status === "pending" || !t.is_activated).length;
-  const suspendedCount = tenants.filter((t) => t.subscription_status === "suspended").length;
+  const getLogActionMeta = (action: string): { label: string; tone: BadgeTone } => {
+    const normalized = action.toLowerCase();
+    const map: Record<string, { label: string; tone: BadgeTone }> = {
+      activated: { label: tr("تفعيل الاشتراك", "Activated"), tone: "success" },
+      activate: { label: tr("تفعيل الاشتراك", "Activated"), tone: "success" },
+      reactivated: { label: tr("إعادة التفعيل", "Reactivated"), tone: "success" },
+      renewed: { label: tr("تجديد الاشتراك", "Renewed"), tone: "success" },
+      extended: { label: tr("تمديد الاشتراك", "Extended"), tone: "info" },
+      suspended: { label: tr("إيقاف الاشتراك", "Suspended"), tone: "danger" },
+      suspend: { label: tr("إيقاف الاشتراك", "Suspended"), tone: "danger" },
+      expired: { label: tr("انتهاء الاشتراك", "Expired"), tone: "warning" },
+      created: { label: tr("إنشاء الحساب", "Created"), tone: "brand" },
+    };
+    return map[normalized] ?? { label: tr("تحديث الاشتراك", "Subscription update"), tone: "neutral" };
+  };
+
+  const periodLabels: Record<(typeof PERIOD_OPTIONS)[number], string> = {
+    6: t("subscription.period_6_months"),
+    12: t("subscription.period_1_year"),
+    24: t("subscription.period_2_years"),
+  };
+
+  const drawerMeta = (() => {
+    switch (drawer) {
+      case "create":
+        return {
+          title: tr("تسجيل جمعية جديدة", "Register organization"),
+          description: tr("إنشاء حساب الجهة وتفعيل الاشتراك مباشرة", "Create organization account and activate subscription"),
+        };
+      case "activate":
+        return {
+          title: t("subscription.modal_title_activate"),
+          description: selectedTenant?.ngo_name,
+        };
+      case "suspend":
+        return {
+          title: t("subscription.modal_title_suspend"),
+          description: selectedTenant?.ngo_name,
+        };
+      case "logs":
+        return {
+          title: t("admin.audit_logs"),
+          description: selectedTenant?.ngo_name,
+        };
+      default:
+        return { title: "", description: undefined };
+    }
+  })();
+
+  const drawerFooter = (() => {
+    if (drawer === "create") {
+      return (
+        <div className="flex gap-2">
+          <Button type="submit" form="org-create-form" variant="accent" disabled={submitting} className="flex-1">
+            {submitting ? t("common.loading") : tr("إنشاء وتفعيل", "Create & activate")}
+          </Button>
+          <Button variant="secondary" onClick={closeDrawer}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      );
+    }
+    if (drawer === "activate") {
+      return (
+        <div className="flex gap-2">
+          <Button type="submit" form="org-activate-form" variant="accent" disabled={submitting} className="flex-1">
+            {submitting ? t("common.loading") : t("common.confirm")}
+          </Button>
+          <Button variant="secondary" onClick={closeDrawer}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      );
+    }
+    if (drawer === "suspend") {
+      return (
+        <div className="flex gap-2">
+          <Button type="submit" form="org-suspend-form" variant="danger" disabled={submitting} className="flex-1">
+            {submitting ? t("common.loading") : t("common.confirm")}
+          </Button>
+          <Button variant="secondary" onClick={closeDrawer}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      );
+    }
+    if (drawer === "logs") {
+      return (
+        <Button variant="secondary" onClick={closeDrawer} className="w-full">
+          {tr("إغلاق", "Close")}
+        </Button>
+      );
+    }
+    return undefined;
+  })();
+
+  const kpiCards: Array<{
+    id: StatusFilter;
+    label: string;
+    value: number;
+    subtext: string;
+    icon: React.ReactNode;
+    tone: "navy" | "emerald" | "amber" | "rose";
+  }> = [
+    {
+      id: "all",
+      label: t("admin.total_ngos"),
+      value: totalCount,
+      subtext: t("common.all"),
+      icon: <Building2 className="w-5 h-5" />,
+      tone: "navy",
+    },
+    {
+      id: "active",
+      label: t("admin.active_subscriptions"),
+      value: activeCount,
+      subtext: t("subscription.active"),
+      icon: <ShieldCheck className="w-5 h-5" />,
+      tone: "emerald",
+    },
+    {
+      id: "pending",
+      label: t("admin.pending_activations"),
+      value: pendingCount,
+      subtext: t("subscription.pending"),
+      icon: <Clock className="w-5 h-5" />,
+      tone: "amber",
+    },
+    {
+      id: "suspended",
+      label: t("admin.suspended_ngos"),
+      value: suspendedCount,
+      subtext: t("subscription.suspended"),
+      icon: <AlertTriangle className="w-5 h-5" />,
+      tone: "rose",
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Page Title & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-200/70">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight text-zinc-900">
-            {t("subscription.license_management")}
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">{t("subscription.license_management_desc")}</p>
-        </div>
+      <PageHeader
+        title={t("subscription.license_management")}
+        subtitle={t("subscription.license_management_desc")}
+        actions={
+          <>
+            <Button onClick={handleOpenCreate}>
+              <Plus className="w-4 h-4" />
+              {tr("تسجيل جمعية", "Register organization")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={fetchTenants}
+              disabled={loading}
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{isAr ? "تسجيل جمعية جديدة" : "Register Organization"}</span>
-          </button>
-
-          <button
-            onClick={fetchTenants}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50 shadow-2xs transition-colors cursor-pointer w-fit"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${loading ? "animate-spin" : ""}`} />
-            <span>{t("common.refresh")}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Stat Cards (Tremor / shadcn Style) */}
+      {/* KPI Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          onClick={() => setFilterStatus("all")}
-          className={`surface-card p-4.5 bg-white transition-all cursor-pointer ${
-            filterStatus === "all" ? "border-zinc-900 ring-1 ring-zinc-900" : ""
-          }`}
-        >
-          <span className="text-xs font-medium text-zinc-500">{t("admin.total_ngos")}</span>
-          <p className="text-2xl md:text-3xl font-bold text-zinc-900 mt-1 font-mono tracking-tight">{totalCount}</p>
-          <p className="text-[11px] text-zinc-400 mt-2">{t("common.all")}</p>
-        </div>
-
-        <div
-          onClick={() => setFilterStatus("active")}
-          className={`surface-card p-4.5 bg-white transition-all cursor-pointer ${
-            filterStatus === "active" ? "border-emerald-600 ring-1 ring-emerald-600" : ""
-          }`}
-        >
-          <div className="flex items-center justify-between text-zinc-500 mb-1">
-            <span className="text-xs font-medium text-zinc-500">{t("admin.active_subscriptions")}</span>
-            <div className="p-1 rounded bg-emerald-50 text-emerald-700">
-              <ShieldCheck className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-emerald-700 font-mono tracking-tight">{activeCount}</p>
-          <p className="text-[11px] text-emerald-600 mt-2 font-medium">{t("subscription.active")}</p>
-        </div>
-
-        <div
-          onClick={() => setFilterStatus("pending")}
-          className={`surface-card p-4.5 bg-white transition-all cursor-pointer ${
-            filterStatus === "pending" ? "border-amber-600 ring-1 ring-amber-600" : ""
-          }`}
-        >
-          <div className="flex items-center justify-between text-zinc-500 mb-1">
-            <span className="text-xs font-medium text-zinc-500">{t("admin.pending_activations")}</span>
-            <div className="p-1 rounded bg-amber-50 text-amber-700">
-              <Clock className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-amber-700 font-mono tracking-tight">{pendingCount}</p>
-          <p className="text-[11px] text-amber-600 mt-2 font-medium">{t("subscription.pending")}</p>
-        </div>
-
-        <div
-          onClick={() => setFilterStatus("suspended")}
-          className={`surface-card p-4.5 bg-white transition-all cursor-pointer ${
-            filterStatus === "suspended" ? "border-rose-600 ring-1 ring-rose-600" : ""
-          }`}
-        >
-          <div className="flex items-center justify-between text-zinc-500 mb-1">
-            <span className="text-xs font-medium text-zinc-500">{t("admin.suspended_ngos")}</span>
-            <div className="p-1 rounded bg-rose-50 text-rose-700">
-              <AlertTriangle className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-rose-700 font-mono tracking-tight">{suspendedCount}</p>
-          <p className="text-[11px] text-rose-600 mt-2 font-medium">{t("subscription.suspended")}</p>
-        </div>
+        {kpiCards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => setFilterStatus(card.id)}
+            className={`text-start w-full rounded-card transition-shadow cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              filterStatus === card.id ? "ring-2 ring-brand" : ""
+            }`}
+          >
+            <KpiCard
+              label={card.label}
+              value={card.value}
+              subtext={card.subtext}
+              icon={card.icon}
+              tone={card.tone}
+            />
+          </button>
+        ))}
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-2 bg-white rounded-xl border border-zinc-200/80 shadow-2xs">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-zinc-400 absolute start-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder={t("common.search")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs ps-9 pe-3 py-1.5 rounded-lg border border-zinc-200 focus:outline-hidden focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900"
-          />
-        </div>
+      {/* Filter Tabs & Search */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+        <Tabs
+          value={filterStatus}
+          onChange={setFilterStatus}
+          items={[
+            { id: "all", label: t("common.all"), count: totalCount },
+            { id: "active", label: t("subscription.active"), count: activeCount },
+            { id: "pending", label: t("subscription.pending"), count: pendingCount },
+            { id: "suspended", label: t("subscription.suspended"), count: suspendedCount },
+          ]}
+        />
 
-        <div className="flex items-center gap-1 self-end sm:self-auto text-xs">
-          <button
-            onClick={() => setFilterStatus("all")}
-            className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
-              filterStatus === "all" ? "bg-[#1A365D] text-white border-zinc-900" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
-            }`}
-          >
-            {t("common.all")}
-          </button>
-          <button
-            onClick={() => setFilterStatus("active")}
-            className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
-              filterStatus === "active" ? "bg-emerald-600 text-white border-emerald-600" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
-            }`}
-          >
-            {t("subscription.active")}
-          </button>
-          <button
-            onClick={() => setFilterStatus("pending")}
-            className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
-              filterStatus === "pending" ? "bg-[#1A365D] text-white border-amber-600" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
-            }`}
-          >
-            {t("subscription.pending")}
-          </button>
-        </div>
+        <Field label={t("common.search")} className="w-full md:w-72">
+          <div className="relative">
+            <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={tr("الاسم أو رقم الترخيص", "Name or license")}
+              className="ps-9"
+            />
+          </div>
+        </Field>
       </div>
 
-      {/* Main Table Card */}
-      <div className="surface-card bg-white overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-start border-collapse text-xs">
-            <thead>
-              <tr className="bg-zinc-50/70 text-[11px] font-semibold text-zinc-400 border-b border-zinc-200">
-                <th className="px-5 py-3 text-start font-medium">{t("admin.ngo_name")}</th>
-                <th className="px-5 py-3 text-start font-medium">{t("admin.license_no")}</th>
-                <th className="px-5 py-3 text-start font-medium">{t("subscription.status_label")}</th>
-                <th className="px-5 py-3 text-start font-medium">{t("subscription.start_date")}</th>
-                <th className="px-5 py-3 text-start font-medium">{t("subscription.end_date")}</th>
-                <th className="px-5 py-3 text-start font-medium">{t("subscription.days_remaining")}</th>
-                <th className="px-5 py-3 text-end font-medium">{t("common.actions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[#059669]" />
-                    {t("common.loading")}
-                  </td>
+      {/* Main Content */}
+      {loading ? (
+        <SurfaceCard className="py-14 text-center">
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
+          <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+        </SurfaceCard>
+      ) : filteredTenants.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title={tenants.length === 0 ? tr("لا توجد جمعيات مسجلة", "No organizations yet") : t("common.empty_state")}
+          description={
+            tenants.length === 0
+              ? tr("ابدأ بتسجيل أول جمعية أو وقف وتفعيل اشتراكها.", "Register your first organization to get started.")
+              : tr("جرّب تعديل البحث أو اختيار تصنيف آخر.", "Try adjusting your search or status filter.")
+          }
+          action={
+            tenants.length === 0 ? (
+              <Button onClick={handleOpenCreate}>
+                <Plus className="w-4 h-4" />
+                {tr("تسجيل جمعية", "Register organization")}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilterStatus("all");
+                }}
+              >
+                {tr("عرض الكل", "Show all")}
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <SurfaceCard className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start border-collapse text-sm">
+              <thead>
+                <tr className="bg-surface-muted text-ink-muted text-xs font-semibold border-b border-line">
+                  <th className="py-3 px-4 text-start">{t("admin.ngo_name")}</th>
+                  <th className="py-3 px-4 text-start">{t("admin.license_no")}</th>
+                  <th className="py-3 px-4 text-start">{t("subscription.status_label")}</th>
+                  <th className="py-3 px-4 text-start">{t("subscription.start_date")}</th>
+                  <th className="py-3 px-4 text-start">{t("subscription.end_date")}</th>
+                  <th className="py-3 px-4 text-start">{t("subscription.days_remaining")}</th>
+                  <th className="py-3 px-4 text-end">{t("common.actions")}</th>
                 </tr>
-              ) : filteredTenants.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400 font-medium">
-                    {t("common.empty_state")}
-                  </td>
-                </tr>
-              ) : (
-                filteredTenants.map((item) => {
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredTenants.map((item) => {
                   const isActive = item.subscription_status === "active" && item.is_activated;
-                  const isPending = item.subscription_status === "pending" || !item.is_activated;
-                  const isSuspended = item.subscription_status === "suspended";
+                  const statusMeta = getTenantStatusMeta(item);
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-6 py-4">
+                    <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-[#1A365D] font-bold shrink-0">
+                          <div className="w-9 h-9 rounded-control bg-brand/10 text-brand flex items-center justify-center shrink-0">
                             <Building2 className="w-4 h-4" />
                           </div>
-                          <div>
-                            <p className="font-bold text-slate-900 text-sm leading-tight">{item.ngo_name}</p>
-                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">{item.domain_subdomain || "default"}</p>
+                          <div className="min-w-0">
+                            <p className="font-bold text-ink leading-tight truncate">{item.ngo_name}</p>
+                            <p dir="ltr" className="text-2xs text-ink-muted font-mono mt-0.5 text-start">
+                              {item.domain_subdomain || "—"}
+                            </p>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-6 py-4 font-mono font-semibold text-slate-600">{item.license_number}</td>
-
-                      <td className="px-6 py-4">
-                        {isActive && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-                            {t("subscription.active")}
-                          </span>
-                        )}
-                        {isPending && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#1A365D] animate-ping"></span>
-                            {t("subscription.pending")}
-                          </span>
-                        )}
-                        {isSuspended && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-300">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
-                            {t("subscription.suspended")}
-                          </span>
-                        )}
+                      <td className="py-3.5 px-4 font-mono font-semibold text-ink-soft text-xs">
+                        {item.license_number}
                       </td>
 
-                      <td className="px-6 py-4 font-mono text-slate-600">{item.subscription_start_at || "—"}</td>
-                      <td className="px-6 py-4 font-mono font-bold text-slate-800">{item.subscription_end_at || "—"}</td>
+                      <td className="py-3.5 px-4">
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                      </td>
 
-                      <td className="px-6 py-4">
+                      <td className="py-3.5 px-4 font-mono text-xs text-ink-soft">
+                        {item.subscription_start_at || "—"}
+                      </td>
+
+                      <td className="py-3.5 px-4 font-mono text-xs font-bold text-ink">
+                        {item.subscription_end_at || "—"}
+                      </td>
+
+                      <td className="py-3.5 px-4">
                         {isActive ? (
-                          <span className="px-2.5 py-1 rounded-lg font-mono font-bold text-xs bg-slate-100 text-slate-800">
+                          <Badge tone="neutral" className="font-mono tabular-nums">
                             {item.days_remaining} {t("common.days")}
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="text-slate-400 font-mono">0</span>
+                          <span className="text-ink-muted font-mono text-xs">0</span>
                         )}
                       </td>
 
-                      <td className="px-6 py-4 text-end">
+                      <td className="py-3.5 px-4 text-end">
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleOpenActivate(item)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white transition-all shadow-2xs cursor-pointer"
-                          >
+                          <Button variant="accent" size="sm" onClick={() => handleOpenActivate(item)}>
                             {t("subscription.activate_button")}
-                          </button>
+                          </Button>
 
                           <RowActionMenu
                             actions={[
                               {
                                 label: t("admin.inspect_ngo"),
-                                icon: <ExternalLink className="w-3.5 h-3.5 text-sky-600" />,
-                                onClick: () => onInspectTenant && onInspectTenant(item),
+                                icon: <ExternalLink className="w-3.5 h-3.5 text-info" />,
+                                onClick: () => onInspectTenant?.(item),
                                 hidden: !onInspectTenant,
                               },
                               {
                                 label: t("admin.audit_logs"),
-                                icon: <History className="w-3.5 h-3.5 text-zinc-500" />,
+                                icon: <History className="w-3.5 h-3.5 text-ink-muted" />,
                                 onClick: () => handleOpenLogs(item),
                               },
                               {
                                 label: t("subscription.suspend_button"),
-                                icon: <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />,
+                                icon: <AlertTriangle className="w-3.5 h-3.5 text-danger" />,
                                 onClick: () => handleOpenSuspend(item),
                                 tone: "danger",
                                 hidden: !isActive,
@@ -484,350 +640,213 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Modern Activation Modal */}
-      {showActivateModal && selectedTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-200">
-            <h3 className="text-lg font-black text-slate-900 mb-1">
-              {t("subscription.modal_title_activate")}
-            </h3>
-            <p className="text-xs text-slate-500 mb-6 font-semibold">{selectedTenant.ngo_name}</p>
-
-            <form onSubmit={handleActivateSubmit} className="space-y-5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-2">
-                  {t("subscription.period_months")}
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setPeriodMonths(6)}
-                    className={`py-3 px-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                      periodMonths === 6
-                        ? "border-[#059669] bg-emerald-50 text-emerald-900 ring-2 ring-[#059669]/20"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {t("subscription.period_6_months")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPeriodMonths(12)}
-                    className={`py-3 px-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                      periodMonths === 12
-                        ? "border-[#059669] bg-emerald-50 text-emerald-900 ring-2 ring-[#059669]/20"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {t("subscription.period_1_year")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPeriodMonths(24)}
-                    className={`py-3 px-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                      periodMonths === 24
-                        ? "border-[#059669] bg-emerald-50 text-emerald-900 ring-2 ring-[#059669]/20"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {t("subscription.period_2_years")}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {t("subscription.activation_notes")}
-                </label>
-                <textarea
-                  value={activationNotes}
-                  onChange={(e) => setActivationNotes(e.target.value)}
-                  placeholder="Official approval reference or activation notes..."
-                  rows={3}
-                  className="w-full text-xs p-3.5 rounded-2xl border border-slate-200 focus:outline-hidden focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowActivateModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white shadow-md transition-all cursor-pointer active:scale-95"
-                >
-                  {submitting ? t("common.loading") : t("common.confirm")}
-                </button>
-              </div>
-            </form>
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </SurfaceCard>
       )}
 
-      {/* Suspend Modal */}
-      {showSuspendModal && selectedTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-200">
-            <h3 className="text-lg font-black text-rose-700 mb-1">
-              {t("subscription.modal_title_suspend")}
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">{selectedTenant.ngo_name}</p>
+      {/* Drawers */}
+      <Drawer
+        open={drawer !== null}
+        onClose={closeDrawer}
+        title={drawerMeta.title}
+        description={drawerMeta.description}
+        footer={drawerFooter}
+        className={drawer === "create" ? "max-w-lg" : undefined}
+      >
+        {drawer === "create" && (
+          <form id="org-create-form" onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={tr("اسم الجمعية أو الوقف", "Organization name")} required className="sm:col-span-2">
+              <Input
+                type="text"
+                name="ngo_name"
+                required
+                value={createForm.ngo_name}
+                onChange={(e) => setCreateForm({ ...createForm, ngo_name: e.target.value })}
+              />
+            </Field>
 
-            <form onSubmit={handleSuspendSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {t("subscription.suspension_reason")}
-                </label>
-                <textarea
-                  required
-                  value={suspendReason}
-                  onChange={(e) => setSuspendReason(e.target.value)}
-                  placeholder="Justification for temporary suspension..."
-                  rows={3}
-                  className="w-full text-xs p-3.5 rounded-2xl border border-slate-200 focus:outline-hidden focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
-                />
+            <Field label={tr("رقم الترخيص (NCNP)", "License number")} required>
+              <Input
+                type="text"
+                name="license_number"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={createForm.license_number}
+                onChange={(e) => setCreateForm({ ...createForm, license_number: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("معرّف البوابة", "Portal slug")} required>
+              <Input
+                type="text"
+                name="domain_subdomain"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={createForm.domain_subdomain}
+                onChange={(e) => setCreateForm({ ...createForm, domain_subdomain: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("اسم المدير التنفيذي", "Admin name")} required>
+              <Input
+                type="text"
+                name="admin_name"
+                required
+                value={createForm.admin_name}
+                onChange={(e) => setCreateForm({ ...createForm, admin_name: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("البريد الإلكتروني للمدير", "Admin email")} required>
+              <Input
+                type="email"
+                name="admin_email"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={createForm.admin_email}
+                onChange={(e) => setCreateForm({ ...createForm, admin_email: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("جوال المدير", "Admin phone")} required>
+              <Input
+                type="tel"
+                name="admin_phone"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={createForm.admin_phone}
+                onChange={(e) => setCreateForm({ ...createForm, admin_phone: e.target.value })}
+              />
+            </Field>
+
+            <Field
+              label={tr("كلمة المرور الابتدائية", "Initial password")}
+              hint={tr("8 أحرف على الأقل", "At least 8 characters")}
+              required
+            >
+              <Input
+                type="password"
+                name="admin_password"
+                dir="ltr"
+                required
+                minLength={8}
+                className="font-mono text-start"
+                value={createForm.admin_password}
+                onChange={(e) => setCreateForm({ ...createForm, admin_password: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("مدة الاشتراك (أشهر)", "Period (months)")}>
+              <Input
+                type="number"
+                name="period_months"
+                min={1}
+                max={60}
+                className="font-mono"
+                value={createForm.period_months}
+                onChange={(e) => setCreateForm({ ...createForm, period_months: Number(e.target.value) })}
+              />
+            </Field>
+
+            <Field label={tr("الرقم الضريبي", "Tax number")}>
+              <Input
+                type="text"
+                name="tax_number"
+                dir="ltr"
+                className="font-mono text-start"
+                value={createForm.tax_number}
+                onChange={(e) => setCreateForm({ ...createForm, tax_number: e.target.value })}
+              />
+            </Field>
+          </form>
+        )}
+
+        {drawer === "activate" && selectedTenant && (
+          <form id="org-activate-form" onSubmit={handleActivateSubmit} className="space-y-5">
+            <Field label={t("subscription.period_months")}>
+              <div className="grid grid-cols-3 gap-2">
+                {PERIOD_OPTIONS.map((months) => (
+                  <Button
+                    key={months}
+                    variant={periodMonths === months ? "accent" : "secondary"}
+                    size="sm"
+                    onClick={() => setPeriodMonths(months)}
+                    className="h-10"
+                  >
+                    {periodLabels[months]}
+                  </Button>
+                ))}
               </div>
+            </Field>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowSuspendModal(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-md transition-all cursor-pointer active:scale-95"
-                >
-                  {submitting ? t("common.loading") : t("common.confirm")}
-                </button>
+            <Field label={t("subscription.activation_notes")}>
+              <Textarea
+                rows={3}
+                value={activationNotes}
+                onChange={(e) => setActivationNotes(e.target.value)}
+              />
+            </Field>
+          </form>
+        )}
+
+        {drawer === "suspend" && selectedTenant && (
+          <form id="org-suspend-form" onSubmit={handleSuspendSubmit} className="space-y-4">
+            <Field label={t("subscription.suspension_reason")} required>
+              <Textarea
+                required
+                rows={4}
+                value={suspendReason}
+                onChange={(e) => setSuspendReason(e.target.value)}
+              />
+            </Field>
+          </form>
+        )}
+
+        {drawer === "logs" && selectedTenant && (
+          <div className="space-y-3">
+            {logsLoading ? (
+              <div className="py-12 text-center">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand" />
+                <p className="text-xs text-ink-muted">{t("common.loading")}</p>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Audit History Modal */}
-      {showLogsModal && selectedTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div>
-                <h3 className="text-base font-black text-slate-900">{t("admin.audit_logs")}</h3>
-                <p className="text-xs text-slate-500">{selectedTenant.ngo_name}</p>
-              </div>
-              <button
-                onClick={() => setShowLogsModal(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1.5 rounded-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-3 pe-2">
-              {logs.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">{t("admin.history_empty")}</p>
-              ) : (
-                logs.map((log) => (
-                  <div key={log.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="font-bold text-slate-900 capitalize text-sm">{log.action}</span>
-                      <span className="text-[11px] text-slate-500 font-mono">
-                        {log.start_date} → {log.end_date}
-                      </span>
+            ) : logs.length === 0 ? (
+              <EmptyState icon={History} title={t("admin.history_empty")} />
+            ) : (
+              logs.map((log) => {
+                const actionMeta = getLogActionMeta(log.action);
+                return (
+                  <SurfaceCard key={log.id} className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone={actionMeta.tone}>{actionMeta.label}</Badge>
+                      {(log.start_date || log.end_date) && (
+                        <span dir="ltr" className="text-2xs text-ink-muted font-mono">
+                          {log.start_date || "—"} → {log.end_date || "—"}
+                        </span>
+                      )}
                     </div>
                     {log.period_months && (
-                      <p className="text-xs text-slate-600 font-semibold">
+                      <p className="text-xs text-ink-soft font-semibold">
                         {t("subscription.period_months")}: {log.period_months}
                       </p>
                     )}
-                    {log.notes && <p className="text-xs text-slate-500 mt-1 italic">{log.notes}</p>}
-                    <p className="text-[10px] text-slate-400 mt-2 font-mono">
+                    {log.notes && <p className="text-xs text-ink-muted leading-relaxed">{log.notes}</p>}
+                    <p className="text-2xs text-ink-muted font-mono">
                       {t("admin.performer")}: {log.performer_name}
                     </p>
-                  </div>
-                ))
-              )}
-            </div>
+                  </SurfaceCard>
+                );
+              })
+            )}
           </div>
-        </div>
-      )}
-      {/* Create New Organization Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-5 pb-3 border-b border-zinc-100">
-              <h3 className="text-base font-bold text-[#1A365D]">
-                {isAr ? "تسجيل جمعية أو وقف جديد وتفعيل الاشتراك" : "Register & Activate New Organization"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="text-zinc-400 hover:text-zinc-700 cursor-pointer p-1"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "اسم الجمعية أو الوقف" : "Organization Name"}
-                </label>
-                <input
-                  type="text"
-                  name="ngo_name"
-                  required
-                  value={createForm.ngo_name}
-                  onChange={(e) => setCreateForm({ ...createForm, ngo_name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "رقم الترخيص (NCNP)" : "License Number"}
-                </label>
-                <input
-                  type="text"
-                  name="license_number"
-                  dir="ltr"
-                  required
-                  value={createForm.license_number}
-                  onChange={(e) => setCreateForm({ ...createForm, license_number: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "معرّف البوابة العامة (Slug)" : "Public Portal Slug"}
-                </label>
-                <input
-                  type="text"
-                  name="domain_subdomain"
-                  dir="ltr"
-                  required
-                  value={createForm.domain_subdomain}
-                  onChange={(e) => setCreateForm({ ...createForm, domain_subdomain: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "اسم المدير التنفيذي" : "Admin Name"}
-                </label>
-                <input
-                  type="text"
-                  name="admin_name"
-                  required
-                  value={createForm.admin_name}
-                  onChange={(e) => setCreateForm({ ...createForm, admin_name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "البريد الإلكتروني للمدير" : "Admin Email"}
-                </label>
-                <input
-                  type="email"
-                  name="admin_email"
-                  dir="ltr"
-                  required
-                  value={createForm.admin_email}
-                  onChange={(e) => setCreateForm({ ...createForm, admin_email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "جوال المدير" : "Admin Phone"}
-                </label>
-                <input
-                  type="tel"
-                  name="admin_phone"
-                  dir="ltr"
-                  required
-                  value={createForm.admin_phone}
-                  onChange={(e) => setCreateForm({ ...createForm, admin_phone: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "كلمة المرور الابتدائية" : "Initial Password"}
-                </label>
-                <input
-                  type="password"
-                  name="admin_password"
-                  dir="ltr"
-                  required
-                  minLength={8}
-                  value={createForm.admin_password}
-                  onChange={(e) => setCreateForm({ ...createForm, admin_password: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "مدة الاشتراك (بالأشهر)" : "Subscription Period (Months)"}
-                </label>
-                <input
-                  type="number"
-                  name="period_months"
-                  min={1}
-                  max={60}
-                  value={createForm.period_months}
-                  onChange={(e) => setCreateForm({ ...createForm, period_months: Number(e.target.value) })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                  {isAr ? "الرقم الضريبي (اختياري)" : "Tax Number (Optional)"}
-                </label>
-                <input
-                  type="text"
-                  name="tax_number"
-                  dir="ltr"
-                  value={createForm.tax_number}
-                  onChange={(e) => setCreateForm({ ...createForm, tax_number: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
-                />
-              </div>
-              <div className="sm:col-span-2 flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold cursor-pointer"
-                >
-                  {submitting ? t("common.loading") : isAr ? "إنشاء وتفعيل الجمعية" : "Create & Activate"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        )}
+      </Drawer>
     </div>
   );
 }

@@ -5,33 +5,48 @@ import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
+import { Drawer } from "../ui/Drawer";
+import { EmptyState } from "../ui/EmptyState";
+import { Field, Input, Select, Textarea } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
-import { Megaphone, Send, RefreshCw, Power } from "lucide-react";
+import { Megaphone, Send, RefreshCw, Plus, Eye, EyeOff, Building2 } from "lucide-react";
+
+interface BroadcastItem {
+  id: number;
+  title: string;
+  message: string;
+  channel: string;
+  recipients_count: number;
+  is_active: boolean;
+}
+
+const EMPTY_FORM = { title: "", message: "", channel: "in_app", target_audience: "all", severity: "info" };
 
 export function BroadcastsView() {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
   const { showToast } = useToast();
 
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<BroadcastItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
 
-  const [form, setForm] = useState({
-    title: "",
-    message: "",
-    channel: "in_app",
-    target_audience: "all",
-    severity: "info",
-  });
+  const channelLabel: Record<string, string> = {
+    in_app: tr("داخل المنصة", "In-app"),
+    email: tr("بريد إلكتروني", "Email"),
+    both: tr("منصة وبريد", "In-app + email"),
+  };
 
   const load = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiRequest("/admin/broadcasts");
-      if (res?.success && Array.isArray(res.data)) {
-        setItems(res.data);
-      }
+      if (res?.success && Array.isArray(res.data)) setItems(res.data);
     } finally {
       setLoading(false);
     }
@@ -45,16 +60,14 @@ export function BroadcastsView() {
     e.preventDefault();
     try {
       setSending(true);
-      const res = await apiRequest("/admin/broadcasts", {
-        method: "POST",
-        body: JSON.stringify(form),
-      });
+      const res = await apiRequest("/admin/broadcasts", { method: "POST", body: JSON.stringify(form) });
       if (!res?.success) throw new Error(res?.message || "Failed");
-      showToast(isAr ? "تم إرسال التعميم الجماعي بنجاح" : "Broadcast sent", "success");
-      setForm({ title: "", message: "", channel: "in_app", target_audience: "all", severity: "info" });
+      showToast(tr("تم إرسال التعميم", "Broadcast sent"), "success");
+      setForm(EMPTY_FORM);
+      setOpen(false);
       await load();
-    } catch (err: any) {
-      showToast(err?.message || "Error", "error");
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : "Error", "error");
     } finally {
       setSending(false);
     }
@@ -65,96 +78,95 @@ export function BroadcastsView() {
     await load();
   };
 
-  const inputClass =
-    "w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-[#1A365D]";
-
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "التعميمات والإشعارات الجماعية" : "Broadcasts & Announcements"}
-        subtitle={
-          isAr
-            ? "إرسال تنبيهات داخلية أو رسائل بريد جماعية لمديري الجمعيات والأوقاف المشتركة."
-            : "Publish in-app banners or email announcements to subscribed organizations."
+        title={tr("التعميمات", "Broadcasts")}
+        subtitle={tr("تنبيهات داخلية ورسائل بريد جماعية لمديري الجمعيات.", "In-app banners and email announcements to organizations.")}
+        actions={
+          <>
+            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="w-4 h-4" />
+              {tr("تعميم جديد", "New broadcast")}
+            </Button>
+          </>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <SurfaceCard>
-          <h3 className="text-sm font-bold text-zinc-900 mb-4 flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-[#1A365D]" />
-            <span>{isAr ? "تعميم جديد" : "New Broadcast"}</span>
-          </h3>
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">{isAr ? "عنوان التعميم" : "Title"}</label>
-              <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">{isAr ? "نص الرسالة" : "Message"}</label>
-              <textarea required rows={4} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={inputClass} />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">{isAr ? "قناة الإرسال" : "Channel"}</label>
-                <select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })} className={inputClass}>
-                  <option value="in_app">{isAr ? "داخل المنصة" : "In-App"}</option>
-                  <option value="email">{isAr ? "بريد إلكتروني" : "Email"}</option>
-                  <option value="both">{isAr ? "كلاهما" : "Both"}</option>
-                </select>
+      {!loading && items.length === 0 ? (
+        <EmptyState
+          icon={Megaphone}
+          title={tr("لم تُرسل تعميمات بعد", "No broadcasts yet")}
+          description={tr("أرسل أول تعميم لجميع الجمعيات أو لفئة محددة.", "Send your first announcement.")}
+          action={<Button onClick={() => setOpen(true)}><Plus className="w-4 h-4" />{tr("تعميم جديد", "New broadcast")}</Button>}
+        />
+      ) : (
+        <div className="space-y-3">
+          {items.map((b) => (
+            <SurfaceCard key={b.id} className={`flex items-start justify-between gap-4 ${b.is_active ? "" : "opacity-70"}`}>
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-bold text-ink">{b.title}</h3>
+                  <Badge tone="brand">{channelLabel[b.channel] || b.channel}</Badge>
+                  <Badge tone={b.is_active ? "success" : "neutral"}>{b.is_active ? tr("ظاهر", "Visible") : tr("مخفي", "Hidden")}</Badge>
+                </div>
+                <p className="text-sm text-ink-soft leading-relaxed">{b.message}</p>
+                <p className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+                  <Building2 className="w-3.5 h-3.5" />
+                  {tr(`${b.recipients_count} جمعية`, `${b.recipients_count} organizations`)}
+                </p>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">{isAr ? "الفئة المستهدفة" : "Audience"}</label>
-                <select value={form.target_audience} onChange={(e) => setForm({ ...form, target_audience: e.target.value })} className={inputClass}>
-                  <option value="all">{isAr ? "جميع الجمعيات" : "All Tenants"}</option>
-                  <option value="active">{isAr ? "النشطة فقط" : "Active Only"}</option>
-                  <option value="expiring_soon">{isAr ? "تنتهي قريباً" : "Expiring Soon"}</option>
-                </select>
-              </div>
-            </div>
-            <button type="submit" disabled={sending} className="w-full py-2.5 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-2">
-              {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              <span>{isAr ? "إرسال التعميم الآن" : "Send Broadcast"}</span>
-            </button>
-          </form>
-        </SurfaceCard>
-
-        <div className="lg:col-span-2">
-          <SurfaceCard>
-            <h3 className="text-sm font-bold text-zinc-900 mb-4">{isAr ? "سجل التعميمات المرسلة" : "Broadcast History"}</h3>
-            {loading ? (
-              <div className="py-10 flex justify-center"><RefreshCw className="w-6 h-6 animate-spin text-[#1A365D]" /></div>
-            ) : items.length === 0 ? (
-              <div className="py-10 text-center text-xs text-zinc-400">{isAr ? "لم تُرسل تعميمات بعد." : "No broadcasts sent yet."}</div>
-            ) : (
-              <div className="space-y-3">
-                {items.map((b) => (
-                  <div key={b.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200/80 flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-zinc-900">{b.title}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-[10px] font-bold text-zinc-600">{b.channel}</span>
-                        <span className="text-[10px] text-emerald-700 font-bold">{b.recipients_count} {isAr ? "جمعية" : "orgs"}</span>
-                      </div>
-                      <p className="text-xs text-zinc-600 leading-relaxed">{b.message}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(b.id)}
-                      className={`p-2 rounded-lg border text-xs cursor-pointer shrink-0 ${
-                        b.is_active ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-white border-zinc-200 text-zinc-400"
-                      }`}
-                      title={b.is_active ? "Active" : "Hidden"}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SurfaceCard>
+              <Button variant="secondary" size="sm" onClick={() => handleToggle(b.id)} className="shrink-0">
+                {b.is_active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {b.is_active ? tr("إخفاء", "Hide") : tr("إظهار", "Show")}
+              </Button>
+            </SurfaceCard>
+          ))}
         </div>
-      </div>
+      )}
+
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title={tr("تعميم جديد", "New broadcast")}
+        footer={
+          <div className="flex gap-2">
+            <Button type="submit" form="broadcast-form" disabled={sending} className="flex-1">
+              {sending ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {tr("إرسال", "Send")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{tr("إلغاء", "Cancel")}</Button>
+          </div>
+        }
+      >
+        <form id="broadcast-form" onSubmit={handleSubmit} className="space-y-4">
+          <Field label={tr("العنوان", "Title")} required>
+            <Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </Field>
+          <Field label={tr("نص الرسالة", "Message")} required>
+            <Textarea required rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={tr("القناة", "Channel")}>
+              <Select value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })}>
+                <option value="in_app">{channelLabel.in_app}</option>
+                <option value="email">{channelLabel.email}</option>
+                <option value="both">{channelLabel.both}</option>
+              </Select>
+            </Field>
+            <Field label={tr("الفئة المستهدفة", "Audience")}>
+              <Select value={form.target_audience} onChange={(e) => setForm({ ...form, target_audience: e.target.value })}>
+                <option value="all">{tr("جميع الجمعيات", "All")}</option>
+                <option value="active">{tr("النشطة فقط", "Active only")}</option>
+                <option value="expiring_soon">{tr("تنتهي قريباً", "Expiring soon")}</option>
+              </Select>
+            </Field>
+          </div>
+        </form>
+      </Drawer>
     </div>
   );
 }

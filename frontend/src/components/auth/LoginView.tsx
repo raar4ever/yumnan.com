@@ -141,7 +141,7 @@ export function LoginView() {
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-brand transition-colors"
           >
             <BackArrow className="w-3.5 h-3.5" />
             <span>{isAr ? "العودة للرئيسية" : "Back to Home"}</span>
@@ -165,7 +165,7 @@ export function LoginView() {
               <BrandLogo variant="wordmark" size="lg" />
             </Link>
 
-            <h1 className="text-2xl font-black text-[#0F172A] leading-tight">
+            <h1 className="text-2xl font-black text-ink leading-tight">
               {forgotMode
                 ? isAr
                   ? "استعادة كلمة المرور"
@@ -206,7 +206,7 @@ export function LoginView() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-colors"
+                      className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20 transition-colors"
                     />
                   </div>
                 </div>
@@ -214,7 +214,7 @@ export function LoginView() {
                 <button
                   type="submit"
                   disabled={resetLoading}
-                  className="w-full py-3 rounded-full text-xs font-bold bg-[#1A365D] hover:bg-[#122645] text-white shadow-sm transition-all cursor-pointer"
+                  className="w-full py-3 rounded-full text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-sm transition-all cursor-pointer"
                 >
                   {resetLoading
                     ? t("common.loading")
@@ -229,7 +229,7 @@ export function LoginView() {
                     setForgotMode(false);
                     setResetStep("request");
                   }}
-                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] cursor-pointer"
+                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-brand cursor-pointer"
                 >
                   {isAr ? "العودة لتسجيل الدخول" : "Back to Sign In"}
                 </button>
@@ -247,7 +247,7 @@ export function LoginView() {
                     required
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ""))}
-                    className="w-full text-center tracking-[0.5em] text-base font-mono font-bold py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    className="w-full text-center tracking-[0.5em] text-base font-mono font-bold py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20"
                   />
                 </div>
                 <div>
@@ -261,7 +261,7 @@ export function LoginView() {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20"
                   />
                 </div>
                 <div>
@@ -275,13 +275,13 @@ export function LoginView() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+                    className="w-full text-xs font-mono text-start px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={resetLoading}
-                  className="w-full py-3 rounded-full text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white shadow-sm transition-all cursor-pointer"
+                  className="w-full py-3 rounded-full text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-sm transition-all cursor-pointer"
                 >
                   {resetLoading
                     ? t("common.loading")
@@ -292,7 +292,7 @@ export function LoginView() {
                 <button
                   type="button"
                   onClick={() => setResetStep("request")}
-                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-[#1A365D] cursor-pointer"
+                  className="w-full py-2 text-xs font-semibold text-zinc-500 hover:text-brand cursor-pointer"
                 >
                   {isAr ? "إعادة إرسال الرمز" : "Resend Code"}
                 </button>
@@ -312,7 +312,7 @@ export function LoginView() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-colors"
+                    className="w-full text-xs font-mono text-start ps-10 pe-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                   />
                 </div>
               </div>
@@ -325,7 +325,7 @@ export function LoginView() {
                   <button
                     type="button"
                     onClick={() => setForgotMode(true)}
-                    className="text-[11px] font-semibold text-[#059669] hover:text-[#047857] cursor-pointer"
+                    className="text-2xs font-semibold text-brand hover:text-brand-hover cursor-pointer"
                   >
                     {isAr ? "نسيت كلمة المرور؟" : "Forgot password?"}
                   </button>
@@ -338,7 +338,7 @@ export function LoginView() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full text-xs font-mono text-start ps-10 pe-10 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669] transition-colors"
+                    className="w-full text-xs font-mono text-start ps-10 pe-10 py-3 rounded-xl border border-zinc-200 bg-zinc-50/50 focus:bg-white focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/20 transition-colors"
                   />
                   <button
                     type="button"
@@ -354,7 +354,7 @@ export function LoginView() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3 rounded-full text-xs font-bold bg-[#1A365D] hover:bg-[#122645] text-white shadow-md shadow-[#1A365D]/15 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-full text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-md shadow-brand/15 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>{isLoading ? t("common.loading") : t("auth.sign_in")}</span>
               </button>
@@ -365,13 +365,13 @@ export function LoginView() {
           <div className="mt-6 pt-5 border-t border-zinc-100 flex items-center justify-between gap-2 text-xs">
             <Link
               href="/ngo/yumnan-demo"
-              className="font-semibold text-[#059669] hover:text-[#047857] transition-colors"
+              className="font-semibold text-brand hover:text-brand-hover transition-colors"
             >
               {isAr ? "البوابة النموذجية" : "Live Portal"}
             </Link>
             <Link
               href="/#request"
-              className="font-semibold text-zinc-500 hover:text-[#1A365D] transition-colors"
+              className="font-semibold text-zinc-500 hover:text-brand transition-colors"
             >
               {isAr ? "طلب تفعيل جمعية جديدة" : "Request NGO Activation"}
             </Link>
@@ -380,7 +380,7 @@ export function LoginView() {
           {/* Demo Fast-Switch Buttons (explicitly enabled via env only) */}
           {showDemoAccounts && (
             <div className="mt-6 pt-5 border-t border-zinc-100 space-y-2">
-              <p className="text-[11px] font-bold text-zinc-400 text-center">
+              <p className="text-2xs font-bold text-zinc-400 text-center">
                 {t("auth.demo_accounts")}
               </p>
               <button
@@ -392,25 +392,25 @@ export function LoginView() {
                   <Shield className="w-4 h-4 text-sky-600" />
                   <span>{t("auth.super_admin_btn")}</span>
                 </div>
-                <span className="text-[10px] text-sky-600 font-mono">admin@yumnan.com</span>
+                <span className="text-2xs text-sky-600 font-mono">admin@yumnan.com</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickLogin("director@yumnan.com")}
-                className="w-full p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800 text-xs font-semibold text-start flex items-center justify-between transition-colors cursor-pointer"
+                className="w-full p-2.5 rounded-xl border border-brand/20 bg-brand/5 hover:bg-brand/10 text-brand text-xs font-semibold text-start flex items-center justify-between transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-emerald-600" />
+                  <Building2 className="w-4 h-4 text-brand" />
                   <span>{t("auth.ngo_admin_btn")}</span>
                 </div>
-                <span className="text-[10px] text-emerald-600 font-mono">director@yumnan.com</span>
+                <span className="text-2xs text-brand font-mono">director@yumnan.com</span>
               </button>
             </div>
           )}
         </div>
 
         {/* Footer Attribution */}
-        <p className="text-[11px] font-medium text-zinc-400 text-center">
+        <p className="text-2xs font-medium text-zinc-400 text-center">
           {isAr
             ? "إحدى مبادرات شركة فلك القوت (الرقم الموحد: 7055666817)"
             : "An initiative by Falak Al-Qoot Company (Unified No.: 7055666817)"}
@@ -418,7 +418,7 @@ export function LoginView() {
       </div>
 
       {/* End Column: Deep Obsidian-Navy Institutional Brand Panel (7 cols) */}
-      <div className="hidden lg:flex lg:col-span-7 bg-gradient-to-br from-[#0B1220] via-[#12213A] to-[#1A365D] text-white p-12 xl:p-16 flex-col justify-between relative overflow-hidden">
+      <div className="hidden lg:flex lg:col-span-7 bg-gradient-to-br from-night via-night-soft to-brand text-white p-12 xl:p-16 flex-col justify-between relative overflow-hidden">
         {/* Subtle Architectural Grid Texture */}
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.08]"
@@ -430,19 +430,19 @@ export function LoginView() {
         />
 
         <div className="relative space-y-3">
-          <div className="text-xs font-bold text-emerald-400">
+          <div className="text-xs font-bold text-sky-200">
             {isAr ? "بوابة الدخول الموحدة" : "Unified Institutional Access"}
           </div>
           <h2 className="text-3xl xl:text-4xl font-black leading-[1.25] max-w-xl">
             {isAr ? (
               <>
                 حوكمةٌ بتوفيق، وأثرٌ ببركة لإدارة{" "}
-                <span className="text-emerald-400">الجمعيات والأوقاف</span>
+                <span className="text-sky-200">الجمعيات والأوقاف</span>
               </>
             ) : (
               <>
                 Disciplined Cloud Governance for{" "}
-                <span className="text-emerald-400">Non-Profits & Awqaf</span>
+                <span className="text-sky-200">Non-Profits & Awqaf</span>
               </>
             )}
           </h2>
@@ -484,7 +484,7 @@ export function LoginView() {
                 key={card.titleEn}
                 className="flex items-start gap-4 p-4 rounded-2xl bg-white/6 border border-white/10 backdrop-blur-xs"
               >
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </div>
                 <div>

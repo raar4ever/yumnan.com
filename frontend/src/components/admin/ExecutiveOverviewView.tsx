@@ -6,6 +6,9 @@ import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { Button } from "../ui/Button";
+import { Badge, type BadgeProps } from "../ui/Badge";
+import { EmptyState } from "../ui/EmptyState";
 import {
   TrendingUp,
   Building2,
@@ -16,6 +19,7 @@ import {
   ArrowUpLeft,
   ArrowUpRight,
   LifeBuoy,
+  CheckCircle2,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -27,36 +31,63 @@ import {
   CartesianGrid,
 } from "recharts";
 
+type BadgeTone = NonNullable<BadgeProps["tone"]>;
+type LeadStatus = "new" | "contacted" | "proposal_sent" | "converted" | "rejected";
+
+interface ExecutiveKpis {
+  mrr_sar: number;
+  arr_sar: number;
+  paid_invoices_total: number;
+  total_tenants: number;
+  active_tenants: number;
+  suspended_tenants: number;
+  total_leads: number;
+  new_leads: number;
+  conversion_rate: number;
+  open_tickets: number;
+  views_30d: number;
+}
+
+interface GrowthSeriesPoint {
+  month: string;
+  tenants: number;
+  leads: number;
+  revenue: number;
+}
+
+interface ExpiringSubscription {
+  id: number;
+  ngo_name: string;
+  license_number: string;
+  days_remaining: number;
+  subscription_end_at: string;
+}
+
+interface RecentLead {
+  id: number;
+  organization_name: string;
+  contact_name: string;
+  org_type: string;
+  status: string;
+  created_at: string;
+}
+
 interface ExecutiveData {
-  kpis: {
-    mrr_sar: number;
-    arr_sar: number;
-    paid_invoices_total: number;
-    total_tenants: number;
-    active_tenants: number;
-    suspended_tenants: number;
-    total_leads: number;
-    new_leads: number;
-    conversion_rate: number;
-    open_tickets: number;
-    views_30d: number;
-  };
-  growth_series: { month: string; tenants: number; leads: number; revenue: number }[];
-  expiring_soon: {
-    id: number;
-    ngo_name: string;
-    license_number: string;
-    days_remaining: number;
-    subscription_end_at: string;
-  }[];
-  recent_leads: {
-    id: number;
-    organization_name: string;
-    contact_name: string;
-    org_type: string;
-    status: string;
-    created_at: string;
-  }[];
+  kpis: ExecutiveKpis;
+  growth_series: GrowthSeriesPoint[];
+  expiring_soon: ExpiringSubscription[];
+  recent_leads: RecentLead[];
+}
+
+interface ExecutiveOverviewResponse {
+  success?: boolean;
+  data?: ExecutiveData;
+}
+
+interface QuickActionItem {
+  tab: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 export function ExecutiveOverviewView({
@@ -66,15 +97,31 @@ export function ExecutiveOverviewView({
 }) {
   const { locale } = useLanguage();
   const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
   const [data, setData] = useState<ExecutiveData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const leadStatusMeta: Record<LeadStatus, { label: string; tone: BadgeTone }> = {
+    new: { label: tr("جديد", "New"), tone: "info" },
+    contacted: { label: tr("تم التواصل", "Contacted"), tone: "warning" },
+    proposal_sent: { label: tr("أُرسل العرض", "Proposal sent"), tone: "brand" },
+    converted: { label: tr("مفعّل", "Converted"), tone: "success" },
+    rejected: { label: tr("مستبعد", "Rejected"), tone: "neutral" },
+  };
+
+  const getLeadStatusBadge = (status: string): { label: string; tone: BadgeTone } => {
+    if (status in leadStatusMeta) {
+      return leadStatusMeta[status as LeadStatus];
+    }
+    return { label: tr("قيد المراجعة", "In review"), tone: "neutral" };
+  };
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiRequest("/admin/executive-overview");
+      const res = await apiRequest<ExecutiveOverviewResponse>("/admin/executive-overview");
       if (res?.success && res?.data) {
         setData(res.data);
       }
@@ -87,71 +134,75 @@ export function ExecutiveOverviewView({
     load();
   }, [load]);
 
+  const quickActions: QuickActionItem[] = [
+    { tab: "admin-billing", label: tr("إصدار فاتورة أو كود خصم", "Issue invoice or coupon"), icon: TrendingUp },
+    { tab: "admin-broadcasts", label: tr("إرسال تعميم للجمعيات", "Send platform broadcast"), icon: Building2 },
+    { tab: "admin-support", label: tr("تذاكر الدعم وسجل الإدارة", "Support & admin audit"), icon: LifeBuoy },
+  ];
+
+  const currency = tr("ر.س", "SAR");
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isAr ? "لوحة القيادة التنفيذية للمنصة" : "SaaS Executive Overview"}
-        subtitle={
-          isAr
-            ? "ملخص الإيرادات المتكررة (MRR / ARR)، نمو الجمعيات والأوقاف، وطلبات التفعيل الحية."
-            : "Recurring revenue (MRR / ARR), organization growth, and live onboarding pipeline."
-        }
+        title={tr("لوحة القيادة التنفيذية", "Executive Overview")}
+        subtitle={tr(
+          "ملخص الإيرادات المتكررة ونمو الجمعيات وطلبات التفعيل.",
+          "Recurring revenue, organization growth, and activation pipeline."
+        )}
         actions={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="icon"
             onClick={load}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
+            aria-label={tr("تحديث", "Refresh")}
+            title={tr("تحديث", "Refresh")}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{isAr ? "تحديث" : "Refresh"}</span>
-          </button>
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
         }
       />
 
       {/* Primary SaaS KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label={isAr ? "الإيراد الشهري المتكرر (MRR)" : "Monthly Recurring Revenue"}
-          value={(data?.kpis.mrr_sar ?? 0).toLocaleString()}
-          unit={isAr ? "ر.س" : "SAR"}
-          subtext={
-            isAr
-              ? `الإيراد السنوي ARR: ${(data?.kpis.arr_sar ?? 0).toLocaleString()} ر.س`
-              : `ARR: ${(data?.kpis.arr_sar ?? 0).toLocaleString()} SAR`
-          }
+          label={tr("الإيراد الشهري المتكرر", "Monthly Recurring Revenue")}
+          value={(data?.kpis.mrr_sar ?? 0).toLocaleString("en-US")}
+          unit={currency}
+          subtext={tr(
+            `الإيراد السنوي: ${(data?.kpis.arr_sar ?? 0).toLocaleString("en-US")} ${currency}`,
+            `ARR: ${(data?.kpis.arr_sar ?? 0).toLocaleString("en-US")} ${currency}`
+          )}
           icon={<TrendingUp className="w-4 h-4" />}
           tone="emerald"
         />
         <KpiCard
-          label={isAr ? "الجمعيات والأوقاف النشطة" : "Active Organizations"}
+          label={tr("الجمعيات النشطة", "Active Organizations")}
           value={`${data?.kpis.active_tenants ?? 0} / ${data?.kpis.total_tenants ?? 0}`}
-          subtext={
-            isAr
-              ? `${data?.kpis.suspended_tenants ?? 0} موقوفة مؤقتاً`
-              : `${data?.kpis.suspended_tenants ?? 0} suspended`
-          }
+          subtext={tr(
+            `${data?.kpis.suspended_tenants ?? 0} موقوفة`,
+            `${data?.kpis.suspended_tenants ?? 0} suspended`
+          )}
           icon={<Building2 className="w-4 h-4" />}
           tone="navy"
         />
         <KpiCard
-          label={isAr ? "طلبات التفعيل (Leads)" : "Onboarding Leads"}
+          label={tr("طلبات التفعيل", "Activation Requests")}
           value={data?.kpis.total_leads ?? 0}
-          subtext={
-            isAr
-              ? `${data?.kpis.new_leads ?? 0} جديد — تحويل ${data?.kpis.conversion_rate ?? 0}%`
-              : `${data?.kpis.new_leads ?? 0} new — ${data?.kpis.conversion_rate ?? 0}% converted`
-          }
+          subtext={tr(
+            `${data?.kpis.new_leads ?? 0} جديد · تحويل ${data?.kpis.conversion_rate ?? 0}%`,
+            `${data?.kpis.new_leads ?? 0} new · ${data?.kpis.conversion_rate ?? 0}% converted`
+          )}
           icon={<UserPlus className="w-4 h-4" />}
           tone="sky"
         />
         <KpiCard
-          label={isAr ? "زيارات المنصة (30 يوماً)" : "Platform Visits (30d)"}
-          value={(data?.kpis.views_30d ?? 0).toLocaleString()}
-          subtext={
-            isAr
-              ? `${data?.kpis.open_tickets ?? 0} تذكرة دعم مفتوحة`
-              : `${data?.kpis.open_tickets ?? 0} open support tickets`
-          }
+          label={tr("زيارات المنصة (30 يوماً)", "Platform Visits (30d)")}
+          value={(data?.kpis.views_30d ?? 0).toLocaleString("en-US")}
+          subtext={tr(
+            `${data?.kpis.open_tickets ?? 0} تذكرة مفتوحة`,
+            `${data?.kpis.open_tickets ?? 0} open tickets`
+          )}
           icon={<Eye className="w-4 h-4" />}
           tone="amber"
         />
@@ -159,123 +210,160 @@ export function ExecutiveOverviewView({
 
       {/* Growth Chart */}
       <SurfaceCard>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-bold text-zinc-900">
-              {isAr ? "نمو الجمعيات وطلبات التفعيل (آخر 6 أشهر)" : "Organizations & Leads Growth (6 Months)"}
+            <h3 className="text-sm font-bold text-ink">
+              {tr("نمو الجمعيات وطلبات التفعيل", "Organizations & Requests Growth")}
             </h3>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              {isAr ? "تطور عدد المنظمات المسجلة مقارنة بطلبات التفعيل الواردة." : "Registered tenants vs incoming leads."}
+            <p className="text-xs text-ink-muted mt-0.5">
+              {tr("آخر 6 أشهر", "Last 6 months")}
             </p>
           </div>
-          <div className="flex items-center gap-4 text-[11px] font-semibold">
-            <span className="flex items-center gap-1.5 text-[#1A365D]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1A365D]" />
-              {isAr ? "الجمعيات" : "Tenants"}
+          <div className="flex items-center gap-4 text-2xs font-semibold">
+            <span className="flex items-center gap-1.5 text-brand">
+              <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+              {tr("الجمعيات", "Organizations")}
             </span>
-            <span className="flex items-center gap-1.5 text-emerald-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
-              {isAr ? "طلبات التفعيل" : "Leads"}
+            <span className="flex items-center gap-1.5 text-accent">
+              <span className="w-2.5 h-2.5 rounded-full bg-accent" />
+              {tr("طلبات التفعيل", "Requests")}
             </span>
           </div>
         </div>
 
-        <div className="h-64 w-full" dir="ltr">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data?.growth_series || []} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#64748B" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "#64748B" }} axisLine={false} tickLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E2E8F0",
-                  borderRadius: "12px",
-                  fontSize: "12px",
-                }}
-              />
-              <Bar dataKey="tenants" fill="#1A365D" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="leads" fill="#059669" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {!loading && !data?.growth_series?.length ? (
+          <EmptyState
+            icon={TrendingUp}
+            title={tr("لا توجد بيانات نمو بعد", "No growth data yet")}
+          />
+        ) : (
+          <div className="h-64 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data?.growth_series || []} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                  axisLine={false}
+                  tickLine={false}
+                  allowDecimals={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--color-surface)",
+                    border: "1px solid var(--color-line)",
+                    borderRadius: "var(--radius-control)",
+                    fontSize: "12px",
+                    color: "var(--color-ink)",
+                  }}
+                />
+                <Bar
+                  dataKey="tenants"
+                  name={tr("الجمعيات", "Organizations")}
+                  fill="var(--color-brand)"
+                  radius={[6, 6, 0, 0]}
+                />
+                <Bar
+                  dataKey="leads"
+                  name={tr("طلبات التفعيل", "Requests")}
+                  fill="var(--color-accent)"
+                  radius={[6, 6, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </SurfaceCard>
 
       {/* Bottom 2-Column Operational Queues */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SurfaceCard>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-zinc-900">
-              {isAr ? "أحدث طلبات التفعيل الواردة" : "Latest Onboarding Requests"}
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-ink">
+              {tr("أحدث طلبات التفعيل", "Latest Activation Requests")}
             </h3>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onNavigateTab("admin-leads")}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#1A365D] hover:text-emerald-700 cursor-pointer"
+              className="text-brand hover:text-brand-hover"
             >
-              <span>{isAr ? "عرض الكل" : "View All"}</span>
+              <span>{tr("عرض الكل", "View all")}</span>
               <DiagArrow className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
 
           {!data?.recent_leads?.length ? (
-            <div className="py-8 text-center text-xs text-zinc-400">
-              {isAr ? "لا توجد طلبات تفعيل جديدة حالياً." : "No onboarding leads yet."}
-            </div>
+            <EmptyState
+              icon={UserPlus}
+              title={tr("لا توجد طلبات جديدة", "No activation requests yet")}
+            />
           ) : (
             <div className="space-y-2.5">
-              {data.recent_leads.map((lead) => (
-                <div
-                  key={lead.id}
-                  className="p-3 rounded-xl bg-zinc-50/70 border border-zinc-200/70 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-zinc-900 truncate">{lead.organization_name}</div>
-                    <div className="text-[11px] text-zinc-500 mt-0.5">{lead.contact_name}</div>
+              {data.recent_leads.map((lead) => {
+                const statusInfo = getLeadStatusBadge(lead.status);
+                return (
+                  <div
+                    key={lead.id}
+                    className="p-3 rounded-control bg-surface-muted border border-line flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-ink truncate">{lead.organization_name}</div>
+                      <div className="text-2xs text-ink-muted mt-0.5 truncate">{lead.contact_name}</div>
+                    </div>
+                    <Badge tone={statusInfo.tone} className="shrink-0">
+                      {statusInfo.label}
+                    </Badge>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200 shrink-0">
-                    {lead.status}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </SurfaceCard>
 
         <SurfaceCard>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <span>{isAr ? "اشتراكات تقترب من الانتهاء (30 يوماً)" : "Subscriptions Expiring Soon"}</span>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
+              <span>{tr("اشتراكات تقترب من الانتهاء", "Expiring Subscriptions")}</span>
             </h3>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onNavigateTab("admin-organizations")}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#1A365D] hover:text-emerald-700 cursor-pointer"
+              className="text-brand hover:text-brand-hover"
             >
-              <span>{isAr ? "إدارة الجمعيات" : "Manage"}</span>
+              <span>{tr("إدارة الجمعيات", "Manage")}</span>
               <DiagArrow className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
 
           {!data?.expiring_soon?.length ? (
-            <div className="py-8 text-center text-xs text-zinc-400">
-              {isAr ? "جميع اشتراكات الجمعيات سارية بأمان." : "All subscriptions are healthy."}
-            </div>
+            <EmptyState
+              icon={CheckCircle2}
+              title={tr("جميع الاشتراكات سارية", "All subscriptions are active")}
+            />
           ) : (
             <div className="space-y-2.5">
-              {data.expiring_soon.map((t) => (
+              {data.expiring_soon.map((tenant) => (
                 <div
-                  key={t.id}
-                  className="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 flex items-center justify-between gap-3"
+                  key={tenant.id}
+                  className="p-3 rounded-control bg-warning-soft border border-warning/20 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-zinc-900 truncate">{t.ngo_name}</div>
-                    <div className="text-[11px] text-zinc-500 font-mono">{t.license_number}</div>
+                    <div className="text-xs font-bold text-ink truncate">{tenant.ngo_name}</div>
+                    <div dir="ltr" className="text-2xs text-ink-muted font-mono text-start">
+                      {tenant.license_number}
+                    </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold font-mono shrink-0">
-                    {isAr ? `متبقي ${t.days_remaining} يوم` : `${t.days_remaining}d left`}
-                  </span>
+                  <Badge tone="warning" className="font-mono shrink-0">
+                    {tr(`متبقي ${tenant.days_remaining} يوم`, `${tenant.days_remaining}d left`)}
+                  </Badge>
                 </div>
               ))}
             </div>
@@ -285,27 +373,23 @@ export function ExecutiveOverviewView({
 
       {/* Quick Action Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {[
-          { tab: "admin-billing", label: isAr ? "إصدار فاتورة أو كود خصم" : "Issue Invoice or Coupon", icon: TrendingUp },
-          { tab: "admin-broadcasts", label: isAr ? "إرسال تعميم لجميع الجمعيات" : "Send Platform Broadcast", icon: Building2 },
-          { tab: "admin-support", label: isAr ? "مراجعة تذاكر الدعم وسجل الإدارة" : "Support & Admin Audit", icon: LifeBuoy },
-        ].map((a) => {
-          const Icon = a.icon;
+        {quickActions.map((action) => {
+          const Icon = action.icon;
           return (
-            <button
-              key={a.tab}
-              type="button"
-              onClick={() => onNavigateTab(a.tab)}
-              className="p-4 rounded-2xl bg-white border border-zinc-200/80 hover:border-[#1A365D]/40 hover:shadow-xs transition-all flex items-center justify-between gap-3 text-start cursor-pointer"
+            <Button
+              key={action.tab}
+              variant="secondary"
+              onClick={() => onNavigateTab(action.tab)}
+              className="h-auto p-4 rounded-card justify-between gap-3 text-start shadow-card hover:border-brand/40"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#1A365D]/10 text-[#1A365D] flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-control bg-brand/10 text-brand flex items-center justify-center shrink-0">
                   <Icon className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-bold text-zinc-900">{a.label}</span>
+                <span className="text-xs font-bold text-ink truncate">{action.label}</span>
               </div>
-              <DiagArrow className="w-4 h-4 text-zinc-400" />
-            </button>
+              <DiagArrow className="w-4 h-4 text-ink-muted shrink-0" />
+            </Button>
           );
         })}
       </div>

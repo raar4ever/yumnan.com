@@ -10,7 +10,6 @@ import {
   Menu,
   ShieldCheck,
   Clock,
-  AlertTriangle,
   PanelLeft,
   Search,
   Bell,
@@ -61,6 +60,14 @@ const TAB_LABEL_MAP: Record<string, string> = {
   "audit-trail": "nav.audit_trail",
   settings: "nav.settings",
   "public-portal": "public_portal.nav_portal",
+  "admin-overview": "nav.admin_overview",
+  "admin-analytics": "nav.platform_analytics",
+  "admin-leads": "nav.admin_leads",
+  "admin-organizations": "nav.organizations",
+  "admin-billing": "nav.admin_billing",
+  "admin-broadcasts": "nav.admin_broadcasts",
+  "admin-support": "nav.admin_support",
+  "admin-platform-settings": "nav.platform_settings",
 };
 
 export function Header({
@@ -168,14 +175,12 @@ export function Header({
         )}
 
         <div className="flex items-center gap-2 text-xs min-w-0">
-          <span className="hidden sm:inline font-semibold text-zinc-800 truncate max-w-[160px] md:max-w-xs">
+          <span className="hidden lg:inline font-medium text-ink-muted truncate max-w-xs">
             {isSuperAdmin ? t("brand.saas_portal") : (tenant?.ngo_name || t("brand.name"))}
           </span>
-          <ChevronRight className={`hidden sm:inline w-3.5 h-3.5 text-zinc-300 shrink-0 ${locale === "ar" ? "rotate-180" : ""}`} />
+          <ChevronRight className={`hidden lg:inline w-3.5 h-3.5 text-line-strong shrink-0 ${locale === "ar" ? "rotate-180" : ""}`} />
           <span className="text-zinc-600 font-semibold truncate max-w-[150px] sm:max-w-[220px]">
-            {isSuperAdmin
-              ? t("subscription.license_management")
-              : t(TAB_LABEL_MAP[currentTab] || "nav.dashboard")}
+            {t(TAB_LABEL_MAP[currentTab] || (isSuperAdmin ? "nav.admin_overview" : "nav.dashboard"))}
           </span>
         </div>
       </div>
@@ -194,7 +199,7 @@ export function Header({
             <span className="hidden md:inline text-zinc-500">
               {locale === "ar" ? "انتقال سريع..." : "Quick jump..."}
             </span>
-            <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-zinc-400 bg-white border border-zinc-200 rounded-md">
+            <kbd dir="ltr" className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-2xs font-mono font-semibold text-zinc-400 bg-white border border-zinc-200 rounded-md">
               ⌘K
             </kbd>
           </button>
@@ -211,7 +216,7 @@ export function Header({
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -end-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -end-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-2xs font-bold flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -223,7 +228,7 @@ export function Header({
                   <span className="text-xs font-bold text-zinc-900">
                     {locale === "ar" ? "مركز التنبيهات" : "Notifications"}
                   </span>
-                  <span className="text-[11px] font-semibold text-zinc-500">{unreadCount}</span>
+                  <span className="text-2xs font-semibold text-zinc-500">{unreadCount}</span>
                 </div>
                 <div className="max-h-72 overflow-y-auto divide-y divide-zinc-100">
                   {notifications.length === 0 ? (
@@ -241,7 +246,7 @@ export function Header({
                         <div className="mt-0.5 shrink-0">{getCategoryIcon(n.category)}</div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold text-zinc-900 truncate">{n.title}</p>
-                          <p className="text-[11px] text-zinc-500 mt-0.5 line-clamp-2">{n.message}</p>
+                          <p className="text-2xs text-zinc-500 mt-0.5 line-clamp-2">{n.message}</p>
                         </div>
                       </button>
                     ))
@@ -260,14 +265,14 @@ export function Header({
             className="flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 transition-colors cursor-pointer"
             aria-label="Account menu"
           >
-            <div className="w-7 h-7 rounded-lg bg-[#1A365D] text-white flex items-center justify-center text-xs font-bold shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-brand text-white flex items-center justify-center text-xs font-bold shrink-0">
               {user?.name?.charAt(0)?.toUpperCase() || "Y"}
             </div>
             <div className="hidden md:flex flex-col text-start min-w-0">
-              <span className="text-xs font-semibold text-zinc-900 truncate max-w-[120px] leading-tight">
+              <span dir="auto" className="text-xs font-semibold text-ink truncate max-w-40 leading-tight text-start">
                 {user?.name}
               </span>
-              <span className="text-[10px] text-zinc-400 truncate max-w-[120px] leading-tight">
+              <span dir="ltr" className="text-2xs text-ink-muted truncate max-w-40 leading-tight text-start">
                 {user?.email}
               </span>
             </div>
@@ -279,9 +284,9 @@ export function Header({
               {/* User Info */}
               <div className="px-3.5 py-2 border-b border-zinc-100">
                 <p className="text-xs font-bold text-zinc-900 truncate">{user?.name}</p>
-                <p className="text-[11px] text-zinc-500 truncate">{user?.email}</p>
+                <p className="text-2xs text-zinc-500 truncate">{user?.email}</p>
                 {tenant && !isSuperAdmin && (
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium">
+                  <div className="mt-2 flex items-center gap-1.5 text-2xs font-medium">
                     {tenant.subscription_status === "active" && tenant.is_activated ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -311,7 +316,7 @@ export function Header({
                     <Globe className="w-3.5 h-3.5 text-zinc-500" />
                     <span>{locale === "ar" ? "اللغة" : "Language"}</span>
                   </span>
-                  <span className="text-[11px] font-semibold text-[#1A365D]">
+                  <span className="text-2xs font-semibold text-brand">
                     {locale === "ar" ? "English" : "العربية"}
                   </span>
                 </button>
@@ -320,7 +325,7 @@ export function Header({
               {/* Admin Role Preview Switcher (strictly for org admins) */}
               {user?.user_type === "admin" && onSelectRole && (
                 <div className="px-2 py-1.5 border-b border-zinc-100">
-                  <p className="px-2.5 py-1 text-[10px] font-semibold text-zinc-400">
+                  <p className="px-2.5 py-1 text-2xs font-semibold text-zinc-400">
                     {locale === "ar" ? "معاينة الصلاحيات" : "Preview Role"}
                   </p>
                   <div className="space-y-0.5">
@@ -337,7 +342,7 @@ export function Header({
                           }}
                           className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 cursor-pointer ${
                             selected
-                              ? "bg-[#1A365D]/10 text-[#1A365D] font-semibold"
+                              ? "bg-brand/10 text-brand font-semibold"
                               : "text-zinc-600 hover:bg-zinc-50"
                           }`}
                         >
