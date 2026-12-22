@@ -1081,6 +1081,31 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Floating WhatsApp Contact Button */}
+      <a
+        href={`https://wa.me/966510018156?text=${encodeURIComponent(
+          isAr
+            ? "السلام عليكم، أتواصل معكم عبر منصة يمنان للاستفسار عن تفعيل المنصة لجمعيتنا/وقفنا."
+            : "Hello, I am reaching out from Yumnan Platform to inquire about activating the platform for our organization."
+        )}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={isAr ? "تواصل عبر واتساب" : "Contact via WhatsApp"}
+        className="fixed bottom-5 end-5 z-50 inline-flex items-center gap-2.5 bg-[#128C7E] hover:bg-[#075E54] text-white rounded-full p-3.5 sm:px-5 sm:py-3 shadow-lg shadow-emerald-950/20 hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
+      >
+        <svg
+          viewBox="0 0 32 32"
+          fill="currentColor"
+          className="w-5 h-5 shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M16.002 3.2c-7.07 0-12.8 5.73-12.8 12.8 0 2.26.59 4.46 1.71 6.4L3.1 29l6.77-1.77a12.74 12.74 0 0 0 6.13 1.57h.01c7.07 0 12.8-5.73 12.8-12.8s-5.73-12.8-12.81-12.8zm7.47 18.08c-.31.88-1.82 1.68-2.53 1.79-.65.1-1.47.14-2.37-.15-.55-.18-1.26-.41-2.16-.8-3.8-1.64-6.28-5.48-6.47-5.74-.19-.25-1.54-2.05-1.54-3.91 0-1.86.98-2.78 1.32-3.16.35-.38.76-.48 1.01-.48.25 0 .51.01.73.02.23.01.55-.09.86.66.31.76 1.07 2.62 1.16 2.81.1.19.16.41.03.66-.13.25-.19.41-.38.63-.19.22-.4.49-.57.66-.19.19-.39.4-.17.78.22.38.99 1.63 2.13 2.64 1.47 1.31 2.7 1.72 3.08 1.91.38.19.6.16.82-.1.22-.25.95-1.1 1.2-1.48.25-.38.5-.31.85-.19.35.13 2.21 1.04 2.59 1.23.38.19.63.28.72.44.1.16.1.92-.21 1.8z" />
+        </svg>
+        <span className="hidden sm:inline text-xs font-bold whitespace-nowrap">
+          {isAr ? "تواصل عبر واتساب" : "WhatsApp Us"}
+        </span>
+      </a>
     </div>
   );
 }
