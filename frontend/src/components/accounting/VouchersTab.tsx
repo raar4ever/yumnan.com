@@ -741,18 +741,11 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                   <div className="flex items-center gap-2">
                     <Building2 className="w-6 h-6 text-brand shrink-0" />
                     <h2 className="text-lg font-black text-brand">
-                      {isAr
-                        ? t("public_portal.portal_title")
-                        : "Yumnan Model Orphan Care Association"}
+                      {t("brand.name")}
                     </h2>
                   </div>
                   <div className="text-2xs text-ink-muted font-medium">
-                    {isAr
-                      ? `${t("settings.type_ncnp_license")} - 1024`
-                      : "License No. 1024 - National Center for Non-Profit Sector (NCNP)"}
-                  </div>
-                  <div className="text-2xs text-ink-muted font-mono">
-                    {tr("الرقم الضريبي: 310492817200003", "VAT No: 310492817200003")}
+                    {tr("سند محاسبي رسمي صادر عبر منصة يُمنان", "Official accounting voucher issued via Yumnan")}
                   </div>
                 </div>
 
@@ -765,6 +758,13 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                   <div className="text-xs font-bold text-ink">
                     {selectedVoucherForPrint.voucher.voucher_number}
                   </div>
+                  {selectedVoucherForPrint.type === "receipt" &&
+                    (selectedVoucherForPrint.voucher as ReceiptVoucher).journal_entry?.entry_number && (
+                      <div className="text-2xs font-bold text-brand">
+                        {tr("مرجع القيد:", "GL Ref:")}{" "}
+                        {(selectedVoucherForPrint.voucher as ReceiptVoucher).journal_entry?.entry_number}
+                      </div>
+                    )}
                   <div className="text-2xs text-ink-muted">
                     {selectedVoucherForPrint.voucher.voucher_date}
                   </div>

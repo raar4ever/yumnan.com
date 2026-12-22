@@ -1420,11 +1420,6 @@ export function InventoryView() {
                 <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
                 <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
                 <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
-                <div className="mt-1.5">
-                  <Badge tone="success" className="font-mono">
-                    ترخيص رقم: NCNP-LIC-2024-9981
-                  </Badge>
-                </div>
               </div>
               <div className="text-end shrink-0">
                 <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">
@@ -1445,15 +1440,21 @@ export function InventoryView() {
             </div>
 
             {/* Metadata Summary Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface-muted p-4 rounded-card border border-line text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 bg-surface-muted p-4 rounded-card border border-line text-xs">
               <div>
                 <span className="text-2xs text-ink-muted font-medium block">رقم المستند</span>
                 <span className="font-mono font-bold text-ink block mt-0.5 tabular-nums">
-                  {selectedTxForVoucher.reference_document || "—"}
+                  {selectedTxForVoucher.reference_document || `INV-TX-${String(selectedTxForVoucher.id).padStart(4, "0")}`}
                 </span>
               </div>
               <div>
-                <span className="text-2xs text-ink-muted font-medium block">تاريخ القيد</span>
+                <span className="text-2xs text-ink-muted font-medium block">مرجع القيد المحاسبي</span>
+                <span className="font-mono font-bold text-brand block mt-0.5 tabular-nums">
+                  {selectedTxForVoucher.journal_entry?.entry_number || tr("غير مرحّل", "Unposted")}
+                </span>
+              </div>
+              <div>
+                <span className="text-2xs text-ink-muted font-medium block">تاريخ الحركة</span>
                 <span className="font-mono text-ink-soft block mt-0.5 tabular-nums">
                   {selectedTxForVoucher.created_at
                     ? selectedTxForVoucher.created_at.split("T")[0]
@@ -1578,11 +1579,6 @@ export function InventoryView() {
               <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
               <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
               <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
-              <div className="mt-1.5">
-                <Badge tone="brand" className="font-mono">
-                  ترخيص رقم: NCNP-LIC-2024-9981
-                </Badge>
-              </div>
             </div>
             <div className="text-end shrink-0">
               <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">
