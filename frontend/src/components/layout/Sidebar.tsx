@@ -309,20 +309,20 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Footer Info & System Specs */}
+      {/* Footer Info & System Status */}
       <div className={`p-3 border-t border-zinc-100 bg-zinc-50/50 ${isCollapsed ? "flex flex-col items-center justify-center text-center" : ""}`}>
         {isCollapsed ? (
-          <div className="flex flex-col items-center gap-1" title="Cloud Enterprise v2.5">
+          <div className="flex flex-col items-center gap-1" title={locale === "ar" ? "النظام متصل" : "System online"}>
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span className="text-2xs font-mono text-zinc-400">2.5</span>
           </div>
         ) : (
           <div className="flex items-center justify-between text-2xs text-zinc-500">
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span className="font-medium text-zinc-700">Cloud Enterprise</span>
+              <span className="font-medium text-zinc-700">
+                {locale === "ar" ? "سحابة يُمْنان متصلة" : "Yumnan Cloud Online"}
+              </span>
             </div>
-            <span className="text-2xs font-mono text-zinc-400">v2.5</span>
           </div>
         )}
       </div>

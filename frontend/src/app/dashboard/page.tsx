@@ -97,7 +97,7 @@ export default function DashboardPage() {
     };
     const label = tabTitleMap[currentTab] || t("brand.name");
     document.title = `${label} | ${t("brand.name")}`;
-  }, [currentTab, t]);
+  }, [currentTab, t, user, isLoading]);
 
   // Redirect unauthenticated users to /login
   useEffect(() => {
