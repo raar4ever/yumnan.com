@@ -63,6 +63,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/tenants/{id}', [TenantManagementController::class, 'show']);
             Route::put('/tenants/{id}', [TenantManagementController::class, 'update']);
             Route::post('/tenants/{id}/activate-subscription', [TenantManagementController::class, 'activateSubscription']);
+            Route::post('/tenants/{id}/generate-contract', [TenantManagementController::class, 'generateMissingContract']);
             Route::post('/tenants/{id}/suspend-subscription', [TenantManagementController::class, 'suspendSubscription']);
 
             // Contracts, Installments & Payment Receipts (إدارة العقود وسندات الدفعات)

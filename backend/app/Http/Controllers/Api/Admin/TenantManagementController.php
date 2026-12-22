@@ -22,12 +22,17 @@ class TenantManagementController extends Controller
      */
     public function index(): JsonResponse
     {
-        $tenants = Tenant::with(['plan:id,name,code,price_sar', 'users' => fn ($q) => $q->where('user_type', 'admin')->limit(1)])
-            ->withCount('users')
+        $tenants = Tenant::with([
+            'plan:id,name,code,price_sar',
+            'users' => fn ($q) => $q->where('user_type', 'admin')->limit(1),
+            'contracts' => fn ($q) => $q->orderByDesc('id')->limit(1),
+        ])
+            ->withCount(['users', 'contracts'])
             ->orderBy('id', 'desc')
             ->get()
             ->map(function ($tenant) {
                 $primaryAdmin = $tenant->users->first();
+                $latestContract = $tenant->contracts->first();
                 return [
                     'id' => $tenant->id,
                     'ngo_name' => $tenant->ngo_name,
@@ -48,6 +53,11 @@ class TenantManagementController extends Controller
                     'subscription_end_at' => $tenant->subscription_end_at ? $tenant->subscription_end_at->toDateString() : null,
                     'days_remaining' => $tenant->days_remaining,
                     'users_count' => $tenant->users_count,
+                    'contracts_count' => $tenant->contracts_count,
+                    'latest_contract_number' => $latestContract?->contract_number,
+                    'latest_payment_schedule' => $latestContract?->payment_schedule,
+                    'latest_installments_count' => $latestContract?->installments_count,
+                    'latest_duration_months' => $latestContract?->duration_months,
                     'created_at' => $tenant->created_at->toIso8601String(),
                 ];
             });
@@ -179,9 +189,9 @@ class TenantManagementController extends Controller
                 'notes' => "تفعيل عند التسجيل — المبلغ المتفق عليه: {$agreedAmount} ر.س",
             ]);
 
-            // Auto-generate numbered Contract + Installment Schedule + Linked Tax Invoice (for non-zero agreements)
+            // Auto-generate numbered Contract + Installment Schedule + Linked Tax Invoices (for all non-zero agreements; demo orgs are excluded from real SaaS KPIs separately)
             $contract = null;
-            if ($agreedAmount > 0 && !$isDemo) {
+            if ($agreedAmount > 0) {
                 $contract = ContractManagementController::createContractPackage(
                     $tenant,
                     $plan?->id,
@@ -204,16 +214,21 @@ class TenantManagementController extends Controller
 
             AdminAuditLog::record(
                 'tenant_created',
-                "إنشاء وتفعيل منظمة: {$tenant->ngo_name} ({$tenant->license_number}) لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($contract ? " — عقد {$contract->contract_number}" : ''),
+                "إنشاء وتفعيل منظمة: {$tenant->ngo_name} ({$tenant->license_number}) لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($contract ? " — عقد {$contract->contract_number} ({$contract->installments_count} دفعة)" : ' — بدون عقد (مبلغ 0)'),
                 'tenant',
                 $tenant->id
             );
 
+            $message = $contract
+                ? "تم تسجيل وتفعيل المنظمة وإصدار العقد ({$contract->contract_number}) وعدد {$contract->installments_count} فاتورة بنجاح."
+                : 'تم تسجيل وتفعيل المنظمة بنجاح (لم يُصدر عقد لأن المبلغ المتفق عليه 0 ر.س).';
+
             return response()->json([
                 'success' => true,
-                'message' => 'تم تسجيل وتفعيل المنظمة وإصدار العقد والفاتورة بنجاح.',
+                'message' => $message,
                 'tenant_id' => $tenant->id,
                 'contract_number' => $contract?->contract_number,
+                'installments_count' => $contract?->installments_count ?? 0,
             ], 201);
         });
     }
@@ -356,7 +371,7 @@ class TenantManagementController extends Controller
             ]);
 
             $newContract = null;
-            if ($agreedAmount > 0 && !$tenant->is_demo) {
+            if ($agreedAmount > 0) {
                 $newContract = ContractManagementController::createContractPackage(
                     $tenant,
                     $planId,
@@ -364,8 +379,8 @@ class TenantManagementController extends Controller
                     $periodMonths,
                     $startDate,
                     $endDate,
-                    $validated['payment_schedule'] ?? 'single',
-                    (int) ($validated['installments_count'] ?? 1),
+                    $validated['payment_schedule'] ?? ($previousContract?->payment_schedule ?? 'single'),
+                    (int) ($validated['installments_count'] ?? ($previousContract?->installments_count ?? 1)),
                     $previousContract ? 'renewal' : 'new',
                     $previousContract?->id,
                     'active',
@@ -376,7 +391,7 @@ class TenantManagementController extends Controller
 
             AdminAuditLog::record(
                 $wasActive ? 'subscription_renewed' : 'subscription_activated',
-                ($wasActive ? 'تمديد' : 'تفعيل') . " اشتراك {$tenant->ngo_name} لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($newContract ? " — عقد {$newContract->contract_number}" : ''),
+                ($wasActive ? 'تمديد' : 'تفعيل') . " اشتراك {$tenant->ngo_name} لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($newContract ? " — عقد {$newContract->contract_number} ({$newContract->installments_count} دفعة)" : ' — بدون عقد (مبلغ 0)'),
                 'tenant',
                 $tenant->id
             );
@@ -384,9 +399,13 @@ class TenantManagementController extends Controller
             return $newContract;
         });
 
+        $message = $contract
+            ? "تم تفعيل/تمديد الاشتراك وإصدار العقد ({$contract->contract_number}) وعدد {$contract->installments_count} فاتورة بنجاح."
+            : 'تم تفعيل/تمديد الاشتراك بنجاح (لم يُصدر عقد لأن المبلغ المتفق عليه 0 ر.س).';
+
         return response()->json([
             'success' => true,
-            'message' => 'تم تفعيل/تمديد الاشتراك وإصدار العقد والفاتورة بنجاح.',
+            'message' => $message,
             'data' => [
                 'subscription_status' => $tenant->subscription_status,
                 'subscription_start_at' => $tenant->subscription_start_at->toDateString(),
@@ -394,8 +413,83 @@ class TenantManagementController extends Controller
                 'days_remaining' => $tenant->days_remaining,
                 'agreed_amount_sar' => $tenant->agreed_amount_sar,
                 'contract_number' => $contract?->contract_number,
+                'installments_count' => $contract?->installments_count ?? 0,
             ],
         ]);
+    }
+
+    /**
+     * Generate/complete a missing Contract + Installments + Linked Tax Invoices for an already-activated tenant.
+     */
+    public function generateMissingContract(Request $request, int $id): JsonResponse
+    {
+        $tenant = Tenant::findOrFail($id);
+
+        $validated = $request->validate([
+            'agreed_amount_sar' => 'nullable|numeric|min:1',
+            'payment_schedule' => 'nullable|in:single,installments',
+            'installments_count' => 'nullable|integer|min:1|max:12',
+            'period_months' => 'nullable|integer|min:1|max:60',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $agreedAmount = isset($validated['agreed_amount_sar']) && $validated['agreed_amount_sar'] !== ''
+            ? (float) $validated['agreed_amount_sar']
+            : (float) ($tenant->agreed_amount_sar ?? 0);
+
+        if ($agreedAmount <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'يرجى تحديد مبلغ متفق عليه أكبر من 0 ر.س لإصدار العقد.',
+            ], 422);
+        }
+
+        $startDate = $tenant->subscription_start_at
+            ? $tenant->subscription_start_at->toDateString()
+            : Carbon::today()->toDateString();
+        $endDate = $tenant->subscription_end_at
+            ? $tenant->subscription_end_at->toDateString()
+            : Carbon::parse($startDate)->addMonths((int) ($validated['period_months'] ?? 12))->toDateString();
+        $periodMonths = (int) ($validated['period_months'] ?? max(1, (int) round(Carbon::parse($startDate)->diffInDays(Carbon::parse($endDate)) / 30)));
+
+        $contract = DB::transaction(function () use ($tenant, $validated, $agreedAmount, $periodMonths, $startDate, $endDate, $request) {
+            $tenant->update(['agreed_amount_sar' => $agreedAmount]);
+
+            $c = ContractManagementController::createContractPackage(
+                $tenant,
+                $tenant->plan_id,
+                $agreedAmount,
+                $periodMonths,
+                $startDate,
+                $endDate,
+                $validated['payment_schedule'] ?? 'single',
+                (int) ($validated['installments_count'] ?? 1),
+                'new',
+                null,
+                'active',
+                $request->user()->id,
+                $validated['notes'] ?? 'استكمال وإصدار عقد لاشتراك مفعّل مسبقاً'
+            );
+
+            AdminAuditLog::record(
+                'contract_generated_backfill',
+                "استكمال إصدار عقد {$c->contract_number} للمنظمة {$tenant->ngo_name} بمبلغ {$agreedAmount} ر.س ({$c->installments_count} دفعة)",
+                'contract',
+                $c->id
+            );
+
+            return $c;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم إصدار العقد ({$contract->contract_number}) وعدد {$contract->installments_count} فاتورة بنجاح.",
+            'data' => [
+                'contract_id' => $contract->id,
+                'contract_number' => $contract->contract_number,
+                'installments_count' => $contract->installments_count,
+            ],
+        ], 201);
     }
 
     /**

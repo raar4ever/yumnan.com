@@ -19,6 +19,7 @@ import {
   Building2,
   Clock,
   ExternalLink,
+  FilePlus2,
   History,
   Pencil,
   Plus,
@@ -55,6 +56,11 @@ export interface TenantData {
   subscription_end_at: string | null;
   days_remaining: number;
   users_count: number;
+  contracts_count?: number;
+  latest_contract_number?: string | null;
+  latest_payment_schedule?: "single" | "installments" | null;
+  latest_installments_count?: number | null;
+  latest_duration_months?: number | null;
   created_at: string;
 }
 
@@ -119,7 +125,7 @@ interface EditTenantForm {
 }
 
 type StatusFilter = "all" | "active" | "pending" | "suspended";
-type DrawerKind = "create" | "edit" | "activate" | "suspend" | "logs" | null;
+type DrawerKind = "create" | "edit" | "activate" | "generate_contract" | "suspend" | "logs" | null;
 type BadgeTone = NonNullable<BadgeProps["tone"]>;
 
 const EMPTY_CREATE_FORM: CreateTenantForm = {
@@ -261,13 +267,27 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
   const handleOpenActivate = (tenant: TenantData) => {
     setSelectedTenant(tenant);
-    setPeriodMonths(12);
+    const prevDuration = tenant.latest_duration_months;
+    setPeriodMonths(prevDuration && [6, 12, 24].includes(prevDuration) ? prevDuration : 12);
     setActivatePlanId(tenant.plan_id ? String(tenant.plan_id) : "");
     setActivateAmount(tenant.agreed_amount_sar != null ? String(tenant.agreed_amount_sar) : "");
-    setActivateSchedule("single");
-    setActivateInstallments(1);
+    const prevSchedule = tenant.latest_payment_schedule === "installments" ? "installments" : "single";
+    setActivateSchedule(prevSchedule);
+    setActivateInstallments(
+      prevSchedule === "installments" ? Math.max(2, tenant.latest_installments_count ?? 2) : 1
+    );
     setActivationNotes("");
     setDrawer("activate");
+  };
+
+  const handleOpenGenerateContract = (tenant: TenantData) => {
+    setSelectedTenant(tenant);
+    setPeriodMonths(12);
+    setActivateAmount(tenant.agreed_amount_sar != null ? String(tenant.agreed_amount_sar) : "");
+    setActivateSchedule("installments");
+    setActivateInstallments(4);
+    setActivationNotes("");
+    setDrawer("generate_contract");
   };
 
   const handleOpenSuspend = (tenant: TenantData) => {
@@ -299,7 +319,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
     setSubmitting(true);
     try {
-      await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}/activate-subscription`, {
+      const res = await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}/activate-subscription`, {
         method: "POST",
         body: JSON.stringify({
           period_months: periodMonths,
@@ -311,11 +331,37 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         }),
       });
       closeDrawer();
-      showToast(tr("تم تفعيل الاشتراك وإصدار العقد والفاتورة بنجاح", "Subscription activated with contract and invoice"), "success");
+      showToast(res.message || tr("تم تفعيل الاشتراك بنجاح", "Subscription activated"), "success");
       await fetchTenants();
     } catch (err: unknown) {
       console.error("Failed to activate", err);
       showToast(getErrorMessage(err, tr("تعذر تفعيل الاشتراك", "Activation failed")), "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGenerateContractSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTenant) return;
+
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}/generate-contract`, {
+        method: "POST",
+        body: JSON.stringify({
+          agreed_amount_sar: activateAmount !== "" ? Number(activateAmount) : null,
+          payment_schedule: activateSchedule,
+          installments_count: activateSchedule === "installments" ? activateInstallments : 1,
+          period_months: periodMonths,
+          notes: activationNotes,
+        }),
+      });
+      closeDrawer();
+      showToast(res.message || tr("تم إصدار العقد والفواتير بنجاح", "Contract and invoices generated"), "success");
+      await fetchTenants();
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, tr("تعذر إصدار العقد", "Failed to generate contract")), "error");
     } finally {
       setSubmitting(false);
     }
@@ -372,7 +418,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     e.preventDefault();
     setSubmitting(true);
     try {
-      await apiRequest<ApiResponse<unknown>>("/admin/tenants", {
+      const res = await apiRequest<ApiResponse<unknown>>("/admin/tenants", {
         method: "POST",
         body: JSON.stringify({
           ...createForm,
@@ -384,7 +430,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
       closeDrawer();
       setCreateForm(EMPTY_CREATE_FORM);
       showToast(
-        tr("تم تسجيل الجمعية وتفعيل اشتراكها وإصدار العقد والفاتورة", "Organization created with contract and invoice"),
+        res.message || tr("تم تسجيل الجمعية وتفعيل اشتراكها بنجاح", "Organization created successfully"),
         "success"
       );
       await fetchTenants();
@@ -466,6 +512,11 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
           title: t("subscription.modal_title_activate"),
           description: selectedTenant?.ngo_name,
         };
+      case "generate_contract":
+        return {
+          title: tr("استكمال وإصدار العقد والفواتير", "Generate missing contract & invoices"),
+          description: selectedTenant?.ngo_name,
+        };
       case "suspend":
         return {
           title: t("subscription.modal_title_suspend"),
@@ -511,6 +562,18 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         <div className="flex gap-2">
           <Button type="submit" form="org-activate-form" variant="accent" disabled={submitting} className="flex-1">
             {submitting ? t("common.loading") : t("common.confirm")}
+          </Button>
+          <Button variant="secondary" onClick={closeDrawer}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      );
+    }
+    if (drawer === "generate_contract") {
+      return (
+        <div className="flex gap-2">
+          <Button type="submit" form="org-generate-contract-form" variant="accent" disabled={submitting} className="flex-1">
+            {submitting ? t("common.loading") : tr("إصدار العقد والفواتير", "Generate contract")}
           </Button>
           <Button variant="secondary" onClick={closeDrawer}>
             {t("common.cancel")}
@@ -745,6 +808,18 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                             ? `${Number(item.agreed_amount_sar).toLocaleString()} ${tr("ر.س", "SAR")}`
                             : tr("غير محدد", "Not set")}
                         </p>
+                        {item.latest_contract_number ? (
+                          <p dir="ltr" className="text-[10px] font-mono text-brand mt-0.5 text-start">
+                            {item.latest_contract_number}
+                            {item.latest_installments_count && item.latest_installments_count > 1
+                              ? ` (${item.latest_installments_count}x)`
+                              : ""}
+                          </p>
+                        ) : isActive ? (
+                          <p className="text-[10px] font-semibold text-warning mt-0.5">
+                            {tr("بدون عقد — اضغط للاستكمال", "No contract yet")}
+                          </p>
+                        ) : null}
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -777,6 +852,12 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
                           <RowActionMenu
                             actions={[
+                              {
+                                label: tr("استكمال وإصدار العقد", "Generate contract"),
+                                icon: <FilePlus2 className="w-3.5 h-3.5 text-accent" />,
+                                onClick: () => handleOpenGenerateContract(item),
+                                hidden: !isActive || (item.contracts_count ?? 0) > 0,
+                              },
                               {
                                 label: tr("تعديل البيانات", "Edit details"),
                                 icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
@@ -915,11 +996,15 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 onChange={(e) => {
                   const pid = e.target.value;
                   const found = plans.find((p) => String(p.id) === pid);
-                  setCreateForm({
-                    ...createForm,
+                  setCreateForm((prev) => ({
+                    ...prev,
                     plan_id: pid,
-                    agreed_amount_sar: found ? String(found.price_sar) : createForm.agreed_amount_sar,
-                  });
+                    // Never overwrite a manually entered agreed amount; only pre-fill if empty
+                    agreed_amount_sar:
+                      prev.agreed_amount_sar.trim() === "" && found
+                        ? String(found.price_sar)
+                        : prev.agreed_amount_sar,
+                  }));
                 }}
                 className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
               >
@@ -944,6 +1029,22 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 value={createForm.agreed_amount_sar}
                 onChange={(e) => setCreateForm({ ...createForm, agreed_amount_sar: e.target.value })}
               />
+              {(() => {
+                const chosenPlan = plans.find((p) => String(p.id) === createForm.plan_id);
+                if (!chosenPlan || String(chosenPlan.price_sar) === createForm.agreed_amount_sar.trim()) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setCreateForm((prev) => ({ ...prev, agreed_amount_sar: String(chosenPlan.price_sar) }))}
+                    className="mt-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    {tr(
+                      `استخدام سعر الباقة الافتراضي (${Number(chosenPlan.price_sar).toLocaleString()} ر.س)`,
+                      `Use plan price (${Number(chosenPlan.price_sar).toLocaleString()} SAR)`
+                    )}
+                  </button>
+                );
+              })()}
             </Field>
 
             <Field label={tr("مدة الاشتراك (أشهر)", "Period (months)")}>
@@ -1149,7 +1250,10 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                   const pid = e.target.value;
                   setActivatePlanId(pid);
                   const found = plans.find((p) => String(p.id) === pid);
-                  if (found) setActivateAmount(String(found.price_sar));
+                  // Never overwrite an already entered agreed amount
+                  if (activateAmount.trim() === "" && found) {
+                    setActivateAmount(String(found.price_sar));
+                  }
                 }}
                 className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
               >
@@ -1173,6 +1277,22 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 value={activateAmount}
                 onChange={(e) => setActivateAmount(e.target.value)}
               />
+              {(() => {
+                const chosenPlan = plans.find((p) => String(p.id) === activatePlanId);
+                if (!chosenPlan || String(chosenPlan.price_sar) === activateAmount.trim()) return null;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setActivateAmount(String(chosenPlan.price_sar))}
+                    className="mt-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    {tr(
+                      `استخدام سعر الباقة الافتراضي (${Number(chosenPlan.price_sar).toLocaleString()} ر.س)`,
+                      `Use plan price (${Number(chosenPlan.price_sar).toLocaleString()} SAR)`
+                    )}
+                  </button>
+                );
+              })()}
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1206,6 +1326,61 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
             </div>
 
             <Field label={t("subscription.activation_notes")}>
+              <Textarea
+                rows={3}
+                value={activationNotes}
+                onChange={(e) => setActivationNotes(e.target.value)}
+              />
+            </Field>
+          </form>
+        )}
+
+        {drawer === "generate_contract" && selectedTenant && (
+          <form id="org-generate-contract-form" onSubmit={handleGenerateContractSubmit} className="space-y-4">
+            <Field label={tr("المبلغ المتفق عليه (ر.س)", "Agreed amount (SAR)")} required>
+              <Input
+                type="number"
+                min={1}
+                step="0.01"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={activateAmount}
+                onChange={(e) => setActivateAmount(e.target.value)}
+              />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={tr("آلية السداد", "Payment schedule")}>
+                <select
+                  value={activateSchedule}
+                  onChange={(e) => {
+                    const v = e.target.value as "single" | "installments";
+                    setActivateSchedule(v);
+                    setActivateInstallments(v === "installments" ? 4 : 1);
+                  }}
+                  className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                >
+                  <option value="single">{tr("دفعة واحدة", "Single payment")}</option>
+                  <option value="installments">{tr("دفعات مجدولة", "Installments")}</option>
+                </select>
+              </Field>
+
+              {activateSchedule === "installments" && (
+                <Field label={tr("عدد الدفعات", "Installments")}>
+                  <Input
+                    type="number"
+                    min={2}
+                    max={12}
+                    className="font-mono"
+                    value={activateInstallments}
+                    onChange={(e) => setActivateInstallments(Number(e.target.value))}
+                  />
+                </Field>
+              )}
+            </div>
+
+            <Field label={tr("ملاحظات العقد", "Contract notes")}>
               <Textarea
                 rows={3}
                 value={activationNotes}
