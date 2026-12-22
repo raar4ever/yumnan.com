@@ -6,6 +6,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../ui/ToastProvider";
 import { BrandLogo } from "../ui/BrandLogo";
+import { apiRequest } from "../../lib/api";
 import {
   ArrowLeft,
   ArrowRight,
@@ -58,15 +59,33 @@ export function LandingPage() {
   const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
-  const handleRequestSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    showToast(
-      isAr
-        ? "تم استلام طلب تفعيل المنظمة بنجاح. سيتواصل معك فريق يُمْنان قريباً."
-        : "Activation request received. The Yumnan team will contact you shortly.",
-      "success"
-    );
+    try {
+      await apiRequest("/public/leads", {
+        method: "POST",
+        body: JSON.stringify({
+          org_type: requestForm.orgType,
+          organization_name: requestForm.orgName,
+          license_number: requestForm.licenseNumber,
+          contact_name: requestForm.orgName,
+          phone: requestForm.phone,
+          email: requestForm.email,
+        }),
+      });
+      setSubmitted(true);
+      showToast(
+        isAr
+          ? "تم استلام طلب تفعيل المنظمة بنجاح. سيتواصل معك فريق يُمْنان قريباً."
+          : "Activation request received. The Yumnan team will contact you shortly.",
+        "success"
+      );
+    } catch {
+      showToast(
+        isAr ? "تعذر إرسال الطلب حالياً. حاول مرة أخرى." : "Unable to submit request right now.",
+        "error"
+      );
+    }
   };
 
   const previewTabs: Array<{

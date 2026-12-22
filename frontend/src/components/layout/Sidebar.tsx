@@ -26,6 +26,11 @@ import {
   Globe,
   ArrowLeft,
   BarChart3,
+  TrendingUp,
+  UserPlus,
+  CreditCard,
+  Megaphone,
+  LifeBuoy,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -58,10 +63,30 @@ export function Sidebar({
 
   const adminSections = [
     {
-      titleKey: "brand.saas_portal",
+      titleKey: "nav.admin_group_growth",
+      items: [
+        { id: "admin-overview", labelKey: "nav.admin_overview", icon: TrendingUp },
+        { id: "admin-analytics", labelKey: "nav.platform_analytics", icon: BarChart3 },
+        { id: "admin-leads", labelKey: "nav.admin_leads", icon: UserPlus },
+      ],
+    },
+    {
+      titleKey: "nav.admin_group_tenants",
       items: [
         { id: "admin-organizations", labelKey: "nav.organizations", icon: Building2 },
-        { id: "admin-analytics", labelKey: "nav.platform_analytics", icon: BarChart3 },
+        { id: "admin-billing", labelKey: "nav.admin_billing", icon: CreditCard },
+      ],
+    },
+    {
+      titleKey: "nav.admin_group_marketing",
+      items: [
+        { id: "admin-broadcasts", labelKey: "nav.admin_broadcasts", icon: Megaphone },
+        { id: "admin-support", labelKey: "nav.admin_support", icon: LifeBuoy },
+      ],
+    },
+    {
+      titleKey: "nav.admin_group_system",
+      items: [
         { id: "admin-platform-settings", labelKey: "nav.platform_settings", icon: Settings2 },
       ],
     },

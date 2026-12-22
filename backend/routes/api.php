@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Admin\AnalyticsController;
 use App\Http\Controllers\Api\Admin\PlatformSettingsController;
+use App\Http\Controllers\Api\Admin\SaasAdminController;
 use App\Http\Controllers\Api\Admin\TenantManagementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\PublicPortalController;
@@ -40,6 +41,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:60,1')->group(function () {
         Route::get('/public/platform-branding', [PlatformSettingsController::class, 'publicBranding']);
         Route::post('/public/analytics/track', [AnalyticsController::class, 'track']);
+        Route::post('/public/leads', [SaasAdminController::class, 'captureLead']);
         Route::get('/public/ngo/{slug_or_id}', [PublicPortalController::class, 'getPublicProfile']);
         Route::post('/public/donations', [PublicPortalController::class, 'storeDonation']);
         Route::post('/public/carts/track', [PublicPortalController::class, 'trackCart']);
@@ -64,6 +66,27 @@ Route::prefix('v1')->group(function () {
             Route::post('/platform-settings', [PlatformSettingsController::class, 'update']);
             Route::post('/platform-settings/test-email', [PlatformSettingsController::class, 'sendTestEmail']);
             Route::get('/analytics/visits', [AnalyticsController::class, 'summary']);
+
+            // SaaS Super Admin Suite (Executive, Leads CRM, Billing/Plans/Coupons, Broadcasts, Support & Audit)
+            Route::get('/executive-overview', [SaasAdminController::class, 'executiveOverview']);
+            Route::get('/leads', [SaasAdminController::class, 'listLeads']);
+            Route::put('/leads/{id}', [SaasAdminController::class, 'updateLead']);
+            Route::post('/leads/{id}/convert', [SaasAdminController::class, 'convertLead']);
+            Route::get('/billing', [SaasAdminController::class, 'billingOverview']);
+            Route::post('/plans', [SaasAdminController::class, 'storePlan']);
+            Route::put('/plans/{id}', [SaasAdminController::class, 'updatePlan']);
+            Route::post('/invoices', [SaasAdminController::class, 'storeInvoice']);
+            Route::put('/invoices/{id}', [SaasAdminController::class, 'updateInvoiceStatus']);
+            Route::post('/coupons', [SaasAdminController::class, 'storeCoupon']);
+            Route::put('/coupons/{id}/toggle', [SaasAdminController::class, 'toggleCoupon']);
+            Route::delete('/coupons/{id}', [SaasAdminController::class, 'deleteCoupon']);
+            Route::get('/broadcasts', [SaasAdminController::class, 'listBroadcasts']);
+            Route::post('/broadcasts', [SaasAdminController::class, 'storeBroadcast']);
+            Route::put('/broadcasts/{id}/toggle', [SaasAdminController::class, 'toggleBroadcast']);
+            Route::get('/support-tickets', [SaasAdminController::class, 'listTickets']);
+            Route::post('/support-tickets', [SaasAdminController::class, 'storeTicket']);
+            Route::put('/support-tickets/{id}', [SaasAdminController::class, 'updateTicket']);
+            Route::get('/audit-health', [SaasAdminController::class, 'auditAndHealth']);
         });
 
         // Tenant NGO Operations (Gated by active subscription + Role-Based Access Control)

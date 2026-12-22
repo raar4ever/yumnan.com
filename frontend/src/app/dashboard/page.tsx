@@ -10,6 +10,11 @@ import { SubscriptionBanner } from "../../components/subscriptions/SubscriptionB
 import { OrganizationsManagement, TenantData } from "../../components/admin/OrganizationsManagement";
 import { PlatformSettingsView } from "../../components/admin/PlatformSettingsView";
 import { VisitsAnalyticsView } from "../../components/admin/VisitsAnalyticsView";
+import { ExecutiveOverviewView } from "../../components/admin/ExecutiveOverviewView";
+import { LeadsManagementView } from "../../components/admin/LeadsManagementView";
+import { BillingAndCouponsView } from "../../components/admin/BillingAndCouponsView";
+import { BroadcastsView } from "../../components/admin/BroadcastsView";
+import { SupportAndAuditView } from "../../components/admin/SupportAndAuditView";
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
 import { AccountingView } from "../../components/accounting/AccountingView";
 import { BeneficiariesView } from "../../components/beneficiaries/BeneficiariesView";
@@ -48,7 +53,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (user?.user_type) {
       setActiveRole(user.user_type === "super_admin" ? "admin" : user.user_type);
-      setCurrentTab(user.user_type === "super_admin" ? "admin-organizations" : "dashboard");
+      setCurrentTab(user.user_type === "super_admin" ? "admin-overview" : "dashboard");
     }
   }, [user?.id, user?.user_type]);
 
@@ -100,9 +105,9 @@ export default function DashboardPage() {
       <Sidebar
         currentTab={
           isSuperAdmin && !isInspecting
-            ? currentTab === "admin-platform-settings" || currentTab === "admin-analytics"
+            ? currentTab.startsWith("admin-")
               ? currentTab
-              : "admin-organizations"
+              : "admin-overview"
             : currentTab
         }
         onSelectTab={(tab) => setCurrentTab(tab)}
@@ -169,8 +174,18 @@ export default function DashboardPage() {
               <PlatformSettingsView />
             ) : currentTab === "admin-analytics" ? (
               <VisitsAnalyticsView />
-            ) : (
+            ) : currentTab === "admin-leads" ? (
+              <LeadsManagementView />
+            ) : currentTab === "admin-billing" ? (
+              <BillingAndCouponsView />
+            ) : currentTab === "admin-broadcasts" ? (
+              <BroadcastsView />
+            ) : currentTab === "admin-support" ? (
+              <SupportAndAuditView />
+            ) : currentTab === "admin-organizations" ? (
               <OrganizationsManagement onInspectTenant={handleInspectTenant} />
+            ) : (
+              <ExecutiveOverviewView onNavigateTab={(tab) => setCurrentTab(tab)} />
             )
           ) : (
             <>
