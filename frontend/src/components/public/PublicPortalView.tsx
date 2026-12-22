@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
 import {
   Heart,
@@ -19,7 +20,6 @@ import {
   ArrowLeft,
   ExternalLink,
   RefreshCw,
-  Sparkles,
   QrCode,
   Gift,
   Printer,
@@ -79,6 +79,7 @@ export function PublicPortalView({
   slugOrId?: string;
 }) {
   const { t, locale } = useLanguage();
+  const { user } = useAuth();
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"donate" | "apply" | "transparency">("donate");
@@ -283,52 +284,60 @@ export function PublicPortalView({
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Header */}
-      <div className="bg-gradient-to-br from-emerald-900 via-teal-900 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-md relative overflow-hidden">
-        <div className="absolute top-0 end-0 p-8 opacity-10 pointer-events-none">
+      {/* Top Banner & Header (Unified Obsidian-Navy Brand DNA) */}
+      <div className="bg-gradient-to-br from-[#0B1220] via-[#12213A] to-[#1A365D] text-white rounded-3xl p-6 sm:p-9 shadow-lg relative overflow-hidden border border-white/10">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage: "radial-gradient(#ffffff 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+        <div className="absolute top-0 end-0 p-8 opacity-[0.06] pointer-events-none">
           <Building2 className="w-64 h-64" />
         </div>
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          <div className="space-y-3 max-w-2xl">
+            <h1 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+              {portalData?.tenant.ngo_name}
+            </h1>
+            <p className="text-xs sm:text-sm text-sky-100/80 leading-relaxed">
+              {t("public_portal.portal_subtitle")}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+              <span className="px-3 py-1 rounded-full font-mono font-bold bg-white/10 text-sky-100 border border-white/15">
                 {portalData?.tenant.license_number}
               </span>
-              <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                 {t("governance.overall_score")}: {portalData?.tenant.governance_score}%
               </span>
             </div>
-
-            <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white">
-              {portalData?.tenant.ngo_name}
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
-              {t("public_portal.portal_subtitle")}
-            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onBackToDashboard}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-xs border border-white/20 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <BackIcon className="w-4 h-4" />
-              <span>{t("public_portal.back_to_dashboard")}</span>
-            </button>
-          </div>
+          {onBackToDashboard && user && (
+            <div className="flex items-center gap-3">
+              <button
+                onClick={onBackToDashboard}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-xs border border-white/20 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <BackIcon className="w-4 h-4" />
+                <span>{t("public_portal.back_to_dashboard")}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 bg-white rounded-xl border border-zinc-200/80 shadow-2xs">
+      {/* Navigation Tabs (Unified Pill Style) */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 p-1.5 bg-white rounded-2xl border border-zinc-200/80 shadow-2xs">
         <button
           onClick={() => setActiveTab("donate")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "donate"
-              ? "bg-emerald-600 text-white shadow-2xs"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-[#1A365D] text-white shadow-xs"
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Heart className="w-4 h-4" />
@@ -337,10 +346,10 @@ export function PublicPortalView({
 
         <button
           onClick={() => setActiveTab("apply")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "apply"
-              ? "bg-emerald-600 text-white shadow-2xs"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-[#1A365D] text-white shadow-xs"
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Users className="w-4 h-4" />
@@ -349,10 +358,10 @@ export function PublicPortalView({
 
         <button
           onClick={() => setActiveTab("transparency")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
             activeTab === "transparency"
-              ? "bg-emerald-600 text-white shadow-2xs"
-              : "text-zinc-600 hover:text-zinc-900"
+              ? "bg-[#1A365D] text-white shadow-xs"
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
@@ -511,10 +520,11 @@ export function PublicPortalView({
                     </label>
                     <input
                       type="text"
+                      dir="ltr"
                       value={donorPhone}
                       onChange={(e) => setDonorPhone(e.target.value)}
                       placeholder="+9665xxxxxxxx"
-                      className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className="w-full text-xs font-mono text-start px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
@@ -546,7 +556,7 @@ export function PublicPortalView({
                           <input
                             type="text"
                             required={isGift}
-                            placeholder="مثال: الوالدة منيرة / أ. عبد الله"
+                            placeholder=""
                             value={recipientName}
                             onChange={(e) => setRecipientName(e.target.value)}
                             className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
@@ -705,7 +715,7 @@ export function PublicPortalView({
 
             <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 space-y-2">
               <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                <Sparkles className="w-4 h-4 text-emerald-600" />
+                <Gift className="w-4 h-4 text-emerald-600" />
                 <span>إهداء الأثر لروح من تحب</span>
               </div>
               <p className="text-[11px] text-emerald-800/80 leading-relaxed">

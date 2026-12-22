@@ -458,31 +458,31 @@ export function HrView() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t("hr.status_active")}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{t("hr.status_active")}</span>;
       case "on_leave":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">{t("hr.status_on_leave")}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200">{t("hr.status_on_leave")}</span>;
       default:
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20">{status}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-zinc-500 border border-slate-500/20">{status}</span>;
     }
   };
 
   const getAttendanceBadge = (status: string) => {
     switch (status) {
       case "present":
-        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit"><CheckCircle2 className="w-3 h-3" />{t("hr.attendance_present")}</span>;
+        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/15 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit"><CheckCircle2 className="w-3 h-3" />{t("hr.attendance_present")}</span>;
       case "late":
-        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit"><Clock className="w-3 h-3" />{t("hr.attendance_late")}</span>;
+        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-amber-500/15 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit"><Clock className="w-3 h-3" />{t("hr.attendance_late")}</span>;
       case "absent":
-        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit"><AlertCircle className="w-3 h-3" />{t("hr.attendance_absent")}</span>;
+        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-rose-500/15 text-rose-700 border border-rose-200 flex items-center gap-1 w-fit"><AlertCircle className="w-3 h-3" />{t("hr.attendance_absent")}</span>;
       default:
-        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-slate-500/15 text-slate-400 border border-slate-500/30 w-fit">{status}</span>;
+        return <span className="px-2 py-0.5 text-xs font-medium rounded bg-slate-500/15 text-zinc-500 border border-slate-500/30 w-fit">{status}</span>;
     }
   };
 
   const getCustodyTypeBadge = (type: string) => {
     return (
-      <span className="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-800/80 text-slate-300 border border-slate-700 flex items-center gap-1.5 w-fit">
-        <Laptop className="w-3 h-3 text-cyan-400" />
+      <span className="px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-50 text-zinc-700 border border-zinc-200 flex items-center gap-1.5 w-fit">
+        <Laptop className="w-3 h-3 text-cyan-700" />
         {t(`hr.type_${type}`)}
       </span>
     );
@@ -491,49 +491,49 @@ export function HrView() {
   const getCustodyStatusBadge = (status: string) => {
     switch (status) {
       case "active":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("hr.custody_active")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-200">{t("hr.custody_active")}</span>;
       case "returned":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">{t("hr.custody_returned")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-700 border border-blue-500/30">{t("hr.custody_returned")}</span>;
       case "damaged":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">{t("hr.custody_damaged")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-700 border border-rose-200">{t("hr.custody_damaged")}</span>;
       case "lost":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">{t("hr.custody_lost")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 border border-amber-200">{t("hr.custody_lost")}</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-slate-400 border border-slate-500/30">{status}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-zinc-500 border border-slate-500/30">{status}</span>;
     }
   };
 
   const getLeaveStatusBadge = (status: string) => {
     switch (status) {
       case "approved":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 w-fit"><CheckCircle className="w-3 h-3" />{t("hr.leave_approved")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit"><CheckCircle className="w-3 h-3" />{t("hr.leave_approved")}</span>;
       case "pending":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit"><Clock className="w-3 h-3" />{t("hr.leave_pending")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit"><Clock className="w-3 h-3" />{t("hr.leave_pending")}</span>;
       case "rejected":
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit"><XCircle className="w-3 h-3" />{t("hr.leave_rejected")}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-700 border border-rose-200 flex items-center gap-1 w-fit"><XCircle className="w-3 h-3" />{t("hr.leave_rejected")}</span>;
       default:
-        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-slate-400 border border-slate-500/30">{status}</span>;
+        return <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-500/15 text-zinc-500 border border-slate-500/30">{status}</span>;
     }
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800 backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-            <Users className="w-7 h-7 text-emerald-400" />
+          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
+            <Users className="w-7 h-7 text-emerald-700" />
             {t("hr.title")}
           </h1>
-          <p className="text-sm text-slate-400 mt-1">{t("hr.subtitle")}</p>
+          <p className="text-sm text-zinc-500 mt-1">{t("hr.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsAttModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium rounded-xl border border-slate-700 transition"
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-sm font-medium rounded-xl border border-zinc-200 transition"
           >
-            <Clock className="w-4 h-4 text-amber-400" />
+            <Clock className="w-4 h-4 text-amber-700" />
             {t("hr.log_attendance")}
           </button>
           <button
@@ -545,7 +545,7 @@ export function HrView() {
           </button>
           <button
             onClick={fetchData}
-            className="p-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 rounded-xl border border-slate-700 transition"
+            className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -554,84 +554,84 @@ export function HrView() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-500/20 flex items-center justify-center text-blue-700 shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_total_employees")}</div>
-            <div className="text-xl font-bold text-white mt-0.5">{data?.metrics.total_employees ?? 0}</div>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_total_employees")}</div>
+            <div className="text-xl font-bold text-zinc-900 mt-0.5">{data?.metrics.total_employees ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
             <UserCheck className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_active_employees")}</div>
-            <div className="text-xl font-bold text-white mt-0.5">{data?.metrics.active_count ?? 0}</div>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_active_employees")}</div>
+            <div className="text-xl font-bold text-zinc-900 mt-0.5">{data?.metrics.active_count ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
             <CalendarOff className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_on_leave")}</div>
-            <div className="text-xl font-bold text-white mt-0.5">{data?.metrics.on_leave_count ?? 0}</div>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_on_leave")}</div>
+            <div className="text-xl font-bold text-zinc-900 mt-0.5">{data?.metrics.on_leave_count ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-500/20 flex items-center justify-center text-purple-700 shrink-0">
             <CreditCard className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_monthly_payroll")}</div>
-            <div className="text-base font-bold text-white mt-0.5 truncate">
-              {Number(data?.metrics.total_monthly_payroll ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{t("common.sar")}</span>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_monthly_payroll")}</div>
+            <div className="text-base font-bold text-zinc-900 mt-0.5 truncate">
+              {Number(data?.metrics.total_monthly_payroll ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-zinc-500">{t("common.sar")}</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-700 shrink-0">
             <Laptop className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_custodies_value")}</div>
-            <div className="text-base font-bold text-cyan-400 mt-0.5 truncate">
-              {Number(data?.metrics.total_custodies_value ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">{t("common.sar")}</span>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_custodies_value")}</div>
+            <div className="text-base font-bold text-cyan-700 mt-0.5 truncate">
+              {Number(data?.metrics.total_custodies_value ?? 0).toLocaleString()} <span className="text-[10px] font-normal text-zinc-500">{t("common.sar")}</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-4 rounded-2xl border border-slate-800 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 shrink-0">
+        <div className="bg-white p-4 rounded-2xl border border-zinc-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700 shrink-0">
             <CalendarCheck className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-medium text-slate-400 truncate">{t("hr.metric_pending_leaves")}</div>
-            <div className="text-xl font-bold text-white mt-0.5">{data?.metrics.pending_leaves_count ?? 0}</div>
+            <div className="text-[11px] font-medium text-zinc-500 truncate">{t("hr.metric_pending_leaves")}</div>
+            <div className="text-xl font-bold text-zinc-900 mt-0.5">{data?.metrics.pending_leaves_count ?? 0}</div>
           </div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-3">
         <button
           onClick={() => setActiveTab("employees")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition cursor-pointer ${
             activeTab === "employees"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Briefcase className="w-4 h-4" />
           {t("hr.tab_employees")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.employees.length ?? 0}
           </span>
         </button>
@@ -641,12 +641,12 @@ export function HrView() {
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition cursor-pointer ${
             activeTab === "attendance"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Clock className="w-4 h-4" />
           {t("hr.tab_attendance")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.today_attendance.length ?? 0}
           </span>
         </button>
@@ -659,12 +659,12 @@ export function HrView() {
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition cursor-pointer ${
             activeTab === "payroll"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <CreditCard className="w-4 h-4" />
           {t("hr.tab_payroll")}
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 font-mono">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 font-mono">
             WPS
           </span>
         </button>
@@ -674,12 +674,12 @@ export function HrView() {
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition cursor-pointer ${
             activeTab === "custodies"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Laptop className="w-4 h-4" />
           {t("hr.tab_custodies")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.custodies?.length ?? 0}
           </span>
         </button>
@@ -689,12 +689,12 @@ export function HrView() {
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm transition cursor-pointer ${
             activeTab === "leaves"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <CalendarCheck className="w-4 h-4" />
           {t("hr.tab_leaves")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.leaves?.length ?? 0}
           </span>
         </button>
@@ -703,15 +703,15 @@ export function HrView() {
       {/* Tab 1: Employees Roster */}
       {activeTab === "employees" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/40 p-3 rounded-2xl border border-slate-800">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-zinc-200">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+              <Search className="w-4 h-4 text-zinc-500 absolute start-3 top-3" />
               <input
                 type="text"
                 placeholder={t("common.search")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-900/80 border border-slate-700 rounded-xl ps-9 pe-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-white border border-zinc-200 rounded-xl ps-9 pe-4 py-2 text-sm text-zinc-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
@@ -719,7 +719,7 @@ export function HrView() {
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-emerald-500"
+                className="bg-white border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-700 focus:outline-none focus:border-emerald-500"
               >
                 <option value="all">{t("common.all")} ({t("hr.department")})</option>
                 {departments.map((dept) => (
@@ -729,11 +729,11 @@ export function HrView() {
             </div>
           </div>
 
-          <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium">
+                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
                     <th className="py-3.5 px-4 text-start">{t("hr.emp_code")}</th>
                     <th className="py-3.5 px-4 text-start">{t("hr.full_name")}</th>
                     <th className="py-3.5 px-4 text-start">{t("hr.job_title")}</th>
@@ -744,17 +744,17 @@ export function HrView() {
                     <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-zinc-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-400" />
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-700" />
                         {t("common.loading")}
                       </td>
                     </tr>
                   ) : filteredEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
                         {t("common.empty_state")}
                       </td>
                     </tr>
@@ -762,36 +762,36 @@ export function HrView() {
                     filteredEmployees.map((emp) => {
                       const net = Number(emp.basic_salary) + Number(emp.housing_allowance) + Number(emp.transport_allowance) - Number(emp.gosi_deduction);
                       return (
-                        <tr key={emp.id} className="hover:bg-slate-800/30 transition">
-                          <td className="py-3.5 px-4 font-mono text-xs text-slate-400">{emp.employee_code}</td>
+                        <tr key={emp.id} className="hover:bg-zinc-50 transition">
+                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">{emp.employee_code}</td>
                           <td className="py-3.5 px-4">
-                            <div className="font-semibold text-white">{emp.full_name}</div>
-                            <div className="text-xs text-slate-400 font-mono">{emp.national_id}</div>
+                            <div className="font-semibold text-zinc-900">{emp.full_name}</div>
+                            <div className="text-xs text-zinc-500 font-mono">{emp.national_id}</div>
                           </td>
-                          <td className="py-3.5 px-4 text-slate-300">{emp.job_title}</td>
+                          <td className="py-3.5 px-4 text-zinc-700">{emp.job_title}</td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 border border-slate-700/60 flex items-center gap-1.5 w-fit">
-                              <Building2 className="w-3 h-3 text-slate-400" />
+                            <span className="px-2.5 py-1 rounded-lg bg-zinc-100 text-xs text-zinc-700 border border-zinc-200 flex items-center gap-1.5 w-fit">
+                              <Building2 className="w-3 h-3 text-zinc-500" />
                               {emp.department}
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="font-semibold text-emerald-400">
-                              {net.toLocaleString()} <span className="text-xs font-normal text-slate-400">{t("common.sar")}</span>
+                            <div className="font-semibold text-emerald-700">
+                              {net.toLocaleString()} <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
                             </div>
                             <div className="text-[11px] text-slate-500">
                               {t("hr.basic_salary")}: {Number(emp.basic_salary).toLocaleString()}
                             </div>
                           </td>
                           <td className="py-3.5 px-4">{getStatusBadge(emp.status)}</td>
-                          <td className="py-3.5 px-4 font-mono text-xs text-slate-300">
+                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-700">
                             {emp.phone || "—"}
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 onClick={() => handleOpenEditEmployee(emp)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-emerald-500/20 text-xs font-medium text-slate-200 hover:text-emerald-300 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-emerald-50 text-xs font-medium text-zinc-800 hover:text-emerald-700 transition-colors cursor-pointer"
                               >
                                 <Pencil className="w-3 h-3" />
                                 <span>{t("common.edit")}</span>
@@ -801,9 +801,9 @@ export function HrView() {
                                   setSelectedEmpForSalaryLetter(emp);
                                   setShowSalaryLetterModal(true);
                                 }}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-200 text-xs font-medium text-zinc-800 transition-colors cursor-pointer"
                               >
-                                <FileCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                <FileCheck className="w-3.5 h-3.5 text-emerald-700" />
                                 <span>{t("hr.salary_certificate")}</span>
                               </button>
                             </div>
@@ -821,11 +821,11 @@ export function HrView() {
 
       {/* Tab 2: Attendance */}
       {activeTab === "attendance" && (
-        <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+        <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-start text-sm">
               <thead>
-                <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium">
+                <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
                   <th className="py-3.5 px-4 text-start">{t("hr.full_name")}</th>
                   <th className="py-3.5 px-4 text-start">{t("common.date")}</th>
                   <th className="py-3.5 px-4 text-start">{t("hr.clock_in")}</th>
@@ -833,30 +833,30 @@ export function HrView() {
                   <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-zinc-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-400" />
+                    <td colSpan={5} className="py-12 text-center text-zinc-500">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-700" />
                       {t("common.loading")}
                     </td>
                   </tr>
                 ) : (data?.today_attendance || []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400">
+                    <td colSpan={5} className="py-12 text-center text-zinc-500">
                       {t("common.empty_state")}
                     </td>
                   </tr>
                 ) : (
                   (data?.today_attendance || []).map((att) => (
-                    <tr key={att.id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3.5 px-4 font-semibold text-white">
+                    <tr key={att.id} className="hover:bg-zinc-50 transition">
+                      <td className="py-3.5 px-4 font-semibold text-zinc-900">
                         {att.employee?.full_name || `Employee #${att.id}`}
-                        <div className="text-xs text-slate-400 font-normal">{att.employee?.job_title}</div>
+                        <div className="text-xs text-zinc-500 font-normal">{att.employee?.job_title}</div>
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-300">{att.date}</td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-emerald-400">{att.clock_in || "—"}</td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-400">{att.clock_out || "—"}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-zinc-700">{att.date}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-emerald-700">{att.clock_in || "—"}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">{att.clock_out || "—"}</td>
                       <td className="py-3.5 px-4">{getAttendanceBadge(att.status)}</td>
                     </tr>
                   ))
@@ -871,13 +871,13 @@ export function HrView() {
       {activeTab === "payroll" && (
         <div className="space-y-4">
           {/* Header Card */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/40 p-5 rounded-2xl border border-slate-800">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-zinc-200">
             <div>
               <div className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-base font-bold text-white">{t("hr.wps_title")}</h3>
+                <CreditCard className="w-5 h-5 text-emerald-700" />
+                <h3 className="text-base font-bold text-zinc-900">{t("hr.wps_title")}</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-1 max-w-2xl">{t("hr.wps_desc")}</p>
+              <p className="text-xs text-zinc-500 mt-1 max-w-2xl">{t("hr.wps_desc")}</p>
             </div>
 
             <button
@@ -895,66 +895,66 @@ export function HrView() {
 
           {/* Payroll Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-              <span className="text-xs text-slate-400 font-medium">{t("hr.total_earnings")}</span>
-              <p className="text-xl font-bold font-mono text-white mt-1">
+            <div className="bg-white p-4 rounded-xl border border-zinc-200">
+              <span className="text-xs text-zinc-500 font-medium">{t("hr.total_earnings")}</span>
+              <p className="text-xl font-bold font-mono text-zinc-900 mt-1">
                 {(
                   (wpsData?.summary?.total_basic || 0) +
                   (wpsData?.summary?.total_housing || 0) +
                   (wpsData?.summary?.total_transport || 0)
                 ).toLocaleString()}{" "}
-                <span className="text-xs font-normal text-slate-400">{t("common.sar")}</span>
+                <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
               </p>
             </div>
 
-            <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-              <span className="text-xs text-rose-400 font-medium">{t("hr.total_deductions")}</span>
-              <p className="text-xl font-bold font-mono text-rose-300 mt-1">
+            <div className="bg-white p-4 rounded-xl border border-zinc-200">
+              <span className="text-xs text-rose-700 font-medium">{t("hr.total_deductions")}</span>
+              <p className="text-xl font-bold font-mono text-rose-700 mt-1">
                 {(wpsData?.summary?.total_deductions || 0).toLocaleString()}{" "}
-                <span className="text-xs font-normal text-slate-400">{t("common.sar")}</span>
+                <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
               </p>
             </div>
 
-            <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-              <span className="text-xs text-emerald-400 font-medium">{t("hr.net_payable")}</span>
-              <p className="text-xl font-bold font-mono text-emerald-400 mt-1">
+            <div className="bg-white p-4 rounded-xl border border-zinc-200">
+              <span className="text-xs text-emerald-700 font-medium">{t("hr.net_payable")}</span>
+              <p className="text-xl font-bold font-mono text-emerald-700 mt-1">
                 {(wpsData?.summary?.total_net || 0).toLocaleString()}{" "}
-                <span className="text-xs font-normal text-slate-400">{t("common.sar")}</span>
+                <span className="text-xs font-normal text-zinc-500">{t("common.sar")}</span>
               </p>
             </div>
 
-            <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+            <div className="bg-white p-4 rounded-xl border border-zinc-200 flex items-center justify-between">
               <div>
-                <span className="text-xs text-slate-400 font-medium">{t("hr.wps_verified")}</span>
-                <p className="text-xs font-semibold text-emerald-400 mt-1 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span className="text-xs text-zinc-500 font-medium">{t("hr.wps_verified")}</span>
+                <p className="text-xs font-semibold text-emerald-700 mt-1 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                   <span>100% {wpsData?.summary?.employees_count || data?.employees?.length || 0} IBAN</span>
                 </p>
               </div>
-              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700">
                 <FileCheck className="w-5 h-5" />
               </div>
             </div>
           </div>
 
           {/* Detailed Payroll List */}
-          <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-800 text-xs font-semibold text-slate-400 bg-slate-900/60">
+                  <tr className="border-b border-zinc-200 text-xs font-semibold text-zinc-500 bg-white">
                     <th className="py-3 px-4 text-start">{t("hr.emp_code")}</th>
                     <th className="py-3 px-4 text-start">{t("hr.full_name")}</th>
                     <th className="py-3 px-4 text-start">{t("hr.job_title")}</th>
                     <th className="py-3 px-4 text-end">{t("hr.basic_salary")}</th>
                     <th className="py-3 px-4 text-end">{t("hr.housing_allowance")}</th>
                     <th className="py-3 px-4 text-end">{t("hr.transport_allowance")}</th>
-                    <th className="py-3 px-4 text-end text-rose-400">{t("hr.gosi_deduction")}</th>
-                    <th className="py-3 px-4 text-end font-bold text-emerald-400">{t("hr.net_payable")}</th>
+                    <th className="py-3 px-4 text-end text-rose-700">{t("hr.gosi_deduction")}</th>
+                    <th className="py-3 px-4 text-end font-bold text-emerald-700">{t("hr.net_payable")}</th>
                     <th className="py-3 px-4 text-center">{t("common.view")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 text-sm">
+                <tbody className="divide-y divide-zinc-100 text-sm">
                   {(!data?.employees || data.employees.length === 0) ? (
                     <tr>
                       <td colSpan={9} className="py-8 text-center text-slate-500 text-xs">
@@ -966,31 +966,31 @@ export function HrView() {
                       const gross = Number(emp.basic_salary) + Number(emp.housing_allowance) + Number(emp.transport_allowance);
                       const net = gross - Number(emp.gosi_deduction);
                       return (
-                        <tr key={emp.id} className="hover:bg-slate-800/40 transition">
-                          <td className="py-3.5 px-4 font-mono text-xs text-slate-300 font-bold">
+                        <tr key={emp.id} className="hover:bg-zinc-50 transition">
+                          <td className="py-3.5 px-4 font-mono text-xs text-zinc-700 font-bold">
                             {emp.employee_code}
                           </td>
-                          <td className="py-3.5 px-4 font-semibold text-white">
+                          <td className="py-3.5 px-4 font-semibold text-zinc-900">
                             {emp.full_name}
-                            <span className="block text-[11px] text-slate-400 font-mono mt-0.5">{emp.iban || "—"}</span>
+                            <span className="block text-[11px] text-zinc-500 font-mono mt-0.5">{emp.iban || "—"}</span>
                           </td>
-                          <td className="py-3.5 px-4 text-xs text-slate-300">
+                          <td className="py-3.5 px-4 text-xs text-zinc-700">
                             {emp.job_title}
                             <span className="block text-[10px] text-slate-500">{emp.department}</span>
                           </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-xs text-slate-300">
+                          <td className="py-3.5 px-4 text-end font-mono text-xs text-zinc-700">
                             {Number(emp.basic_salary).toLocaleString()}
                           </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-xs text-slate-400">
+                          <td className="py-3.5 px-4 text-end font-mono text-xs text-zinc-500">
                             {Number(emp.housing_allowance).toLocaleString()}
                           </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-xs text-slate-400">
+                          <td className="py-3.5 px-4 text-end font-mono text-xs text-zinc-500">
                             {Number(emp.transport_allowance).toLocaleString()}
                           </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-xs text-rose-400">
+                          <td className="py-3.5 px-4 text-end font-mono text-xs text-rose-700">
                             -{Number(emp.gosi_deduction).toLocaleString()}
                           </td>
-                          <td className="py-3.5 px-4 text-end font-mono text-sm font-bold text-emerald-400">
+                          <td className="py-3.5 px-4 text-end font-mono text-sm font-bold text-emerald-700">
                             {net.toLocaleString()} {t("common.sar")}
                           </td>
                           <td className="py-3.5 px-4 text-center">
@@ -999,7 +999,7 @@ export function HrView() {
                                 setSelectedEmpForPayslip(emp);
                                 setShowPayslipModal(true);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 border border-emerald-500/30 transition cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-50 border border-emerald-200 transition cursor-pointer"
                             >
                               {t("hr.view_payslip")}
                             </button>
@@ -1019,13 +1019,13 @@ export function HrView() {
       {activeTab === "custodies" && (
         <div className="space-y-4">
           {/* Header Card */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/40 p-5 rounded-2xl border border-slate-800">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-zinc-200">
             <div>
               <div className="flex items-center gap-2">
-                <Laptop className="w-5 h-5 text-cyan-400" />
-                <h3 className="text-base font-bold text-white">{t("hr.tab_custodies")}</h3>
+                <Laptop className="w-5 h-5 text-cyan-700" />
+                <h3 className="text-base font-bold text-zinc-900">{t("hr.tab_custodies")}</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+              <p className="text-xs text-zinc-500 mt-1 max-w-2xl">
                 حصر العهد الإدارية والتقنية والسيارات والأختام الرسمية المسلمة لمنسوبي الجمعية وتوثيق محاضر الاستلام والتسليم النظامية
               </p>
             </div>
@@ -1040,11 +1040,11 @@ export function HrView() {
           </div>
 
           {/* Custodies Table */}
-          <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium text-xs">
+                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium text-xs">
                     <th className="py-3.5 px-4 text-start">{t("hr.custody_code")}</th>
                     <th className="py-3.5 px-4 text-start">{t("hr.full_name")}</th>
                     <th className="py-3.5 px-4 text-start">{t("hr.custody_item_name")}</th>
@@ -1055,28 +1055,28 @@ export function HrView() {
                     <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-zinc-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-cyan-400" />
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-cyan-700" />
                         {t("common.loading")}
                       </td>
                     </tr>
                   ) : (data?.custodies || []).length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
                         {t("common.empty_state")}
                       </td>
                     </tr>
                   ) : (
                     (data?.custodies || []).map((custody) => (
-                      <tr key={custody.id} className="hover:bg-slate-800/30 transition">
+                      <tr key={custody.id} className="hover:bg-zinc-50 transition">
                         <td className="py-3.5 px-4 font-mono text-xs text-cyan-300 font-semibold">
                           {custody.custody_code}
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-zinc-900">
                             {custody.employee?.full_name || `ID: ${custody.employee_id}`}
                           </div>
                           <div className="text-xs text-slate-500">
@@ -1084,16 +1084,16 @@ export function HrView() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="text-slate-200 font-medium">{custody.item_name}</div>
+                          <div className="text-zinc-800 font-medium">{custody.item_name}</div>
                           <div className="mt-1">{getCustodyTypeBadge(custody.custody_type)}</div>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-xs text-slate-400">
+                        <td className="py-3.5 px-4 font-mono text-xs text-zinc-500">
                           {custody.serial_number || "—"}
                         </td>
-                        <td className="py-3.5 px-4 text-end font-mono text-xs font-bold text-slate-200">
+                        <td className="py-3.5 px-4 text-end font-mono text-xs font-bold text-zinc-800">
                           {Number(custody.estimated_value).toLocaleString()} {t("common.sar")}
                         </td>
-                        <td className="py-3.5 px-4 text-center font-mono text-xs text-slate-400">
+                        <td className="py-3.5 px-4 text-center font-mono text-xs text-zinc-500">
                           {custody.handed_over_at ? custody.handed_over_at.split("T")[0] : "—"}
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -1107,9 +1107,9 @@ export function HrView() {
                                 setShowCustodyVoucherModal(true);
                               }}
                               title={t("hr.print_custody_voucher")}
-                              className="p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition cursor-pointer"
+                              className="p-1.5 rounded-lg text-zinc-700 hover:text-zinc-900 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition cursor-pointer"
                             >
-                              <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                              <Printer className="w-3.5 h-3.5 text-cyan-700" />
                             </button>
                             {custody.status === "active" && (
                               <button
@@ -1118,9 +1118,9 @@ export function HrView() {
                                   setShowReturnCustodyModal(true);
                                 }}
                                 title={t("hr.return_custody_btn")}
-                                className="p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition cursor-pointer"
+                                className="p-1.5 rounded-lg text-zinc-700 hover:text-zinc-900 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition cursor-pointer"
                               >
-                                <ArrowRightLeft className="w-3.5 h-3.5 text-amber-400" />
+                                <ArrowRightLeft className="w-3.5 h-3.5 text-amber-700" />
                               </button>
                             )}
                           </div>
@@ -1139,13 +1139,13 @@ export function HrView() {
       {activeTab === "leaves" && (
         <div className="space-y-4">
           {/* Header Card */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-900/40 p-5 rounded-2xl border border-slate-800">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-zinc-200">
             <div>
               <div className="flex items-center gap-2">
-                <CalendarCheck className="w-5 h-5 text-rose-400" />
-                <h3 className="text-base font-bold text-white">{t("hr.tab_leaves")}</h3>
+                <CalendarCheck className="w-5 h-5 text-rose-700" />
+                <h3 className="text-base font-bold text-zinc-900">{t("hr.tab_leaves")}</h3>
               </div>
-              <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+              <p className="text-xs text-zinc-500 mt-1 max-w-2xl">
                 بوابة طلبات الإجازات والاستئذان الساعي لمنسوبي الجمعية، واعتماد مسارات الموافقة النظامية
               </p>
             </div>
@@ -1160,11 +1160,11 @@ export function HrView() {
           </div>
 
           {/* Leaves Table */}
-          <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium text-xs">
+                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium text-xs">
                     <th className="py-3.5 px-4 text-start">{t("hr.full_name")}</th>
                     <th className="py-3.5 px-4 text-start">{t("hr.leave_type")}</th>
                     <th className="py-3.5 px-4 text-center">{t("hr.start_date")}</th>
@@ -1175,25 +1175,25 @@ export function HrView() {
                     <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-zinc-100">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
-                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-rose-400" />
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-rose-700" />
                         {t("common.loading")}
                       </td>
                     </tr>
                   ) : (data?.leaves || []).length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                      <td colSpan={8} className="py-12 text-center text-zinc-500">
                         {t("common.empty_state")}
                       </td>
                     </tr>
                   ) : (
                     (data?.leaves || []).map((leave) => (
-                      <tr key={leave.id} className="hover:bg-slate-800/30 transition">
+                      <tr key={leave.id} className="hover:bg-zinc-50 transition">
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-zinc-900">
                             {leave.employee?.full_name || `ID: ${leave.employee_id}`}
                           </div>
                           <div className="text-xs text-slate-500">
@@ -1201,20 +1201,20 @@ export function HrView() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-zinc-100 text-zinc-800 border border-zinc-200">
                             {t(`hr.leave_${leave.leave_type}`)}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-center font-mono text-xs text-slate-300">
+                        <td className="py-3.5 px-4 text-center font-mono text-xs text-zinc-700">
                           {leave.start_date ? leave.start_date.split("T")[0] : "—"}
                         </td>
-                        <td className="py-3.5 px-4 text-center font-mono text-xs text-slate-300">
+                        <td className="py-3.5 px-4 text-center font-mono text-xs text-zinc-700">
                           {leave.end_date ? leave.end_date.split("T")[0] : "—"}
                         </td>
-                        <td className="py-3.5 px-4 text-center font-mono text-xs font-bold text-amber-400">
+                        <td className="py-3.5 px-4 text-center font-mono text-xs font-bold text-amber-700">
                           {leave.days_count}
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-slate-400 max-w-xs truncate">
+                        <td className="py-3.5 px-4 text-xs text-zinc-500 max-w-xs truncate">
                           {leave.reason || "—"}
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -1257,15 +1257,15 @@ export function HrView() {
       {/* Modal 1: Hire Employee */}
       {isEmpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <Users className="w-5 h-5 text-emerald-700" />
                 {t("hr.add_employee")}
               </h3>
               <button
                 onClick={() => setIsEmpModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1274,66 +1274,66 @@ export function HrView() {
             <form onSubmit={handleCreateEmployee} className="space-y-4 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.emp_code")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.emp_code")}</label>
                   <input
                     type="text"
                     required
                     value={empForm.employee_code}
                     onChange={(e) => setEmpForm({ ...empForm, employee_code: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.full_name")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.full_name")}</label>
                   <input
                     type="text"
                     required
                     value={empForm.full_name}
                     onChange={(e) => setEmpForm({ ...empForm, full_name: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.national_id")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.national_id")}</label>
                   <input
                     type="text"
                     required
                     value={empForm.national_id}
                     onChange={(e) => setEmpForm({ ...empForm, national_id: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.job_title")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.job_title")}</label>
                   <input
                     type="text"
                     required
                     value={empForm.job_title}
                     onChange={(e) => setEmpForm({ ...empForm, job_title: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.department")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.department")}</label>
                   <input
                     type="text"
                     required
                     value={empForm.department}
                     onChange={(e) => setEmpForm({ ...empForm, department: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.employment_type")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.employment_type")}</label>
                   <select
                     value={empForm.employment_type}
                     onChange={(e) => setEmpForm({ ...empForm, employment_type: e.target.value as any })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="full_time">{t("hr.type_full_time")}</option>
                     <option value="part_time">{t("hr.type_part_time")}</option>
@@ -1342,76 +1342,76 @@ export function HrView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.basic_salary")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.basic_salary")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     required
                     min="0"
                     value={empForm.basic_salary}
                     onChange={(e) => setEmpForm({ ...empForm, basic_salary: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.housing_allowance")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.housing_allowance")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     value={empForm.housing_allowance}
                     onChange={(e) => setEmpForm({ ...empForm, housing_allowance: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.transport_allowance")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.transport_allowance")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     value={empForm.transport_allowance}
                     onChange={(e) => setEmpForm({ ...empForm, transport_allowance: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.gosi_deduction")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.gosi_deduction")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     value={empForm.gosi_deduction}
                     onChange={(e) => setEmpForm({ ...empForm, gosi_deduction: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.iban")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.iban")}</label>
                   <input
                     type="text"
                     value={empForm.iban}
                     onChange={(e) => setEmpForm({ ...empForm, iban: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.phone")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.phone")}</label>
                   <input
                     type="text"
                     value={empForm.phone}
                     onChange={(e) => setEmpForm({ ...empForm, phone: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsEmpModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
@@ -1431,18 +1431,18 @@ export function HrView() {
       {/* Modal 1.5: Edit Employee */}
       {editingEmployee && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Pencil className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                  <Pencil className="w-5 h-5 text-emerald-700" />
                   {t("hr.edit_employee") || "تعديل بيانات الموظف والراتب"}
                 </h3>
-                <span className="text-xs font-mono text-slate-400">{editingEmployee.employee_code} - {editingEmployee.national_id}</span>
+                <span className="text-xs font-mono text-zinc-500">{editingEmployee.employee_code} - {editingEmployee.national_id}</span>
               </div>
               <button
                 onClick={() => setEditingEmployee(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1451,44 +1451,44 @@ export function HrView() {
             <form onSubmit={handleUpdateEmployee} className="space-y-4 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.full_name")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.full_name")}</label>
                   <input
                     type="text"
                     required
                     value={editEmpForm.full_name}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, full_name: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.job_title")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.job_title")}</label>
                   <input
                     type="text"
                     required
                     value={editEmpForm.job_title}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, job_title: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.department")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.department")}</label>
                   <input
                     type="text"
                     required
                     value={editEmpForm.department}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, department: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("common.status")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("common.status")}</label>
                   <select
                     value={editEmpForm.status}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, status: e.target.value as any })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="active">Active (على رأس العمل)</option>
                     <option value="on_leave">On Leave (في إجازة)</option>
@@ -1498,75 +1498,75 @@ export function HrView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.basic_salary")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.basic_salary")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     required
                     value={editEmpForm.basic_salary}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, basic_salary: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.housing_allowance")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.housing_allowance")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     value={editEmpForm.housing_allowance}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, housing_allowance: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.transport_allowance")} ({t("common.sar")})</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.transport_allowance")} ({t("common.sar")})</label>
                   <input
                     type="number"
                     min="0"
                     value={editEmpForm.transport_allowance}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, transport_allowance: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.iban")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.iban")}</label>
                   <input
                     type="text"
                     value={editEmpForm.iban}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, iban: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.phone")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.phone")}</label>
                   <input
                     type="text"
                     value={editEmpForm.phone}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, phone: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.email") || "البريد الإلكتروني"}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.email") || "البريد الإلكتروني"}</label>
                   <input
                     type="email"
                     value={editEmpForm.email}
                     onChange={(e) => setEditEmpForm({ ...editEmpForm, email: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setEditingEmployee(null)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
@@ -1586,15 +1586,15 @@ export function HrView() {
       {/* Modal 2: Log Attendance */}
       {isAttModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-amber-700" />
                 {t("hr.log_attendance")}
               </h3>
               <button
                 onClick={() => setIsAttModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1602,11 +1602,11 @@ export function HrView() {
 
             <form onSubmit={handleRecordAttendance} className="space-y-4 mt-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.full_name")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.full_name")}</label>
                 <select
                   value={attForm.employee_id}
                   onChange={(e) => setAttForm({ ...attForm, employee_id: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 >
                   {(data?.employees || []).map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -1617,22 +1617,22 @@ export function HrView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("common.date")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("common.date")}</label>
                 <input
                   type="date"
                   required
                   value={attForm.date}
                   onChange={(e) => setAttForm({ ...attForm, date: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("common.status")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("common.status")}</label>
                 <select
                   value={attForm.status}
                   onChange={(e) => setAttForm({ ...attForm, status: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 >
                   <option value="present">{t("hr.attendance_present")}</option>
                   <option value="late">{t("hr.attendance_late")}</option>
@@ -1644,30 +1644,30 @@ export function HrView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.clock_in")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.clock_in")}</label>
                   <input
                     type="time"
                     value={attForm.clock_in}
                     onChange={(e) => setAttForm({ ...attForm, clock_in: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.clock_out")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.clock_out")}</label>
                   <input
                     type="time"
                     value={attForm.clock_out}
                     onChange={(e) => setAttForm({ ...attForm, clock_out: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsAttModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
@@ -1687,53 +1687,53 @@ export function HrView() {
       {/* Modal 3: WPS Mudad SIF File Generator */}
       {showWpsModal && wpsData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200">
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-base font-bold text-white">{t("hr.wps_modal_title")}</h3>
+                <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
+                <h3 className="text-base font-bold text-zinc-900">{t("hr.wps_modal_title")}</h3>
               </div>
               <button
                 onClick={() => setShowWpsModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-zinc-50 rounded-xl border border-zinc-200 text-xs">
               <div>
-                <span className="text-slate-400">{t("hr.metric_total_employees")}:</span>
-                <p className="font-bold font-mono text-white mt-0.5">{wpsData.summary.employees_count}</p>
+                <span className="text-zinc-500">{t("hr.metric_total_employees")}:</span>
+                <p className="font-bold font-mono text-zinc-900 mt-0.5">{wpsData.summary.employees_count}</p>
               </div>
               <div>
-                <span className="text-slate-400">{t("hr.net_payable")}:</span>
-                <p className="font-bold font-mono text-emerald-400 mt-0.5">
+                <span className="text-zinc-500">{t("hr.net_payable")}:</span>
+                <p className="font-bold font-mono text-emerald-700 mt-0.5">
                   {Number(wpsData.summary.total_net).toLocaleString()} {t("common.sar")}
                 </p>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <span className="text-slate-400">{t("common.status")}:</span>
-                <p className="font-mono text-[11px] text-emerald-300 mt-0.5 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-zinc-500">{t("common.status")}:</span>
+                <p className="font-mono text-[11px] text-emerald-700 mt-0.5 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                   <span>{t("hr.wps_verified")}</span>
                 </p>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5 font-mono">
+              <label className="block text-xs font-semibold text-zinc-500 mb-1.5 font-mono">
                 SIF / WPS Raw Data (HDR, DET, TRL)
               </label>
               <textarea
                 readOnly
                 value={wpsData.raw_wps_file}
                 rows={10}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-emerald-300 leading-relaxed focus:outline-none select-all"
+                className="w-full bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs font-mono text-emerald-700 leading-relaxed focus:outline-none select-all"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
               <button
                 type="button"
                 onClick={() => {
@@ -1741,9 +1741,9 @@ export function HrView() {
                   setWpsCopied(true);
                   setTimeout(() => setWpsCopied(false), 2000);
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 text-zinc-800 hover:bg-zinc-200 transition cursor-pointer"
               >
-                {wpsCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {wpsCopied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
                 <span>{wpsCopied ? t("common.success") : t("hr.copy_wps_text")}</span>
               </button>
 
@@ -1789,7 +1789,7 @@ export function HrView() {
                 </button>
                 <button
                   onClick={() => setShowPayslipModal(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                  className="p-1 rounded-lg text-zinc-500 hover:text-slate-700 hover:bg-slate-100 transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1807,7 +1807,7 @@ export function HrView() {
                     {t("hr.payslip_month")}: {new Date().toISOString().substring(0, 7)}
                   </p>
                 </div>
-                <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xl shadow-xs">
+                <div className="w-12 h-12 rounded-xl bg-white text-zinc-900 flex items-center justify-center font-bold text-xl shadow-xs">
                   Y
                 </div>
               </div>
@@ -1815,31 +1815,31 @@ export function HrView() {
               {/* Employee Summary Card */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-white rounded-lg border border-slate-200 text-xs">
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.emp_code")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.emp_code")}</span>
                   <p className="font-bold font-mono text-slate-800 mt-0.5">{selectedEmpForPayslip.employee_code}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.full_name")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.full_name")}</span>
                   <p className="font-bold text-slate-900 mt-0.5">{selectedEmpForPayslip.full_name}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.national_id")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.national_id")}</span>
                   <p className="font-bold font-mono text-slate-800 mt-0.5">{selectedEmpForPayslip.national_id}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.job_title")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.job_title")}</span>
                   <p className="font-bold text-slate-800 mt-0.5">{selectedEmpForPayslip.job_title}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.department")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.department")}</span>
                   <p className="font-semibold text-slate-700 mt-0.5">{selectedEmpForPayslip.department}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-medium">{t("hr.join_date")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.join_date")}</span>
                   <p className="font-mono text-slate-700 mt-0.5">{selectedEmpForPayslip.join_date}</p>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-slate-400 font-medium">{t("hr.iban")}</span>
+                  <span className="text-zinc-500 font-medium">{t("hr.iban")}</span>
                   <p className="font-mono text-[11px] text-slate-700 mt-0.5">{selectedEmpForPayslip.iban || "—"}</p>
                 </div>
               </div>
@@ -1942,7 +1942,7 @@ export function HrView() {
 
       {/* MODAL: Printable Official Salary & Service Verification Certificate */}
       {showSalaryLetterModal && selectedEmpForSalaryLetter && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-50 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none text-slate-800">
             {/* Header / Actions Bar (Hidden on print) */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 print:hidden">
@@ -1955,14 +1955,14 @@ export function HrView() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shadow-sm"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold cursor-pointer shadow-sm"
                 >
-                  <Printer className="w-3.5 h-3.5 text-emerald-400" />
+                  <Printer className="w-3.5 h-3.5 text-emerald-700" />
                   <span>{t("hr.print_certificate")}</span>
                 </button>
                 <button
                   onClick={() => setShowSalaryLetterModal(false)}
-                  className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+                  className="text-zinc-500 hover:text-slate-600 cursor-pointer p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1998,7 +1998,7 @@ export function HrView() {
                   <div className="w-16 h-16 border border-slate-300 rounded-lg flex items-center justify-center bg-white shadow-xs ms-auto">
                     <QrCode className="w-12 h-12 text-slate-800" />
                   </div>
-                  <span className="text-[9px] font-mono text-slate-400 block mt-1">
+                  <span className="text-[9px] font-mono text-zinc-500 block mt-1">
                     REF-SAL-CERT-2026-{selectedEmpForSalaryLetter.id}
                   </span>
                 </div>
@@ -2025,23 +2025,23 @@ export function HrView() {
               {/* Employee Information Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">{t("hr.full_name")}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.full_name")}</span>
                   <span className="font-bold text-slate-900 block mt-0.5">{selectedEmpForSalaryLetter.full_name}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">{t("hr.national_id")}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.national_id")}</span>
                   <span className="font-mono font-bold text-slate-800 block mt-0.5">{selectedEmpForSalaryLetter.national_id}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">{t("hr.job_title")}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.job_title")}</span>
                   <span className="font-semibold text-slate-800 block mt-0.5">{selectedEmpForSalaryLetter.job_title}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">{t("hr.department")}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.department")}</span>
                   <span className="font-medium text-slate-700 block mt-0.5">{selectedEmpForSalaryLetter.department}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">تاريخ المباشرة</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">تاريخ المباشرة</span>
                   <span className="font-mono text-slate-800 block mt-0.5">
                     {selectedEmpForSalaryLetter.hire_date
                       ? selectedEmpForSalaryLetter.hire_date.split("T")[0]
@@ -2049,7 +2049,7 @@ export function HrView() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-medium block">{t("hr.employment_type")}</span>
+                  <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.employment_type")}</span>
                   <span className="font-medium text-slate-700 block mt-0.5">
                     {t(`hr.type_${selectedEmpForSalaryLetter.employment_type || "full_time"}`)}
                   </span>
@@ -2106,14 +2106,14 @@ export function HrView() {
                     {t("hr.hr_director")}
                   </span>
                   <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-slate-400 block font-mono">تدقيق الموارد البشرية</span>
+                  <span className="text-[10px] text-zinc-500 block font-mono">تدقيق الموارد البشرية</span>
                 </div>
                 <div className="space-y-4">
                   <span className="text-[11px] font-semibold text-slate-700 block">
                     {t("hr.ceo_signature")}
                   </span>
                   <div className="border-b border-dashed border-slate-300 w-24 mx-auto" />
-                  <span className="text-[10px] text-slate-400 block font-mono">اعتماد ومصادقة</span>
+                  <span className="text-[10px] text-zinc-500 block font-mono">اعتماد ومصادقة</span>
                 </div>
                 <div className="space-y-4">
                   <span className="text-[11px] font-semibold text-slate-700 block">
@@ -2131,7 +2131,7 @@ export function HrView() {
 
       {/* Modal 6: Official Custody Handover Certificate & Minutes */}
       {showCustodyVoucherModal && selectedCustodyForVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-50 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none text-slate-800">
             {/* Header / Actions Bar (Hidden on print) */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 print:hidden">
@@ -2144,14 +2144,14 @@ export function HrView() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shadow-sm"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold cursor-pointer shadow-sm"
                 >
-                  <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                  <Printer className="w-3.5 h-3.5 text-cyan-700" />
                   <span>{t("hr.print_custody_voucher")}</span>
                 </button>
                 <button
                   onClick={() => setShowCustodyVoucherModal(false)}
-                  className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+                  className="text-zinc-500 hover:text-slate-600 cursor-pointer p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2174,7 +2174,7 @@ export function HrView() {
                   <div className="w-16 h-16 border border-slate-300 rounded-lg flex items-center justify-center bg-white shadow-xs ms-auto">
                     <QrCode className="w-12 h-12 text-slate-800" />
                   </div>
-                  <span className="text-[9px] font-mono text-slate-400 block mt-1">
+                  <span className="text-[9px] font-mono text-zinc-500 block mt-1">
                     REF-CUSTODY-{selectedCustodyForVoucher.custody_code}
                   </span>
                 </div>
@@ -2197,37 +2197,37 @@ export function HrView() {
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">{t("hr.full_name")}</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.full_name")}</span>
                     <span className="font-bold text-slate-900 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.full_name || `ID: ${selectedCustodyForVoucher.employee_id}`}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">{t("hr.emp_code")}</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.emp_code")}</span>
                     <span className="font-mono font-bold text-slate-800 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.employee_code || "—"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">{t("hr.national_id")}</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.national_id")}</span>
                     <span className="font-mono font-bold text-slate-800 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.national_id || "—"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">{t("hr.job_title")}</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.job_title")}</span>
                     <span className="font-semibold text-slate-800 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.job_title || "—"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">{t("hr.department")}</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">{t("hr.department")}</span>
                     <span className="font-medium text-slate-700 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.department || "—"}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 font-medium block">رقم الجوال</span>
+                    <span className="text-[10px] text-zinc-500 font-medium block">رقم الجوال</span>
                     <span className="font-mono text-slate-800 block mt-0.5">
                       {selectedCustodyForVoucher.employee?.phone || "—"}
                     </span>
@@ -2268,11 +2268,11 @@ export function HrView() {
               {/* Condition & Notes Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-white p-3 rounded-xl border border-slate-200">
                 <div>
-                  <span className="text-[10px] text-slate-400 block font-medium">{t("hr.condition_on_handover")}</span>
+                  <span className="text-[10px] text-zinc-500 block font-medium">{t("hr.condition_on_handover")}</span>
                   <span className="font-semibold text-slate-800 block mt-0.5">{selectedCustodyForVoucher.condition_on_handover}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 block font-medium">ملاحظات العهدة والتخصيص</span>
+                  <span className="text-[10px] text-zinc-500 block font-medium">ملاحظات العهدة والتخصيص</span>
                   <span className="text-slate-700 block mt-0.5">{selectedCustodyForVoucher.notes || "لا توجد ملاحظات إضافية"}</span>
                 </div>
               </div>
@@ -2290,14 +2290,14 @@ export function HrView() {
                     {t("hr.employee_signature")}
                   </span>
                   <div className="border-b border-dashed border-slate-300 w-28 mx-auto" />
-                  <span className="text-[10px] text-slate-400 block font-mono">الإقرار والاستلام</span>
+                  <span className="text-[10px] text-zinc-500 block font-mono">الإقرار والاستلام</span>
                 </div>
                 <div className="space-y-4">
                   <span className="text-[11px] font-semibold text-slate-700 block">
                     {t("hr.custodian_signature")}
                   </span>
                   <div className="border-b border-dashed border-slate-300 w-28 mx-auto" />
-                  <span className="text-[10px] text-slate-400 block font-mono">مسؤول العهد والمستودع</span>
+                  <span className="text-[10px] text-zinc-500 block font-mono">مسؤول العهد والمستودع</span>
                 </div>
                 <div className="space-y-4">
                   <span className="text-[11px] font-semibold text-slate-700 block">
@@ -2316,15 +2316,15 @@ export function HrView() {
       {/* Modal 7: Assign Custody */}
       {isAssignCustodyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Laptop className="w-5 h-5 text-cyan-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <Laptop className="w-5 h-5 text-cyan-700" />
                 {t("hr.assign_custody_btn")}
               </h3>
               <button
                 onClick={() => setIsAssignCustodyModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2332,12 +2332,12 @@ export function HrView() {
 
             <form onSubmit={handleAssignCustody} className="space-y-4 mt-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.select_employee")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.select_employee")}</label>
                 <select
                   required
                   value={custodyForm.employee_id}
                   onChange={(e) => setCustodyForm({ ...custodyForm, employee_id: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500"
                 >
                   {(data?.employees || []).map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -2349,22 +2349,22 @@ export function HrView() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.custody_code")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.custody_code")}</label>
                   <input
                     type="text"
                     required
                     value={custodyForm.custody_code}
                     onChange={(e) => setCustodyForm({ ...custodyForm, custody_code: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.custody_type")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.custody_type")}</label>
                   <select
                     value={custodyForm.custody_type}
                     onChange={(e) => setCustodyForm({ ...custodyForm, custody_type: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500"
                   >
                     <option value="laptop">{t("hr.type_laptop")}</option>
                     <option value="vehicle">{t("hr.type_vehicle")}</option>
@@ -2377,28 +2377,28 @@ export function HrView() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.custody_item_name")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.custody_item_name")}</label>
                   <input
                     type="text"
                     required
                     value={custodyForm.item_name}
                     onChange={(e) => setCustodyForm({ ...custodyForm, item_name: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.serial_number")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.serial_number")}</label>
                   <input
                     type="text"
                     value={custodyForm.serial_number}
                     onChange={(e) => setCustodyForm({ ...custodyForm, serial_number: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.estimated_value")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.estimated_value")}</label>
                   <input
                     type="number"
                     min="0"
@@ -2406,48 +2406,48 @@ export function HrView() {
                     required
                     value={custodyForm.estimated_value}
                     onChange={(e) => setCustodyForm({ ...custodyForm, estimated_value: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.handed_over_at")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.handed_over_at")}</label>
                   <input
                     type="date"
                     required
                     value={custodyForm.handed_over_at}
                     onChange={(e) => setCustodyForm({ ...custodyForm, handed_over_at: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.condition_on_handover")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.condition_on_handover")}</label>
                   <input
                     type="text"
                     required
                     value={custodyForm.condition_on_handover}
                     onChange={(e) => setCustodyForm({ ...custodyForm, condition_on_handover: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">ملاحظات إضافية</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">ملاحظات إضافية</label>
                 <textarea
                   rows={2}
                   value={custodyForm.notes}
                   onChange={(e) => setCustodyForm({ ...custodyForm, notes: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-cyan-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsAssignCustodyModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="px-4 py-2 rounded-xl text-sm text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
                 >
                   {t("common.cancel")}
                 </button>
@@ -2467,33 +2467,33 @@ export function HrView() {
       {/* Modal 8: Return Custody */}
       {showReturnCustodyModal && selectedCustodyForReturn && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <ArrowRightLeft className="w-5 h-5 text-amber-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <ArrowRightLeft className="w-5 h-5 text-amber-700" />
                 {t("hr.return_custody_btn")}
               </h3>
               <button
                 onClick={() => setShowReturnCustodyModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleReturnCustody} className="space-y-4 mt-4">
-              <div className="p-3 bg-slate-800/50 rounded-xl border border-slate-700/60 text-xs">
-                <span className="text-slate-400 block">{selectedCustodyForReturn.custody_code}</span>
-                <span className="font-bold text-white block mt-0.5">{selectedCustodyForReturn.item_name}</span>
-                <span className="text-slate-400 block mt-1">الموظف: {selectedCustodyForReturn.employee?.full_name}</span>
+              <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 text-xs">
+                <span className="text-zinc-500 block">{selectedCustodyForReturn.custody_code}</span>
+                <span className="font-bold text-zinc-900 block mt-0.5">{selectedCustodyForReturn.item_name}</span>
+                <span className="text-zinc-500 block mt-1">الموظف: {selectedCustodyForReturn.employee?.full_name}</span>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.custody_status")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.custody_status")}</label>
                 <select
                   value={returnForm.status}
                   onChange={(e) => setReturnForm({ ...returnForm, status: e.target.value as any })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
                 >
                   <option value="returned">{t("hr.custody_returned")}</option>
                   <option value="damaged">{t("hr.custody_damaged")}</option>
@@ -2502,49 +2502,49 @@ export function HrView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.returned_at")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.returned_at")}</label>
                 <input
                   type="date"
                   required
                   value={returnForm.returned_at}
                   onChange={(e) => setReturnForm({ ...returnForm, returned_at: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500 font-mono"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669] font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.condition_on_return")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.condition_on_return")}</label>
                 <input
                   type="text"
                   required
                   value={returnForm.condition_on_return}
                   onChange={(e) => setReturnForm({ ...returnForm, condition_on_return: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">ملاحظات الاسترجاع</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">ملاحظات الاسترجاع</label>
                 <textarea
                   rows={2}
                   value={returnForm.notes}
                   onChange={(e) => setReturnForm({ ...returnForm, notes: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-[#059669]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setShowReturnCustodyModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="px-4 py-2 rounded-xl text-sm text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
                 >
                   {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingReturn}
-                  className="px-5 py-2 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/25 transition disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-sm font-semibold bg-[#1A365D] hover:bg-[#122645] text-white shadow-lg shadow-amber-600/25 transition disabled:opacity-50"
                 >
                   {submittingReturn ? t("common.saving") : t("hr.return_custody_btn")}
                 </button>
@@ -2557,15 +2557,15 @@ export function HrView() {
       {/* Modal 9: Submit Leave Request */}
       {isLeaveModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <CalendarCheck className="w-5 h-5 text-rose-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5 text-rose-700" />
                 {t("hr.submit_leave_btn")}
               </h3>
               <button
                 onClick={() => setIsLeaveModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2573,12 +2573,12 @@ export function HrView() {
 
             <form onSubmit={handleCreateLeave} className="space-y-4 mt-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.select_employee")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.select_employee")}</label>
                 <select
                   required
                   value={leaveForm.employee_id}
                   onChange={(e) => setLeaveForm({ ...leaveForm, employee_id: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500"
                 >
                   {(data?.employees || []).map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -2589,11 +2589,11 @@ export function HrView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.leave_type")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.leave_type")}</label>
                 <select
                   value={leaveForm.leave_type}
                   onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500"
                 >
                   <option value="annual">{t("hr.leave_annual")}</option>
                   <option value="emergency">{t("hr.leave_emergency")}</option>
@@ -2605,30 +2605,30 @@ export function HrView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.start_date")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.start_date")}</label>
                   <input
                     type="date"
                     required
                     value={leaveForm.start_date}
                     onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.end_date")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.end_date")}</label>
                   <input
                     type="date"
                     required
                     value={leaveForm.end_date}
                     onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500 font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.days_count")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.days_count")}</label>
                 <input
                   type="number"
                   min="0.5"
@@ -2636,27 +2636,27 @@ export function HrView() {
                   required
                   value={leaveForm.days_count}
                   onChange={(e) => setLeaveForm({ ...leaveForm, days_count: Number(e.target.value) })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-rose-500 font-mono"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500 font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("hr.leave_reason")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("hr.leave_reason")}</label>
                 <textarea
                   rows={3}
                   required
                   value={leaveForm.reason}
                   onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
                   placeholder="بيان سبب طلب الإجازة أو الاستئذان..."
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-rose-500"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsLeaveModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="px-4 py-2 rounded-xl text-sm text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
                 >
                   {t("common.cancel")}
                 </button>

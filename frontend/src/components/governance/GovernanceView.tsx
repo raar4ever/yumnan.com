@@ -622,7 +622,7 @@ export function GovernanceView() {
               </span>
               <button
                 onClick={() => setIsScheduleModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-xs cursor-pointer transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold shadow-xs cursor-pointer transition"
               >
                 <Plus className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{t("governance.schedule_meeting")}</span>
@@ -645,7 +645,7 @@ export function GovernanceView() {
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-zinc-200/60">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-zinc-900 text-white">
+                        <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-[#1A365D] text-white">
                           {meeting.meeting_number}
                         </span>
                         <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cyan-50 text-cyan-800 border border-cyan-200/70">
@@ -723,7 +723,7 @@ export function GovernanceView() {
                           </button>
                           <button
                             onClick={() => handleUpdateMeetingStatus(meeting.id, "completed")}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
                           >
                             <Lock className="w-3 h-3 text-emerald-400" />
                             <span>{t("governance.complete_session")}</span>
@@ -938,7 +938,7 @@ export function GovernanceView() {
               </div>
               <button
                 onClick={() => setIsMemberModalOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-xs cursor-pointer transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold shadow-xs cursor-pointer transition"
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>{t("memberships.add_member")}</span>
@@ -1029,7 +1029,7 @@ export function GovernanceView() {
 
       {/* MODAL: Register New Member */}
       {isMemberModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
@@ -1130,7 +1130,7 @@ export function GovernanceView() {
                 <button
                   type="submit"
                   disabled={submittingMember}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingMember ? t("common.loading") : t("common.save")}
                 </button>
@@ -1142,7 +1142,7 @@ export function GovernanceView() {
 
       {/* MODAL: Edit General Assembly Member */}
       {editingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
@@ -1288,7 +1288,7 @@ export function GovernanceView() {
 
       {/* MODAL: Update Compliance Standard Score */}
       {selectedStandard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
@@ -1372,7 +1372,7 @@ export function GovernanceView() {
                 <button
                   type="submit"
                   disabled={submittingStandard}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingStandard ? t("common.loading") : t("common.save")}
                 </button>
@@ -1384,7 +1384,7 @@ export function GovernanceView() {
 
       {/* MODAL: Printable Official Certified Board Meeting Minutes */}
       {showMinutesModal && selectedMeetingForMinutes && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none">
             {/* Header / Actions Bar (Hidden on print) */}
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 print:hidden">
@@ -1397,7 +1397,7 @@ export function GovernanceView() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   <Printer className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{t("governance.print_minutes")}</span>
@@ -1495,7 +1495,7 @@ export function GovernanceView() {
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-full bg-zinc-900 text-white font-mono text-[10px] font-bold flex items-center justify-center">
+                          <span className="w-5 h-5 rounded-full bg-[#1A365D] text-white font-mono text-[10px] font-bold flex items-center justify-center">
                             {idx + 1}
                           </span>
                           <span className="font-bold text-zinc-900">{res.title}</span>
@@ -1596,7 +1596,7 @@ export function GovernanceView() {
 
       {/* MODAL: Schedule New Governance Meeting */}
       {isScheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
@@ -1635,7 +1635,7 @@ export function GovernanceView() {
                   <input
                     type="text"
                     required
-                    placeholder="مثال: اجتماع مجلس الإدارة الدوري الأول لعام 2026"
+                    placeholder=""
                     value={meetingForm.meeting_title}
                     onChange={(e) => setMeetingForm({ ...meetingForm, meeting_title: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg focus:bg-white focus:outline-hidden"
@@ -1827,7 +1827,7 @@ export function GovernanceView() {
                 <button
                   type="submit"
                   disabled={submittingMeeting}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingMeeting ? t("common.loading") : t("governance.schedule_meeting")}
                 </button>
@@ -1839,7 +1839,7 @@ export function GovernanceView() {
 
       {/* MODAL: Add Resolution to Existing Meeting */}
       {isAddResolutionOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
@@ -1908,7 +1908,7 @@ export function GovernanceView() {
                 <button
                   type="submit"
                   disabled={submittingResolution}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingResolution ? t("common.loading") : t("common.save")}
                 </button>

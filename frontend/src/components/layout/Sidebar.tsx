@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   X,
   Search,
-  Sparkles,
   ChevronDown,
   FileSpreadsheet,
   Settings2,
@@ -75,71 +74,26 @@ export function Sidebar({
       titleKey: "nav.accounting",
       items: [
         { id: "accounting", labelKey: "nav.accounting", icon: Receipt },
-      ],
-    },
-    {
-      titleKey: "nav.beneficiaries",
-      items: [
         { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
+        { id: "donors", labelKey: "nav.donors", icon: Heart },
       ],
     },
     {
       titleKey: "nav.governance",
       items: [
         { id: "governance", labelKey: "nav.governance", icon: ShieldCheck },
-      ],
-    },
-    {
-      titleKey: "nav.donors",
-      items: [
-        { id: "donors", labelKey: "nav.donors", icon: Heart },
-      ],
-    },
-    {
-      titleKey: "nav.volunteers",
-      items: [
         { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
-      ],
-    },
-    {
-      titleKey: "nav.hr",
-      items: [
-        { id: "hr", labelKey: "nav.hr", icon: UserCog },
-      ],
-    },
-    {
-      titleKey: "nav.inventory",
-      items: [
-        { id: "inventory", labelKey: "nav.inventory", icon: Boxes },
-      ],
-    },
-    {
-      titleKey: "nav.correspondence",
-      items: [
-        { id: "correspondence", labelKey: "nav.correspondence", icon: Mail },
-      ],
-    },
-    {
-      titleKey: "nav.fleet",
-      items: [
-        { id: "fleet", labelKey: "nav.fleet", icon: Car },
-      ],
-    },
-    {
-      titleKey: "nav.audit_trail",
-      items: [
         { id: "audit-trail", labelKey: "nav.audit_trail", icon: ShieldAlert },
       ],
     },
     {
       titleKey: "nav.settings",
       items: [
+        { id: "hr", labelKey: "nav.hr", icon: UserCog },
+        { id: "inventory", labelKey: "nav.inventory", icon: Boxes },
+        { id: "correspondence", labelKey: "nav.correspondence", icon: Mail },
+        { id: "fleet", labelKey: "nav.fleet", icon: Car },
         { id: "settings", labelKey: "nav.settings", icon: Settings2 },
-      ],
-    },
-    {
-      titleKey: "public_portal.nav_portal",
-      items: [
         { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
       ],
     },
@@ -186,7 +140,7 @@ export function Sidebar({
           <div className="flex flex-col items-center gap-2">
             <button
               onClick={onToggleCollapse}
-              className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center font-bold text-sm shadow-xs hover:bg-zinc-800 transition-colors cursor-pointer group relative"
+              className="w-10 h-10 rounded-xl bg-[#1A365D] text-white flex items-center justify-center font-bold text-sm shadow-xs hover:bg-[#122645] transition-colors cursor-pointer group relative"
               title={t("common.expand_sidebar")}
             >
               {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
@@ -205,7 +159,7 @@ export function Sidebar({
         ) : (
           <div className="w-full flex items-center justify-between gap-2 p-2 rounded-xl border border-zinc-200/70 bg-zinc-50/70 hover:bg-zinc-100/80 transition-colors">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-[#1A365D] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
                 {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
               </div>
               <div className="min-w-0">
@@ -293,7 +247,7 @@ export function Sidebar({
                         : "gap-2.5 px-2.5 py-2"
                     } ${
                       isActive
-                        ? "bg-zinc-900 text-white shadow-xs font-semibold"
+                        ? "bg-[#1A365D] text-white shadow-xs font-semibold"
                         : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900"
                     }`}
                   >
@@ -312,7 +266,7 @@ export function Sidebar({
 
                     {/* Tooltip for collapsed state */}
                     {isCollapsed && (
-                      <div className={`absolute ${locale === "ar" ? "right-full mr-2" : "left-full ml-2"} z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg pointer-events-none`}>
+                      <div className={`absolute ${locale === "ar" ? "right-full mr-2" : "left-full ml-2"} z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-[#1A365D] text-white text-[11px] font-medium whitespace-nowrap shadow-lg pointer-events-none`}>
                         {t(item.labelKey)}
                       </div>
                     )}
@@ -356,7 +310,7 @@ export function Sidebar({
 
       {isOpenMobile && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs" onClick={onCloseMobile} />
+          <div className="fixed inset-0 bg-[#1A365D]/40 backdrop-blur-xs" onClick={onCloseMobile} />
           <div className="relative w-72 max-w-[85vw] h-full shadow-xl z-10">{content}</div>
         </div>
       )}

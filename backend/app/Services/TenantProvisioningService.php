@@ -46,7 +46,7 @@ class TenantProvisioningService
                 'tenant_id' => $tenant->id,
                 'account_code' => '3000',
                 'account_name' => 'صافي الأصول (Net Assets)',
-                'account_type' => 'equity',
+                'account_type' => 'net_asset',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,
                 'is_active' => true,
@@ -202,7 +202,7 @@ class TenantProvisioningService
                 'tenant_id' => $tenant->id,
                 'center_code' => 'CC-PRG-01',
                 'center_name' => 'برامج الرعاية والمساعدات الاجتماعية',
-                'category' => 'programs',
+                'category' => 'program',
                 'allocated_budget' => 500000.00,
                 'is_active' => true,
             ]);
@@ -211,7 +211,7 @@ class TenantProvisioningService
                 'tenant_id' => $tenant->id,
                 'center_code' => 'CC-ADM-01',
                 'center_name' => 'المصاريف الإدارية والعمومية وتشغيل المقر',
-                'category' => 'admin',
+                'category' => 'administrative',
                 'allocated_budget' => 150000.00,
                 'is_active' => true,
             ]);
@@ -220,7 +220,7 @@ class TenantProvisioningService
                 'tenant_id' => $tenant->id,
                 'center_code' => 'CC-FND-01',
                 'center_name' => 'تنمية الموارد المالية والحملات التسويقية',
-                'category' => 'fundraising',
+                'category' => 'department',
                 'allocated_budget' => 80000.00,
                 'is_active' => true,
             ]);

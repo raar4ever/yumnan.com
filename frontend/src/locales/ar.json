@@ -558,7 +558,8 @@
     "approve_btn": "اعتماد",
     "reject_btn": "رفض",
     "rejection_reason": "سبب الرفض",
-    "select_employee": "اختر الموظف"
+    "select_employee": "اختر الموظف",
+    "phone": "رقم الجوال"
   },
   "inventory": {
     "title": "إدارة المستودعات والتبرعات العينية",

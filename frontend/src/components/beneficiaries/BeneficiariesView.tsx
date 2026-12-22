@@ -565,7 +565,7 @@ export function BeneficiariesView() {
                   <div className="pt-1 flex justify-end">
                     <button
                       onClick={() => handleOpenDecisionModal(req)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold shadow-2xs transition-all cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                       <span>{t("beneficiaries.committee_action")}</span>
@@ -580,7 +580,7 @@ export function BeneficiariesView() {
 
       {/* MODAL 1: Register New Beneficiary */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">
@@ -742,7 +742,7 @@ export function BeneficiariesView() {
 
       {/* MODAL 1.5: Edit Beneficiary */}
       {editingBeneficiary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
@@ -923,7 +923,7 @@ export function BeneficiariesView() {
 
       {/* MODAL 2: Aid Committee Decision Session */}
       {selectedAidRequest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
@@ -1024,7 +1024,7 @@ export function BeneficiariesView() {
                 <button
                   type="submit"
                   disabled={submittingDecision}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingDecision ? t("common.loading") : t("common.confirm")}
                 </button>
@@ -1122,7 +1122,7 @@ export function BeneficiariesView() {
                     <span>{t("sarie.copy_content")}</span>
                   </button>
                 </div>
-                <div className="p-3 rounded-lg bg-zinc-900 text-zinc-200 font-mono text-[10px] overflow-x-auto whitespace-pre leading-relaxed border border-zinc-800">
+                <div className="p-3 rounded-lg bg-[#1A365D] text-zinc-200 font-mono text-[10px] overflow-x-auto whitespace-pre leading-relaxed border border-zinc-800">
                   {sarieModalData.sarie_file_content}
                 </div>
               </div>

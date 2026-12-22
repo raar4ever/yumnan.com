@@ -3,7 +3,7 @@
 import React from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import { Clock, AlertTriangle, AlertCircle, Sparkles } from "lucide-react";
+import { Clock, AlertTriangle, AlertCircle, } from "lucide-react";
 
 export function SubscriptionBanner() {
   const { t } = useLanguage();

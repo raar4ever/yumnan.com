@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import {
   TrendingUp,
   HeartHandshake,
@@ -15,7 +16,6 @@ import {
   Calendar,
   Layers,
   ChevronRight,
-  Sparkles,
   CheckCircle2,
   SlidersHorizontal,
 } from "lucide-react";
@@ -114,6 +114,10 @@ export function TenantDashboard() {
       aid: stats ? stats.total_aid_disbursed : 0,
     },
   ];
+
+  if (loading && !data) {
+    return <DashboardSkeleton cards={4} rows={5} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -306,6 +310,12 @@ export function TenantDashboard() {
                 <XAxis dataKey="month" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={false} />
                 <Tooltip
+                  formatter={(value: any, name: any) => [
+                    `${Number(value || 0).toLocaleString()} ${t("common.sar")}`,
+                    name === "donations"
+                      ? (locale === "ar" ? "التبرعات المحصلة" : "Donations")
+                      : (locale === "ar" ? "المساعدات المصروفة" : "Aid Disbursed"),
+                  ]}
                   contentStyle={{
                     backgroundColor: "#09090B",
                     color: "#FFFFFF",

@@ -2,7 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
+import { DashboardSkeleton } from "../ui/DashboardSkeleton";
+import { RowActionMenu } from "../ui/RowActionMenu";
+import { Plus } from "lucide-react";
 import {
   Building2,
   ShieldCheck,
@@ -15,7 +19,6 @@ import {
   Users,
   Search,
   Filter,
-  Sparkles,
   ChevronRight,
   ShieldAlert,
   ExternalLink,
@@ -51,11 +54,29 @@ interface OrganizationsManagementProps {
 }
 
 export function OrganizationsManagement({ onInspectTenant }: OrganizationsManagementProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { showToast } = useToast();
+  const isAr = locale === "ar";
   const [tenants, setTenants] = useState<TenantData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+
+  // Create New Organization Modal
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    ngo_name: "",
+    license_number: "",
+    domain_subdomain: "",
+    national_address: "",
+    tax_number: "",
+    admin_name: "",
+    admin_email: "",
+    admin_phone: "",
+    admin_password: "",
+    period_months: 12,
+    notes: "",
+  });
 
   const [selectedTenant, setSelectedTenant] = useState<TenantData | null>(null);
   const [showActivateModal, setShowActivateModal] = useState(false);
@@ -169,6 +190,40 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     return matchesSearch;
   });
 
+  const handleCreateTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiRequest("/admin/tenants", {
+        method: "POST",
+        body: JSON.stringify(createForm),
+      });
+      setShowCreateModal(false);
+      setCreateForm({
+        ngo_name: "",
+        license_number: "",
+        domain_subdomain: "",
+        national_address: "",
+        tax_number: "",
+        admin_name: "",
+        admin_email: "",
+        admin_phone: "",
+        admin_password: "",
+        period_months: 12,
+        notes: "",
+      });
+      showToast(
+        isAr ? "تم تسجيل الجمعية وتفعيل اشتراكها بنجاح" : "Organization created and activated successfully",
+        "success"
+      );
+      await fetchTenants();
+    } catch (err: any) {
+      showToast(err?.message || (isAr ? "فشل تسجيل الجمعية" : "Failed to create organization"), "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const totalCount = tenants.length;
   const activeCount = tenants.filter((t) => t.subscription_status === "active" && t.is_activated).length;
   const pendingCount = tenants.filter((t) => t.subscription_status === "pending" || !t.is_activated).length;
@@ -185,14 +240,25 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
           <p className="text-xs text-zinc-500 mt-0.5">{t("subscription.license_management_desc")}</p>
         </div>
 
-        <button
-          onClick={fetchTenants}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50 shadow-2xs transition-colors cursor-pointer w-fit"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${loading ? "animate-spin" : ""}`} />
-          <span>{t("common.refresh")}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isAr ? "تسجيل جمعية جديدة" : "Register Organization"}</span>
+          </button>
+
+          <button
+            onClick={fetchTenants}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50 shadow-2xs transition-colors cursor-pointer w-fit"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-zinc-500 ${loading ? "animate-spin" : ""}`} />
+            <span>{t("common.refresh")}</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Stat Cards (Tremor / shadcn Style) */}
@@ -274,7 +340,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
           <button
             onClick={() => setFilterStatus("all")}
             className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
-              filterStatus === "all" ? "bg-zinc-900 text-white border-zinc-900" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
+              filterStatus === "all" ? "bg-[#1A365D] text-white border-zinc-900" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
             }`}
           >
             {t("common.all")}
@@ -290,7 +356,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
           <button
             onClick={() => setFilterStatus("pending")}
             className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer font-medium ${
-              filterStatus === "pending" ? "bg-amber-600 text-white border-amber-600" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
+              filterStatus === "pending" ? "bg-[#1A365D] text-white border-amber-600" : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
             }`}
           >
             {t("subscription.pending")}
@@ -358,7 +424,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                         )}
                         {isPending && (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-ping"></span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#1A365D] animate-ping"></span>
                             {t("subscription.pending")}
                           </span>
                         )}
@@ -385,40 +451,35 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
                       <td className="px-6 py-4 text-end">
                         <div className="flex items-center justify-end gap-2">
-                          {onInspectTenant && (
-                            <button
-                              onClick={() => onInspectTenant(item)}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition-colors cursor-pointer flex items-center gap-1.5"
-                              title={t("admin.inspect_ngo")}
-                            >
-                              <ExternalLink className="w-3.5 h-3.5 text-sky-600" />
-                              <span className="hidden xl:inline">{t("admin.inspect_ngo")}</span>
-                            </button>
-                          )}
-
                           <button
                             onClick={() => handleOpenActivate(item)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white transition-all shadow-2xs hover:shadow-xs cursor-pointer active:scale-95"
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#059669] hover:bg-[#047857] text-white transition-all shadow-2xs cursor-pointer"
                           >
                             {t("subscription.activate_button")}
                           </button>
 
-                          {isActive && (
-                            <button
-                              onClick={() => handleOpenSuspend(item)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
-                            >
-                              {t("subscription.suspend_button")}
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() => handleOpenLogs(item)}
-                            className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                            title={t("admin.audit_logs")}
-                          >
-                            <History className="w-4 h-4" />
-                          </button>
+                          <RowActionMenu
+                            actions={[
+                              {
+                                label: t("admin.inspect_ngo"),
+                                icon: <ExternalLink className="w-3.5 h-3.5 text-sky-600" />,
+                                onClick: () => onInspectTenant && onInspectTenant(item),
+                                hidden: !onInspectTenant,
+                              },
+                              {
+                                label: t("admin.audit_logs"),
+                                icon: <History className="w-3.5 h-3.5 text-zinc-500" />,
+                                onClick: () => handleOpenLogs(item),
+                              },
+                              {
+                                label: t("subscription.suspend_button"),
+                                icon: <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />,
+                                onClick: () => handleOpenSuspend(item),
+                                tone: "danger",
+                                hidden: !isActive,
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -602,6 +663,168 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 ))
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Create New Organization Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-5 pb-3 border-b border-zinc-100">
+              <h3 className="text-base font-bold text-[#1A365D]">
+                {isAr ? "تسجيل جمعية أو وقف جديد وتفعيل الاشتراك" : "Register & Activate New Organization"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="text-zinc-400 hover:text-zinc-700 cursor-pointer p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "اسم الجمعية أو الوقف" : "Organization Name"}
+                </label>
+                <input
+                  type="text"
+                  name="ngo_name"
+                  required
+                  value={createForm.ngo_name}
+                  onChange={(e) => setCreateForm({ ...createForm, ngo_name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "رقم الترخيص (NCNP)" : "License Number"}
+                </label>
+                <input
+                  type="text"
+                  name="license_number"
+                  dir="ltr"
+                  required
+                  value={createForm.license_number}
+                  onChange={(e) => setCreateForm({ ...createForm, license_number: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "معرّف البوابة العامة (Slug)" : "Public Portal Slug"}
+                </label>
+                <input
+                  type="text"
+                  name="domain_subdomain"
+                  dir="ltr"
+                  required
+                  value={createForm.domain_subdomain}
+                  onChange={(e) => setCreateForm({ ...createForm, domain_subdomain: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "اسم المدير التنفيذي" : "Admin Name"}
+                </label>
+                <input
+                  type="text"
+                  name="admin_name"
+                  required
+                  value={createForm.admin_name}
+                  onChange={(e) => setCreateForm({ ...createForm, admin_name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "البريد الإلكتروني للمدير" : "Admin Email"}
+                </label>
+                <input
+                  type="email"
+                  name="admin_email"
+                  dir="ltr"
+                  required
+                  value={createForm.admin_email}
+                  onChange={(e) => setCreateForm({ ...createForm, admin_email: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "جوال المدير" : "Admin Phone"}
+                </label>
+                <input
+                  type="tel"
+                  name="admin_phone"
+                  dir="ltr"
+                  required
+                  value={createForm.admin_phone}
+                  onChange={(e) => setCreateForm({ ...createForm, admin_phone: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "كلمة المرور الابتدائية" : "Initial Password"}
+                </label>
+                <input
+                  type="password"
+                  name="admin_password"
+                  dir="ltr"
+                  required
+                  minLength={8}
+                  value={createForm.admin_password}
+                  onChange={(e) => setCreateForm({ ...createForm, admin_password: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "مدة الاشتراك (بالأشهر)" : "Subscription Period (Months)"}
+                </label>
+                <input
+                  type="number"
+                  name="period_months"
+                  min={1}
+                  max={60}
+                  value={createForm.period_months}
+                  onChange={(e) => setCreateForm({ ...createForm, period_months: Number(e.target.value) })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  {isAr ? "الرقم الضريبي (اختياري)" : "Tax Number (Optional)"}
+                </label>
+                <input
+                  type="text"
+                  name="tax_number"
+                  dir="ltr"
+                  value={createForm.tax_number}
+                  onChange={(e) => setCreateForm({ ...createForm, tax_number: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono text-start focus:outline-none focus:border-[#059669]"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 rounded-xl border border-zinc-200 text-xs font-semibold text-zinc-600 hover:bg-zinc-50 cursor-pointer"
+                >
+                  {t("common.cancel")}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold cursor-pointer"
+                >
+                  {submitting ? t("common.loading") : isAr ? "إنشاء وتفعيل الجمعية" : "Create & Activate"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

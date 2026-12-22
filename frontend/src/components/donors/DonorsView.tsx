@@ -13,7 +13,6 @@ import {
   Award, 
   Landmark, 
   DollarSign, 
-  Sparkles,
   Phone,
   Mail,
   Printer,
@@ -1140,7 +1139,7 @@ export function DonorsView() {
 
       {/* MODAL: Installment Schedule & Rent Collection */}
       {showInstallmentsModal && selectedLeaseForInstallments && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
@@ -1237,7 +1236,7 @@ export function DonorsView() {
               <button
                 type="button"
                 onClick={() => setShowInstallmentsModal(false)}
-                className="px-4 py-2 bg-zinc-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-[#1A365D] text-white rounded-lg text-xs font-semibold cursor-pointer"
               >
                 {t("common.close")}
               </button>
@@ -1248,7 +1247,7 @@ export function DonorsView() {
 
       {/* MODAL: Payment Collection & Voucher Generation */}
       {showCollectModal && selectedInstallmentForCollect && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">
@@ -1329,7 +1328,7 @@ export function DonorsView() {
 
       {/* MODAL: Printable Receipt Voucher for Collected Rent */}
       {collectedVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/60 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/60 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -1396,7 +1395,7 @@ export function DonorsView() {
               </button>
               <button
                 onClick={() => setCollectedVoucher(null)}
-                className="px-4 py-2 bg-zinc-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-[#1A365D] text-white rounded-lg text-xs font-semibold cursor-pointer"
               >
                 {t("common.close")}
               </button>
@@ -1407,7 +1406,7 @@ export function DonorsView() {
 
       {/* MODAL: New Waqf Lease Contract */}
       {isLeaseModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">
@@ -1486,7 +1485,7 @@ export function DonorsView() {
                   <input
                     type="text"
                     required
-                    placeholder="مثال: معرض تجاري 103"
+                    placeholder=""
                     value={leaseForm.unit_name}
                     onChange={(e) => setLeaseForm({ ...leaseForm, unit_name: e.target.value })}
                     className="w-full text-xs px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -1587,7 +1586,7 @@ export function DonorsView() {
 
       {/* MODAL: Register New Donor */}
       {isDonorModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">{t("donors.add_donor")}</h3>
@@ -1694,7 +1693,7 @@ export function DonorsView() {
 
       {/* MODAL: Register New Waqf Asset */}
       {isWaqfModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">{t("donors.add_waqf")}</h3>
@@ -1782,7 +1781,7 @@ export function DonorsView() {
 
       {/* MODAL: Edit Donor */}
       {editingDonor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -1905,7 +1904,7 @@ export function DonorsView() {
 
       {/* MODAL: Edit Waqf Asset */}
       {editingWaqf && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -1997,7 +1996,7 @@ export function DonorsView() {
 
       {/* MODAL: Donor Statement & Contribution Certificate */}
       {showStatementModal && statementDonor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-2xl w-full overflow-hidden p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -2085,7 +2084,7 @@ export function DonorsView() {
               <button
                 type="button"
                 onClick={() => setShowStatementModal(false)}
-                className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
               >
                 {t("common.close")}
               </button>
@@ -2096,7 +2095,7 @@ export function DonorsView() {
 
       {/* MODAL: Waqf Conditions & Deed Details */}
       {showWaqfDetailsModal && selectedWaqfForConditions && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/50 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 max-w-lg w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -2156,7 +2155,7 @@ export function DonorsView() {
                 <button
                   type="button"
                   onClick={() => setShowWaqfDetailsModal(false)}
-                  className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="px-4 py-2 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   {t("common.close")}
                 </button>

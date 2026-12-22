@@ -44,7 +44,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Active Tenant (جمعية يُمْنان النموذجية - اشتراك مفعل)
         $tenant1 = Tenant::create([
-            'ngo_name' => 'Yumnan Model Orphan Care Association',
+            'ngo_name' => 'جمعية يُمْنان النموذجية لرعاية الأيتام',
             'license_number' => 'NCNP-1024',
             'domain_subdomain' => 'yumnan-demo',
             'national_address' => 'Riyadh, As Sulimaniyah Dist, Building 402',
@@ -70,7 +70,7 @@ class DatabaseSeeder extends Seeder
 
         // 3. Pending Tenant (جمعية البر - قيد التفعيل لتجربة لوحة تحكم الأدمن)
         $tenant2 = Tenant::create([
-            'ngo_name' => 'Al-Bir Social Empowerment Association',
+            'ngo_name' => 'جمعية البر للتمكين الاجتماعي',
             'license_number' => 'NCNP-2048',
             'domain_subdomain' => 'albir',
             'national_address' => 'Jeddah, Al Rawdah Dist, Building 108',
@@ -265,7 +265,7 @@ class DatabaseSeeder extends Seeder
         $costOrphan = CostCenter::create([
             'tenant_id' => $tenant1->id,
             'center_code' => 'PRJ-ORPHAN',
-            'center_name' => 'Orphan Comprehensive Care Program',
+            'center_name' => 'برنامج كفالة الأيتام الشامل',
             'category' => 'project',
             'allocated_budget' => 450000.00,
             'is_active' => true,
@@ -274,7 +274,7 @@ class DatabaseSeeder extends Seeder
         $costWinter = CostCenter::create([
             'tenant_id' => $tenant1->id,
             'center_code' => 'PRJ-WINTER',
-            'center_name' => 'Winter Relief and Heating Support',
+            'center_name' => 'كسوة الشتاء والإغاثة الأسرية',
             'category' => 'project',
             'allocated_budget' => 150000.00,
             'is_active' => true,
@@ -283,7 +283,7 @@ class DatabaseSeeder extends Seeder
         $costAdmin = CostCenter::create([
             'tenant_id' => $tenant1->id,
             'center_code' => 'DEPT-ADMIN',
-            'center_name' => 'General Administration and Governance',
+            'center_name' => 'الإدارة العامة والحوكمة المؤسسية',
             'category' => 'administrative',
             'allocated_budget' => 85000.00,
             'is_active' => true,
@@ -608,14 +608,14 @@ class DatabaseSeeder extends Seeder
 
         $awqaf = [
             [
-                'waqf_name' => 'Al-Barakah Commercial Tower Waqf',
+                'waqf_name' => 'وقف برج البركة التجاري',
                 'waqf_deed_number' => 'SA-WAQF-3920194',
                 'cost_center_id' => $costCenterWaqf ? $costCenterWaqf->id : null,
                 'annual_rental_value' => 420000.00,
                 'waqf_condition_text' => '50% of annual revenue allocated to orphan higher education scholarships, 30% to widow family housing support, and 20% preserved for building maintenance and endowment capital reserve.',
             ],
             [
-                'waqf_name' => 'Al-Ihsan Residential Compound Endowment',
+                'waqf_name' => 'وقف مجمع الإحسان السكني',
                 'waqf_deed_number' => 'SA-WAQF-5510283',
                 'cost_center_id' => $costCenterWaqf ? $costCenterWaqf->id : null,
                 'annual_rental_value' => 280000.00,
@@ -670,8 +670,8 @@ class DatabaseSeeder extends Seeder
                 'national_id' => '1029384756',
                 'phone' => '+966551234567',
                 'email' => 'turki@yumnan.com',
-                'job_title' => 'Executive Director (CEO)',
-                'department' => 'Executive Management',
+                'job_title' => 'المدير التنفيذي',
+                'department' => 'الإدارة التنفيذية',
                 'basic_salary' => 18000.00,
                 'housing_allowance' => 4500.00,
                 'transport_allowance' => 1500.00,
@@ -686,8 +686,8 @@ class DatabaseSeeder extends Seeder
                 'national_id' => '1048592038',
                 'phone' => '+966552345678',
                 'email' => 'bader.finance@yumnan.com',
-                'job_title' => 'Chief Financial Officer & Accountant',
-                'department' => 'Finance & Accounting',
+                'job_title' => 'المدير المالي والمحاسب',
+                'department' => 'الإدارة المالية والمحاسبة',
                 'basic_salary' => 12000.00,
                 'housing_allowance' => 3000.00,
                 'transport_allowance' => 1000.00,
@@ -702,8 +702,8 @@ class DatabaseSeeder extends Seeder
                 'national_id' => '1092837465',
                 'phone' => '+966553456789',
                 'email' => 'sultan.researcher@yumnan.com',
-                'job_title' => 'Senior Social Field Researcher',
-                'department' => 'Social Services',
+                'job_title' => 'باحث اجتماعي أول',
+                'department' => 'الخدمات الاجتماعية',
                 'basic_salary' => 9500.00,
                 'housing_allowance' => 2375.00,
                 'transport_allowance' => 1000.00,
@@ -718,8 +718,8 @@ class DatabaseSeeder extends Seeder
                 'national_id' => '1038475629',
                 'phone' => '+966554567890',
                 'email' => 'reem.projects@yumnan.com',
-                'job_title' => 'Development Programs Coordinator',
-                'department' => 'Projects & Development',
+                'job_title' => 'منسق البرامج التنموية',
+                'department' => 'المشاريع والتنمية',
                 'basic_salary' => 8500.00,
                 'housing_allowance' => 2125.00,
                 'transport_allowance' => 800.00,

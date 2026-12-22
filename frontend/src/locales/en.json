@@ -558,7 +558,8 @@
     "approve_btn": "Approve",
     "reject_btn": "Reject",
     "rejection_reason": "Rejection Reason",
-    "select_employee": "Select Employee"
+    "select_employee": "Select Employee",
+    "phone": "Phone"
   },
   "inventory": {
     "title": "Inventory & In-Kind Donations",
@@ -955,4 +956,3 @@
     "doc_valid": "Valid & Active"
   }
 }
-

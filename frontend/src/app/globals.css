@@ -25,20 +25,25 @@
   }
 }
 
+html,
 body {
   background-color: #f8fafc;
   color: #09090b;
   font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
-  letter-spacing: -0.012em;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
-/* RTL Helpers */
+/* RTL Helpers — prevent letter-spacing from breaking connected Arabic glyphs */
 [dir="rtl"] {
   text-align: right;
 }
+[dir="rtl"] * {
+  letter-spacing: 0 !important;
+}
 [dir="ltr"] {
   text-align: left;
+  letter-spacing: -0.012em;
 }
 
 /* Modern Glass & Surface Tokens */

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
 import {
@@ -99,6 +100,7 @@ interface FleetApiResponse {
 
 export function FleetView() {
   const { t, locale } = useLanguage();
+  const { showToast } = useToast();
   const isRtl = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -283,7 +285,7 @@ export function FleetView() {
       await fetchFleetData();
     } catch (err) {
       console.error("Failed to save vehicle", err);
-      alert(t("common.save_failed") || "حدث خطأ أثناء حفظ المركبة");
+      showToast(t("common.save_failed") || "حدث خطأ أثناء حفظ المركبة", "error");
     } finally {
       setSubmitting(false);
     }
@@ -317,7 +319,7 @@ export function FleetView() {
   const handleDispatchTrip = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tripForm.vehicle_id) {
-      alert("الرجاء اختيار المركبة");
+      showToast("الرجاء اختيار المركبة", "error");
       return;
     }
     try {
@@ -330,7 +332,7 @@ export function FleetView() {
       await fetchFleetData();
     } catch (err) {
       console.error("Failed to dispatch trip", err);
-      alert("فشل إصدار أمر الحركة");
+      showToast("فشل إصدار أمر الحركة", "error");
     } finally {
       setSubmitting(false);
     }
@@ -350,7 +352,7 @@ export function FleetView() {
     e.preventDefault();
     if (!selectedTripForComplete) return;
     if (completeTripForm.odometer_end < selectedTripForComplete.odometer_start) {
-      alert("قراءة عداد العودة لا يمكن أن تكون أقل من قراءة الانطلاق");
+      showToast("قراءة عداد العودة لا يمكن أن تكون أقل من قراءة الانطلاق", "error");
       return;
     }
     try {
@@ -363,7 +365,7 @@ export function FleetView() {
       await fetchFleetData();
     } catch (err) {
       console.error("Failed to complete trip", err);
-      alert("حدث خطأ أثناء إنهاء المهمة");
+      showToast("حدث خطأ أثناء إنهاء المهمة", "error");
     } finally {
       setSubmitting(false);
     }
@@ -398,7 +400,7 @@ export function FleetView() {
   const handleSaveMaintenance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!maintenanceForm.vehicle_id) {
-      alert("الرجاء تحديد المركبة");
+      showToast("الرجاء تحديد المركبة", "error");
       return;
     }
     try {
@@ -411,7 +413,7 @@ export function FleetView() {
       await fetchFleetData();
     } catch (err) {
       console.error("Failed to record maintenance", err);
-      alert("حدث خطأ أثناء حفظ فاتورة الصيانة");
+      showToast("حدث خطأ أثناء حفظ فاتورة الصيانة", "error");
     } finally {
       setSubmitting(false);
     }
@@ -535,7 +537,7 @@ export function FleetView() {
 
             <button
               onClick={() => openDispatchTripModal()}
-              className="px-3.5 py-2 rounded-xl bg-amber-500 text-white font-medium hover:bg-amber-600 transition-colors text-sm flex items-center gap-1.5 shadow-sm shadow-amber-500/10"
+              className="px-3.5 py-2 rounded-xl bg-amber-500 text-white font-medium hover:bg-[#1A365D] transition-colors text-sm flex items-center gap-1.5 shadow-sm shadow-amber-500/10"
             >
               <Navigation className="w-4 h-4" />
               <span>{t("fleet.dispatch_trip") || "أمر حركة / مهمة"}</span>
@@ -543,7 +545,7 @@ export function FleetView() {
 
             <button
               onClick={() => openMaintenanceModal()}
-              className="px-3.5 py-2 rounded-xl bg-zinc-800 text-white font-medium hover:bg-zinc-900 transition-colors text-sm flex items-center gap-1.5 shadow-sm"
+              className="px-3.5 py-2 rounded-xl bg-zinc-800 text-white font-medium hover:bg-[#1A365D] transition-colors text-sm flex items-center gap-1.5 shadow-sm"
             >
               <Wrench className="w-4 h-4" />
               <span>{t("fleet.record_maintenance") || "فاتورة صيانة"}</span>
@@ -1044,7 +1046,7 @@ export function FleetView() {
                   <input
                     type="text"
                     required
-                    placeholder="مثال: أ ب ج 1234"
+                    placeholder=""
                     value={vehicleForm.plate_number}
                     onChange={(e) => setVehicleForm({ ...vehicleForm, plate_number: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1078,7 +1080,7 @@ export function FleetView() {
                   <input
                     type="text"
                     required
-                    placeholder="مثال: تويوتا هايس أو هيونداي ستاريا"
+                    placeholder=""
                     value={vehicleForm.make_model}
                     onChange={(e) => setVehicleForm({ ...vehicleForm, make_model: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1278,7 +1280,7 @@ export function FleetView() {
                 <input
                   type="text"
                   required
-                  placeholder="مثال: بحث ميداني للأسر المستفيدة، توزيع سلال غذائية، نقل أيتام"
+                  placeholder=""
                   value={tripForm.purpose}
                   onChange={(e) => setTripForm({ ...tripForm, purpose: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1292,7 +1294,7 @@ export function FleetView() {
                 <input
                   type="text"
                   required
-                  placeholder="مثال: أحياء شرق الرياض، مقر الجمعية، مستودع الإسناد"
+                  placeholder=""
                   value={tripForm.destination}
                   onChange={(e) => setTripForm({ ...tripForm, destination: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1321,7 +1323,7 @@ export function FleetView() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-amber-500 text-white font-medium hover:bg-amber-600 transition-colors text-sm shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-amber-500 text-white font-medium hover:bg-[#1A365D] transition-colors text-sm shadow-sm flex items-center gap-1.5"
                 >
                   {submitting && <RefreshCw className="w-4 h-4 animate-spin" />}
                   <span>إصدار أمر الحركة والانطلاق</span>
@@ -1518,7 +1520,7 @@ export function FleetView() {
                 <input
                   type="text"
                   required
-                  placeholder="مثال: تبديل زيت المكينة والفلتر وفحمات الفرامل الأمامية"
+                  placeholder=""
                   value={maintenanceForm.description}
                   onChange={(e) => setMaintenanceForm({ ...maintenanceForm, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1533,7 +1535,7 @@ export function FleetView() {
                   <input
                     type="text"
                     required
-                    placeholder="مثال: مركز بترومين للصيانة السريعة"
+                    placeholder=""
                     value={maintenanceForm.workshop_name}
                     onChange={(e) => setMaintenanceForm({ ...maintenanceForm, workshop_name: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1544,7 +1546,7 @@ export function FleetView() {
                   <label className="block text-xs font-semibold text-zinc-700 mb-1">رقم الفاتورة الضريبية</label>
                   <input
                     type="text"
-                    placeholder="مثال: INV-987654"
+                    placeholder=""
                     value={maintenanceForm.invoice_number}
                     onChange={(e) => setMaintenanceForm({ ...maintenanceForm, invoice_number: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-mono"

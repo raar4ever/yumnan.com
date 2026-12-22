@@ -230,21 +230,21 @@ export function CorrespondenceView() {
     switch (dir) {
       case "inward":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center gap-1 w-fit">
+          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-500/20 flex items-center gap-1 w-fit">
             <Inbox className="w-3 h-3" />
             {t("correspondence.dir_inward")}
           </span>
         );
       case "outward":
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 w-fit">
+          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
             <Send className="w-3 h-3" />
             {t("correspondence.dir_outward")}
           </span>
         );
       default:
         return (
-          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1 w-fit">
+          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-500/20 flex items-center gap-1 w-fit">
             <FileText className="w-3 h-3" />
             {t("correspondence.dir_internal")}
           </span>
@@ -256,21 +256,21 @@ export function CorrespondenceView() {
     switch (level) {
       case "top_secret":
         return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-1 w-fit">
+          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-rose-500/15 text-rose-700 border border-rose-200 flex items-center gap-1 w-fit">
             <Lock className="w-3 h-3" />
             {t("correspondence.conf_top_secret")}
           </span>
         );
       case "secret":
         return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit">
+          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/15 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit">
             <Lock className="w-3 h-3" />
             {t("correspondence.conf_secret")}
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 text-xs text-slate-400 bg-slate-800/80 border border-slate-700 rounded w-fit">
+          <span className="px-2 py-0.5 text-xs text-zinc-500 bg-zinc-50 border border-zinc-200 rounded w-fit">
             {t("correspondence.conf_normal")}
           </span>
         );
@@ -288,14 +288,14 @@ export function CorrespondenceView() {
         );
       case "urgent":
         return (
-          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center gap-1 w-fit">
+          <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1 w-fit">
             <Clock className="w-3 h-3" />
             {t("correspondence.urg_urgent")}
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 text-xs text-slate-400 bg-slate-800/80 border border-slate-700 rounded w-fit">
+          <span className="px-2 py-0.5 text-xs text-zinc-500 bg-zinc-50 border border-zinc-200 rounded w-fit">
             {t("correspondence.urg_normal")}
           </span>
         );
@@ -305,26 +305,26 @@ export function CorrespondenceView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800 backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-            <Mail className="w-7 h-7 text-blue-400" />
+          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
+            <Mail className="w-7 h-7 text-blue-700" />
             {t("correspondence.title")}
           </h1>
-          <p className="text-sm text-slate-400 mt-1">{t("correspondence.subtitle")}</p>
+          <p className="text-sm text-zinc-500 mt-1">{t("correspondence.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition"
+            className="flex items-center gap-2 px-4 py-2 bg-[#1A365D] hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition"
           >
             <Plus className="w-4 h-4" />
             {t("correspondence.add_record")}
           </button>
           <button
             onClick={fetchData}
-            className="p-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 rounded-xl border border-slate-700 transition"
+            className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -333,79 +333,79 @@ export function CorrespondenceView() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-slate-700/20 border border-slate-700/40 flex items-center justify-center text-slate-300">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-slate-700/20 border border-zinc-200 flex items-center justify-center text-zinc-700">
             <FileText className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-400">{t("correspondence.metric_total")}</div>
-            <div className="text-2xl font-bold text-white mt-0.5">{data?.metrics.total_correspondence ?? 0}</div>
+            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_total")}</div>
+            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.total_correspondence ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-500/20 flex items-center justify-center text-blue-700">
             <Inbox className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-400">{t("correspondence.metric_inward")}</div>
-            <div className="text-2xl font-bold text-white mt-0.5">{data?.metrics.inward_count ?? 0}</div>
+            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_inward")}</div>
+            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.inward_count ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
             <Send className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-400">{t("correspondence.metric_outward")}</div>
-            <div className="text-2xl font-bold text-white mt-0.5">{data?.metrics.outward_count ?? 0}</div>
+            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_outward")}</div>
+            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.outward_count ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-400">{t("correspondence.metric_urgent")}</div>
-            <div className="text-2xl font-bold text-white mt-0.5">{data?.metrics.urgent_count ?? 0}</div>
+            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_urgent")}</div>
+            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.urgent_count ?? 0}</div>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+        <div className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
             <Clock className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-400">{t("correspondence.metric_pending")}</div>
-            <div className="text-2xl font-bold text-white mt-0.5">{data?.metrics.pending_action_count ?? 0}</div>
+            <div className="text-xs font-medium text-zinc-500">{t("correspondence.metric_pending")}</div>
+            <div className="text-2xl font-bold text-zinc-900 mt-0.5">{data?.metrics.pending_action_count ?? 0}</div>
           </div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-900/40 p-3 rounded-2xl border border-slate-800">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-zinc-200">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
+          <Search className="w-4 h-4 text-zinc-500 absolute start-3 top-3" />
           <input
             type="text"
             placeholder={t("common.search")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-900/80 border border-slate-700 rounded-xl ps-9 pe-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            className="w-full bg-white border border-zinc-200 rounded-xl ps-9 pe-4 py-2 text-sm text-zinc-900 placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-zinc-200">
           {(["all", "inward", "outward", "internal"] as const).map((dir) => (
             <button
               key={dir}
               onClick={() => setDirectionFilter(dir)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                 directionFilter === dir
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-[#1A365D] text-white"
+                  : "text-zinc-500 hover:text-zinc-900"
               }`}
             >
               {dir === "all" ? t("common.all") : t(`correspondence.dir_${dir}`)}
@@ -415,11 +415,11 @@ export function CorrespondenceView() {
       </div>
 
       {/* Correspondence Table */}
-      <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+      <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-sm">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium">
+              <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
                 <th className="py-3.5 px-4 text-start">{t("correspondence.ref_number")}</th>
                 <th className="py-3.5 px-4 text-start">{t("correspondence.direction")}</th>
                 <th className="py-3.5 px-4 text-start">{t("correspondence.subject")}</th>
@@ -431,54 +431,54 @@ export function CorrespondenceView() {
                 <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-zinc-100">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-400" />
+                  <td colSpan={9} className="py-12 text-center text-zinc-500">
+                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-700" />
                     {t("common.loading")}
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-zinc-500">
                     {t("common.empty_state")}
                   </td>
                 </tr>
               ) : (
                 filteredRecords.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-800/30 transition">
-                    <td className="py-3.5 px-4 font-mono text-xs text-blue-400 font-semibold whitespace-nowrap">
+                  <tr key={rec.id} className="hover:bg-zinc-50 transition">
+                    <td className="py-3.5 px-4 font-mono text-xs text-blue-700 font-semibold whitespace-nowrap">
                       {rec.reference_number || rec.tracking_number}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">{getDirectionBadge(rec.direction)}</td>
                     <td className="py-3.5 px-4 min-w-[240px]">
-                      <div className="font-semibold text-white line-clamp-1">{rec.subject}</div>
+                      <div className="font-semibold text-zinc-900 line-clamp-1">{rec.subject}</div>
                       {rec.action_required && (
-                        <div className="text-xs text-amber-400/90 mt-0.5 flex items-center gap-1">
+                        <div className="text-xs text-amber-700/90 mt-0.5 flex items-center gap-1">
                           <Clock className="w-3 h-3 flex-shrink-0" />
                           <span className="line-clamp-1">{rec.action_required}</span>
                         </div>
                       )}
                       {rec.assigned_department && (
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-zinc-500 mt-0.5">
                           {t("correspondence.assigned_dept")}: {rec.assigned_department}
                           {rec.assigned_to ? ` (${rec.assigned_to})` : ""}
                         </div>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-300 text-xs whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-zinc-700 text-xs whitespace-nowrap">
                       <span className="flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                        <Building2 className="w-3.5 h-3.5 text-zinc-500" />
                         {rec.external_party}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">{getConfidentialityBadge(rec.confidentiality_level)}</td>
                     <td className="py-3.5 px-4 whitespace-nowrap">{getUrgencyBadge(rec.urgency_level)}</td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-400 whitespace-nowrap">
+                    <td className="py-3.5 px-4 font-mono text-xs text-zinc-500 whitespace-nowrap">
                       <div>{rec.correspondence_date}</div>
                       {rec.due_date && (
-                        <div className="text-[11px] text-rose-400 font-mono">
+                        <div className="text-[11px] text-rose-700 font-mono">
                           {t("correspondence.due_date")}: {rec.due_date}
                         </div>
                       )}
@@ -486,12 +486,12 @@ export function CorrespondenceView() {
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
                         rec.status === "completed"
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                           : rec.status === "referred"
-                          ? "bg-purple-500/10 text-purple-400 border-purple-500/20"
+                          ? "bg-purple-50 text-purple-700 border-purple-500/20"
                           : rec.status === "sent"
-                          ? "bg-blue-500/10 text-blue-400 border-blue-500/20"
-                          : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                          ? "bg-blue-50 text-blue-700 border-blue-500/20"
+                          : "bg-amber-50 text-amber-700 border-amber-200"
                       }`}>
                         {t(`correspondence.status_${rec.status}`) || rec.status}
                       </span>
@@ -502,7 +502,7 @@ export function CorrespondenceView() {
                         <button
                           onClick={() => openPrintModal(rec)}
                           title={t("correspondence.view_official_letter")}
-                          className="p-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 transition"
+                          className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-500/20 text-blue-700 border border-blue-500/20 transition"
                         >
                           <Printer className="w-3.5 h-3.5" />
                         </button>
@@ -511,7 +511,7 @@ export function CorrespondenceView() {
                         <button
                           onClick={() => openReferModal(rec)}
                           title={t("correspondence.refer_transaction")}
-                          className="p-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 transition"
+                          className="p-1.5 rounded-lg bg-purple-50 hover:bg-purple-500/20 text-purple-700 border border-purple-500/20 transition"
                         >
                           <Share2 className="w-3.5 h-3.5" />
                         </button>
@@ -521,7 +521,7 @@ export function CorrespondenceView() {
                           <button
                             onClick={() => handleUpdateStatus(rec.id, "completed")}
                             title={t("correspondence.status_completed")}
-                            className="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition"
+                            className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-50 text-emerald-700 border border-emerald-200 transition"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           </button>
@@ -539,18 +539,18 @@ export function CorrespondenceView() {
       {/* Modal: View & Print Official Administrative Letter & Referral Minutes */}
       {isPrintModalOpen && selectedForPrint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+          <div className="bg-white border border-zinc-200 rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
             {/* Modal Header Controls (Hidden on Print) */}
-            <div className="flex items-center justify-between p-4 bg-slate-950 border-b border-slate-800 print:hidden">
+            <div className="flex items-center justify-between p-4 bg-zinc-50 border-b border-zinc-200 print:hidden">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20">
+                <div className="p-2 bg-blue-50 rounded-xl text-blue-700 border border-blue-500/20">
                   <Printer className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-zinc-900">
                     {t("correspondence.official_letter_title")}
                   </h3>
-                  <p className="text-xs text-slate-400 font-mono">
+                  <p className="text-xs text-zinc-500 font-mono">
                     {selectedForPrint.reference_number || selectedForPrint.tracking_number}
                   </p>
                 </div>
@@ -565,7 +565,7 @@ export function CorrespondenceView() {
                 </button>
                 <button
                   onClick={() => setIsPrintModalOpen(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                  className="p-2 rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -577,7 +577,7 @@ export function CorrespondenceView() {
               <div className="max-w-3xl mx-auto border-2 border-slate-300 p-8 rounded-2xl shadow-sm relative print:border-none print:shadow-none print:p-2">
                 
                 {/* Official Letterhead */}
-                <div className="flex items-start justify-between border-b-2 border-slate-800 pb-5 mb-6">
+                <div className="flex items-start justify-between border-b-2 border-zinc-200 pb-5 mb-6">
                   {/* Right: National Emblem & NGO Info */}
                   <div className="text-start space-y-1">
                     <div className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">{t("volunteers.country_ksa")}</div>
@@ -731,32 +731,32 @@ export function CorrespondenceView() {
       {/* Modal: Refer & Dispatch Transaction */}
       {isReferModalOpen && selectedForReferral && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Share2 className="w-5 h-5 text-purple-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
+                <Share2 className="w-5 h-5 text-purple-700" />
                 {t("correspondence.refer_transaction")}
               </h3>
               <button
                 onClick={() => setIsReferModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="my-3 p-3 bg-slate-800/50 rounded-xl border border-slate-700 text-xs">
-              <div className="text-slate-400">{t("correspondence.ref_number")}: <span className="font-mono text-blue-400 font-semibold">{selectedForReferral.reference_number || selectedForReferral.tracking_number}</span></div>
-              <div className="text-white font-semibold mt-1 line-clamp-1">{selectedForReferral.subject}</div>
+            <div className="my-3 p-3 bg-zinc-50 rounded-xl border border-zinc-200 text-xs">
+              <div className="text-zinc-500">{t("correspondence.ref_number")}: <span className="font-mono text-blue-700 font-semibold">{selectedForReferral.reference_number || selectedForReferral.tracking_number}</span></div>
+              <div className="text-zinc-900 font-semibold mt-1 line-clamp-1">{selectedForReferral.subject}</div>
             </div>
 
             <form onSubmit={handleReferSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.assigned_dept")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_dept")}</label>
                 <select
                   value={referForm.assigned_department}
                   onChange={(e) => setReferForm({ ...referForm, assigned_department: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 >
                   <option value="dept_financial_affairs">{t("correspondence.dept_financial_affairs")}</option>
                   <option value="dept_social_programs">{t("correspondence.dept_social_programs")}</option>
@@ -768,61 +768,61 @@ export function CorrespondenceView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.assigned_to")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_to")}</label>
                 <input
                   type="text"
                   placeholder={t("correspondence.assigned_to")}
                   value={referForm.assigned_to}
                   onChange={(e) => setReferForm({ ...referForm, assigned_to: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.action_required")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.action_required")}</label>
                 <input
                   type="text"
                   required
                   placeholder={t("correspondence.action_required")}
                   value={referForm.action_required}
                   onChange={(e) => setReferForm({ ...referForm, action_required: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.due_date")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.due_date")}</label>
                 <input
                   type="date"
                   value={referForm.due_date}
                   onChange={(e) => setReferForm({ ...referForm, due_date: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.referral_notes")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.referral_notes")}</label>
                 <textarea
                   rows={3}
                   placeholder={t("correspondence.referral_notes")}
                   value={referForm.notes}
                   onChange={(e) => setReferForm({ ...referForm, notes: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-purple-500 resize-none"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-purple-500 resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsReferModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={referSubmitting}
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-purple-600/25 transition disabled:opacity-50"
+                  className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-zinc-900 text-xs font-bold rounded-xl shadow-lg shadow-purple-600/25 transition disabled:opacity-50"
                 >
                   {referSubmitting ? t("common.loading") : t("common.save")}
                 </button>
@@ -835,15 +835,15 @@ export function CorrespondenceView() {
       {/* Modal: New Correspondence */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Mail className="w-5 h-5 text-blue-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <Mail className="w-5 h-5 text-blue-700" />
                 {t("correspondence.add_record")}
               </h3>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -852,22 +852,22 @@ export function CorrespondenceView() {
             <form onSubmit={handleCreate} className="space-y-4 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.ref_number")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.ref_number")}</label>
                   <input
                     type="text"
                     required
                     value={form.reference_number}
                     onChange={(e) => setForm({ ...form, reference_number: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.direction")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.direction")}</label>
                   <select
                     value={form.direction}
                     onChange={(e) => setForm({ ...form, direction: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   >
                     <option value="inward">{t("correspondence.dir_inward")}</option>
                     <option value="outward">{t("correspondence.dir_outward")}</option>
@@ -876,11 +876,11 @@ export function CorrespondenceView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.category")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.category")}</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   >
                     <option value="official_letter">{t("correspondence.category_official_letter")}</option>
                     <option value="administrative_decision">{t("correspondence.category_administrative_decision")}</option>
@@ -892,35 +892,35 @@ export function CorrespondenceView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.external_party")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.external_party")}</label>
                   <input
                     type="text"
                     required
                     placeholder={t("correspondence.external_party")}
                     value={form.external_party}
                     onChange={(e) => setForm({ ...form, external_party: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.subject")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.subject")}</label>
                   <input
                     type="text"
                     required
                     placeholder={t("correspondence.subject")}
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.confidentiality")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.confidentiality")}</label>
                   <select
                     value={form.confidentiality_level}
                     onChange={(e) => setForm({ ...form, confidentiality_level: e.target.value as any })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   >
                     <option value="normal">{t("correspondence.conf_normal")}</option>
                     <option value="secret">{t("correspondence.conf_secret")}</option>
@@ -929,11 +929,11 @@ export function CorrespondenceView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.urgency")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.urgency")}</label>
                   <select
                     value={form.urgency_level}
                     onChange={(e) => setForm({ ...form, urgency_level: e.target.value as any })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   >
                     <option value="normal">{t("correspondence.urg_normal")}</option>
                     <option value="urgent">{t("correspondence.urg_urgent")}</option>
@@ -942,32 +942,32 @@ export function CorrespondenceView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.corr_date")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.corr_date")}</label>
                   <input
                     type="date"
                     required
                     value={form.correspondence_date}
                     onChange={(e) => setForm({ ...form, correspondence_date: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.due_date")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.due_date")}</label>
                   <input
                     type="date"
                     value={form.due_date}
                     onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.assigned_dept")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_dept")}</label>
                   <select
                     value={form.assigned_department}
                     onChange={(e) => setForm({ ...form, assigned_department: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   >
                     <option value="dept_financial_affairs">{t("correspondence.dept_financial_affairs")}</option>
                     <option value="dept_social_programs">{t("correspondence.dept_social_programs")}</option>
@@ -979,51 +979,51 @@ export function CorrespondenceView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.assigned_to")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.assigned_to")}</label>
                   <input
                     type="text"
                     placeholder={t("correspondence.assigned_to")}
                     value={form.assigned_to}
                     onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.action_required")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.action_required")}</label>
                   <input
                     type="text"
                     placeholder={t("correspondence.action_required")}
                     value={form.action_required}
                     onChange={(e) => setForm({ ...form, action_required: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("correspondence.letter_content")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("correspondence.letter_content")}</label>
                   <textarea
                     rows={4}
                     placeholder={t("correspondence.letter_content")}
                     value={form.letter_content}
                     onChange={(e) => setForm({ ...form, letter_content: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500 resize-none"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-blue-500 resize-none"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
+                  className="px-5 py-2 bg-[#1A365D] hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/25 transition disabled:opacity-50"
                 >
                   {submitting ? t("common.loading") : t("common.save")}
                 </button>

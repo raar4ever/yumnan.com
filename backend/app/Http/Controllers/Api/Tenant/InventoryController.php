@@ -40,7 +40,7 @@ class InventoryController extends Controller
         })->count();
 
         $inKindReceipts = InventoryTransaction::where('tenant_id', $tenantId)
-            ->where('transaction_type', 'donation_in')
+            ->where('transaction_type', 'in_donation')
             ->count();
 
         return response()->json([
@@ -79,10 +79,15 @@ class InventoryController extends Controller
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
 
-        $item = InventoryItem::create(array_merge($validated, [
+        $item = InventoryItem::create([
             'tenant_id' => $tenantId,
-            'is_in_kind_donation' => $validated['is_in_kind_donation'] ?? true,
-        ]));
+            'item_code' => $validated['item_code'],
+            'item_name' => $validated['item_name'],
+            'unit_of_measure' => $validated['unit_of_measure'],
+            'current_stock' => (int) $validated['current_quantity'],
+            'reorder_level' => (int) $validated['min_reorder_level'],
+            'estimated_unit_value' => (float) $validated['cost_per_unit'],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -110,7 +115,12 @@ class InventoryController extends Controller
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
 
-        $item->update($validated);
+        $item->update([
+            'item_name' => $validated['item_name'],
+            'unit_of_measure' => $validated['unit_of_measure'],
+            'reorder_level' => (int) $validated['min_reorder_level'],
+            'estimated_unit_value' => (float) $validated['cost_per_unit'],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -129,7 +139,7 @@ class InventoryController extends Controller
 
         $validated = $request->validate([
             'inventory_item_id' => 'required|exists:inventory_items,id',
-            'transaction_type' => 'required|in:donation_in,purchase_in,distribution_out,damaged_out,adjustment',
+            'transaction_type' => 'required|in:donation_in,purchase_in,distribution_out,damaged_out,in_donation,in_purchase,out_aid,out_damage,adjustment',
             'quantity' => 'required|numeric|min:1',
             'unit_cost' => 'required|numeric|min:0',
             'donor_name' => 'nullable|string|max:255',
@@ -138,39 +148,46 @@ class InventoryController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        return DB::transaction(function () use ($tenantId, $validated) {
+        $typeMap = [
+            'donation_in' => 'in_donation',
+            'purchase_in' => 'in_purchase',
+            'distribution_out' => 'out_aid',
+            'damaged_out' => 'out_damage',
+            'in_donation' => 'in_donation',
+            'in_purchase' => 'in_purchase',
+            'out_aid' => 'out_aid',
+            'out_damage' => 'out_damage',
+            'adjustment' => 'adjustment',
+        ];
+        $dbType = $typeMap[$validated['transaction_type']];
+        $userId = $request->user()->id;
+
+        return DB::transaction(function () use ($tenantId, $validated, $dbType, $userId) {
             $item = InventoryItem::where('tenant_id', $tenantId)
                 ->findOrFail($validated['inventory_item_id']);
 
-            $quantity = (float) $validated['quantity'];
-            $unitCost = (float) $validated['unit_cost'];
-            $totalCost = $quantity * $unitCost;
+            $quantity = (int) $validated['quantity'];
 
-            // Update quantity
-            if (in_array($validated['transaction_type'], ['donation_in', 'purchase_in'])) {
-                $item->current_quantity += $quantity;
-            } elseif (in_array($validated['transaction_type'], ['distribution_out', 'damaged_out'])) {
-                if ($item->current_quantity < $quantity) {
+            // Update stock quantity on real DB column `current_stock`
+            if (in_array($dbType, ['in_donation', 'in_purchase'])) {
+                $item->current_stock += $quantity;
+            } elseif (in_array($dbType, ['out_aid', 'out_damage'])) {
+                if ($item->current_stock < $quantity) {
                     abort(422, 'Insufficient quantity in stock');
                 }
-                $item->current_quantity -= $quantity;
-            } elseif ($validated['transaction_type'] === 'adjustment') {
-                $item->current_quantity = $quantity;
+                $item->current_stock -= $quantity;
+            } elseif ($dbType === 'adjustment') {
+                $item->current_stock = $quantity;
             }
 
             $item->save();
 
             $transaction = InventoryTransaction::create([
                 'tenant_id' => $tenantId,
-                'inventory_item_id' => $item->id,
-                'transaction_type' => $validated['transaction_type'],
+                'item_id' => $item->id,
+                'transaction_type' => $dbType,
                 'quantity' => $quantity,
-                'unit_cost' => $unitCost,
-                'total_cost' => $totalCost,
-                'donor_name' => $validated['donor_name'] ?? null,
-                'beneficiary_name' => $validated['beneficiary_name'] ?? null,
-                'reference_document' => $validated['reference_document'] ?? null,
-                'notes' => $validated['notes'] ?? null,
+                'created_by' => $userId,
             ]);
 
             return response()->json([

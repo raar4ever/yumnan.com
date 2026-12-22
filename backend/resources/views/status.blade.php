@@ -6,25 +6,20 @@
     <title>يُمنان | لوحة مراقبة حالة الخادم وإحصائيات المنصة</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Cairo', 'sans-serif'],
+                        sans: ['"IBM Plex Sans Arabic"', 'sans-serif'],
                         mono: ['"JetBrains Mono"', 'monospace'],
                     },
                     colors: {
                         brand: {
-                            50: '#F0F9FF',
-                            100: '#E0F2FE',
-                            500: '#0284C7',
-                            700: '#0369A1',
-                            800: '#075985',
-                            900: '#0C4A6E',
-                            navy: '#0F1E36',
+                            navy: '#1A365D',
+                            obsidian: '#0B1220',
                             emerald: '#059669',
                         }
                     }
@@ -34,8 +29,8 @@
     </script>
     <style>
         body {
-            font-family: 'Cairo', sans-serif;
-            background: radial-gradient(circle at 15% 15%, #0F172A 0%, #020617 100%);
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            background: radial-gradient(circle at 15% 15%, #1A365D 0%, #0B1220 100%);
         }
         .glass-card {
             background: rgba(15, 23, 42, 0.75);
@@ -62,8 +57,8 @@
     <header class="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
             <div class="flex items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-sky-600 flex items-center justify-center font-black text-2xl text-white shadow-lg shadow-emerald-500/20">
-                    يـ
+                <div class="w-11 h-11 rounded-xl bg-[#1A365D] border border-white/15 flex items-center justify-center font-black text-xl text-white shadow-sm">
+                    ي
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
@@ -359,15 +354,20 @@
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-slate-800/80 bg-slate-950/70 py-6 text-center text-xs text-slate-500">
-        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div>
-                © {{ date('Y') }} منصة يُمنان السحابية (Yumnan Platform). جميع الحقوق محفوظة.
+    <footer class="border-t border-white/10 bg-[#0B1220]/90 py-6 text-center text-xs text-slate-400">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col gap-3">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div>
+                    © {{ date('Y') }} منصة يُمْنان السحابية (yumnan.com). جميع الحقوق محفوظة.
+                </div>
+                <div class="flex items-center gap-4 text-slate-400">
+                    <a href="https://yumnan.com" class="hover:text-white transition-colors">yumnan.com</a>
+                    <span>•</span>
+                    <span class="text-emerald-400">API v1 Operational</span>
+                </div>
             </div>
-            <div class="flex items-center gap-4 text-slate-400">
-                <span>الإصدار: v1.0.0 Enterprise</span>
-                <span>•</span>
-                <span class="text-emerald-400">جاهز للربط أونلاين</span>
+            <div class="pt-3 border-t border-white/10 text-slate-400">
+                إحدى مبادرات شركة فلك القوت (الرقم الموحد: 7055666817)
             </div>
         </div>
     </footer>

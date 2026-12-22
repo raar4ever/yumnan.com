@@ -209,44 +209,44 @@ export function SettingsView() {
   const getDocTypeBadge = (type: string) => {
     switch (type) {
       case "annual_report":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t("settings.type_annual_report")}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">{t("settings.type_annual_report")}</span>;
       case "financial_audit":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">{t("settings.type_financial_audit")}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-500/20">{t("settings.type_financial_audit")}</span>;
       case "bylaws":
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">{t("settings.type_bylaws")}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-500/20">{t("settings.type_bylaws")}</span>;
       default:
-        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20">{type}</span>;
+        return <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-500/10 text-zinc-500 border border-slate-500/20">{type}</span>;
     }
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-6 rounded-2xl border border-slate-800 backdrop-blur-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-zinc-200 backdrop-blur-xl">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-            <SettingsIcon className="w-7 h-7 text-emerald-400" />
+          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-3">
+            <SettingsIcon className="w-7 h-7 text-emerald-700" />
             {t("settings.title")}
           </h1>
-          <p className="text-sm text-slate-400 mt-1">{t("settings.subtitle")}</p>
+          <p className="text-sm text-zinc-500 mt-1">{t("settings.subtitle")}</p>
         </div>
 
         <button
           onClick={fetchData}
-          className="p-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 rounded-xl border border-slate-700 transition self-end md:self-auto"
+          className="p-2 text-zinc-500 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 rounded-xl border border-zinc-200 transition self-end md:self-auto"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
         </button>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+      <div className="flex items-center gap-3 border-b border-zinc-200 pb-3">
         <button
           onClick={() => setActiveTab("profile")}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
             activeTab === "profile"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Building2 className="w-4 h-4" />
@@ -258,12 +258,12 @@ export function SettingsView() {
           className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
             activeTab === "transparency"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
           {t("settings.tab_transparency")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.disclosures.length ?? 0}
           </span>
         </button>
@@ -273,12 +273,12 @@ export function SettingsView() {
           className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition ${
             activeTab === "users"
               ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+              : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
           }`}
         >
           <Users className="w-4 h-4" />
           {t("settings.tab_users")}
-          <span className="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+          <span className="px-2 py-0.5 rounded-full text-xs bg-zinc-100 text-zinc-700">
             {data?.users.length ?? 0}
           </span>
         </button>
@@ -287,14 +287,14 @@ export function SettingsView() {
       {/* Tab 1: Profile */}
       {activeTab === "profile" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-slate-900/40 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-5">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-emerald-400" />
+          <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-zinc-200 shadow-xl space-y-5">
+            <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-emerald-700" />
               {t("settings.tab_profile")}
             </h2>
 
             {profileSavedSuccess && (
-              <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm flex items-center gap-2">
+              <div className="p-3 bg-emerald-500/15 border border-emerald-200 rounded-xl text-emerald-700 text-sm flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4" />
                 {t("common.success")}
               </div>
@@ -303,55 +303,55 @@ export function SettingsView() {
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.ngo_name")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.ngo_name")}</label>
                   <input
                     type="text"
                     required
                     value={profileForm.ngo_name}
                     onChange={(e) => setProfileForm({ ...profileForm, ngo_name: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.license_number")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.license_number")}</label>
                   <input
                     type="text"
                     disabled
                     value={data?.tenant.license_number || ""}
-                    className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-400 font-mono cursor-not-allowed"
+                    className="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-500 font-mono cursor-not-allowed"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.tax_number")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.tax_number")}</label>
                   <input
                     type="text"
                     value={profileForm.tax_number}
                     onChange={(e) => setProfileForm({ ...profileForm, tax_number: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.subdomain")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.subdomain")}</label>
                   <input
                     type="text"
                     value={profileForm.domain_subdomain}
                     onChange={(e) => setProfileForm({ ...profileForm, domain_subdomain: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                     placeholder="example.yumnan.com"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.national_address")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.national_address")}</label>
                 <textarea
                   rows={2}
                   value={profileForm.national_address}
                   onChange={(e) => setProfileForm({ ...profileForm, national_address: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -369,24 +369,24 @@ export function SettingsView() {
           </div>
 
           {/* Subscription Validity Box */}
-          <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-emerald-400" />
+          <div className="bg-white p-6 rounded-2xl border border-zinc-200 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-zinc-900 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-700" />
               {t("settings.subscription_title")}
             </h3>
 
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
-              <div className="text-xs text-emerald-300 font-medium">{t("settings.activated_period")}</div>
-              <div className="text-lg font-bold text-white font-mono">
-                {data?.subscription_summary.end_date || "—"}
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+              <div className="text-xs text-emerald-700 font-medium">{t("settings.activated_period")}</div>
+              <div className="text-lg font-bold text-zinc-900 font-mono">
+                {(data?.subscription_summary.end_date ? String(data.subscription_summary.end_date).slice(0, 10) : "—")}
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-semibold pt-1">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold pt-1">
                 <Clock className="w-4 h-4" />
                 {data?.subscription_summary.days_remaining} {t("common.days")}
               </div>
             </div>
 
-            <div className="text-xs text-slate-400 leading-relaxed border-t border-slate-800/80 pt-4">
+            <div className="text-xs text-zinc-500 leading-relaxed border-t border-zinc-200 pt-4">
               {data?.tenant.notes || "الترخيص معتمد سارياً تحت إشراف المركز الوطني لتنمية القطاع غير الربحي."}
             </div>
           </div>
@@ -396,10 +396,10 @@ export function SettingsView() {
       {/* Tab 2: Transparency & Disclosures */}
       {activeTab === "transparency" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-slate-900/40 p-4 rounded-2xl border border-slate-800">
+          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-zinc-200">
             <div>
-              <h2 className="text-base font-bold text-white">{t("settings.tab_transparency")}</h2>
-              <p className="text-xs text-slate-400 mt-0.5">الوثائق والتقارير المنشورة للعامة للامتثال لمعايير الإفصاح والشفافية</p>
+              <h2 className="text-base font-bold text-zinc-900">{t("settings.tab_transparency")}</h2>
+              <p className="text-xs text-zinc-500 mt-0.5">الوثائق والتقارير المنشورة للعامة للامتثال لمعايير الإفصاح والشفافية</p>
             </div>
             <button
               onClick={() => setIsDocModalOpen(true)}
@@ -412,18 +412,18 @@ export function SettingsView() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(data?.disclosures || []).map((doc) => (
-              <div key={doc.id} className="bg-slate-900/40 p-5 rounded-2xl border border-slate-800 hover:border-slate-700 transition space-y-3">
+              <div key={doc.id} className="bg-white p-5 rounded-2xl border border-zinc-200 hover:border-zinc-200 transition space-y-3">
                 <div className="flex items-center justify-between">
                   {getDocTypeBadge(doc.document_type)}
-                  <span className="text-xs font-mono text-slate-400">{doc.year || "—"}</span>
+                  <span className="text-xs font-mono text-zinc-500">{doc.year || "—"}</span>
                 </div>
 
-                <h3 className="font-bold text-white text-sm line-clamp-1">{doc.title}</h3>
-                <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">{doc.description || "وثيقة معتمدة ومفصح عنها وفق متطلبات المركز الوطني."}</p>
+                <h3 className="font-bold text-zinc-900 text-sm line-clamp-1">{doc.title}</h3>
+                <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">{doc.description || "وثيقة معتمدة ومفصح عنها وفق متطلبات المركز الوطني."}</p>
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
+                <div className="flex items-center justify-between pt-3 border-t border-zinc-200 text-xs">
                   <span className="text-slate-500 font-mono">{doc.published_date}</span>
-                  <span className="text-emerald-400 font-medium flex items-center gap-1">
+                  <span className="text-emerald-700 font-medium flex items-center gap-1">
                     <Globe className="w-3.5 h-3.5" />
                     {t("settings.is_public")}
                   </span>
@@ -437,10 +437,10 @@ export function SettingsView() {
       {/* Tab 3: Users */}
       {activeTab === "users" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-slate-900/40 p-4 rounded-2xl border border-slate-800">
+          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-zinc-200">
             <div>
-              <h2 className="text-base font-bold text-white">{t("settings.tab_users")}</h2>
-              <p className="text-xs text-slate-400 mt-0.5">الحسابات المصرح لها بالدخول وفق مصفوفة الأدوار والصلاحيات</p>
+              <h2 className="text-base font-bold text-zinc-900">{t("settings.tab_users")}</h2>
+              <p className="text-xs text-zinc-500 mt-0.5">الحسابات المصرح لها بالدخول وفق مصفوفة الأدوار والصلاحيات</p>
             </div>
             <button
               onClick={() => setIsUserModalOpen(true)}
@@ -451,11 +451,11 @@ export function SettingsView() {
             </button>
           </div>
 
-          <div className="bg-slate-900/40 rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-medium">
+                  <tr className="border-b border-zinc-200 bg-white text-zinc-500 font-medium">
                     <th className="py-3.5 px-4 text-start">{t("settings.user_name")}</th>
                     <th className="py-3.5 px-4 text-start">{t("settings.user_email")}</th>
                     <th className="py-3.5 px-4 text-start">{t("settings.user_phone")}</th>
@@ -463,22 +463,22 @@ export function SettingsView() {
                     <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-zinc-100">
                   {(data?.users || []).map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-800/30 transition">
-                      <td className="py-3.5 px-4 font-semibold text-white flex items-center gap-2">
-                        <UserCheck className="w-4 h-4 text-emerald-400" />
+                    <tr key={u.id} className="hover:bg-zinc-50 transition">
+                      <td className="py-3.5 px-4 font-semibold text-zinc-900 flex items-center gap-2">
+                        <UserCheck className="w-4 h-4 text-emerald-700" />
                         {u.name}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-300 font-mono text-xs">{u.email}</td>
-                      <td className="py-3.5 px-4 text-slate-300 font-mono text-xs">{u.phone}</td>
+                      <td className="py-3.5 px-4 text-zinc-700 font-mono text-xs">{u.email}</td>
+                      <td className="py-3.5 px-4 text-zinc-700 font-mono text-xs">{u.phone}</td>
                       <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                        <span className="px-2.5 py-1 text-xs font-medium rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-200">
                           {t(`settings.role_${u.user_type}`) || u.user_type}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {t("hr.status_active")}
                         </span>
                       </td>
@@ -494,15 +494,15 @@ export function SettingsView() {
       {/* Modal 1: Add Document */}
       {isDocModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <FileText className="w-5 h-5 text-emerald-700" />
                 {t("settings.add_document")}
               </h3>
               <button
                 onClick={() => setIsDocModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -510,23 +510,23 @@ export function SettingsView() {
 
             <form onSubmit={handleCreateDocument} className="space-y-4 mt-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.doc_title")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_title")}</label>
                 <input
                   type="text"
                   required
                   value={docForm.title}
                   onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.doc_type")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_type")}</label>
                   <select
                     value={docForm.document_type}
                     onChange={(e) => setDocForm({ ...docForm, document_type: e.target.value as any })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="annual_report">{t("settings.type_annual_report")}</option>
                     <option value="financial_audit">{t("settings.type_financial_audit")}</option>
@@ -537,31 +537,31 @@ export function SettingsView() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.doc_year")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_year")}</label>
                   <input
                     type="number"
                     value={docForm.year}
                     onChange={(e) => setDocForm({ ...docForm, year: Number(e.target.value) })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.doc_url")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.doc_url")}</label>
                 <input
                   type="text"
                   value={docForm.file_url}
                   onChange={(e) => setDocForm({ ...docForm, file_url: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsDocModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>
@@ -581,15 +581,15 @@ export function SettingsView() {
       {/* Modal 2: Add User */}
       {isUserModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-emerald-400" />
+          <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-200">
+              <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                <Users className="w-5 h-5 text-emerald-700" />
                 {t("settings.add_user")}
               </h3>
               <button
                 onClick={() => setIsUserModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -597,45 +597,45 @@ export function SettingsView() {
 
             <form onSubmit={handleCreateUser} className="space-y-4 mt-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.user_name")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_name")}</label>
                 <input
                   type="text"
                   required
                   value={userForm.name}
                   onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.user_email")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_email")}</label>
                 <input
                   type="email"
                   required
                   value={userForm.email}
                   onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.user_phone")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_phone")}</label>
                   <input
                     type="text"
                     required
                     value={userForm.phone}
                     onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.user_role")}</label>
+                  <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.user_role")}</label>
                   <select
                     value={userForm.user_type}
                     onChange={(e) => setUserForm({ ...userForm, user_type: e.target.value })}
-                    className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                    className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="admin">{t("settings.role_admin")}</option>
                     <option value="employee">{t("settings.role_employee")}</option>
@@ -646,21 +646,21 @@ export function SettingsView() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">{t("settings.password")}</label>
+                <label className="block text-xs font-medium text-zinc-500 mb-1">{t("settings.password")}</label>
                 <input
                   type="password"
                   required
                   value={userForm.password}
                   onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-emerald-500 font-mono"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => setIsUserModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition"
+                  className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-sm font-medium rounded-xl transition"
                 >
                   {t("common.cancel")}
                 </button>

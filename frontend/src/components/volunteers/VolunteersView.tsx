@@ -13,7 +13,6 @@ import {
   Clock, 
   CheckCircle2, 
   TrendingUp,
-  Sparkles,
   Award,
   Printer,
   QrCode,
@@ -353,7 +352,7 @@ export function VolunteersView() {
 
       {/* MODAL: Create Volunteer Opportunity */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">{t("volunteers.add_opportunity")}</h3>
@@ -462,7 +461,7 @@ export function VolunteersView() {
 
       {/* MODAL: Edit Volunteer Opportunity */}
       {editingOpp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div className="flex items-center gap-2">
@@ -608,7 +607,7 @@ export function VolunteersView() {
 
       {/* MODAL: Printable Official Volunteer Certificate */}
       {isCertModalOpen && selectedOppForCert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 print:p-0 print:border-none print:shadow-none">
             {/* Header / Actions Bar (Hidden on print) */}
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 print:hidden">
@@ -621,7 +620,7 @@ export function VolunteersView() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   <Printer className="w-3.5 h-3.5 text-amber-400" />
                   <span>{t("volunteers.print_certificate")}</span>
@@ -727,7 +726,7 @@ export function VolunteersView() {
 
               {/* Legal / MHRSD Compliance Note */}
               <div className="flex items-center justify-center gap-1.5 text-[10px] text-zinc-500 font-medium">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />
                 <span>{t("volunteers.cert_disclaimer")}</span>
               </div>
 

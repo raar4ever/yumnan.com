@@ -222,7 +222,7 @@ export function AuditTrailView() {
 
             <button
               onClick={handleExport}
-              className="px-4 py-2 rounded-xl bg-zinc-800 text-white font-medium hover:bg-zinc-900 transition-colors text-sm flex items-center gap-1.5 shadow-sm"
+              className="px-4 py-2 rounded-xl bg-zinc-800 text-white font-medium hover:bg-[#1A365D] transition-colors text-sm flex items-center gap-1.5 shadow-sm"
             >
               <Download className="w-4 h-4" />
               <span>تصدير السجل إلى Excel</span>
@@ -240,7 +240,7 @@ export function AuditTrailView() {
               onClick={() => setSelectedModule("all")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                 selectedModule === "all"
-                  ? "bg-zinc-900 text-white"
+                  ? "bg-[#1A365D] text-white"
                   : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
               }`}
             >
@@ -254,7 +254,7 @@ export function AuditTrailView() {
                   onClick={() => setSelectedModule(m.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                     selectedModule === m.id
-                      ? "bg-blue-600 text-white"
+                      ? "bg-[#1A365D] text-white"
                       : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
                   }`}
                 >
@@ -396,7 +396,7 @@ export function AuditTrailView() {
                 <label className="block text-xs font-bold text-zinc-700 mb-1">
                   البيانات التقنية المصاحبة (Payload):
                 </label>
-                <pre className="bg-zinc-900 text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto max-h-48" dir="ltr">
+                <pre className="bg-[#1A365D] text-emerald-400 p-4 rounded-xl text-xs font-mono overflow-x-auto max-h-48" dir="ltr">
                   {JSON.stringify(inspectingLog.details, null, 2)}
                 </pre>
               </div>

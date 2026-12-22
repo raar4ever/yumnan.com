@@ -478,7 +478,7 @@ export function AccountingView() {
           </button>
           <button
             onClick={() => setIsEntryModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-emerald-400" />
             <span>{t("accounting.new_entry")}</span>
@@ -704,7 +704,7 @@ export function AccountingView() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-zinc-900 text-white">
+                    <span className="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-[#1A365D] text-white">
                       {je.entry_number}
                     </span>
                     <span className="text-xs font-mono text-zinc-500">{je.entry_date}</span>
@@ -836,7 +836,7 @@ export function AccountingView() {
                   onClick={() => setStatementsSubTab("trial_balance")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
                     statementsSubTab === "trial_balance"
-                      ? "bg-zinc-900 text-white"
+                      ? "bg-[#1A365D] text-white"
                       : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
@@ -846,7 +846,7 @@ export function AccountingView() {
                   onClick={() => setStatementsSubTab("activities")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
                     statementsSubTab === "activities"
-                      ? "bg-zinc-900 text-white"
+                      ? "bg-[#1A365D] text-white"
                       : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
@@ -856,7 +856,7 @@ export function AccountingView() {
                   onClick={() => setStatementsSubTab("position")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
                     statementsSubTab === "position"
-                      ? "bg-zinc-900 text-white"
+                      ? "bg-[#1A365D] text-white"
                       : "bg-zinc-100 text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
@@ -992,7 +992,7 @@ export function AccountingView() {
 
       {/* MODAL: Create Balanced Journal Entry */}
       {isEntryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-2xl w-full overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">{t("accounting.new_entry")}</h3>
@@ -1163,7 +1163,7 @@ export function AccountingView() {
                 <button
                   type="submit"
                   disabled={!isBalanced || submittingEntry}
-                  className="px-4 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-40"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] hover:bg-[#122645] text-white text-xs font-semibold cursor-pointer shadow-xs disabled:opacity-40"
                 >
                   {submittingEntry ? t("common.loading") : t("common.save")}
                 </button>
@@ -1175,7 +1175,7 @@ export function AccountingView() {
 
       {/* MODAL: Create New Account in COA */}
       {isAccountModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">
@@ -1198,7 +1198,7 @@ export function AccountingView() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 1101"
+                    placeholder=""
                     value={accountForm.account_code}
                     onChange={(e) => setAccountForm({ ...accountForm, account_code: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
@@ -1229,7 +1229,7 @@ export function AccountingView() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. مصرف الراجحي - الحساب العام"
+                  placeholder=""
                   value={accountForm.account_name}
                   onChange={(e) => setAccountForm({ ...accountForm, account_name: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
@@ -1313,7 +1313,7 @@ export function AccountingView() {
 
       {/* MODAL: Edit Account in COA */}
       {editingAccount && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
@@ -1402,7 +1402,7 @@ export function AccountingView() {
 
       {/* MODAL: Create New Cost Center */}
       {isCostCenterModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <h3 className="text-sm font-bold text-zinc-900">
@@ -1425,7 +1425,7 @@ export function AccountingView() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. CC-101"
+                    placeholder=""
                     value={costCenterForm.center_code}
                     onChange={(e) => setCostCenterForm({ ...costCenterForm, center_code: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-mono focus:bg-white focus:outline-hidden"
@@ -1455,7 +1455,7 @@ export function AccountingView() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. كفالة الأيتام والكسوة"
+                  placeholder=""
                   value={costCenterForm.center_name}
                   onChange={(e) => setCostCenterForm({ ...costCenterForm, center_name: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:outline-hidden"
@@ -1504,7 +1504,7 @@ export function AccountingView() {
 
       {/* MODAL: Edit Cost Center */}
       {editingCostCenter && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-900/40 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A365D]/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-xl border border-zinc-200 max-w-md w-full overflow-hidden p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>

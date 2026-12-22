@@ -217,6 +217,7 @@ class AccountingController extends Controller
                     $liabilitiesTotal += $balance;
                     break;
                 case 'equity':
+                case 'net_asset':
                     $netAssetsTotal += $balance;
                     break;
                 case 'revenue':
@@ -330,13 +331,10 @@ class AccountingController extends Controller
             if (!$donor->exists) {
                 $donor->name = $validated['donor_name'];
                 $donor->donor_type = 'individual';
-                $donor->tier = 'bronze';
-                $donor->total_donations = 0;
-                $donor->donations_count = 0;
+                $donor->donor_tier = 'regular';
+                $donor->total_contributions = 0;
             }
-            $donor->total_donations += (float) $validated['amount'];
-            $donor->donations_count += 1;
-            $donor->last_donation_date = Carbon::now()->toDateString();
+            $donor->total_contributions = ((float) $donor->total_contributions) + (float) $validated['amount'];
             $donor->save();
         }
 
@@ -357,17 +355,19 @@ class AccountingController extends Controller
         $validated = $request->validate([
             'account_code' => 'required|string|max:50',
             'account_name' => 'required|string|max:255',
-            'account_type' => 'required|in:asset,liability,equity,revenue,expense',
+            'account_type' => 'required|in:asset,liability,equity,net_asset,revenue,expense',
             'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
             'parent_id' => 'nullable|exists:chart_of_accounts,id',
             'level' => 'nullable|integer|min:1',
         ]);
 
+        $accountType = $validated['account_type'] === 'equity' ? 'net_asset' : $validated['account_type'];
+
         $account = ChartOfAccount::create([
             'tenant_id' => $tenantId,
             'account_code' => $validated['account_code'],
             'account_name' => $validated['account_name'],
-            'account_type' => $validated['account_type'],
+            'account_type' => $accountType,
             'restriction_type' => $validated['restriction_type'] ?? 'unrestricted',
             'parent_id' => $validated['parent_id'] ?? null,
             'level' => $validated['level'] ?? 1,
@@ -391,10 +391,14 @@ class AccountingController extends Controller
 
         $validated = $request->validate([
             'account_name' => 'required|string|max:255',
-            'account_type' => 'required|in:asset,liability,equity,revenue,expense',
+            'account_type' => 'required|in:asset,liability,equity,net_asset,revenue,expense',
             'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
             'is_active' => 'nullable|boolean',
         ]);
+
+        if ($validated['account_type'] === 'equity') {
+            $validated['account_type'] = 'net_asset';
+        }
 
         $account->update($validated);
 
