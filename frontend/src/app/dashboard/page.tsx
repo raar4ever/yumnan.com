@@ -48,6 +48,23 @@ export default function DashboardPage() {
   const activeRole = roleOverride ?? defaultRole;
   const currentTab = tabOverride ?? defaultTab;
 
+  // Restore inspected tenant context across page reloads (for Super Admin preview)
+  useEffect(() => {
+    if (typeof window === "undefined" || user?.user_type !== "super_admin") return;
+    try {
+      const saved = localStorage.getItem("yumnan_inspected_tenant");
+      if (saved) {
+        const parsed = JSON.parse(saved) as TenantData;
+        if (parsed && parsed.id) {
+          localStorage.setItem("yumnan_active_tenant_id", String(parsed.id));
+          setInspectedTenant(parsed);
+        }
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+  }, [user?.user_type]);
+
   // Read initial section from URL (?section=...) and support browser Back/Forward
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -136,17 +153,19 @@ export default function DashboardPage() {
   const handleExitInspect = () => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("yumnan_active_tenant_id");
+      localStorage.removeItem("yumnan_inspected_tenant");
     }
     setInspectedTenant(null);
-    setCurrentTab("admin-organizations");
+    selectTab("admin-organizations");
   };
 
   const handleInspectTenant = (targetTenant: TenantData) => {
     if (typeof window !== "undefined") {
       localStorage.setItem("yumnan_active_tenant_id", String(targetTenant.id));
+      localStorage.setItem("yumnan_inspected_tenant", JSON.stringify(targetTenant));
     }
     setInspectedTenant(targetTenant);
-    setCurrentTab("dashboard");
+    selectTab("dashboard");
   };
 
   return (

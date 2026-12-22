@@ -57,6 +57,7 @@ interface CostCenterItem {
   center_name: string;
   category: string;
   allocated_budget: number;
+  spent_amount?: number;
 }
 
 interface JournalEntryLine {
@@ -869,16 +870,47 @@ export function AccountingView() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 pt-3 border-t border-line">
-                      <div className="flex items-baseline justify-between text-xs">
-                        <span className="text-ink-muted">{t("accounting.project_budget")}</span>
-                        <span className="font-mono font-bold text-ink tabular-nums">
-                          {Number(cc.allocated_budget).toLocaleString()} {currency}
-                        </span>
-                      </div>
-                      <div className="w-full bg-surface-muted h-1.5 rounded-full overflow-hidden border border-line/60">
-                        <div className="bg-brand h-full rounded-full w-2/5" />
-                      </div>
+                    <div className="space-y-2 pt-3 border-t border-line">
+                      {(() => {
+                        const budget = Number(cc.allocated_budget) || 0;
+                        const spent = Number(cc.spent_amount) || 0;
+                        const remaining = budget - spent;
+                        const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 1000) / 10) : (spent > 0 ? 100 : 0);
+                        return (
+                          <>
+                            <div className="grid grid-cols-3 gap-2 text-2xs">
+                              <div>
+                                <span className="text-ink-muted block">{tr("الموازنة", "Budget")}</span>
+                                <span className="font-mono font-bold text-ink tabular-nums">
+                                  {budget.toLocaleString()} {currency}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-ink-muted block">{tr("الفعلي المنصرف", "Actual")}</span>
+                                <span className="font-mono font-bold text-rose-700 tabular-nums">
+                                  {spent.toLocaleString()} {currency}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-ink-muted block">{tr("المتبقي", "Remaining")}</span>
+                                <span className={`font-mono font-bold tabular-nums ${remaining < 0 ? "text-danger" : "text-success"}`}>
+                                  {remaining.toLocaleString()} {currency}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between text-2xs">
+                              <span className="text-ink-muted">{tr("نسبة الاستهلاك الفعلي", "Burn rate")}</span>
+                              <span className="font-mono font-bold text-brand tabular-nums">{pct}%</span>
+                            </div>
+                            <div className="w-full bg-surface-muted h-1.5 rounded-full overflow-hidden border border-line/60">
+                              <div
+                                className={`h-full rounded-full transition-all ${remaining < 0 ? "bg-danger" : "bg-brand"}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 );

@@ -207,6 +207,7 @@ Route::prefix('v1')->group(function () {
             Route::middleware(EnsureUserRole::class . ':employee,accountant,fleet_officer')->group(function () {
                 Route::get('/inventory', [InventoryController::class, 'index']);
                 Route::post('/inventory/items', [InventoryController::class, 'storeItem']);
+        Route::post('/inventory/post-opening', [InventoryController::class, 'postOpeningBalances']);
                 Route::put('/inventory/items/{id}', [InventoryController::class, 'updateItem']);
                 Route::post('/inventory/transactions', [InventoryController::class, 'storeTransaction']);
             });

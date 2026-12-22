@@ -52,15 +52,31 @@ class AccountingPostingService
     }
 
     /**
-     * Generate a unique sequential Journal Entry number for the tenant.
+     * Generate a strictly monotonic, never-reused sequential Journal Entry number for the tenant.
      */
     private static function nextEntryNumber(int $tenantId): string
     {
-        $seq = JournalEntry::where('tenant_id', $tenantId)->count() + 1;
-        $num = 'JE-' . date('Y') . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        $prefix = 'JE-' . date('Y') . '-';
+        $existingNumbers = JournalEntry::where('tenant_id', $tenantId)
+            ->where('entry_number', 'like', $prefix . '%')
+            ->pluck('entry_number');
+
+        $maxSeq = 0;
+        foreach ($existingNumbers as $en) {
+            $suffix = (int) substr((string) $en, strlen($prefix));
+            if ($suffix > $maxSeq) {
+                $maxSeq = $suffix;
+            }
+        }
+
+        // Also factor in max journal_entry ID across activity logs so deleted numbers are never reused
+        $maxId = (int) JournalEntry::where('tenant_id', $tenantId)->max('id');
+        $seq = max($maxSeq, $maxId) + 1;
+
+        $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         while (JournalEntry::where('tenant_id', $tenantId)->where('entry_number', $num)->exists()) {
             $seq++;
-            $num = 'JE-' . date('Y') . '-' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         }
         return $num;
     }
@@ -86,7 +102,7 @@ class AccountingPostingService
             throw new \RuntimeException("Unbalanced auto-journal entry ({$totalDebit} != {$totalCredit})");
         }
 
-        return DB::transaction(function () use ($tenantId, $entryDate, $sourceModule, $sourceId, $description, $lines, $postedBy) {
+        return DB::transaction(function () use ($tenantId, $entryDate, $sourceModule, $sourceId, $description, $lines, $postedBy, $totalDebit) {
             $entry = JournalEntry::create([
                 'tenant_id' => $tenantId,
                 'entry_number' => self::nextEntryNumber($tenantId),
@@ -347,13 +363,17 @@ class AccountingPostingService
             : self::ensureAccount($tenantId, '1102', 'الحساب البنكي الرئيسي - مصرف الراجحي', 'asset');
 
         $benName = $aidRequest->beneficiary?->full_name ?? 'مستفيد';
-        $desc = "صرف مساعدة {$aidRequest->request_number} (دفعة #{$disbursement->installment_number}) — {$benName}";
+        $refSuffix = !empty($disbursement->reference_number) ? " — مرجع: {$disbursement->reference_number}" : '';
+        $desc = "صرف مساعدة {$aidRequest->request_number} (دفعة #{$disbursement->installment_number}) — {$benName}{$refSuffix}";
 
         $ccId = $costCenterId ?? $aidRequest->cost_center_id ?? CostCenter::where('tenant_id', $tenantId)->where('category', 'program')->value('id');
+        $entryDate = $disbursement->disbursed_at
+            ? \Carbon\Carbon::parse($disbursement->disbursed_at)->toDateString()
+            : now()->toDateString();
 
         $entry = self::postBalancedEntry(
             $tenantId,
-            now()->toDateString(),
+            $entryDate,
             'aid_payout',
             $disbursement->id,
             $desc,

@@ -46,12 +46,16 @@ class DashboardController extends Controller
             ->where('is_active', true)
             ->sum('allocated_budget');
 
-        // Cash balance derived from the actual ledger (cash & bank leaf accounts 110x), not from vouchers
+        // Cash balance derived strictly from Cash & Bank leaf accounts (1101, 1102, 1103) — excluding 1104 Inventory
         $availableCashBalance = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('journal_entries.tenant_id', $tenantId)
             ->where('chart_of_accounts.account_type', 'asset')
-            ->where('chart_of_accounts.account_code', 'like', '110%')
+            ->where(function ($q) {
+                $q->where('chart_of_accounts.account_code', 'like', '1101%')
+                  ->orWhere('chart_of_accounts.account_code', 'like', '1102%')
+                  ->orWhere('chart_of_accounts.account_code', 'like', '1103%');
+            })
             ->where('chart_of_accounts.level', '>=', 3)
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as b')
             ->value('b');

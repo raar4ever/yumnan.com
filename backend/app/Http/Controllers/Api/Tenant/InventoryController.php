@@ -90,11 +90,97 @@ class InventoryController extends Controller
             'estimated_unit_value' => (float) $validated['cost_per_unit'],
         ]);
 
+        // Auto-post opening stock in-kind receipt JE when created with initial quantity > 0
+        $openingJe = null;
+        if ((int) $validated['current_quantity'] > 0 && (float) $validated['cost_per_unit'] > 0) {
+            $tx = InventoryTransaction::create([
+                'tenant_id' => $tenantId,
+                'item_id' => $item->id,
+                'transaction_type' => ($validated['is_in_kind_donation'] ?? true) ? 'in_donation' : 'in_purchase',
+                'quantity' => (int) $validated['current_quantity'],
+                'notes' => "رصيد افتتاحي عند تسجيل الصنف ({$item->item_name})",
+                'created_by' => $request->user()->id,
+            ]);
+            $openingJe = AccountingPostingService::postInventoryTransaction(
+                $tx,
+                $item,
+                (float) $validated['cost_per_unit'],
+                null,
+                $request->user()->id
+            );
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'inventory',
+                'create',
+                "إضافة صنف مستودع: {$item->item_name} (الكمية: {$item->current_stock} {$item->unit_of_measure})",
+                ['item_id' => $item->id, 'journal_entry' => $openingJe?->entry_number]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
-            'message' => 'Inventory item created successfully',
+            'message' => $openingJe
+                ? "تم تسجيل الصنف وإثبات الرصيد الافتتاحي بقيد ({$openingJe->entry_number})."
+                : 'Inventory item created successfully',
             'data' => $item,
         ], 201);
+    }
+
+    /**
+     * Post opening inventory balance JEs for existing items that have stock without an opening receipt JE.
+     */
+    public function postOpeningBalances(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $items = InventoryItem::where('tenant_id', $tenantId)->get();
+        $postedCount = 0;
+
+        foreach ($items as $item) {
+            $hasInbound = InventoryTransaction::where('tenant_id', $tenantId)
+                ->where('item_id', $item->id)
+                ->whereIn('transaction_type', ['in_donation', 'in_purchase'])
+                ->whereNotNull('journal_entry_id')
+                ->exists();
+
+            if ($hasInbound) {
+                continue;
+            }
+
+            $outQty = (int) InventoryTransaction::where('tenant_id', $tenantId)
+                ->where('item_id', $item->id)
+                ->whereIn('transaction_type', ['out_aid', 'out_damage'])
+                ->sum('quantity');
+
+            $openingQty = (int) $item->current_stock + $outQty;
+            $unitCost = (float) $item->estimated_unit_value;
+
+            if ($openingQty <= 0 || $unitCost <= 0) {
+                continue;
+            }
+
+            $tx = InventoryTransaction::create([
+                'tenant_id' => $tenantId,
+                'item_id' => $item->id,
+                'transaction_type' => 'in_donation',
+                'quantity' => $openingQty,
+                'notes' => "إثبات رصيد افتتاحي عيني للصنف ({$item->item_name}) — {$openingQty} {$item->unit_of_measure}",
+                'created_by' => $request->user()->id,
+            ]);
+
+            AccountingPostingService::postInventoryTransaction($tx, $item, $unitCost, null, $request->user()->id);
+            $postedCount++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $postedCount > 0
+                ? "تم إثبات الرصيد الافتتاحي وترحيل القيود لعدد ({$postedCount}) صنف بنجاح."
+                : 'جميع أصناف المستودع مرحّلة أرصدتها الافتتاحية مسبقاً.',
+            'data' => ['posted_count' => $postedCount],
+        ]);
     }
 
     /**

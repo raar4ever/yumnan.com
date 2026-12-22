@@ -104,6 +104,16 @@ class DonorController extends Controller
             'total_contributions' => 0.00,
         ]));
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'create',
+                "تسجيل متبرع جديد: {$donor->name}",
+                ['donor_id' => $donor->id]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم تسجيل المتبرع بنجاح.',
@@ -145,6 +155,16 @@ class DonorController extends Controller
             'is_published_on_portal' => $request->has('is_published_on_portal') ? $request->boolean('is_published_on_portal') : true,
             'status' => 'active',
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'create',
+                "إنشاء حملة تبرع ({$campaign->code}): {$campaign->title} بهدف {$campaign->goal_amount} ر.س",
+                ['campaign_id' => $campaign->id, 'code' => $campaign->code, 'goal_amount' => $campaign->goal_amount]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

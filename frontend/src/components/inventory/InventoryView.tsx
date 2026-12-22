@@ -479,6 +479,24 @@ export function InventoryView() {
               <span>{t("inventory.record_movement")}</span>
             </Button>
             <Button
+              variant="accent"
+              onClick={async () => {
+                try {
+                  const res = await apiRequest<ApiResponse<{ posted_count: number }>>("/tenant/inventory/post-opening", {
+                    method: "POST",
+                    body: JSON.stringify({}),
+                  });
+                  showToast(res?.message || tr("تم إثبات الأرصدة الافتتاحية", "Opening balances posted"), "success");
+                  await fetchData();
+                } catch (err: unknown) {
+                  showToast(err instanceof Error ? err.message : tr("تعذّر الترحيل", "Failed to post"), "error");
+                }
+              }}
+            >
+              <CheckCircle className="w-4 h-4" />
+              <span>{tr("إثبات الرصيد الافتتاحي", "Post opening stock")}</span>
+            </Button>
+            <Button
               variant="secondary"
               size="icon"
               onClick={fetchData}
