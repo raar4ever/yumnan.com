@@ -81,9 +81,17 @@ interface SettingsResponse {
   subscription_summary: {
     status: string;
     is_activated: boolean;
+    plan_name?: string;
+    agreed_amount_sar?: number | null;
+    contract_number?: string | null;
+    contract_total_sar?: number;
+    paid_sar?: number;
+    remaining_sar?: number;
     start_date: string | null;
     end_date: string | null;
     days_remaining: number;
+    renewal_alert?: boolean;
+    fiscal_lock_date?: string | null;
   };
 }
 
@@ -473,8 +481,13 @@ export function SettingsView() {
             </div>
 
             <div className="p-4 rounded-control bg-success-soft border border-success/20 space-y-2">
-              <div className="text-xs text-success font-semibold">
-                {t("settings.activated_period")}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-success font-semibold">{t("settings.activated_period")}</span>
+                {data?.subscription_summary.contract_number && (
+                  <span dir="ltr" className="font-mono font-bold text-brand">
+                    {data.subscription_summary.contract_number}
+                  </span>
+                )}
               </div>
               <div className="text-lg font-bold text-ink font-mono tabular-nums">
                 {data?.subscription_summary.end_date
@@ -487,6 +500,43 @@ export function SettingsView() {
                   {data?.subscription_summary.days_remaining ?? 0} {t("common.days")}
                 </span>
               </div>
+            </div>
+
+            {/* Real Contract & Plan Details */}
+            <div className="space-y-2 text-xs border-t border-line pt-3">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">{isAr ? "الباقة:" : "Plan:"}</span>
+                <span className="font-bold text-ink">{data?.subscription_summary.plan_name || (isAr ? "اتفاق مخصص" : "Custom")}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">{isAr ? "المبلغ المتفق عليه:" : "Agreed Amount:"}</span>
+                <span className="font-mono font-bold text-ink">
+                  {data?.subscription_summary.agreed_amount_sar != null
+                    ? `${Number(data.subscription_summary.agreed_amount_sar).toLocaleString()} ${isAr ? "ر.س" : "SAR"}`
+                    : "—"}
+                </span>
+              </div>
+              {(data?.subscription_summary.contract_total_sar ?? 0) > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">{isAr ? "المدفوع بسندات:" : "Paid:"}</span>
+                    <span className="font-mono font-bold text-success">
+                      {Number(data?.subscription_summary.paid_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">{isAr ? "المتبقي:" : "Remaining:"}</span>
+                    <span className="font-mono font-bold text-warning">
+                      {Number(data?.subscription_summary.remaining_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+                    </span>
+                  </div>
+                </>
+              )}
+              {data?.subscription_summary.renewal_alert && (
+                <div className="p-2.5 rounded-control bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                  {isAr ? "تنبيه: اشتراكك يقترب من الانتهاء خلال 30 يوماً." : "Alert: Subscription expires within 30 days."}
+                </div>
+              )}
             </div>
 
             <p className="text-xs text-ink-muted leading-relaxed border-t border-line pt-4">

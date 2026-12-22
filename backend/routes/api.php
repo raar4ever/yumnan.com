@@ -115,6 +115,8 @@ Route::prefix('v1')->group(function () {
                 Route::put('/cost-centers/{id}', [AccountingController::class, 'updateCostCenter']);
                 Route::get('/journal-entries', [AccountingController::class, 'journalEntries']);
                 Route::post('/journal-entries', [AccountingController::class, 'storeJournalEntry']);
+                Route::post('/journal-entries/{id}/reverse', [AccountingController::class, 'reverseJournalEntry']);
+                Route::put('/accounting/fiscal-lock', [AccountingController::class, 'updateFiscalLock']);
                 Route::get('/vouchers', [AccountingController::class, 'vouchers']);
                 Route::post('/receipt-vouchers', [AccountingController::class, 'storeReceiptVoucher']);
             });
@@ -143,6 +145,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/meetings', [GovernanceController::class, 'meetings']);
                 Route::post('/meetings', [GovernanceController::class, 'storeMeeting']);
                 Route::put('/meetings/{id}', [GovernanceController::class, 'updateMeeting']);
+                Route::post('/meetings/{id}/approve', [GovernanceController::class, 'approveMeeting']);
                 Route::post('/meetings/{id}/resolutions', [GovernanceController::class, 'addResolution']);
                 Route::post('/meetings/resolutions/{id}/vote', [GovernanceController::class, 'voteResolution']);
                 Route::post('/meetings/{id}/sign', [GovernanceController::class, 'signMeeting']);
@@ -184,6 +187,10 @@ Route::prefix('v1')->group(function () {
                 Route::put('/hr/employees/{id}', [HrController::class, 'updateEmployee']);
                 Route::post('/hr/attendance', [HrController::class, 'recordAttendance']);
                 Route::post('/hr/payroll/post', [HrController::class, 'postPayrollRun']);
+                Route::get('/hr/payroll-runs', [HrController::class, 'listPayrollRuns']);
+                Route::post('/hr/payroll-runs', [HrController::class, 'createPayrollDraft']);
+                Route::post('/hr/payroll-runs/{id}/approve', [HrController::class, 'approvePayrollRun']);
+                Route::post('/hr/payroll-runs/{id}/pay', [HrController::class, 'markPayrollPaid']);
                 Route::get('/hr/wps-payroll', [HrController::class, 'exportWpsPayroll']);
                 Route::get('/hr/leaves', [HrController::class, 'listLeaves']);
                 Route::post('/hr/leaves', [HrController::class, 'storeLeave']);

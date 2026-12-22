@@ -111,13 +111,21 @@ class AccountingController extends Controller
             'lines.*.memo' => 'nullable|string|max:255',
         ]);
 
+        $tenant = \App\Models\Tenant::find($tenantId);
+        if ($tenant && $tenant->fiscal_lock_date && \Carbon\Carbon::parse($validated['entry_date'])->lte(\Carbon\Carbon::parse($tenant->fiscal_lock_date))) {
+            return response()->json([
+                'success' => false,
+                'message' => "الفترة المالية مقفلة حتى تاريخ {$tenant->fiscal_lock_date}. لا يمكن الترحيل في هذا التاريخ.",
+            ], 422);
+        }
+
         $totalDebit = collect($validated['lines'])->sum('debit');
         $totalCredit = collect($validated['lines'])->sum('credit');
 
         if (abs($totalDebit - $totalCredit) > 0.01) {
             return response()->json([
                 'success' => false,
-                'message' => 'Journal entry is not balanced. Total Debit must equal Total Credit.',
+                'message' => 'القيد غير متوازن. يجب أن يتساوى إجمالي المدين مع إجمالي الدائن.',
                 'total_debit' => $totalDebit,
                 'total_credit' => $totalCredit,
             ], 422);
@@ -465,6 +473,76 @@ class AccountingController extends Controller
             'success' => true,
             'message' => 'Cost center updated successfully',
             'data' => $costCenter,
+        ]);
+    }
+
+    /**
+     * Reverse a posted Journal Entry by issuing a linked reversing entry (immutable audit trail — never delete).
+     */
+    public function reverseJournalEntry(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $original = JournalEntry::with('lines')->where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($original->entry_type === 'reversing') {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن عكس قيد عكسي.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        $lines = $original->lines->map(fn ($l) => [
+            'account_id' => $l->account_id,
+            'cost_center_id' => $l->cost_center_id,
+            'debit' => (float) $l->credit,
+            'credit' => (float) $l->debit,
+            'memo' => "عكس قيد {$original->entry_number}: {$validated['reason']}",
+        ])->toArray();
+
+        $revEntry = \App\Services\AccountingPostingService::postBalancedEntry(
+            $tenantId,
+            now()->toDateString(),
+            'manual',
+            $original->id,
+            "قيد عكسي للقيد {$original->entry_number} — السبب: {$validated['reason']}",
+            $lines,
+            $request->user()->id
+        );
+        $revEntry->update(['entry_type' => 'reversing']);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم إصدار القيد العكسي ({$revEntry->entry_number}) بنجاح.",
+            'data' => $revEntry->fresh('lines.account'),
+        ], 201);
+    }
+
+    /**
+     * Set or clear the Fiscal Period Lock Date for the organization.
+     */
+    public function updateFiscalLock(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $tenant = \App\Models\Tenant::findOrFail($tenantId);
+
+        $validated = $request->validate([
+            'fiscal_lock_date' => 'nullable|date',
+        ]);
+
+        $tenant->update([
+            'fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $tenant->fiscal_lock_date
+                ? "تم إقفال الفترة المالية حتى تاريخ {$tenant->fiscal_lock_date}."
+                : 'تم فتح الفترة المالية.',
+            'data' => ['fiscal_lock_date' => $tenant->fiscal_lock_date],
         ]);
     }
 }

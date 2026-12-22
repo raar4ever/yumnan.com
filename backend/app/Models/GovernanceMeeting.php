@@ -20,12 +20,16 @@ class GovernanceMeeting extends Model
         'quorum_required',
         'quorum_achieved',
         'status',
+        'approval_status',
         'minutes_text',
+        'signed_by',
+        'signed_at',
         'is_locked',
     ];
 
     protected $casts = [
         'meeting_date' => 'date',
+        'signed_at' => 'datetime',
         'quorum_achieved' => 'boolean',
         'is_locked' => 'boolean',
         'quorum_required' => 'integer',

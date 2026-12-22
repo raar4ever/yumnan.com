@@ -8,6 +8,7 @@ use App\Models\EmployeeAttendance;
 use App\Models\EmployeeCustody;
 use App\Models\EmployeeLeaveRequest;
 use App\Models\JournalEntry;
+use App\Models\PayrollRun;
 use App\Services\AccountingPostingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,7 +85,7 @@ class HrController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         $validated = $request->validate([
-            'employee_code' => 'required|string|max:50',
+            'employee_code' => 'nullable|string|max:50',
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
             'job_title' => 'required|string|max:150',
@@ -96,25 +97,36 @@ class HrController extends Controller
             'housing_allowance' => 'nullable|numeric|min:0',
             'transport_allowance' => 'nullable|numeric|min:0',
             'gosi_number' => 'nullable|string|max:50',
-            'iban' => 'nullable|string|max:34',
+            'iban' => ['nullable', 'string', 'max:34', 'regex:/^SA\d{22}$/i'],
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
+        ], [
+            'iban.regex' => 'صيغة الآيبان السعودي يجب أن تبدأ بـ SA متبوعة بـ 22 رقماً.',
         ]);
 
         $hireDate = $validated['hire_date'] ?? $validated['join_date'] ?? now()->toDateString();
+        $empSeq = Employee::where('tenant_id', $tenantId)->count() + 1;
+        $empCode = !empty($validated['employee_code'])
+            ? $validated['employee_code']
+            : ('EMP-' . str_pad((string) $empSeq, 4, '0', STR_PAD_LEFT));
+
+        $basic = (float) $validated['basic_salary'];
+        $housing = (float) ($validated['housing_allowance'] ?? 0);
+        $autoGosi = round(($basic + $housing) * 0.0975, 2);
 
         $employee = Employee::create([
             'tenant_id' => $tenantId,
-            'employee_code' => $validated['employee_code'],
+            'employee_code' => $empCode,
             'full_name' => $validated['full_name'],
             'national_id' => $validated['national_id'],
             'job_title' => $validated['job_title'],
             'department' => $validated['department'],
-            'basic_salary' => $validated['basic_salary'],
-            'housing_allowance' => $validated['housing_allowance'] ?? 0,
-            'transport_allowance' => $validated['transport_allowance'] ?? 0,
-            'gosi_number' => $validated['gosi_number'] ?? ('GOSI-' . rand(1000000, 9999999)),
-            'iban' => $validated['iban'] ?? 'SA0000000000000000000000',
+            'basic_salary' => $basic,
+            'housing_allowance' => $housing,
+            'transport_allowance' => (float) ($validated['transport_allowance'] ?? 0),
+            'gosi_deduction' => $autoGosi,
+            'gosi_number' => $validated['gosi_number'] ?? null,
+            'iban' => !empty($validated['iban']) ? strtoupper($validated['iban']) : null,
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
             'hire_date' => $hireDate,
@@ -281,6 +293,162 @@ class HrController extends Controller
                 'journal_entry' => $entry,
             ],
         ], 201);
+    }
+
+    /**
+     * List monthly payroll runs with lifecycle status (draft -> approved -> paid) and EOSB provision.
+     */
+    public function listPayrollRuns(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $runs = PayrollRun::with(['journalEntry:id,entry_number', 'approver:id,name'])
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('payroll_month')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $runs,
+        ]);
+    }
+
+    /**
+     * Create a Draft Payroll Run for a month (prevents duplicate months; computes GOSI + EOSB).
+     */
+    public function createPayrollDraft(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $validated = $request->validate([
+            'month' => 'required|regex:/^\d{4}-\d{2}$/',
+        ]);
+        $month = $validated['month'];
+
+        if (PayrollRun::where('tenant_id', $tenantId)->where('payroll_month', $month)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "يوجد مسير رواتب مسجل مسبقاً لشهر {$month}. لا يمكن تكرار نفس الشهر.",
+            ], 422);
+        }
+
+        $employees = Employee::where('tenant_id', $tenantId)->where('status', 'active')->get();
+        if ($employees->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يوجد موظفون نشطون لإنشاء مسير الرواتب.',
+            ], 422);
+        }
+
+        $gross = 0.0;
+        $empGosi = 0.0;
+        $erGosi = 0.0;
+        $eosb = 0.0;
+
+        foreach ($employees as $emp) {
+            $basic = (float) $emp->basic_salary;
+            $housing = (float) $emp->housing_allowance;
+            $transport = (float) $emp->transport_allowance;
+            $totalMonthly = $basic + $housing + $transport;
+            $gosiBase = $basic + $housing;
+            $eDed = round($gosiBase * 0.0975, 2);
+            $rShare = round($gosiBase * 0.1175, 2);
+            // Saudi Labor Law EOSB monthly provision (1/2 month per year for first 5 years = totalMonthly / 24)
+            $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
+            $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
+
+            $gross += $totalMonthly;
+            $empGosi += $eDed;
+            $erGosi += $rShare;
+            $eosb += $monthlyEosb;
+        }
+
+        $run = PayrollRun::create([
+            'tenant_id' => $tenantId,
+            'payroll_month' => $month,
+            'status' => 'draft',
+            'employees_count' => $employees->count(),
+            'gross_salaries' => round($gross, 2),
+            'employee_gosi' => round($empGosi, 2),
+            'employer_gosi' => round($erGosi, 2),
+            'eosb_provision' => round($eosb, 2),
+            'net_salaries' => round($gross - $empGosi, 2),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم إنشاء مسودة مسير رواتب شهر {$month} بنجاح.",
+            'data' => $run,
+        ], 201);
+    }
+
+    /**
+     * Approve a Draft Payroll Run -> locks it & auto-posts balanced Journal Entry.
+     */
+    public function approvePayrollRun(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $run = PayrollRun::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($run->status !== 'draft') {
+            return response()->json([
+                'success' => false,
+                'message' => 'المسير معتمد أو مدفوع مسبقاً ولا يمكن تعديله.',
+            ], 422);
+        }
+
+        $entry = AccountingPostingService::postPayrollRun(
+            $tenantId,
+            $run->payroll_month,
+            $run->gross_salaries,
+            $run->employee_gosi,
+            $run->employer_gosi,
+            null,
+            $request->user()->id
+        );
+
+        $run->update([
+            'status' => 'approved',
+            'journal_entry_id' => $entry?->id,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم اعتماد مسير {$run->payroll_month} وترحيل القيد ({$entry?->entry_number}).",
+            'data' => $run->fresh(['journalEntry:id,entry_number', 'approver:id,name']),
+        ]);
+    }
+
+    /**
+     * Mark an Approved Payroll Run as Paid with banking/WPS payment reference.
+     */
+    public function markPayrollPaid(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $run = PayrollRun::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($run->status !== 'approved') {
+            return response()->json([
+                'success' => false,
+                'message' => 'يجب اعتماد المسير أولاً قبل تسجيل الصرف.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'payment_reference' => 'required|string|max:120',
+        ]);
+
+        $run->update([
+            'status' => 'paid',
+            'payment_reference' => $validated['payment_reference'],
+            'paid_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم توثيق صرف مسير {$run->payroll_month} بمرجع ({$run->payment_reference}).",
+            'data' => $run->fresh(['journalEntry:id,entry_number']),
+        ]);
     }
 
     /**

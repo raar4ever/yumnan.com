@@ -18,7 +18,7 @@ class SettingsController extends Controller
     public function getSettings(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        $tenant = Tenant::findOrFail($tenantId);
+        $tenant = Tenant::with(['plan:id,name,code,price_sar'])->findOrFail($tenantId);
 
         $users = User::where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
@@ -28,9 +28,16 @@ class SettingsController extends Controller
             ->orderBy('published_date', 'desc')
             ->get();
 
-        $now = now();
-        $end = $tenant->subscription_end_at ? \Carbon\Carbon::parse($tenant->subscription_end_at) : null;
-        $daysRemaining = ($end && $end->isFuture()) ? (int) $now->diffInDays($end, false) : 0;
+        $latestContract = \App\Models\SaasContract::with(['receipts'])
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->first();
+
+        $paidSar = $latestContract
+            ? round((float) $latestContract->receipts->sum(fn ($r) => $r->receipt_type === 'reversal' ? -$r->amount_sar : $r->amount_sar), 2)
+            : 0.0;
+        $totalSar = $latestContract ? (float) $latestContract->total_amount_sar : 0.0;
+        $daysRemaining = $tenant->days_remaining;
 
         return response()->json([
             'success' => true,
@@ -41,9 +48,17 @@ class SettingsController extends Controller
                 'subscription_summary' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => (bool) $tenant->is_activated,
-                    'start_date' => $tenant->subscription_start_at,
-                    'end_date' => $tenant->subscription_end_at,
+                    'plan_name' => $tenant->plan?->name ?? 'اتفاق مخصص',
+                    'agreed_amount_sar' => $tenant->agreed_amount_sar !== null ? (float) $tenant->agreed_amount_sar : null,
+                    'contract_number' => $latestContract?->contract_number,
+                    'contract_total_sar' => $totalSar,
+                    'paid_sar' => $paidSar,
+                    'remaining_sar' => max(0.0, round($totalSar - $paidSar, 2)),
+                    'start_date' => $tenant->subscription_start_at ? $tenant->subscription_start_at->toDateString() : null,
+                    'end_date' => $tenant->subscription_end_at ? $tenant->subscription_end_at->toDateString() : null,
                     'days_remaining' => $daysRemaining,
+                    'renewal_alert' => $tenant->is_activated && $daysRemaining <= 30,
+                    'fiscal_lock_date' => $tenant->fiscal_lock_date,
                 ],
             ],
         ]);

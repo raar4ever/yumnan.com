@@ -67,18 +67,42 @@ class GovernanceController extends Controller
 
         $standard = NcnpComplianceTracker::where('tenant_id', $tenantId)->findOrFail($id);
 
+        if ($standard->is_locked) {
+            return response()->json([
+                'success' => false,
+                'message' => 'هذا المعيار معتمد ومقفول ولا يمكن تعديله مباشرة.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'status' => 'required|in:fully_compliant,partially_compliant,non_compliant,under_review',
             'achieved_score' => 'required|numeric|min:0|max:100',
-            'evidence_path' => 'nullable|string|max:255',
+            'evidence_path' => 'nullable|string|max:500',
+            'lock' => 'nullable|boolean',
         ]);
 
-        $standard->update($validated);
+        if ($validated['status'] === 'fully_compliant' && empty($validated['evidence_path']) && empty($standard->evidence_path)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن اعتماد الامتثال الكامل دون إرفاق رابط أو مرجع الدليل الموثق.',
+            ], 422);
+        }
+
+        $standard->update([
+            'status' => $validated['status'],
+            'achieved_score' => $validated['achieved_score'],
+            'evidence_path' => $validated['evidence_path'] ?? $standard->evidence_path,
+            'evaluator_name' => $request->user()?->name,
+            'is_locked' => $request->boolean('lock', false),
+            'approved_at' => $request->boolean('lock', false) ? now() : $standard->approved_at,
+        ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Compliance standard updated successfully.',
-            'data' => $standard,
+            'message' => $standard->is_locked
+                ? 'تم اعتماد وقفل تقييم المعيار بالدليل الموثق.'
+                : 'تم تحديث تقييم المعيار بنجاح.',
+            'data' => $standard->fresh(),
         ]);
     }
 
@@ -148,8 +172,9 @@ class GovernanceController extends Controller
                 'start_time' => $validated['start_time'] ?? '18:00',
                 'location' => $validated['location'],
                 'quorum_required' => $validated['quorum_required'] ?? 51,
-                'quorum_achieved' => true,
+                'quorum_achieved' => false,
                 'status' => 'scheduled',
+                'approval_status' => 'draft',
                 'minutes_text' => $validated['minutes_text'] ?? null,
                 'is_locked' => false,
             ]);
@@ -325,6 +350,48 @@ class GovernanceController extends Controller
             'success' => true,
             'message' => 'Meeting updated successfully.',
             'data' => $meeting->load(['resolutions', 'attendees.user']),
+        ]);
+    }
+
+    /**
+     * Formal meeting minutes approval & digital signing workflow (draft -> minutes_uploaded -> signed_approved).
+     */
+    public function approveMeeting(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $meeting = GovernanceMeeting::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($meeting->is_locked) {
+            return response()->json([
+                'success' => false,
+                'message' => 'محضر الاجتماع معتمد وموقّع ومقفول مسبقاً.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'approval_status' => 'required|in:minutes_uploaded,signed_approved',
+            'minutes_text' => 'required|string|min:10',
+            'quorum_achieved' => 'nullable|boolean',
+        ]);
+
+        $isSigned = $validated['approval_status'] === 'signed_approved';
+
+        $meeting->update([
+            'approval_status' => $validated['approval_status'],
+            'minutes_text' => $validated['minutes_text'],
+            'quorum_achieved' => $request->has('quorum_achieved') ? $request->boolean('quorum_achieved') : true,
+            'status' => $isSigned ? 'completed' : $meeting->status,
+            'signed_by' => $isSigned ? $request->user()?->name : null,
+            'signed_at' => $isSigned ? now() : null,
+            'is_locked' => $isSigned,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $isSigned
+                ? 'تم اعتماد وتوقيع محضر الاجتماع وقفله رسمياً.'
+                : 'تم حفظ مسودة محضر الاجتماع بانتظار التوقيع النهائي.',
+            'data' => $meeting->fresh(['resolutions', 'attendees.user']),
         ]);
     }
 }

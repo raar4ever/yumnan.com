@@ -21,12 +21,17 @@ class NcnpComplianceTracker extends Model
         'status',
         'due_date',
         'evidence_path',
+        'evaluator_name',
+        'is_locked',
+        'approved_at',
     ];
 
     protected $casts = [
         'target_score' => 'float',
         'achieved_score' => 'float',
+        'is_locked' => 'boolean',
         'due_date' => 'date',
+        'approved_at' => 'datetime',
     ];
 
     public function tenant()
