@@ -238,6 +238,9 @@ export function AccountingView() {
   const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
   const [submittingEntry, setSubmittingEntry] = useState(false);
   const [entryForm, setEntryForm] = useState<EntryFormState>(createInitialEntryForm);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [fiscalLockDate, setFiscalLockDate] = useState<string>("");
+  const [fiscalFeedback, setFiscalFeedback] = useState<string | null>(null);
 
   // Account Drawer States
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
@@ -346,7 +349,10 @@ export function AccountingView() {
       ]);
       if (accRes.success) setAccounts(accRes.data);
       if (ccRes.success) setCostCenters(ccRes.data);
-      if (jeRes.success) setJournalEntries(jeRes.data);
+      if (jeRes.success) {
+        setJournalEntries(jeRes.data);
+        setFiscalLockDate((jeRes as any).fiscal_lock_date || "");
+      }
       if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data);
     } catch (err: unknown) {
       console.error("Failed to load accounting data", err);
@@ -368,7 +374,10 @@ export function AccountingView() {
         if (!active) return;
         if (accRes.success) setAccounts(accRes.data);
         if (ccRes.success) setCostCenters(ccRes.data);
-        if (jeRes.success) setJournalEntries(jeRes.data);
+        if (jeRes.success) {
+        setJournalEntries(jeRes.data);
+        setFiscalLockDate((jeRes as any).fiscal_lock_date || "");
+      }
         if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data);
       } catch (err: unknown) {
         console.error("Failed to load accounting data", err);
@@ -539,6 +548,7 @@ export function AccountingView() {
     if (!isBalanced) return;
 
     setSubmittingEntry(true);
+    setEntryError(null);
     try {
       const res = await apiRequest<ApiResponse<JournalEntryItem>>("/tenant/journal-entries", {
         method: "POST",
@@ -547,10 +557,15 @@ export function AccountingView() {
       if (res.success) {
         setIsEntryModalOpen(false);
         setEntryForm(createInitialEntryForm());
+        setEntryError(null);
         await fetchAccountingData();
       }
     } catch (err: unknown) {
-      console.error("Failed to post journal entry", err);
+      setEntryError(
+        err instanceof Error
+          ? err.message
+          : tr("تعذّر حفظ القيد. تحقق من اختيار حسابات فرعية ومركز تكلفة لبنود الإيرادات والمصروفات.", "Failed to save journal entry.")
+      );
     } finally {
       setSubmittingEntry(false);
     }
@@ -942,29 +957,67 @@ export function AccountingView() {
               <p className="text-xs text-ink-muted mt-0.5">{t("accounting.balance_status")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-control bg-surface-muted border border-line text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-control bg-surface-muted border border-line text-xs">
                 <Lock className="w-3.5 h-3.5 text-brand" />
                 <span className="text-ink-muted font-semibold">{tr("إقفال الفترة حتى:", "Fiscal lock:")}</span>
                 <input
                   type="date"
+                  value={fiscalLockDate}
                   onChange={async (e) => {
+                    const nextDate = e.target.value || "";
+                    setFiscalLockDate(nextDate);
+                    setFiscalFeedback(null);
                     try {
-                      await apiRequest("/tenant/accounting/fiscal-lock", {
+                      const res = await apiRequest<{ message?: string }>("/tenant/accounting/fiscal-lock", {
                         method: "PUT",
-                        body: JSON.stringify({ fiscal_lock_date: e.target.value || null }),
+                        body: JSON.stringify({ fiscal_lock_date: nextDate || null }),
                       });
+                      setFiscalFeedback(
+                        res?.message ||
+                          (nextDate
+                            ? tr(`تم إقفال الفترة المالية حتى ${nextDate}`, `Fiscal period locked through ${nextDate}`)
+                            : tr("تمت إعادة فتح الفترة المالية", "Fiscal period reopened"))
+                      );
                     } catch {
                       // ignore
                     }
                   }}
                   className="bg-transparent font-mono text-xs text-ink focus:outline-none"
                 />
+                {fiscalLockDate ? (
+                  <>
+                    <Badge tone="warning">{tr(`مقفلة حتى ${fiscalLockDate}`, `Locked ≤ ${fiscalLockDate}`)}</Badge>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setFiscalLockDate("");
+                        setFiscalFeedback(null);
+                        await apiRequest("/tenant/accounting/fiscal-lock", {
+                          method: "PUT",
+                          body: JSON.stringify({ fiscal_lock_date: null }),
+                        });
+                        setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
+                      }}
+                      className="text-2xs font-bold text-brand hover:underline cursor-pointer px-1"
+                    >
+                      {tr("إعادة فتح الفترة", "Reopen")}
+                    </button>
+                  </>
+                ) : (
+                  <Badge tone="success">{tr("الفترة مفتوحة", "Open")}</Badge>
+                )}
               </div>
               <Badge tone="neutral" className="font-mono tabular-nums w-fit">
                 {journalEntries.length} {tr("قيد", "entries")}
               </Badge>
             </div>
           </div>
+
+          {fiscalFeedback && (
+            <div className="p-3 rounded-control bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
+              {fiscalFeedback}
+            </div>
+          )}
 
           {loading ? (
             <div className="py-12 text-center">
@@ -1363,6 +1416,11 @@ export function AccountingView() {
         }
       >
         <form id={ENTRY_FORM_ID} onSubmit={handleCreateJournalEntry} className="space-y-5">
+          {entryError && (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+              {entryError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={t("accounting.entry_date")} required>
               <Input
@@ -1425,11 +1483,15 @@ export function AccountingView() {
                         }
                       >
                         <option value={0}>{t("accounting.select_account")}</option>
-                        {flatAccounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.account_code} - {acc.account_name}
-                          </option>
-                        ))}
+                        {flatAccounts.map((acc) => {
+                          const isParent = (acc.children && acc.children.length > 0) || acc.level < 2;
+                          return (
+                            <option key={acc.id} value={acc.id} disabled={isParent}>
+                              {acc.account_code} - {acc.account_name}
+                              {isParent ? tr(" (رئيسي — غير قابل للترحيل)", " (Header — non-postable)") : ""}
+                            </option>
+                          );
+                        })}
                       </Select>
                     </Field>
 
