@@ -180,6 +180,15 @@ export function PlatformSettingsView() {
     error_message: string | null;
     created_at: string;
   }>>([]);
+  const [mailAuthStatus, setMailAuthStatus] = useState<{
+    domain: string;
+    spf_valid: boolean;
+    spf_record: string | null;
+    dkim_valid: boolean;
+    encryption: string;
+    host: string;
+    port: number | string;
+  } | null>(null);
 
   const isArRef = useRef(isAr);
   useEffect(() => {
@@ -231,6 +240,9 @@ export function PlatformSettingsView() {
         applySettings(res.data as PlatformSettingsData);
         if (Array.isArray(res.email_delivery_logs)) {
           setEmailLogs(res.email_delivery_logs);
+        }
+        if (res.mail_auth_status) {
+          setMailAuthStatus(res.mail_auth_status);
         }
       }
     } catch {
@@ -686,7 +698,21 @@ export function PlatformSettingsView() {
           </SurfaceCard>
 
           <div className="lg:col-span-3">
-            <SurfaceCard>
+            <SurfaceCard className="space-y-4">
+              {mailAuthStatus && (
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-control bg-surface-muted border border-line text-xs">
+                  <span className="font-bold text-ink">{isAr ? "توثيق النطاق والتشفير:" : "Domain Auth & TLS:"}</span>
+                  <span className={`px-2 py-0.5 rounded font-mono font-bold ${mailAuthStatus.spf_valid ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-800"}`}>
+                    SPF: {mailAuthStatus.spf_valid ? (isAr ? "موثّق ✓" : "Verified ✓") : (isAr ? "غير مضبوط" : "Missing")}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded font-mono font-bold ${mailAuthStatus.dkim_valid ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-800"}`}>
+                    DKIM: {mailAuthStatus.dkim_valid ? (isAr ? "موثّق ✓" : "Verified ✓") : (isAr ? "غير مضبوط" : "Missing")}
+                  </span>
+                  <span className="px-2 py-0.5 rounded font-mono font-bold bg-sky-100 text-sky-900">
+                    SMTP: {mailAuthStatus.host}:{mailAuthStatus.port} ({mailAuthStatus.encryption})
+                  </span>
+                </div>
+              )}
               <SectionHead
                 title={isAr ? "سجل اختبار ووصول البريد (SMTP Delivery Log)" : "Email Delivery & Test Log"}
                 hint={isAr ? "آخر 25 محاولة إرسال (اختبارات SMTP ودعوات المستخدمين) مع حالة التشفير." : "Latest 25 delivery attempts with host and encryption status."}

@@ -137,6 +137,21 @@ export function ComplianceCalendarPanel({
         </div>
       </div>
 
+      {(() => {
+        const today = new Date().toISOString().slice(0, 10);
+        const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        const urgent = deadlines.filter((d) => d.status !== "completed" && d.due_date <= in30);
+        if (urgent.length === 0) return null;
+        return (
+          <div className="p-3 rounded-control bg-amber-50 border border-amber-200 text-xs text-amber-950 font-semibold">
+            {tr(
+              `تنبيه مواعيد الامتثال: يوجد ${urgent.length} التزام مستحق خلال 30 يوماً أو متأخر (${urgent.map((u) => `${u.title} — ${u.due_date}`).join("، ")}).`,
+              `Compliance Alert: ${urgent.length} obligation(s) due within 30 days or overdue.`
+            )}
+          </div>
+        );
+      })()}
+
       {feedback && (
         <div className="p-3 rounded-control bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
           {feedback}

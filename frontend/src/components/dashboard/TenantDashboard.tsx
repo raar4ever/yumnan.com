@@ -11,6 +11,7 @@ import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { EmptyState } from "../ui/EmptyState";
+import { OnboardingWizardDrawer } from "./OnboardingWizardDrawer";
 import {
   TrendingUp,
   HeartHandshake,
@@ -103,6 +104,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
   const tr = (ar: string, en: string) => (isAr ? ar : en);
 
   const [data, setData] = useState<DashboardData | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
 
@@ -258,9 +260,14 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                   )}
                 </p>
               </div>
-              <Badge tone="brand" className="font-mono shrink-0 w-fit">
-                {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
-              </Badge>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button size="sm" variant="primary" onClick={() => setWizardOpen(true)}>
+                  <span>{tr("تشغيل معالج التهيئة", "Launch Setup Wizard")}</span>
+                </Button>
+                <Badge tone="brand" className="font-mono shrink-0 w-fit">
+                  {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
+                </Badge>
+              </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
               {data.onboarding_checklist.steps.map((step) => (
@@ -577,6 +584,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           )}
         </SurfaceCard>
       </div>
+      <OnboardingWizardDrawer
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        isAr={isAr}
+        steps={data?.onboarding_checklist?.steps || []}
+        onCompleted={() => void fetchDashboard()}
+      />
     </div>
   );
 }

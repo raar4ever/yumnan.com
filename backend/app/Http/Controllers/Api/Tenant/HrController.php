@@ -107,6 +107,13 @@ class HrController extends Controller
             'iban.regex' => 'صيغة الآيبان السعودي يجب أن تبدأ بـ SA متبوعة بـ 22 رقماً.',
         ]);
 
+        if (!empty($validated['iban']) && !\App\Support\SaudiValidators::isValidSaudiIban($validated['iban'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الآيبان السعودي للموظف غير صالح حسابياً (فشل التحقق القياسي MOD-97).',
+            ], 422);
+        }
+
         $hireDate = $validated['hire_date'] ?? $validated['join_date'] ?? now()->toDateString();
         $empSeq = Employee::where('tenant_id', $tenantId)->count() + 1;
         $empCode = !empty($validated['employee_code'])
@@ -554,7 +561,7 @@ class HrController extends Controller
             $net = $basic + $housing + $transport - $deductions;
 
             $ibanClean = strtoupper(trim((string) $emp->iban));
-            $ibanValid = (bool) preg_match('/^SA\d{22}$/', $ibanClean);
+            $ibanValid = \App\Support\SaudiValidators::isValidSaudiIban($ibanClean);
             if (!$ibanValid) {
                 $validationErrors[] = [
                     'employee_id' => $emp->id,
@@ -562,7 +569,7 @@ class HrController extends Controller
                     'full_name' => $emp->full_name,
                     'reason' => empty($ibanClean)
                         ? 'رقم الآيبان غير مسجّل للموظف'
-                        : "صيغة الآيبان غير صالحة ({$ibanClean}) — يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً",
+                        : "رقم الآيبان غير صالح ({$ibanClean}) — فشل التحقق القياسي السعودي (SA + 22 رقماً + MOD-97)",
                 ];
             }
 

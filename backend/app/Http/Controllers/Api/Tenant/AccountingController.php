@@ -106,7 +106,9 @@ class AccountingController extends Controller
 
         return response()->json([
             'success' => true,
-            'fiscal_lock_date' => $tenant?->fiscal_lock_date,
+            'fiscal_lock_date' => $tenant?->fiscal_lock_date
+                ? \Carbon\Carbon::parse($tenant->fiscal_lock_date)->toDateString()
+                : null,
             'data' => $entries,
         ]);
     }
@@ -358,6 +360,13 @@ class AccountingController extends Controller
             'iban.regex' => 'صيغة الآيبان السعودي غير صحيحة (يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً).',
         ]);
 
+        if (!\App\Support\SaudiValidators::isValidSaudiIban($validated['iban'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الآيبان السعودي غير صالح حسابياً (فشل التحقق القياسي ISO 13616 MOD-97). يرجى التأكد من رقم الآيبان الصحيح.',
+            ], 422);
+        }
+
         $parent = ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', '1100')->first();
         $existingCodes = ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', 'like', '1102%')->pluck('account_code');
         $seq = 1;
@@ -423,6 +432,13 @@ class AccountingController extends Controller
         ], [
             'iban.regex' => 'صيغة الآيبان السعودي غير صحيحة (يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً).',
         ]);
+
+        if (!empty($validated['iban']) && !\App\Support\SaudiValidators::isValidSaudiIban($validated['iban'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الآيبان السعودي غير صالح حسابياً (فشل التحقق القياسي ISO 13616 MOD-97).',
+            ], 422);
+        }
 
         $account->update([
             'account_name' => $validated['account_name'],

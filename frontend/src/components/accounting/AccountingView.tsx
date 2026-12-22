@@ -966,27 +966,33 @@ export function AccountingView() {
                 <input
                   type="date"
                   value={fiscalLockDate}
-                  onChange={async (e) => {
-                    const nextDate = e.target.value || "";
-                    setFiscalLockDate(nextDate);
+                  onChange={(e) => setFiscalLockDate(e.target.value || "")}
+                  className="bg-transparent font-mono text-xs text-ink focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
                     setFiscalFeedback(null);
                     try {
                       const res = await apiRequest<{ message?: string }>("/tenant/accounting/fiscal-lock", {
                         method: "PUT",
-                        body: JSON.stringify({ fiscal_lock_date: nextDate || null }),
+                        body: JSON.stringify({ fiscal_lock_date: fiscalLockDate || null }),
                       });
                       setFiscalFeedback(
                         res?.message ||
-                          (nextDate
-                            ? tr(`تم إقفال الفترة المالية حتى ${nextDate}`, `Fiscal period locked through ${nextDate}`)
+                          (fiscalLockDate
+                            ? tr(`تم إقفال الفترة المالية حتى ${fiscalLockDate}`, `Fiscal period locked through ${fiscalLockDate}`)
                             : tr("تمت إعادة فتح الفترة المالية", "Fiscal period reopened"))
                       );
+                      await fetchAccountingData();
                     } catch {
                       // ignore
                     }
                   }}
-                  className="bg-transparent font-mono text-xs text-ink focus:outline-none"
-                />
+                  className="px-2 py-0.5 rounded bg-brand text-white text-2xs font-bold hover:opacity-90 cursor-pointer"
+                >
+                  {tr("حفظ الإقفال", "Save Lock")}
+                </button>
                 {fiscalLockDate ? (
                   <>
                     <Badge tone="warning">{tr(`مقفلة حتى ${fiscalLockDate}`, `Locked ≤ ${fiscalLockDate}`)}</Badge>

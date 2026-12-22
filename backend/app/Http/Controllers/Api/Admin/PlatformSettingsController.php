@@ -55,10 +55,44 @@ class PlatformSettingsController extends Controller
                 ->get()
             : collect();
 
+        $domain = 'yumnan.com';
+        if (!empty($setting->mail_from_address) && str_contains($setting->mail_from_address, '@')) {
+            $domain = substr(strrchr($setting->mail_from_address, '@'), 1) ?: 'yumnan.com';
+        }
+        $spfRecord = null;
+        $dkimRecord = null;
+        try {
+            $txtRecords = @dns_get_record($domain, DNS_TXT) ?: [];
+            foreach ($txtRecords as $rec) {
+                if (isset($rec['txt']) && str_starts_with(strtolower($rec['txt']), 'v=spf1')) {
+                    $spfRecord = $rec['txt'];
+                    break;
+                }
+            }
+            $dkimRecords = @dns_get_record('default._domainkey.' . $domain, DNS_TXT) ?: [];
+            foreach ($dkimRecords as $rec) {
+                if (isset($rec['txt']) && str_contains($rec['txt'], 'v=DKIM1')) {
+                    $dkimRecord = $rec['txt'];
+                    break;
+                }
+            }
+        } catch (\Throwable) {
+            // ignore DNS errors
+        }
+
         return response()->json([
             'success' => true,
             'data' => $setting,
             'email_delivery_logs' => $emailLogs,
+            'mail_auth_status' => [
+                'domain' => $domain,
+                'spf_valid' => !empty($spfRecord),
+                'spf_record' => $spfRecord,
+                'dkim_valid' => !empty($dkimRecord),
+                'encryption' => $setting->mail_encryption ?: 'none',
+                'host' => $setting->mail_host ?: config('mail.mailers.smtp.host'),
+                'port' => $setting->mail_port ?: config('mail.mailers.smtp.port'),
+            ],
         ]);
     }
 

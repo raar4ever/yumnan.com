@@ -60,6 +60,9 @@ interface UserItem {
   phone: string;
   user_type: string;
   is_active: boolean;
+  must_change_password?: boolean;
+  invite_status?: "sent" | "failed" | "none";
+  invite_error?: string | null;
   created_at: string;
 }
 
@@ -205,6 +208,7 @@ export function SettingsView() {
   // New User Drawer
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [submittingUser, setSubmittingUser] = useState(false);
+  const [userFeedback, setUserFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [userForm, setUserForm] = useState<UserFormState>(createInitialUserForm);
 
   const applyResponse = useCallback((payload: SettingsResponse) => {
@@ -289,17 +293,33 @@ export function SettingsView() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUserFeedback(null);
     try {
       setSubmittingUser(true);
-      await apiRequest("/tenant/settings/users", {
+      const res = await apiRequest<{
+        success?: boolean;
+        message?: string;
+        invite_sent?: boolean;
+        temporary_password?: string | null;
+      }>("/tenant/settings/users", {
         method: "POST",
         body: JSON.stringify(userForm),
       });
       setIsUserModalOpen(false);
       setUserForm(createInitialUserForm());
+      const extra = res?.temporary_password
+        ? ` | ${isAr ? "كلمة المرور المؤقتة:" : "Temp password:"} ${res.temporary_password}`
+        : "";
+      setUserFeedback({
+        ok: true,
+        text: (res?.message || (isAr ? "تمت إضافة المستخدم بنجاح" : "User created")) + extra,
+      });
       await fetchData();
-    } catch (err) {
-      console.error("Failed to create user:", err);
+    } catch (err: unknown) {
+      setUserFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : (isAr ? "تعذّرت إضافة المستخدم" : "Failed to create user"),
+      });
     } finally {
       setSubmittingUser(false);
     }
@@ -660,6 +680,17 @@ export function SettingsView() {
       {/* Tab 3: Users */}
       {activeTab === "users" && (
         <div className="space-y-4">
+          {userFeedback && (
+            <div
+              className={`p-3 rounded-control border text-xs font-semibold ${
+                userFeedback.ok
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-rose-50 border-rose-200 text-rose-800"
+              }`}
+            >
+              {userFeedback.text}
+            </div>
+          )}
           {users.length === 0 ? (
             <EmptyState
               icon={Users}
@@ -686,6 +717,7 @@ export function SettingsView() {
                       <th className="py-3.5 px-4 text-start">{t("settings.user_email")}</th>
                       <th className="py-3.5 px-4 text-start">{t("settings.user_phone")}</th>
                       <th className="py-3.5 px-4 text-start">{t("settings.user_role")}</th>
+                      <th className="py-3.5 px-4 text-start">{isAr ? "الدعوة وكلمة المرور" : "Invite & Password"}</th>
                       <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
                     </tr>
                   </thead>
@@ -704,6 +736,22 @@ export function SettingsView() {
                         </td>
                         <td className="py-3.5 px-4">
                           <Badge tone="neutral">{getRoleLabel(u.user_type)}</Badge>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-wrap gap-1">
+                            {u.invite_status === "sent" && (
+                              <Badge tone="success">{isAr ? "دعوة مرسلة" : "Invite Sent"}</Badge>
+                            )}
+                            {u.invite_status === "failed" && (
+                              <Badge tone="danger">{isAr ? "فشل الإرسال" : "Invite Failed"}</Badge>
+                            )}
+                            {u.must_change_password && (
+                              <Badge tone="warning">{isAr ? "تغيير كلمة المرور إلزامي" : "Must Change Password"}</Badge>
+                            )}
+                            {!u.must_change_password && (!u.invite_status || u.invite_status === "none") && (
+                              <span className="text-2xs text-ink-muted">—</span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4">
                           <Badge tone={u.is_active ? "success" : "neutral"}>

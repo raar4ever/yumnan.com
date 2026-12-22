@@ -20,9 +20,27 @@ class SettingsController extends Controller
         $tenantId = $request->user()->tenant_id;
         $tenant = Tenant::with(['plan:id,name,code,price_sar'])->findOrFail($tenantId);
 
+        $inviteLogsByEmail = \Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')
+            ? \Illuminate\Support\Facades\DB::table('email_delivery_logs')
+                ->where('tenant_id', $tenantId)
+                ->where('purpose', 'invite')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('recipient_email')
+                ->keyBy('recipient_email')
+            : collect();
+
         $users = User::where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($u) use ($inviteLogsByEmail) {
+                $arr = $u->toArray();
+                $log = $inviteLogsByEmail->get($u->email);
+                $arr['invite_status'] = $log ? $log->status : ($u->invited_at ? 'sent' : 'none');
+                $arr['invite_error'] = $log?->error_message;
+                $arr['must_change_password'] = (bool) ($u->must_change_password ?? false);
+                return $arr;
+            });
 
         $disclosures = TransparencyDisclosure::where('tenant_id', $tenantId)
             ->orderBy('published_date', 'desc')

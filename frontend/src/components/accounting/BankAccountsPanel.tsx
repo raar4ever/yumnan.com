@@ -36,12 +36,29 @@ export function BankAccountsPanel({
   const [openModal, setOpenModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState({
     account_name: "",
     bank_name: "",
     iban: "",
     opening_balance: "0",
   });
+
+  const isValidSaudiIban = (raw: string): boolean => {
+    const clean = raw.replace(/\s+/g, "").toUpperCase();
+    if (!/^SA\d{22}$/.test(clean)) return false;
+    const rearranged = clean.slice(4) + clean.slice(0, 4);
+    let numeric = "";
+    for (let i = 0; i < rearranged.length; i++) {
+      const code = rearranged.charCodeAt(i);
+      numeric += code >= 65 && code <= 90 ? String(code - 55) : rearranged[i];
+    }
+    let rem = 0;
+    for (let i = 0; i < numeric.length; i++) {
+      rem = (rem * 10 + Number(numeric[i])) % 97;
+    }
+    return rem === 1;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,15 +85,15 @@ export function BankAccountsPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const cleanedIban = form.iban.replace(/\s+/g, "").toUpperCase();
-    if (!/^SA\d{22}$/.test(cleanedIban)) {
-      setFeedback({
-        ok: false,
-        text: tr(
-          "صيغة الآيبان السعودي غير صحيحة: يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً بالضبط.",
-          "Invalid Saudi IBAN: must start with SA followed by exactly 22 digits."
-        ),
-      });
+    if (!isValidSaudiIban(cleanedIban)) {
+      setFormError(
+        tr(
+          "رقم الآيبان السعودي غير صالح حسابياً: يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً ومطابقاً لمعيار التحقق القياسي (ISO 13616 MOD-97).",
+          "Invalid Saudi IBAN: must be SA + 22 digits passing ISO 13616 MOD-97 checksum."
+        )
+      );
       return;
     }
     setSaving(true);
@@ -92,15 +109,15 @@ export function BankAccountsPanel({
         }),
       });
       setOpenModal(false);
+      setFormError(null);
       setForm({ account_name: "", bank_name: "", iban: "", opening_balance: "0" });
       setFeedback({ ok: true, text: res?.message || tr("تمت إضافة الحساب البنكي", "Bank account added") });
       await load();
       onChanged?.();
     } catch (err: unknown) {
-      setFeedback({
-        ok: false,
-        text: err instanceof Error ? err.message : tr("تعذّرت إضافة الحساب البنكي", "Failed"),
-      });
+      setFormError(
+        err instanceof Error ? err.message : tr("تعذّرت إضافة الحساب البنكي", "Failed")
+      );
     } finally {
       setSaving(false);
     }
@@ -212,6 +229,11 @@ export function BankAccountsPanel({
         }
       >
         <form id="add-bank-account-form" onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+              {formError}
+            </div>
+          )}
           <Field label={tr("اسم الحساب في دليل الحسابات", "Account Name")} required>
             <Input
               type="text"
