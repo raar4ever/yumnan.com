@@ -3,6 +3,7 @@
 import React from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
+import { BrandLogo } from "../ui/BrandLogo";
 import {
   LayoutDashboard,
   Building2,
@@ -59,6 +60,7 @@ export function Sidebar({
       titleKey: "brand.saas_portal",
       items: [
         { id: "admin-organizations", labelKey: "nav.organizations", icon: Building2 },
+        { id: "admin-platform-settings", labelKey: "nav.platform_settings", icon: Settings2 },
       ],
     },
   ];
@@ -140,10 +142,10 @@ export function Sidebar({
           <div className="flex flex-col items-center gap-2">
             <button
               onClick={onToggleCollapse}
-              className="w-10 h-10 rounded-xl bg-[#1A365D] text-white flex items-center justify-center font-bold text-sm shadow-xs hover:bg-[#122645] transition-colors cursor-pointer group relative"
+              className="w-10 h-10 rounded-xl bg-white border border-zinc-200 flex items-center justify-center shadow-xs hover:bg-zinc-50 transition-colors cursor-pointer group relative p-1"
               title={t("common.expand_sidebar")}
             >
-              {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
+              <BrandLogo variant="icon" size="sm" />
               <span className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </button>
             {onToggleCollapse && (
@@ -159,21 +161,25 @@ export function Sidebar({
         ) : (
           <div className="w-full flex items-center justify-between gap-2 p-2 rounded-xl border border-zinc-200/70 bg-zinc-50/70 hover:bg-zinc-100/80 transition-colors">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#1A365D] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-zinc-900 truncate">
-                    {isSuperAdmin && !isInspecting ? t("brand.saas_portal") : (tenant?.ngo_name || "Yumnan NGO")}
-                  </span>
-                </div>
-                <p className="text-[10px] text-zinc-500 font-mono truncate">
-                  {isSuperAdmin && !isInspecting
-                    ? "Central Administration"
-                    : `${t("admin.license_no")}: ${tenant?.license_number || "NCNP-1024"}`}
-                </p>
-              </div>
+              {isSuperAdmin && !isInspecting ? (
+                <BrandLogo variant="wordmark" size="sm" />
+              ) : (
+                <>
+                  <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center shrink-0 shadow-xs p-0.5">
+                    <BrandLogo variant="icon" size="xs" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-zinc-900 truncate">
+                        {tenant?.ngo_name || "Yumnan NGO"}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-zinc-500 font-mono truncate">
+                      {`${t("admin.license_no")}: ${tenant?.license_number || "NCNP-1024"}`}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
 
             {onCloseMobile ? (

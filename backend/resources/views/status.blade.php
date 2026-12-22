@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>يُمنان | لوحة مراقبة حالة الخادم وإحصائيات المنصة</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/images/yumnan-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -56,19 +58,17 @@
     <!-- Top Navigation Bar -->
     <header class="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            @php
+                $brandSetting = \App\Models\PlatformSetting::current();
+                $statusLogoUrl = $brandSetting->logo_url === '/yumnan-logo.png'
+                    ? asset('images/yumnan-logo.png')
+                    : $brandSetting->logo_url;
+            @endphp
             <div class="flex items-center gap-4">
-                <div class="w-11 h-11 rounded-xl bg-[#1A365D] border border-white/15 flex items-center justify-center font-black text-xl text-white shadow-sm">
-                    ي
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-xl font-black tracking-tight text-white">منصة يُمنان السحابية</h1>
-                        <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                            Backend API v1
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-400">نظام إدارة وتشغيل المنظمات الأهلية والقطاع غير الربحي</p>
-                </div>
+                <img src="{{ $statusLogoUrl }}" alt="{{ $brandSetting->platform_name }}" class="h-11 w-auto object-contain brightness-0 invert" />
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    Backend API v1
+                </span>
             </div>
 
             <!-- Health Status Badge -->

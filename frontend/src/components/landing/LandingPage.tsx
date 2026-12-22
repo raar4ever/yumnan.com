@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../ui/ToastProvider";
+import { BrandLogo } from "../ui/BrandLogo";
 import {
   ArrowLeft,
   ArrowRight,
@@ -258,18 +259,8 @@ export function LandingPage() {
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-zinc-200/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-[#1A365D] text-white flex items-center justify-center font-black text-base shadow-xs">
-              ي
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-black text-[#0F172A] leading-none">
-                {isAr ? "يُمْنان" : "Yumnan"}
-              </span>
-              <span className="text-[10px] font-medium text-zinc-500 mt-0.5">
-                {isAr ? "سحابة الجمعيات والأوقاف" : "Non-Profit Cloud"}
-              </span>
-            </div>
+          <Link href="/" className="flex items-center shrink-0">
+            <BrandLogo variant="wordmark" size="md" />
           </Link>
 
           <nav className="hidden lg:flex items-center gap-6 text-xs font-semibold text-zinc-600">
@@ -1070,9 +1061,9 @@ export function LandingPage() {
       <footer className="bg-white border-t border-zinc-200/80 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-            <div className="flex items-center gap-2 font-bold text-[#1A365D]">
-              <span>{isAr ? "يُمْنان — yumnan.com" : "Yumnan — yumnan.com"}</span>
-            </div>
+            <Link href="/" className="flex items-center shrink-0">
+              <BrandLogo variant="wordmark" size="sm" />
+            </Link>
             <div className="flex items-center gap-5 font-medium">
               <Link href="/login" className="hover:text-[#1A365D]">
                 {isAr ? "تسجيل الدخول" : "Sign In"}

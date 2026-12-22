@@ -3,8 +3,17 @@ import "./globals.css";
 import { AppProviders } from "../components/providers/AppProviders";
 
 export const metadata: Metadata = {
-  title: "يُمْنان | Yumnan - Non-Profit Enterprise SaaS",
-  description: "Enterprise SaaS platform for Non-Profit Associations & Governance",
+  title: "منصة يمنان | Yumnan - نظام التشغيل السحابي للقطاع غير الربحي",
+  description: "المنصة السحابية الشاملة لإدارة الجمعيات الأهلية والأوقاف في المملكة العربية السعودية",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/yumnan-icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({

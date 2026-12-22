@@ -8,6 +8,7 @@ import { Header } from "../../components/layout/Header";
 import { Sidebar } from "../../components/layout/Sidebar";
 import { SubscriptionBanner } from "../../components/subscriptions/SubscriptionBanner";
 import { OrganizationsManagement, TenantData } from "../../components/admin/OrganizationsManagement";
+import { PlatformSettingsView } from "../../components/admin/PlatformSettingsView";
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
 import { AccountingView } from "../../components/accounting/AccountingView";
 import { BeneficiariesView } from "../../components/beneficiaries/BeneficiariesView";
@@ -46,7 +47,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (user?.user_type) {
       setActiveRole(user.user_type === "super_admin" ? "admin" : user.user_type);
-      setCurrentTab("dashboard");
+      setCurrentTab(user.user_type === "super_admin" ? "admin-organizations" : "dashboard");
     }
   }, [user?.id, user?.user_type]);
 
@@ -82,7 +83,7 @@ export default function DashboardPage() {
       localStorage.removeItem("yumnan_active_tenant_id");
     }
     setInspectedTenant(null);
-    setCurrentTab("dashboard");
+    setCurrentTab("admin-organizations");
   };
 
   const handleInspectTenant = (targetTenant: TenantData) => {
@@ -96,7 +97,13 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] overflow-x-clip">
       <Sidebar
-        currentTab={isSuperAdmin && !isInspecting ? "admin-organizations" : currentTab}
+        currentTab={
+          isSuperAdmin && !isInspecting
+            ? currentTab === "admin-platform-settings"
+              ? "admin-platform-settings"
+              : "admin-organizations"
+            : currentTab
+        }
         onSelectTab={(tab) => setCurrentTab(tab)}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -157,7 +164,11 @@ export default function DashboardPage() {
           <SubscriptionBanner />
 
           {isSuperAdmin && !isInspecting ? (
-            <OrganizationsManagement onInspectTenant={handleInspectTenant} />
+            currentTab === "admin-platform-settings" ? (
+              <PlatformSettingsView />
+            ) : (
+              <OrganizationsManagement onInspectTenant={handleInspectTenant} />
+            )
           ) : (
             <>
               {currentTab === "dashboard" && <TenantDashboard />}

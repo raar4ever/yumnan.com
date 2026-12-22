@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../ui/ToastProvider";
+import { BrandLogo } from "../ui/BrandLogo";
 import { apiRequest } from "../../lib/api";
 import {
   ArrowLeft,
@@ -111,18 +112,8 @@ export function LoginView() {
         <div className="w-full max-w-sm mx-auto py-10">
           {/* Brand Mark */}
           <div className="mb-8">
-            <Link href="/" className="inline-flex items-center gap-2.5 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-[#1A365D] text-white flex items-center justify-center font-black text-lg shadow-xs">
-                ي
-              </div>
-              <div className="flex flex-col">
-                <span className="text-lg font-black text-[#0F172A] leading-none">
-                  {isAr ? "يُمْنان" : "Yumnan"}
-                </span>
-                <span className="text-[10px] font-medium text-zinc-500 mt-0.5">
-                  {isAr ? "سحابة الجمعيات والأوقاف" : "Non-Profit Cloud"}
-                </span>
-              </div>
+            <Link href="/" className="inline-flex items-center mb-5">
+              <BrandLogo variant="wordmark" size="lg" />
             </Link>
 
             <h1 className="text-2xl font-black text-[#0F172A] leading-tight">
