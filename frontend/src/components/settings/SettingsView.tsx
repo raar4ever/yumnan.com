@@ -37,7 +37,7 @@ type DocumentType =
   | "board_formation"
   | "ncnp_license";
 
-type UserRole = "admin" | "employee" | "researcher" | "board_member";
+type UserRole = "admin" | "accountant" | "auditor" | "employee" | "researcher" | "board_member";
 
 interface TenantData {
   id: number;
@@ -74,10 +74,22 @@ interface DisclosureItem {
   description: string | null;
 }
 
+interface PermissionRow {
+  role: string;
+  label: string;
+  accounting: string;
+  beneficiaries: string;
+  hr: string;
+  governance: string;
+  audit: string;
+  settings: string;
+}
+
 interface SettingsResponse {
   tenant: TenantData;
   users: UserItem[];
   disclosures: DisclosureItem[];
+  permission_matrix?: PermissionRow[];
   subscription_summary: {
     status: string;
     is_activated: boolean;
@@ -120,6 +132,8 @@ interface UserFormState {
   national_id: string;
   user_type: UserRole;
   password: string;
+  send_invite: boolean;
+  must_change_password: boolean;
 }
 
 const DOC_TYPE_TONES: Record<DocumentType, NonNullable<BadgeProps["tone"]>> = {
@@ -132,6 +146,8 @@ const DOC_TYPE_TONES: Record<DocumentType, NonNullable<BadgeProps["tone"]>> = {
 
 const KNOWN_ROLES: ReadonlySet<string> = new Set<UserRole>([
   "admin",
+  "accountant",
+  "auditor",
   "employee",
   "researcher",
   "board_member",
@@ -153,10 +169,12 @@ function createInitialUserForm(): UserFormState {
   return {
     name: "",
     email: "",
-    phone: "+9665",
+    phone: "",
     national_id: "",
-    user_type: "employee",
-    password: "Password123!",
+    user_type: "accountant",
+    password: "",
+    send_invite: true,
+    must_change_password: true,
   };
 }
 
@@ -470,7 +488,7 @@ export function SettingsView() {
             </form>
           </SurfaceCard>
 
-          {/* Subscription Validity Box */}
+          {/* Subscription Validity Box (Skeleton while loading prevents flicker) */}
           <SurfaceCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
@@ -480,64 +498,86 @@ export function SettingsView() {
               {data && getSubscriptionBadge()}
             </div>
 
-            <div className="p-4 rounded-control bg-success-soft border border-success/20 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-success font-semibold">{t("settings.activated_period")}</span>
-                {data?.subscription_summary.contract_number && (
-                  <span dir="ltr" className="font-mono font-bold text-brand">
-                    {data.subscription_summary.contract_number}
-                  </span>
-                )}
+            {loading && !data ? (
+              <div className="space-y-3 animate-pulse">
+                <div className="h-24 rounded-control bg-surface-muted" />
+                <div className="h-4 rounded bg-surface-muted w-3/4" />
+                <div className="h-4 rounded bg-surface-muted w-2/3" />
+                <div className="h-4 rounded bg-surface-muted w-1/2" />
               </div>
-              <div className="text-lg font-bold text-ink font-mono tabular-nums">
-                {data?.subscription_summary.end_date
-                  ? String(data.subscription_summary.end_date).slice(0, 10)
-                  : "—"}
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-success font-semibold pt-1">
-                <Clock className="w-4 h-4" />
-                <span className="tabular-nums">
-                  {data?.subscription_summary.days_remaining ?? 0} {t("common.days")}
-                </span>
-              </div>
-            </div>
-
-            {/* Real Contract & Plan Details */}
-            <div className="space-y-2 text-xs border-t border-line pt-3">
-              <div className="flex justify-between">
-                <span className="text-ink-muted">{isAr ? "الباقة:" : "Plan:"}</span>
-                <span className="font-bold text-ink">{data?.subscription_summary.plan_name || (isAr ? "اتفاق مخصص" : "Custom")}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink-muted">{isAr ? "المبلغ المتفق عليه:" : "Agreed Amount:"}</span>
-                <span className="font-mono font-bold text-ink">
-                  {data?.subscription_summary.agreed_amount_sar != null
-                    ? `${Number(data.subscription_summary.agreed_amount_sar).toLocaleString()} ${isAr ? "ر.س" : "SAR"}`
-                    : "—"}
-                </span>
-              </div>
-              {(data?.subscription_summary.contract_total_sar ?? 0) > 0 && (
-                <>
-                  <div className="flex justify-between">
-                    <span className="text-ink-muted">{isAr ? "المدفوع بسندات:" : "Paid:"}</span>
-                    <span className="font-mono font-bold text-success">
-                      {Number(data?.subscription_summary.paid_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+            ) : (
+              <>
+                <div className="p-4 rounded-control bg-success-soft border border-success/20 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-success font-semibold">{t("settings.activated_period")}</span>
+                    {data?.subscription_summary.contract_number && (
+                      <span dir="ltr" className="font-mono font-bold text-brand">
+                        {data.subscription_summary.contract_number}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-lg font-bold text-ink font-mono tabular-nums">
+                    {data?.subscription_summary.end_date
+                      ? String(data.subscription_summary.end_date).slice(0, 10)
+                      : "—"}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-success font-semibold pt-1">
+                    <Clock className="w-4 h-4" />
+                    <span className="tabular-nums">
+                      {data?.subscription_summary.days_remaining ?? 0} {t("common.days")}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-ink-muted">{isAr ? "المتبقي:" : "Remaining:"}</span>
-                    <span className="font-mono font-bold text-warning">
-                      {Number(data?.subscription_summary.remaining_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
-                    </span>
-                  </div>
-                </>
-              )}
-              {data?.subscription_summary.renewal_alert && (
-                <div className="p-2.5 rounded-control bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
-                  {isAr ? "تنبيه: اشتراكك يقترب من الانتهاء خلال 30 يوماً." : "Alert: Subscription expires within 30 days."}
                 </div>
-              )}
-            </div>
+
+                {/* Real Contract & Plan Details */}
+                <div className="space-y-2 text-xs border-t border-line pt-3">
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">{isAr ? "الباقة:" : "Plan:"}</span>
+                    <span className="font-bold text-ink">{data?.subscription_summary.plan_name || (isAr ? "اتفاق مخصص" : "Custom")}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">{isAr ? "المبلغ المتفق عليه (قبل الضريبة):" : "Agreed (Excl. VAT):"}</span>
+                    <span className="font-mono font-bold text-ink">
+                      {data?.subscription_summary.agreed_amount_sar != null
+                        ? `${Number(data.subscription_summary.agreed_amount_sar).toLocaleString()} ${isAr ? "ر.س" : "SAR"}`
+                        : "—"}
+                    </span>
+                  </div>
+                  {(data?.subscription_summary.contract_total_sar ?? 0) > 0 && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-ink-muted">{isAr ? "إجمالي العقد (شامل الضريبة 15%):" : "Contract Total (Incl. 15% VAT):"}</span>
+                        <span className="font-mono font-bold text-ink">
+                          {Number(data?.subscription_summary.contract_total_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-ink-muted">{isAr ? "المدفوع بسندات (شامل الضريبة):" : "Paid (Incl. VAT):"}</span>
+                        <span className="font-mono font-bold text-success">
+                          {Number(data?.subscription_summary.paid_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-ink-muted">{isAr ? "المتبقي (شامل الضريبة):" : "Remaining (Incl. VAT):"}</span>
+                        <span className="font-mono font-bold text-warning">
+                          {Number(data?.subscription_summary.remaining_sar ?? 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  <div className={cn(
+                    "p-2.5 rounded-control border text-xs font-semibold",
+                    data?.subscription_summary.renewal_alert
+                      ? "bg-amber-50 border-amber-200 text-amber-900"
+                      : "bg-surface-muted border-line text-ink-soft"
+                  )}>
+                    {data?.subscription_summary.renewal_alert
+                      ? (isAr ? "تنبيه تجديد: اشتراكك يقترب من الانتهاء خلال 30 يوماً." : "Renewal Alert: Subscription expires within 30 days.")
+                      : (isAr ? "تنبيه التجديد التلقائي مفعّل قبل 30 يوماً من تاريخ الانتهاء." : "Renewal alert activates 30 days before expiry.")}
+                  </div>
+                </div>
+              </>
+            )}
 
             <p className="text-xs text-ink-muted leading-relaxed border-t border-line pt-4">
               {data?.tenant.notes ||
@@ -672,6 +712,48 @@ export function SettingsView() {
                               : "Inactive"}
                           </Badge>
                         </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SurfaceCard>
+          )}
+
+          {/* RBAC Permission Matrix */}
+          {Array.isArray(data?.permission_matrix) && data.permission_matrix.length > 0 && (
+            <SurfaceCard className="p-0 overflow-hidden">
+              <div className="px-4 py-3 border-b border-line bg-surface-muted/40 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-ink">
+                    {isAr ? "مصفوفة الصلاحيات والأدوار (RBAC)" : "Role-Based Permission Matrix"}
+                  </h3>
+                  <p className="text-2xs text-ink-muted mt-0.5">
+                    {isAr ? "توزيع الصلاحيات حسب الدور بما يشمل المحاسب المالي والمدقق الداخلي." : "Access rights per role including Accountant and Auditor."}
+                  </p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-xs">
+                  <thead>
+                    <tr className="border-b border-line bg-surface-muted/60 text-ink-muted font-semibold">
+                      <th className="py-2.5 px-3 text-start">{isAr ? "الدور" : "Role"}</th>
+                      <th className="py-2.5 px-3 text-start">{isAr ? "المالية" : "Accounting"}</th>
+                      <th className="py-2.5 px-3 text-start">{isAr ? "المستفيدون" : "Beneficiaries"}</th>
+                      <th className="py-2.5 px-3 text-start">{isAr ? "الموارد البشرية" : "HR"}</th>
+                      <th className="py-2.5 px-3 text-start">{isAr ? "الحوكمة" : "Governance"}</th>
+                      <th className="py-2.5 px-3 text-start">{isAr ? "التدقيق" : "Audit"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {data.permission_matrix.map((row) => (
+                      <tr key={row.role}>
+                        <td className="py-2.5 px-3 font-bold text-ink">{row.label}</td>
+                        <td className="py-2.5 px-3 text-ink-soft">{row.accounting}</td>
+                        <td className="py-2.5 px-3 text-ink-soft">{row.beneficiaries}</td>
+                        <td className="py-2.5 px-3 text-ink-soft">{row.hr}</td>
+                        <td className="py-2.5 px-3 text-ink-soft">{row.governance}</td>
+                        <td className="py-2.5 px-3 text-ink-soft">{row.audit}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -816,6 +898,8 @@ export function SettingsView() {
                 }
               >
                 <option value="admin">{t("settings.role_admin")}</option>
+                <option value="accountant">{isAr ? "محاسب مالي" : "Accountant"}</option>
+                <option value="auditor">{isAr ? "مدقق داخلي / مالي" : "Auditor (Read-only)"}</option>
                 <option value="employee">{t("settings.role_employee")}</option>
                 <option value="researcher">{t("settings.role_researcher")}</option>
                 <option value="board_member">{t("settings.role_board_member")}</option>
@@ -823,16 +907,42 @@ export function SettingsView() {
             </Field>
           </div>
 
-          <Field label={t("settings.password")} required>
+          <Field
+            label={isAr ? "كلمة مرور مؤقتة (اتركها فارغة للتوليد التلقائي)" : "Temporary Password (leave blank to auto-generate)"}
+          >
             <Input
               type="password"
               dir="ltr"
-              required
               value={userForm.password}
               onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
               className="font-mono"
             />
           </Field>
+
+          <div className="space-y-2 pt-2 border-t border-line text-xs">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={userForm.send_invite}
+                onChange={(e) => setUserForm({ ...userForm, send_invite: e.target.checked })}
+                className="rounded border-line text-brand"
+              />
+              <span className="font-semibold text-ink">
+                {isAr ? "إرسال دعوة بريدية ببيانات الدخول" : "Send email invitation with credentials"}
+              </span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={userForm.must_change_password}
+                onChange={(e) => setUserForm({ ...userForm, must_change_password: e.target.checked })}
+                className="rounded border-line text-brand"
+              />
+              <span className="font-semibold text-ink">
+                {isAr ? "إلزام المستخدم بتغيير كلمة المرور عند أول تسجيل دخول" : "Require password change on first login"}
+              </span>
+            </label>
+          </div>
         </form>
       </Drawer>
     </div>

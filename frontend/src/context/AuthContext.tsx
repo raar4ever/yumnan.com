@@ -7,8 +7,9 @@ export interface UserProfile {
   id: number;
   name: string;
   email: string;
-  user_type: "super_admin" | "admin" | "employee" | "researcher" | "board_member" | "donor";
+  user_type: "super_admin" | "admin" | "accountant" | "auditor" | "employee" | "researcher" | "board_member" | "donor";
   tenant_id: number | null;
+  must_change_password?: boolean;
 }
 
 export interface TenantInfo {

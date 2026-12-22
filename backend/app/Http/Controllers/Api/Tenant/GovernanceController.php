@@ -394,5 +394,160 @@ class GovernanceController extends Controller
             'data' => $meeting->fresh(['resolutions', 'attendees.user']),
         ]);
     }
+
+    /**
+     * Seed official published NCNP governance standards (unassessed at 0% — zero fake scores).
+     */
+    public function seedNcnpStandards(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        if (NcnpComplianceTracker::where('tenant_id', $tenantId)->exists()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'معايير المركز الوطني مهيأة مسبقاً لهذه الجمعية.',
+                'data' => NcnpComplianceTracker::where('tenant_id', $tenantId)->get(),
+            ]);
+        }
+
+        $officialStandards = [
+            ['standard_code' => 'NCNP-C1', 'standard_name' => 'تشكيل مجلس الإدارة والجمعية العمومية وفق اللائحة الأساسية', 'dimension' => 'compliance', 'weight' => 20],
+            ['standard_code' => 'NCNP-C2', 'standard_name' => 'الالتزام بالأنظمة واللوائح وحفظ محاضر الاجتماعات المعتمدة', 'dimension' => 'compliance', 'weight' => 15],
+            ['standard_code' => 'NCNP-T1', 'standard_name' => 'نشر التقارير السنوية والسياسات واللائحة الأساسية في البوابة', 'dimension' => 'transparency', 'weight' => 20],
+            ['standard_code' => 'NCNP-T2', 'standard_name' => 'الإفصاح عن أعضاء مجلس الإدارة وقنوات التواصل والشكاوى', 'dimension' => 'transparency', 'weight' => 15],
+            ['standard_code' => 'NCNP-F1', 'standard_name' => 'اعتماد القوائم المالية المدققة ومطابقة الحسابات البنكية', 'dimension' => 'financial', 'weight' => 15],
+            ['standard_code' => 'NCNP-F2', 'standard_name' => 'الالتزام بضوابط الصرف ومراكز التكلفة والفصل بين الصلاحيات', 'dimension' => 'financial', 'weight' => 15],
+        ];
+
+        foreach ($officialStandards as $std) {
+            NcnpComplianceTracker::create([
+                'tenant_id' => $tenantId,
+                'standard_code' => $std['standard_code'],
+                'standard_name' => $std['standard_name'],
+                'dimension' => $std['dimension'],
+                'status' => 'under_review',
+                'achieved_score' => 0,
+                'is_locked' => false,
+            ]);
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'governance',
+                'create',
+                'تهيئة مصفوفة معايير الحوكمة المنشورة للمركز الوطني (NCNP — 6 معايير بانتظار التقييم والأدلة)',
+                ['standards_count' => count($officialStandards)]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحميل معايير الحوكمة المنشورة للمركز الوطني بنجاح (بانتظار التقييم وإرفاق الأدلة).',
+            'data' => NcnpComplianceTracker::where('tenant_id', $tenantId)->get(),
+        ], 201);
+    }
+
+    /**
+     * List compliance calendar deadlines (license, general assembly, financial statements, NCNP reports).
+     */
+    public function listDeadlines(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $rows = DB::table('governance_compliance_deadlines')
+            ->where('tenant_id', $tenantId)
+            ->orderBy('due_date', 'asc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows,
+        ]);
+    }
+
+    /**
+     * Create a compliance deadline in the Governance Compliance Calendar.
+     */
+    public function storeDeadline(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'category' => 'required|in:license,general_assembly,financial_statements,ncnp_report,other',
+            'due_date' => 'required|date',
+            'owner_name' => 'nullable|string|max:150',
+            'evidence_url' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $id = DB::table('governance_compliance_deadlines')->insertGetId([
+            'tenant_id' => $tenantId,
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'due_date' => $validated['due_date'],
+            'status' => 'pending',
+            'owner_name' => $validated['owner_name'] ?? $request->user()?->name,
+            'evidence_url' => $validated['evidence_url'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'governance',
+                'create',
+                "إضافة التزام في تقويم الامتثال: {$validated['title']} (تاريخ الاستحقاق: {$validated['due_date']})",
+                ['deadline_id' => $id, 'category' => $validated['category']]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تمت إضافة الالتزام إلى تقويم الامتثال بنجاح.',
+            'data' => DB::table('governance_compliance_deadlines')->where('id', $id)->first(),
+        ], 201);
+    }
+
+    /**
+     * Mark a compliance deadline completed or update its evidence/status.
+     */
+    public function updateDeadline(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $row = DB::table('governance_compliance_deadlines')->where('tenant_id', $tenantId)->where('id', $id)->first();
+        if (!$row) {
+            return response()->json(['success' => false, 'message' => 'الالتزام غير موجود.'], 404);
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:pending,completed,overdue',
+            'evidence_url' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        DB::table('governance_compliance_deadlines')->where('id', $id)->update([
+            'status' => $validated['status'],
+            'evidence_url' => $validated['evidence_url'] ?? $row->evidence_url,
+            'notes' => $validated['notes'] ?? $row->notes,
+            'updated_at' => now(),
+        ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'governance',
+                'update',
+                "تحديث حالة التزام الحوكمة ({$row->title}) إلى {$validated['status']}",
+                ['deadline_id' => $id, 'status' => $validated['status']]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث حالة الالتزام بنجاح.',
+            'data' => DB::table('governance_compliance_deadlines')->where('id', $id)->first(),
+        ]);
+    }
 }
 

@@ -222,9 +222,23 @@ class PlatformSettingsController extends Controller
                     ->subject('رسالة اختبار إعدادات البريد — ' . ($setting->platform_name ?: 'منصة يمنان'));
             });
 
+            if (\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+                \Illuminate\Support\Facades\DB::table('email_delivery_logs')->insert([
+                    'tenant_id' => null,
+                    'recipient_email' => $validated['to_email'],
+                    'subject' => 'رسالة اختبار إعدادات البريد — ' . ($setting->platform_name ?: 'منصة يمنان'),
+                    'purpose' => 'smtp_test',
+                    'status' => 'sent',
+                    'error_message' => null,
+                    'smtp_host' => $setting->mail_host ?: config('mail.mailers.smtp.host'),
+                    'encryption' => $setting->mail_encryption ?: config('mail.mailers.smtp.encryption'),
+                    'created_at' => now(),
+                ]);
+            }
+
             AdminAuditLog::record(
                 'smtp_test_succeeded',
-                'نجح إرسال البريد التجريبي إلى ' . $validated['to_email'] . ' عبر ' . ($setting->mail_host ?: 'SMTP'),
+                'نجح إرسال البريد التجريبي إلى ' . $validated['to_email'] . ' عبر ' . ($setting->mail_host ?: 'SMTP') . ' (' . ($setting->mail_encryption ?: 'none') . ')',
                 'settings',
                 $setting->id
             );
@@ -234,6 +248,20 @@ class PlatformSettingsController extends Controller
                 'message' => 'تم إرسال البريد التجريبي بنجاح إلى ' . $validated['to_email'],
             ]);
         } catch (\Throwable $e) {
+            if (\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+                \Illuminate\Support\Facades\DB::table('email_delivery_logs')->insert([
+                    'tenant_id' => null,
+                    'recipient_email' => $validated['to_email'],
+                    'subject' => 'رسالة اختبار إعدادات البريد — ' . ($setting->platform_name ?: 'منصة يمنان'),
+                    'purpose' => 'smtp_test',
+                    'status' => 'failed',
+                    'error_message' => mb_substr($e->getMessage(), 0, 500),
+                    'smtp_host' => $setting->mail_host ?: config('mail.mailers.smtp.host'),
+                    'encryption' => $setting->mail_encryption ?: config('mail.mailers.smtp.encryption'),
+                    'created_at' => now(),
+                ]);
+            }
+
             AdminAuditLog::record(
                 'smtp_test_failed',
                 'فشل إرسال البريد التجريبي إلى ' . $validated['to_email'] . ': ' . mb_substr($e->getMessage(), 0, 200),

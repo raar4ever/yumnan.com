@@ -34,6 +34,7 @@ import {
   Lock,
 } from "lucide-react";
 import { VouchersTab } from "./VouchersTab";
+import { BankAccountsPanel } from "./BankAccountsPanel";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -729,6 +730,7 @@ export function AccountingView() {
       {/* TAB 1: Chart of Accounts Tree */}
       {activeTab === "coa" && (
         <div className="space-y-4">
+          <BankAccountsPanel isAr={isAr} currency={currency} onChanged={fetchAccountingData} />
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <Field label={t("common.search")} className="w-full sm:w-72">
               <div className="relative">
@@ -1012,7 +1014,45 @@ export function AccountingView() {
                         <Badge tone="success" className="font-mono tabular-nums">
                           {Number(je.total_debit).toLocaleString()} {currency}
                         </Badge>
-                        {je.entry_type !== "reversing" && (
+                        {je.status === "draft" && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={async () => {
+                              try {
+                                await apiRequest(`/tenant/journal-entries/${je.id}/approve`, {
+                                  method: "POST",
+                                  body: JSON.stringify({}),
+                                });
+                                await fetchAccountingData();
+                              } catch (err) {
+                                console.error("Approve failed", err);
+                              }
+                            }}
+                          >
+                            <span>{tr("اعتماد المسودة", "Approve Draft")}</span>
+                          </Button>
+                        )}
+                        {je.status === "approved" && (
+                          <Button
+                            size="sm"
+                            variant="accent"
+                            onClick={async () => {
+                              try {
+                                await apiRequest(`/tenant/journal-entries/${je.id}/post`, {
+                                  method: "POST",
+                                  body: JSON.stringify({}),
+                                });
+                                await fetchAccountingData();
+                              } catch (err) {
+                                console.error("Post failed", err);
+                              }
+                            }}
+                          >
+                            <span>{tr("ترحيل للدفاتر", "Post to GL")}</span>
+                          </Button>
+                        )}
+                        {je.status === "posted" && je.entry_type !== "reversing" && (
                           <Button
                             size="sm"
                             variant="ghost"

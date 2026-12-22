@@ -11,6 +11,7 @@ import { Badge, type BadgeProps } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { ComplianceCalendarPanel } from "./ComplianceCalendarPanel";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import {
   ShieldCheck,
@@ -774,6 +775,13 @@ export function GovernanceView() {
               <span className="text-xs text-ink-muted font-mono">/ 100%</span>
             </div>
           </SurfaceCard>
+
+          {/* TAB 1: NCNP Compliance Matrix */}
+          <ComplianceCalendarPanel
+            isAr={isAr}
+            hasStandards={standards.length > 0}
+            onSeeded={() => void fetchGovernanceData()}
+          />
 
           {/* Standards Table */}
           {loading ? (
@@ -1963,9 +1971,6 @@ export function GovernanceView() {
                   <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
                   <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
                   <h2 className="text-base font-bold text-brand">{t("brand.name")}</h2>
-                  <Badge tone="success" className="font-mono">
-                    ترخيص رقم: NCNP-LIC-2024-9981
-                  </Badge>
                 </div>
                 <div className="text-end">
                   <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">

@@ -160,9 +160,57 @@ class DashboardController extends Controller
                 'status' => $p->status,
             ]);
 
+        // 6. Real Onboarding Setup Checklist (derived 100% from live DB state)
+        $hasBankIban = \App\Models\ChartOfAccount::where('tenant_id', $tenantId)
+            ->where('level', '>=', 3)
+            ->where('account_code', 'like', '1102%')
+            ->whereNotNull('iban')
+            ->where('iban', '!=', '')
+            ->exists();
+        $hasBudgetedCc = CostCenter::where('tenant_id', $tenantId)->where('allocated_budget', '>', 0)->exists();
+        $usersCount = \App\Models\User::where('tenant_id', $tenantId)->where('is_active', true)->count();
+
+        $onboardingSteps = [
+            [
+                'key' => 'profile',
+                'label' => 'استكمال ملف الجمعية (العنوان الوطني والرقم الضريبي)',
+                'done' => !empty($tenant->ngo_name) && (!empty($tenant->national_address) || !empty($tenant->tax_number)),
+                'target_tab' => 'settings',
+            ],
+            [
+                'key' => 'bank',
+                'label' => 'إضافة الحساب البنكي للجمعية بالآيبان والرصيد الافتتاحي',
+                'done' => $hasBankIban,
+                'target_tab' => 'accounting',
+            ],
+            [
+                'key' => 'budgets',
+                'label' => 'تعيين موازنات مراكز التكلفة والسنة المالية',
+                'done' => $hasBudgetedCc,
+                'target_tab' => 'accounting',
+            ],
+            [
+                'key' => 'team',
+                'label' => 'دعوة فريق العمل (محاسب، مدقق، باحث اجتماعي)',
+                'done' => $usersCount > 1,
+                'target_tab' => 'settings',
+            ],
+            [
+                'key' => 'governance',
+                'label' => 'تحميل وتقييم معايير الحوكمة (المركز الوطني NCNP)',
+                'done' => $governanceEvaluatedCount > 0,
+                'target_tab' => 'governance',
+            ],
+        ];
+
         return response()->json([
             'success' => true,
             'data' => [
+                'onboarding_checklist' => [
+                    'completed_count' => collect($onboardingSteps)->where('done', true)->count(),
+                    'total_count' => count($onboardingSteps),
+                    'steps' => $onboardingSteps,
+                ],
                 'subscription' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => $tenant->is_activated,

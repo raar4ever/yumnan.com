@@ -115,15 +115,20 @@ Route::prefix('v1')->group(function () {
                 Route::put('/cost-centers/{id}', [AccountingController::class, 'updateCostCenter']);
                 Route::get('/journal-entries', [AccountingController::class, 'journalEntries']);
                 Route::post('/journal-entries', [AccountingController::class, 'storeJournalEntry']);
+                Route::post('/journal-entries/{id}/approve', [AccountingController::class, 'approveJournalEntry']);
+                Route::post('/journal-entries/{id}/post', [AccountingController::class, 'postJournalEntry']);
                 Route::post('/journal-entries/{id}/reverse', [AccountingController::class, 'reverseJournalEntry']);
                 Route::put('/accounting/fiscal-lock', [AccountingController::class, 'updateFiscalLock']);
+                Route::get('/bank-accounts', [AccountingController::class, 'bankAccounts']);
+                Route::post('/bank-accounts', [AccountingController::class, 'storeBankAccount']);
+                Route::put('/bank-accounts/{id}', [AccountingController::class, 'updateBankAccount']);
                 Route::get('/vouchers', [AccountingController::class, 'vouchers']);
                 Route::post('/receipt-vouchers', [AccountingController::class, 'storeReceiptVoucher']);
                 Route::post('/receipt-vouchers/post-all', [AccountingController::class, 'postAllReceiptVouchers']);
                 Route::post('/receipt-vouchers/{id}/post', [AccountingController::class, 'postReceiptVoucher']);
             });
 
-            Route::middleware(EnsureUserRole::class . ':employee,accountant,board_member')->group(function () {
+            Route::middleware(EnsureUserRole::class . ':employee,accountant,auditor,board_member')->group(function () {
                 Route::get('/financial-statements', [AccountingController::class, 'financialStatements']);
                 Route::get('/activity-logs', [AuditAndNotificationController::class, 'activityLogs']);
             });
@@ -141,10 +146,14 @@ Route::prefix('v1')->group(function () {
                 Route::get('/aid-requests/export-sarie-payouts', [BeneficiaryController::class, 'exportSariePayouts']);
             });
 
-            // Governance & General Assembly (Admin + Board Member)
-            Route::middleware(EnsureUserRole::class . ':board_member')->group(function () {
+            // Governance & General Assembly (Admin + Board Member + Auditor)
+            Route::middleware(EnsureUserRole::class . ':board_member,auditor')->group(function () {
                 Route::get('/compliance-tracker', [GovernanceController::class, 'complianceTracker']);
                 Route::post('/compliance-tracker/{id}', [GovernanceController::class, 'updateStandard']);
+                Route::post('/compliance-tracker/seed-ncnp', [GovernanceController::class, 'seedNcnpStandards']);
+                Route::get('/governance/deadlines', [GovernanceController::class, 'listDeadlines']);
+                Route::post('/governance/deadlines', [GovernanceController::class, 'storeDeadline']);
+                Route::put('/governance/deadlines/{id}', [GovernanceController::class, 'updateDeadline']);
                 Route::get('/meetings', [GovernanceController::class, 'meetings']);
                 Route::post('/meetings', [GovernanceController::class, 'storeMeeting']);
                 Route::put('/meetings/{id}', [GovernanceController::class, 'updateMeeting']);
@@ -183,8 +192,8 @@ Route::prefix('v1')->group(function () {
                 Route::put('/volunteers/{id}', [VolunteerController::class, 'update']);
             });
 
-            // HR, Payroll & Self-Service (Admin + Employee + HR Manager)
-            Route::middleware(EnsureUserRole::class . ':employee,hr_manager')->group(function () {
+            // HR, Payroll & Self-Service (Admin + Employee + HR Manager + Accountant)
+            Route::middleware(EnsureUserRole::class . ':employee,hr_manager,accountant')->group(function () {
                 Route::get('/hr', [HrController::class, 'index']);
                 Route::post('/hr/employees', [HrController::class, 'storeEmployee']);
                 Route::put('/hr/employees/{id}', [HrController::class, 'updateEmployee']);

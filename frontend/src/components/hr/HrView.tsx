@@ -164,6 +164,14 @@ interface WpsPayrollSummary {
 interface WpsPayrollData {
   filename: string;
   raw_wps_file: string;
+  is_valid?: boolean;
+  is_test_mode?: boolean;
+  validation_errors?: Array<{
+    employee_id: number;
+    employee_code: string;
+    full_name: string;
+    reason: string;
+  }>;
   summary: WpsPayrollSummary;
 }
 
@@ -182,6 +190,9 @@ interface EmpFormState {
   iban: string;
   phone: string;
   email: string;
+  qiwa_contract_number: string;
+  contract_end_date: string;
+  id_expiry_date: string;
 }
 
 interface EditEmpFormState {
@@ -263,20 +274,23 @@ function createCustodyCode(): string {
 
 function createInitialEmpForm(): EmpFormState {
   return {
-    employee_code: createEmployeeCode(),
+    employee_code: "",
     full_name: "",
     national_id: "",
     job_title: "",
     department: "الإدارة التنفيذية",
     employment_type: "full_time",
     join_date: getTodayIso(),
-    basic_salary: 8000,
-    housing_allowance: 2000,
-    transport_allowance: 1000,
-    gosi_deduction: 900,
+    basic_salary: 0,
+    housing_allowance: 0,
+    transport_allowance: 0,
+    gosi_deduction: 0,
     iban: "",
-    phone: "+9665",
+    phone: "",
     email: "",
+    qiwa_contract_number: "",
+    contract_end_date: "",
+    id_expiry_date: "",
   };
 }
 
@@ -1639,30 +1653,59 @@ export function HrView() {
               />
             </Field>
 
-            <Field label={`${t("hr.gosi_deduction")} (${currency})`}>
+            <Field label={`${t("hr.gosi_deduction")} (9.75% ${tr("تلقائي", "auto")})`}>
               <Input
-                type="number"
-                min="0"
-                value={empForm.gosi_deduction}
-                onChange={(e) => setEmpForm({ ...empForm, gosi_deduction: Number(e.target.value) })}
-                className="font-mono"
+                type="text"
+                readOnly
+                value={(Math.round(((empForm.basic_salary || 0) + (empForm.housing_allowance || 0)) * 0.0975 * 100) / 100).toFixed(2)}
+                className="font-mono bg-surface-muted"
               />
             </Field>
 
             <Field label={t("hr.iban")}>
               <Input
                 type="text"
+                dir="ltr"
                 value={empForm.iban}
-                onChange={(e) => setEmpForm({ ...empForm, iban: e.target.value })}
-                className="font-mono"
+                onChange={(e) => setEmpForm({ ...empForm, iban: e.target.value.toUpperCase() })}
+                className="font-mono text-start"
               />
             </Field>
 
             <Field label={t("hr.phone")}>
               <Input
                 type="text"
+                dir="ltr"
                 value={empForm.phone}
                 onChange={(e) => setEmpForm({ ...empForm, phone: e.target.value })}
+                className="font-mono text-start"
+              />
+            </Field>
+
+            <Field label={tr("رقم عقد قوى (اختياري)", "Qiwa Contract No. (optional)")}>
+              <Input
+                type="text"
+                dir="ltr"
+                value={empForm.qiwa_contract_number}
+                onChange={(e) => setEmpForm({ ...empForm, qiwa_contract_number: e.target.value })}
+                className="font-mono text-start"
+              />
+            </Field>
+
+            <Field label={tr("تاريخ انتهاء العقد", "Contract Expiry Date")}>
+              <Input
+                type="date"
+                value={empForm.contract_end_date}
+                onChange={(e) => setEmpForm({ ...empForm, contract_end_date: e.target.value })}
+                className="font-mono"
+              />
+            </Field>
+
+            <Field label={tr("تاريخ انتهاء الهوية / الإقامة", "ID / Iqama Expiry Date")}>
+              <Input
+                type="date"
+                value={empForm.id_expiry_date}
+                onChange={(e) => setEmpForm({ ...empForm, id_expiry_date: e.target.value })}
                 className="font-mono"
               />
             </Field>

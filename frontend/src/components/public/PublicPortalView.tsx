@@ -70,6 +70,7 @@ interface PortalData {
     national_address: string;
     governance_score: number | null;
     governance_evaluated_count?: number;
+    is_test_mode?: boolean;
   };
   disclosures: DisclosureItem[];
   projects: ProjectItem[];
@@ -178,6 +179,8 @@ export function PublicPortalView({
   // Donation Form State
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [donationAmount, setDonationAmount] = useState<string>("300");
+  const [donationCategory, setDonationCategory] = useState<"sadaqah" | "zakat" | "waqf">("sadaqah");
+  const [acceptedTerms, setAcceptedTerms] = useState<boolean>(true);
   const [donorName, setDonorName] = useState("");
   const [donorPhone, setDonorPhone] = useState("");
   const [donorEmail, setDonorEmail] = useState("");
@@ -307,10 +310,11 @@ export function PublicPortalView({
           donor_phone: donorPhone || "+966500000000",
           donor_email: donorEmail || null,
           amount: parseFloat(donationAmount),
+          donation_category: donationCategory,
           campaign_id: selectedProj?.is_campaign ? selectedProj.id : null,
           cost_center_id: selectedProj?.is_campaign ? (selectedProj.cost_center_id ?? null) : selectedCampaignId,
           payment_method: paymentMethod,
-          restriction_type: "unrestricted",
+          restriction_type: donationCategory === "zakat" ? "temporarily_restricted" : donationCategory === "waqf" ? "permanently_restricted" : "unrestricted",
           notes: "Public Portal Instant Contribution",
           is_gift: isGift,
           recipient_name: isGift ? recipientName : null,
@@ -611,6 +615,33 @@ export function PublicPortalView({
                   })}
                 </div>
 
+                {/* Donation Category: Zakat / Sadaqah / Waqf */}
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    {locale === "ar" ? "تصنيف التبرع (يُرحّل آلياً لحسابه المحاسبي)" : "Donation Category (Auto-routed to GL)"}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: "sadaqah", ar: "صدقة عامة", en: "Sadaqah" },
+                      { id: "zakat", ar: "زكاة مقيدة", en: "Zakat (Restricted)" },
+                      { id: "waqf", ar: "مساهمة وقف", en: "Waqf Endowment" },
+                    ].map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setDonationCategory(cat.id as "sadaqah" | "zakat" | "waqf")}
+                        className={`py-2 px-3 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                          donationCategory === cat.id
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500"
+                            : "border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+                        }`}
+                      >
+                        {locale === "ar" ? cat.ar : cat.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Amount Selection */}
                 <div className="space-y-3">
                   <label className="block text-xs font-semibold text-zinc-700">
@@ -817,6 +848,55 @@ export function PublicPortalView({
                     ))}
                   </div>
                 </div>
+
+                {/* Test Mode Notice + Terms & Privacy Acceptance */}
+                {(demoMode || portalData?.tenant?.is_test_mode) && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-2xs text-amber-950 font-semibold">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      {locale === "ar"
+                        ? "وضع اختبار معلّم (Test Mode): هذه البوابة في بيئة اختبار ولا يتم خصم أي مبالغ مالية حقيقية."
+                        : "Test Mode Active: No live financial charges will be processed."}
+                    </span>
+                  </div>
+                )}
+
+                <label className="flex items-start gap-2.5 text-2xs text-zinc-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    className="mt-0.5 rounded border-zinc-300 text-emerald-600"
+                  />
+                  <span>
+                    {locale === "ar" ? (
+                      <>
+                        أوافق على{" "}
+                        <a href="/terms" target="_blank" rel="noreferrer" className="font-bold text-emerald-700 underline">
+                          الشروط والأحكام
+                        </a>{" "}
+                        و
+                        <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-emerald-700 underline">
+                          سياسة الخصوصية
+                        </a>{" "}
+                        المعتمدة للتبرع الإلكتروني.
+                      </>
+                    ) : (
+                      <>
+                        I agree to the{" "}
+                        <a href="/terms" target="_blank" rel="noreferrer" className="font-bold text-emerald-700 underline">
+                          Terms &amp; Conditions
+                        </a>{" "}
+                        and{" "}
+                        <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-emerald-700 underline">
+                          Privacy Policy
+                        </a>
+                        .
+                      </>
+                    )}
+                  </span>
+                </label>
 
                 {demoMode && (
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-2xs text-amber-950 font-medium">

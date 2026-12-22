@@ -36,6 +36,16 @@ import {
 type TimeRange = "7d" | "30d" | "1y";
 
 interface DashboardData {
+  onboarding_checklist?: {
+    completed_count: number;
+    total_count: number;
+    steps: Array<{
+      key: string;
+      label: string;
+      done: boolean;
+      target_tab: string;
+    }>;
+  };
   subscription: {
     status: string;
     is_activated: boolean;
@@ -87,7 +97,7 @@ interface DashboardResponse {
   data?: DashboardData;
 }
 
-export function TenantDashboard() {
+export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => void } = {}) {
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
@@ -231,6 +241,55 @@ export function TenantDashboard() {
           tone="emerald"
         />
       </div>
+
+      {/* Onboarding Setup Checklist for New / In-Progress Charities */}
+      {data?.onboarding_checklist &&
+        data.onboarding_checklist.completed_count < data.onboarding_checklist.total_count && (
+          <SurfaceCard className="space-y-3 border-brand/25 bg-brand/5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-ink">
+                  {tr("قائمة الإعداد الأولي للجمعية", "Organization Setup Checklist")}
+                </h2>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {tr(
+                    "أكمل خطوات التهيئة الأساسية لتشغيل جمعيتك وفق ضوابط المركز الوطني.",
+                    "Complete the essential setup steps to launch your organization."
+                  )}
+                </p>
+              </div>
+              <Badge tone="brand" className="font-mono shrink-0 w-fit">
+                {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              {data.onboarding_checklist.steps.map((step) => (
+                <button
+                  key={step.key}
+                  type="button"
+                  onClick={() => onNavigate?.(step.target_tab)}
+                  className={`p-3 rounded-control border text-start transition-colors cursor-pointer ${
+                    step.done
+                      ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+                      : "bg-surface border-line hover:border-brand/40 text-ink"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 mb-1">
+                    <span className="text-2xs font-bold">
+                      {step.done ? tr("مكتمل", "Done") : tr("قيد الإعداد", "Pending")}
+                    </span>
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        step.done ? "bg-emerald-600" : "bg-amber-500"
+                      }`}
+                    />
+                  </div>
+                  <p className="text-2xs font-medium leading-snug">{step.label}</p>
+                </button>
+              ))}
+            </div>
+          </SurfaceCard>
+        )}
 
       {/* Main Charts & Analytics Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

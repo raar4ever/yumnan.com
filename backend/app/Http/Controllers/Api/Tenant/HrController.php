@@ -100,6 +100,9 @@ class HrController extends Controller
             'iban' => ['nullable', 'string', 'max:34', 'regex:/^SA\d{22}$/i'],
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
+            'qiwa_contract_number' => 'nullable|string|max:80',
+            'contract_end_date' => 'nullable|date',
+            'id_expiry_date' => 'nullable|date',
         ], [
             'iban.regex' => 'صيغة الآيبان السعودي يجب أن تبدأ بـ SA متبوعة بـ 22 رقماً.',
         ]);
@@ -130,6 +133,9 @@ class HrController extends Controller
             'phone' => $validated['phone'] ?? null,
             'email' => $validated['email'] ?? null,
             'hire_date' => $hireDate,
+            'qiwa_contract_number' => $validated['qiwa_contract_number'] ?? null,
+            'contract_end_date' => $validated['contract_end_date'] ?? null,
+            'id_expiry_date' => $validated['id_expiry_date'] ?? null,
             'status' => 'active',
         ]);
 
@@ -157,10 +163,15 @@ class HrController extends Controller
             'housing_allowance' => 'nullable|numeric|min:0',
             'transport_allowance' => 'nullable|numeric|min:0',
             'gosi_number' => 'nullable|string|max:50',
-            'iban' => 'nullable|string|max:34',
+            'iban' => ['nullable', 'string', 'max:34', 'regex:/^SA\d{22}$/i'],
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
+            'qiwa_contract_number' => 'nullable|string|max:80',
+            'contract_end_date' => 'nullable|date',
+            'id_expiry_date' => 'nullable|date',
             'status' => 'nullable|in:active,on_leave,terminated',
+        ], [
+            'iban.regex' => 'صيغة الآيبان السعودي يجب أن تبدأ بـ SA متبوعة بـ 22 رقماً.',
         ]);
 
         $employee->update($validated);
@@ -533,6 +544,7 @@ class HrController extends Controller
 
         $lines = [];
         $csvRecords = [];
+        $validationErrors = [];
 
         foreach ($employees as $emp) {
             $basic = (float) $emp->basic_salary;
@@ -540,6 +552,19 @@ class HrController extends Controller
             $transport = (float) $emp->transport_allowance;
             $deductions = (float) $emp->gosi_deduction;
             $net = $basic + $housing + $transport - $deductions;
+
+            $ibanClean = strtoupper(trim((string) $emp->iban));
+            $ibanValid = (bool) preg_match('/^SA\d{22}$/', $ibanClean);
+            if (!$ibanValid) {
+                $validationErrors[] = [
+                    'employee_id' => $emp->id,
+                    'employee_code' => $emp->employee_code,
+                    'full_name' => $emp->full_name,
+                    'reason' => empty($ibanClean)
+                        ? 'رقم الآيبان غير مسجّل للموظف'
+                        : "صيغة الآيبان غير صالحة ({$ibanClean}) — يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً",
+                ];
+            }
 
             $totalBasic += $basic;
             $totalHousing += $housing;
@@ -554,22 +579,23 @@ class HrController extends Controller
                 'national_id' => $emp->national_id,
                 'job_title' => $emp->job_title,
                 'department' => $emp->department,
-                'iban' => $emp->iban ?: 'SA0000000000000000000000',
+                'iban' => $ibanValid ? $ibanClean : '',
+                'iban_valid' => $ibanValid,
                 'basic_salary' => $basic,
                 'housing_allowance' => $housing,
                 'transport_allowance' => $transport,
                 'gosi_deduction' => $deductions,
                 'net_salary' => $net,
-                'status' => 'ready',
+                'status' => $ibanValid ? 'ready' : 'invalid_iban',
             ];
             $csvRecords[] = $record;
 
-            // WPS standard record line
+            // WPS standard SIF record line (only include valid IBANs or mark explicitly in test preview)
             $lines[] = sprintf(
-                "DET,%s,%s,%s,%.2f,%.2f,%.2f,%.2f,SAR,SALARY-%s",
+                "EDR,%s,%s,%s,%.2f,%.2f,%.2f,%.2f,SAR,SALARY-%s",
                 $emp->national_id,
                 $emp->employee_code,
-                $emp->iban ?: 'SA0000000000000000000000',
+                $ibanValid ? $ibanClean : 'MISSING-IBAN',
                 $basic,
                 $housing,
                 $deductions,
@@ -579,7 +605,7 @@ class HrController extends Controller
         }
 
         $headerLine = sprintf(
-            "HDR,%s,%s,MUDAD-WPS,%s,%.2f,%d,SAR",
+            "SCR,%s,%s,MUDAD-WPS,%s,%.2f,%d,SAR",
             $estId,
             substr($tenant ? $tenant->ngo_name : 'YUMNAN-NGO', 0, 30),
             $payrollDate,
@@ -598,8 +624,12 @@ class HrController extends Controller
                 'generated_at' => now()->toIso8601String(),
                 'establishment_id' => $estId,
                 'organization_name' => $tenant ? $tenant->ngo_name : 'Yumnan NGO',
+                'is_valid' => count($validationErrors) === 0,
+                'is_test_mode' => (bool) ($tenant?->is_demo ?? false),
+                'validation_errors' => $validationErrors,
                 'summary' => [
                     'employees_count' => count($employees),
+                    'valid_iban_count' => count($employees) - count($validationErrors),
                     'total_basic' => $totalBasic,
                     'total_housing' => $totalHousing,
                     'total_transport' => $totalTransport,
@@ -608,7 +638,7 @@ class HrController extends Controller
                 ],
                 'employees' => $csvRecords,
                 'raw_wps_file' => $fileContent,
-                'filename' => sprintf("WPS_MUDAD_%s_%s.txt", $estId, str_replace('-', '', $month)),
+                'filename' => sprintf("WPS_MUDAD_%s_%s.sif", $estId, str_replace('-', '', $month)),
             ],
         ]);
     }

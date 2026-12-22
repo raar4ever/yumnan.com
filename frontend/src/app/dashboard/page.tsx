@@ -30,6 +30,7 @@ import { AuditTrailView } from "../../components/audit/AuditTrailView";
 import { SettingsView } from "../../components/settings/SettingsView";
 import { PublicPortalView } from "../../components/public/PublicPortalView";
 import { CommandPalette } from "../../components/ui/CommandPalette";
+import { ForcePasswordChangeModal } from "../../components/auth/ForcePasswordChangeModal";
 import { RefreshCw, Building2, ArrowLeft } from "lucide-react";
 
 export default function DashboardPage() {
@@ -147,6 +148,10 @@ export default function DashboardPage() {
     );
   }
 
+  if (user.must_change_password && user.user_type !== "super_admin") {
+    return <ForcePasswordChangeModal />;
+  }
+
   const isSuperAdmin = user.user_type === "super_admin";
   const isInspecting = isSuperAdmin && !!inspectedTenant;
 
@@ -260,7 +265,7 @@ export default function DashboardPage() {
             )
           ) : (
             <>
-              {currentTab === "dashboard" && <TenantDashboard />}
+              {currentTab === "dashboard" && <TenantDashboard onNavigate={selectTab} />}
               {currentTab === "accounting" && <AccountingView />}
               {currentTab === "beneficiaries" && <BeneficiariesView />}
               {currentTab === "governance" && <GovernanceView />}

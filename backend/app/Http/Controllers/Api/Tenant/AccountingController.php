@@ -102,8 +102,11 @@ class AccountingController extends Controller
                 ];
             });
 
+        $tenant = \App\Models\Tenant::find($tenantId);
+
         return response()->json([
             'success' => true,
+            'fiscal_lock_date' => $tenant?->fiscal_lock_date,
             'data' => $entries,
         ]);
     }
@@ -119,6 +122,7 @@ class AccountingController extends Controller
             'entry_date' => 'required|date',
             'description' => 'required|string|max:500',
             'entry_type' => 'nullable|in:automated,manual,closing,reversing',
+            'status' => 'nullable|in:draft,posted',
             'lines' => 'required|array|min:2',
             'lines.*.account_id' => 'required|exists:chart_of_accounts,id',
             'lines.*.cost_center_id' => 'nullable|exists:cost_centers,id',
@@ -135,6 +139,26 @@ class AccountingController extends Controller
             ], 422);
         }
 
+        // Validate leaf-only accounts & mandatory cost center for revenue/expense lines
+        foreach ($validated['lines'] as $lineData) {
+            $acc = ChartOfAccount::where('tenant_id', $tenantId)->find($lineData['account_id']);
+            if (!$acc) {
+                return response()->json(['success' => false, 'message' => 'حساب غير صالح في بنود القيد.'], 422);
+            }
+            if ($acc->children()->exists() || $acc->level < 2) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "لا يمكن الترحيل على حساب رئيسي ({$acc->account_code} — {$acc->account_name})؛ يرجى اختيار حساب فرعي.",
+                ], 422);
+            }
+            if (in_array($acc->account_type, ['revenue', 'expense'], true) && empty($lineData['cost_center_id'])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "مركز التكلفة إلزامي لبنود الإيرادات والمصروفات ({$acc->account_code} — {$acc->account_name}).",
+                ], 422);
+            }
+        }
+
         $totalDebit = collect($validated['lines'])->sum('debit');
         $totalCredit = collect($validated['lines'])->sum('credit');
 
@@ -147,9 +171,10 @@ class AccountingController extends Controller
             ], 422);
         }
 
+        $entryStatus = $validated['status'] ?? 'draft';
         $entryNumber = \App\Services\AccountingPostingService::nextEntryNumber($tenantId);
 
-        $entry = \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $validated, $entryNumber, $request, $totalDebit) {
+        $entry = \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $validated, $entryNumber, $entryStatus, $request, $totalDebit) {
             $journalEntry = JournalEntry::create([
                 'tenant_id' => $tenantId,
                 'entry_number' => $entryNumber,
@@ -157,8 +182,8 @@ class AccountingController extends Controller
                 'entry_type' => $validated['entry_type'] ?? 'manual',
                 'source_module' => 'manual',
                 'description' => $validated['description'],
-                'status' => 'posted',
-                'posted_by' => $request->user()->id,
+                'status' => $entryStatus,
+                'posted_by' => $entryStatus === 'posted' ? $request->user()->id : null,
             ]);
 
             foreach ($validated['lines'] as $lineData) {
@@ -177,8 +202,8 @@ class AccountingController extends Controller
                     $tenantId,
                     'financial',
                     'create',
-                    "قيد محاسبي يدوي ({$entryNumber}) بمبلغ {$totalDebit} ر.س — {$validated['description']}",
-                    ['entry_id' => $journalEntry->id, 'amount' => $totalDebit]
+                    ($entryStatus === 'draft' ? "إنشاء مسودة قيد يدوي" : "قيد محاسبي يدوي مرحّل") . " ({$entryNumber}) بمبلغ {$totalDebit} ر.س — {$validated['description']}",
+                    ['entry_id' => $journalEntry->id, 'status' => $entryStatus, 'amount' => $totalDebit]
                 );
             } catch (\Throwable) {}
 
@@ -187,9 +212,229 @@ class AccountingController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Journal entry created and posted successfully.',
+            'message' => $entryStatus === 'draft'
+                ? "تم حفظ مسودة القيد ({$entryNumber}). يرجى اعتماده ثم ترحيله."
+                : "تم ترحيل القيد المحاسبي ({$entryNumber}) بنجاح.",
             'data' => $entry->load(['lines.account', 'lines.costCenter', 'poster']),
         ], 201);
+    }
+
+    /**
+     * Approve a Draft Journal Entry (Draft -> Approved).
+     */
+    public function approveJournalEntry(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $entry = JournalEntry::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($entry->status !== 'draft') {
+            return response()->json(['success' => false, 'message' => 'القيد ليس في حالة مسودة.'], 422);
+        }
+
+        $entry->update([
+            'status' => 'approved',
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'approve',
+                "اعتماد القيد المحاسبي ({$entry->entry_number}) تمهيداً للترحيل",
+                ['entry_id' => $entry->id]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم اعتماد القيد ({$entry->entry_number}) بنجاح. يمكنك الآن ترحيله للدفاتر.",
+            'data' => $entry->fresh(),
+        ]);
+    }
+
+    /**
+     * Post an Approved (or Draft by Admin) Journal Entry to the General Ledger (Approved -> Posted).
+     */
+    public function postJournalEntry(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $entry = JournalEntry::with('lines.account')->where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($entry->status === 'posted') {
+            return response()->json(['success' => false, 'message' => 'القيد مرحّل مسبقاً.'], 422);
+        }
+        if ($entry->status !== 'approved') {
+            return response()->json(['success' => false, 'message' => 'يجب اعتماد القيد أولاً قبل ترحيله للدفاتر.'], 422);
+        }
+
+        $tenant = \App\Models\Tenant::find($tenantId);
+        if ($tenant && $tenant->fiscal_lock_date && \Carbon\Carbon::parse($entry->entry_date)->lte(\Carbon\Carbon::parse($tenant->fiscal_lock_date))) {
+            return response()->json([
+                'success' => false,
+                'message' => "الفترة المالية مقفلة حتى تاريخ {$tenant->fiscal_lock_date}.",
+            ], 422);
+        }
+
+        $entry->update([
+            'status' => 'posted',
+            'posted_by' => $request->user()->id,
+        ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'approve',
+                "ترحيل القيد المحاسبي المعتمد ({$entry->entry_number}) إلى دفتر الأستاذ",
+                ['entry_id' => $entry->id]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم ترحيل القيد ({$entry->entry_number}) إلى دفتر الأستاذ بنجاح.",
+            'data' => $entry->fresh(),
+        ]);
+    }
+
+    /**
+     * List bank & cash leaf accounts with IBAN, opening balance, live GL balance, and negative balance warning.
+     */
+    public function bankAccounts(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $accounts = ChartOfAccount::where('tenant_id', $tenantId)
+            ->where('account_type', 'asset')
+            ->where('level', '>=', 3)
+            ->where(function ($q) {
+                $q->where('account_code', 'like', '1101%')
+                  ->orWhere('account_code', 'like', '1102%')
+                  ->orWhere('account_code', 'like', '1103%');
+            })
+            ->orderBy('account_code')
+            ->get()
+            ->map(function ($acc) use ($tenantId) {
+                $bal = (float) \App\Models\JournalEntryLine::join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+                    ->where('journal_entries.tenant_id', $tenantId)
+                    ->where('journal_entries.status', 'posted')
+                    ->where('journal_entry_lines.account_id', $acc->id)
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as b')
+                    ->value('b');
+                return [
+                    'id' => $acc->id,
+                    'account_code' => $acc->account_code,
+                    'account_name' => $acc->account_name,
+                    'bank_name' => $acc->bank_name,
+                    'iban' => $acc->iban,
+                    'opening_balance' => (float) ($acc->opening_balance ?? 0),
+                    'current_balance' => round($bal, 2),
+                    'is_negative' => $bal < -0.009,
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'data' => $accounts,
+            'has_negative_balance' => $accounts->contains(fn ($a) => $a['is_negative']),
+        ]);
+    }
+
+    /**
+     * Create a new Bank Account (leaf under 1100) with IBAN validation and optional opening balance JE.
+     */
+    public function storeBankAccount(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'account_name' => 'required|string|max:255',
+            'bank_name' => 'required|string|max:120',
+            'iban' => ['required', 'string', 'regex:/^SA\d{22}$/i'],
+            'opening_balance' => 'nullable|numeric|min:0',
+        ], [
+            'iban.regex' => 'صيغة الآيبان السعودي غير صحيحة (يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً).',
+        ]);
+
+        $parent = ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', '1100')->first();
+        $existingCodes = ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', 'like', '1102%')->pluck('account_code');
+        $seq = 1;
+        $code = '1102' . $seq;
+        while ($existingCodes->contains($code) || ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', $code)->exists()) {
+            $seq++;
+            $code = '1102' . $seq;
+        }
+
+        $opening = round((float) ($validated['opening_balance'] ?? 0), 2);
+        $account = ChartOfAccount::create([
+            'tenant_id' => $tenantId,
+            'parent_id' => $parent?->id,
+            'account_code' => $code,
+            'account_name' => $validated['account_name'],
+            'account_type' => 'asset',
+            'restriction_type' => 'unrestricted',
+            'level' => 3,
+            'is_active' => true,
+            'bank_name' => $validated['bank_name'],
+            'iban' => strtoupper($validated['iban']),
+            'opening_balance' => $opening,
+        ]);
+
+        $openingJe = null;
+        if ($opening > 0) {
+            $netAssets = \App\Services\AccountingPostingService::ensureAccount($tenantId, '3101', 'صافي الأصول غير المقيدة (رصيد افتتاحي)', 'net_asset', 'unrestricted', 2);
+            $openingJe = \App\Services\AccountingPostingService::postBalancedEntry(
+                $tenantId,
+                now()->toDateString(),
+                'manual',
+                $account->id,
+                "إثبات الرصيد الافتتاحي للحساب البنكي {$account->account_name} ({$account->iban})",
+                [
+                    ['account_id' => $account->id, 'debit' => $opening, 'credit' => 0, 'memo' => "رصيد افتتاحي بنكي ({$account->bank_name})"],
+                    ['account_id' => $netAssets->id, 'debit' => 0, 'credit' => $opening, 'memo' => "مقابل رصيد افتتاحي بنكي"],
+                ],
+                $request->user()->id
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $openingJe
+                ? "تم إضافة الحساب البنكي ({$code}) وإثبات الرصيد الافتتاحي بقيد ({$openingJe->entry_number})."
+                : "تم إضافة الحساب البنكي ({$code}) بنجاح.",
+            'data' => $account,
+        ], 201);
+    }
+
+    /**
+     * Update an existing Bank Account's bank_name and IBAN.
+     */
+    public function updateBankAccount(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $account = ChartOfAccount::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'account_name' => 'required|string|max:255',
+            'bank_name' => 'nullable|string|max:120',
+            'iban' => ['nullable', 'string', 'regex:/^SA\d{22}$/i'],
+        ], [
+            'iban.regex' => 'صيغة الآيبان السعودي غير صحيحة (يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً).',
+        ]);
+
+        $account->update([
+            'account_name' => $validated['account_name'],
+            'bank_name' => $validated['bank_name'] ?? $account->bank_name,
+            'iban' => !empty($validated['iban']) ? strtoupper($validated['iban']) : $account->iban,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث بيانات الحساب البنكي بنجاح.',
+            'data' => $account->fresh(),
+        ]);
     }
 
     /**

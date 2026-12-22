@@ -45,6 +45,14 @@ class SettingsController extends Controller
                 'tenant' => $tenant,
                 'users' => $users,
                 'disclosures' => $disclosures,
+                'permission_matrix' => [
+                    ['role' => 'admin', 'label' => 'مدير الجمعية', 'accounting' => 'كامل (إنشاء/اعتماد/ترحيل/إقفال)', 'beneficiaries' => 'كامل', 'hr' => 'كامل', 'governance' => 'كامل واعتماد', 'audit' => 'قراءة', 'settings' => 'كامل'],
+                    ['role' => 'accountant', 'label' => 'محاسب مالي', 'accounting' => 'إنشاء وتعديل وترحيل السندات والقيود', 'beneficiaries' => 'صرف مالي', 'hr' => 'مسيرات الرواتب وحماية الأجور', 'governance' => 'قراءة التقارير المالية', 'audit' => 'قراءة', 'settings' => 'قراءة'],
+                    ['role' => 'auditor', 'label' => 'مدقق داخلي / مالي', 'accounting' => 'قراءة فقط (القيود والميزان والتقارير)', 'beneficiaries' => 'قراءة فقط', 'hr' => 'قراءة فقط', 'governance' => 'قراءة وتقييم الأدلة', 'audit' => 'قراءة كاملة وتصدير', 'settings' => 'قراءة فقط'],
+                    ['role' => 'researcher', 'label' => 'باحث اجتماعي', 'accounting' => 'بدون صلاحية', 'beneficiaries' => 'ملفات المستفيدين والبحث الاجتماعي', 'hr' => 'بدون صلاحية', 'governance' => 'بدون صلاحية', 'audit' => 'بدون صلاحية', 'settings' => 'بدون صلاحية'],
+                    ['role' => 'board_member', 'label' => 'عضو مجلس إدارة', 'accounting' => 'قراءة القوائم والتقارير', 'beneficiaries' => 'قراءة المؤشرات', 'hr' => 'بدون صلاحية', 'governance' => 'الاجتماعات والقرارات والتصويت', 'audit' => 'قراءة', 'settings' => 'بدون صلاحية'],
+                    ['role' => 'employee', 'label' => 'موظف تشغيلي', 'accounting' => 'بدون صلاحية', 'beneficiaries' => 'عرض وإدخال أساسي', 'hr' => 'إجازات وعهد شخصية', 'governance' => 'بدون صلاحية', 'audit' => 'بدون صلاحية', 'settings' => 'بدون صلاحية'],
+                ],
                 'subscription_summary' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => (bool) $tenant->is_activated,
@@ -119,20 +127,31 @@ class SettingsController extends Controller
     }
 
     /**
-     * Add new user to the NGO.
+     * Add new user to the NGO with RBAC role, optional email invite, and forced password change on first login.
      */
     public function storeUser(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+        $tenant = Tenant::find($tenantId);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|max:25',
             'national_id' => 'nullable|string|max:20',
-            'user_type' => 'required|in:admin,employee,researcher,board_member',
-            'password' => 'required|string|min:6',
+            'user_type' => 'required|in:admin,accountant,auditor,employee,researcher,board_member',
+            'password' => 'nullable|string|min:8',
+            'send_invite' => 'nullable|boolean',
+            'must_change_password' => 'nullable|boolean',
         ]);
+
+        $plainPassword = !empty($validated['password'])
+            ? $validated['password']
+            : ('Ymn@' . \Illuminate\Support\Str::random(8));
+        $sendInvite = $request->boolean('send_invite', true);
+        $mustChange = $request->has('must_change_password')
+            ? $request->boolean('must_change_password')
+            : true;
 
         $user = User::create([
             'tenant_id' => $tenantId,
@@ -141,13 +160,66 @@ class SettingsController extends Controller
             'phone' => $validated['phone'],
             'national_id' => $validated['national_id'] ?? null,
             'user_type' => $validated['user_type'],
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($plainPassword),
             'is_active' => true,
+            'must_change_password' => $mustChange,
+            'invited_at' => $sendInvite ? now() : null,
         ]);
+
+        $inviteSent = false;
+        $inviteError = null;
+        if ($sendInvite) {
+            $smtp = \App\Models\PlatformSetting::applyMailConfig();
+            $loginUrl = rtrim((string) env('FRONTEND_URL', 'https://yumnan.com'), '/') . '/login';
+            $ngoName = $tenant?->ngo_name ?? 'منصة يمنان';
+            $subject = "دعوة انضمام إلى {$ngoName} — منصة يمنان";
+            $body = "مرحباً {$user->name}،\n\nتمت دعوتك للانضمام إلى بوابة ({$ngoName}) على منصة يمنان.\n"
+                . "رابط الدخول: {$loginUrl}\n"
+                . "البريد الإلكتروني: {$user->email}\n"
+                . "كلمة المرور المؤقتة: {$plainPassword}\n\n"
+                . "سيُطلب منك تغيير كلمة المرور فور تسجيل الدخول الأول لحماية حسابك.";
+
+            try {
+                \Illuminate\Support\Facades\Mail::raw($body, function ($m) use ($user, $subject) {
+                    $m->to($user->email, $user->name)->subject($subject);
+                });
+                $inviteSent = true;
+            } catch (\Throwable $e) {
+                $inviteError = $e->getMessage();
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+                \Illuminate\Support\Facades\DB::table('email_delivery_logs')->insert([
+                    'tenant_id' => $tenantId,
+                    'recipient_email' => $user->email,
+                    'subject' => $subject,
+                    'purpose' => 'invite',
+                    'status' => $inviteSent ? 'sent' : 'failed',
+                    'error_message' => $inviteError,
+                    'smtp_host' => $smtp->smtp_host ?? config('mail.mailers.smtp.host'),
+                    'encryption' => $smtp->smtp_encryption ?? config('mail.mailers.smtp.encryption'),
+                    'created_at' => now(),
+                ]);
+            }
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'auth',
+                'create',
+                "إضافة مستخدم جديد ({$user->name} — {$user->user_type}) مع " . ($mustChange ? 'إلزام تغيير كلمة المرور' : 'دخول مباشر') . ($inviteSent ? ' وإرسال دعوة بريدية' : ''),
+                ['user_id' => $user->id, 'role' => $user->user_type, 'invite_sent' => $inviteSent]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
-            'message' => 'User created successfully',
+            'message' => $inviteSent
+                ? 'تم إنشاء المستخدم وإرسال الدعوة البريدية بنجاح (مع إلزام تغيير كلمة المرور عند الدخول الأول).'
+                : 'تم إنشاء المستخدم بنجاح (مع إلزام تغيير كلمة المرور عند الدخول الأول).',
+            'invite_sent' => $inviteSent,
+            'temporary_password' => empty($validated['password']) ? $plainPassword : null,
             'data' => $user,
         ], 201);
     }

@@ -119,6 +119,7 @@ class PublicPortalController extends Controller
                     'national_address' => $tenant->national_address,
                     'governance_score' => $governanceScore,
                     'governance_evaluated_count' => $complianceCount,
+                    'is_test_mode' => (bool) ($tenant->is_demo || filter_var(env('PAYMENT_TEST_MODE', true), FILTER_VALIDATE_BOOLEAN)),
                 ],
                 'disbursements_note' => null,
                 'transparency' => $transparency,
@@ -144,6 +145,7 @@ class PublicPortalController extends Controller
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'campaign_id' => 'nullable|exists:campaigns,id',
             'payment_method' => 'required|in:mada,apple_pay,credit_card,bank_transfer',
+            'donation_category' => 'nullable|in:zakat,sadaqah,waqf',
             'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
             'notes' => 'nullable|string|max:500',
             'is_gift' => 'nullable|boolean',
@@ -168,7 +170,13 @@ class PublicPortalController extends Controller
             ], 422);
         }
 
-        $voucherNumber = 'RV-' . date('Y') . '-' . str_pad((string) (ReceiptVoucher::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+        $voucherNumber = AccountingPostingService::nextVoucherNumber((int) $validated['tenant_id'], 'RV');
+        $donationCategory = $validated['donation_category'] ?? 'sadaqah';
+        $categoryRestriction = match ($donationCategory) {
+            'zakat' => 'temporarily_restricted',
+            'waqf' => 'permanently_restricted',
+            default => 'unrestricted',
+        };
 
         $isGift = !empty($validated['is_gift']);
         $giftNote = $isGift ? ' [بطاقة إهداء خيري: ' . ($validated['recipient_name'] ?? '') . ' بمناسبة ' . ($validated['occasion'] ?? '') . ']' : '';
@@ -193,7 +201,8 @@ class PublicPortalController extends Controller
             'transfer_reference' => $paymentResult['transaction_reference'] ?? null,
             'cost_center_id' => $costCenterId,
             'campaign_id' => $campaign?->id,
-            'restriction_type' => $campaign?->restriction_type ?? ($validated['restriction_type'] ?? 'unrestricted'),
+            'donation_category' => $donationCategory,
+            'restriction_type' => $campaign?->restriction_type ?? ($validated['restriction_type'] ?? $categoryRestriction),
             'notes' => ($validated['notes'] ?? 'تبرع عبر البوابة العامة') . $giftNote . $txRefNote,
             'status' => 'confirmed',
         ]);

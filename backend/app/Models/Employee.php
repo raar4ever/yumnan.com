@@ -25,6 +25,9 @@ class Employee extends Model
         'gosi_number',
         'iban',
         'hire_date',
+        'qiwa_contract_number',
+        'contract_end_date',
+        'id_expiry_date',
         'status',
     ];
 
@@ -33,6 +36,8 @@ class Employee extends Model
         'housing_allowance' => 'float',
         'transport_allowance' => 'float',
         'hire_date' => 'date',
+        'contract_end_date' => 'date',
+        'id_expiry_date' => 'date',
     ];
 
     protected $appends = [

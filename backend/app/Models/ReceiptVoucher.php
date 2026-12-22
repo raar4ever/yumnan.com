@@ -22,6 +22,7 @@ class ReceiptVoucher extends Model
         'cost_center_id',
         'campaign_id',
         'bank_account_id',
+        'donation_category',
         'restriction_type',
         'journal_entry_id',
         'notes',

@@ -51,6 +51,7 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'user_type' => $user->user_type,
                 'tenant_id' => $user->tenant_id,
+                'must_change_password' => (bool) ($user->must_change_password ?? false),
             ],
             'tenant' => $user->tenant ? [
                 'id' => $user->tenant->id,
@@ -83,6 +84,7 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'user_type' => $user->user_type,
                 'tenant_id' => $user->tenant_id,
+                'must_change_password' => (bool) ($user->must_change_password ?? false),
             ],
             'tenant' => $tenant ? [
                 'id' => $tenant->id,
@@ -131,6 +133,7 @@ class AuthController extends Controller
         }
 
         $user->password = Hash::make($validated['new_password']);
+        $user->must_change_password = false;
         $user->save();
 
         return response()->json([
@@ -227,6 +230,7 @@ class AuthController extends Controller
         }
 
         $user->password = Hash::make($validated['password']);
+        $user->must_change_password = false;
         $user->save();
         $user->tokens()->delete();
 

@@ -18,6 +18,9 @@ class ChartOfAccount extends Model
         'restriction_type',
         'level',
         'is_active',
+        'bank_name',
+        'iban',
+        'opening_balance',
     ];
 
     protected function casts(): array
@@ -25,6 +28,7 @@ class ChartOfAccount extends Model
         return [
             'level' => 'integer',
             'is_active' => 'boolean',
+            'opening_balance' => 'decimal:2',
         ];
     }
 

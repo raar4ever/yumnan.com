@@ -187,9 +187,16 @@ class AccountingPostingService
                 : self::ensureAccount($tenantId, '1102', 'الحساب البنكي الرئيسي - مصرف الراجحي', 'asset');
         }
 
-        $revenueAccount = $isRestricted
-            ? self::ensureAccount($tenantId, '4102', 'إيرادات التبرعات والزكاة المقيدة', 'revenue', 'temporarily_restricted', 2)
-            : self::ensureAccount($tenantId, '4101', 'إيرادات التبرعات العامة والصدقات', 'revenue', 'unrestricted', 2);
+        $donationCat = (string) ($voucher->donation_category ?? 'sadaqah');
+        if ($donationCat === 'zakat') {
+            $revenueAccount = self::ensureAccount($tenantId, '4105', 'إيرادات الزكاة المقيدة شرعاً', 'revenue', 'temporarily_restricted', 2);
+        } elseif ($donationCat === 'waqf') {
+            $revenueAccount = self::ensureAccount($tenantId, '4103', 'ريع وإيرادات الأوقاف الخيرية', 'revenue', 'permanently_restricted', 2);
+        } else {
+            $revenueAccount = $isRestricted
+                ? self::ensureAccount($tenantId, '4102', 'إيرادات التبرعات والزكاة المقيدة', 'revenue', 'temporarily_restricted', 2)
+                : self::ensureAccount($tenantId, '4101', 'إيرادات التبرعات العامة والصدقات', 'revenue', 'unrestricted', 2);
+        }
 
         // Campaign-restricted donations post to a dedicated restricted revenue account per campaign
         if (!empty($voucher->campaign_id)) {
