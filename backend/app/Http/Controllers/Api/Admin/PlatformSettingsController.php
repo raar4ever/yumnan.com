@@ -31,6 +31,8 @@ class PlatformSettingsController extends Controller
                 'seo_title' => $setting->seo_title,
                 'seo_description' => $setting->seo_description,
                 'og_image_url' => $setting->og_image_url,
+                'gtm_id' => $setting->gtm_id ?: 'GTM-NWQ2BK6X',
+                'google_analytics_id' => $setting->google_analytics_id,
                 'allow_public_registration' => $setting->allow_public_registration,
                 'maintenance_mode' => $setting->maintenance_mode,
                 'maintenance_message' => $setting->maintenance_message,
@@ -86,6 +88,7 @@ class PlatformSettingsController extends Controller
             'seo_description' => 'nullable|string|max:500',
             'seo_keywords' => 'nullable|string|max:1000',
             'google_analytics_id' => 'nullable|string|max:50',
+            'gtm_id' => 'nullable|string|max:50',
 
             // SaaS Operations & Subscriptions
             'allow_public_registration' => 'nullable|boolean',
@@ -153,6 +156,7 @@ class PlatformSettingsController extends Controller
             'seo_description',
             'seo_keywords',
             'google_analytics_id',
+            'gtm_id',
             'default_trial_days',
             'payment_gateway',
             'default_currency',

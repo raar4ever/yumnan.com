@@ -69,6 +69,7 @@ export function PlatformSettingsView() {
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
   const [seoKeywords, setSeoKeywords] = useState("");
+  const [gtmId, setGtmId] = useState("GTM-NWQ2BK6X");
   const [googleAnalyticsId, setGoogleAnalyticsId] = useState("");
 
   // SaaS & Billing
@@ -111,6 +112,7 @@ export function PlatformSettingsView() {
         setSeoTitle(d.seo_title || "");
         setSeoDescription(d.seo_description || "");
         setSeoKeywords(d.seo_keywords || "");
+        setGtmId(d.gtm_id || "GTM-NWQ2BK6X");
         setGoogleAnalyticsId(d.google_analytics_id || "");
 
         setAllowPublicRegistration(Boolean(d.allow_public_registration ?? true));
@@ -179,6 +181,7 @@ export function PlatformSettingsView() {
       formData.append("seo_title", seoTitle);
       formData.append("seo_description", seoDescription);
       formData.append("seo_keywords", seoKeywords);
+      formData.append("gtm_id", gtmId);
       formData.append("google_analytics_id", googleAnalyticsId);
 
       // SaaS
@@ -697,11 +700,31 @@ export function PlatformSettingsView() {
                     className={inputClass}
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                    {isAr ? "معرف تحليلات Google Analytics (GA4)" : "Google Analytics ID"}
-                  </label>
-                  <input type="text" dir="ltr" value={googleAnalyticsId} onChange={(e) => setGoogleAnalyticsId(e.target.value)} className={`${inputClass} font-mono`} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
+                      {isAr ? "معرف Google Tag Manager (GTM)" : "Google Tag Manager ID (GTM)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={gtmId}
+                      onChange={(e) => setGtmId(e.target.value)}
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
+                      {isAr ? "معرف تحليلات Google Analytics (GA4)" : "Google Analytics ID (GA4)"}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={googleAnalyticsId}
+                      onChange={(e) => setGoogleAnalyticsId(e.target.value)}
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
                 </div>
               </div>
             </SurfaceCard>

@@ -11,6 +11,8 @@ export interface PlatformBranding {
   favicon_url: string;
   support_email?: string | null;
   support_phone?: string | null;
+  gtm_id?: string | null;
+  google_analytics_id?: string | null;
 }
 
 const DEFAULT_BRANDING: PlatformBranding = {
@@ -19,8 +21,10 @@ const DEFAULT_BRANDING: PlatformBranding = {
   logo_url: "/yumnan-logo.png",
   icon_url: "/yumnan-icon.png",
   favicon_url: "/favicon.ico",
-  support_email: "support@yumnan.com",
+  support_email: "info@yumnan.com",
   support_phone: "",
+  gtm_id: "GTM-NWQ2BK6X",
+  google_analytics_id: "",
 };
 
 interface BrandingContextValue {
@@ -69,6 +73,8 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
           favicon_url: res.data.favicon_url || DEFAULT_BRANDING.favicon_url,
           support_email: res.data.support_email ?? DEFAULT_BRANDING.support_email,
           support_phone: res.data.support_phone ?? "",
+          gtm_id: res.data.gtm_id ?? DEFAULT_BRANDING.gtm_id,
+          google_analytics_id: res.data.google_analytics_id ?? "",
         };
         setBranding(next);
         syncFaviconLinks(next.favicon_url, next.icon_url);

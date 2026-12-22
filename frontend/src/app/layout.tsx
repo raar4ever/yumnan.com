@@ -131,6 +131,12 @@ export default function RootLayout({
       }
     >
       <head>
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NWQ2BK6X" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date());`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -143,6 +149,14 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-[#F8FAFC] text-slate-900 antialiased font-[family-name:var(--font-arabic),var(--font-sans),system-ui,sans-serif]">
+        <noscript>
+          <iframe
+            src="https://www.googletagmanager.com/ns.html?id=GTM-NWQ2BK6X"
+            height="0"
+            width="0"
+            style={{ display: "none", visibility: "hidden" }}
+          />
+        </noscript>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

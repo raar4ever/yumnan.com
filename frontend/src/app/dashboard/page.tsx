@@ -9,6 +9,7 @@ import { Sidebar } from "../../components/layout/Sidebar";
 import { SubscriptionBanner } from "../../components/subscriptions/SubscriptionBanner";
 import { OrganizationsManagement, TenantData } from "../../components/admin/OrganizationsManagement";
 import { PlatformSettingsView } from "../../components/admin/PlatformSettingsView";
+import { VisitsAnalyticsView } from "../../components/admin/VisitsAnalyticsView";
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
 import { AccountingView } from "../../components/accounting/AccountingView";
 import { BeneficiariesView } from "../../components/beneficiaries/BeneficiariesView";
@@ -99,8 +100,8 @@ export default function DashboardPage() {
       <Sidebar
         currentTab={
           isSuperAdmin && !isInspecting
-            ? currentTab === "admin-platform-settings"
-              ? "admin-platform-settings"
+            ? currentTab === "admin-platform-settings" || currentTab === "admin-analytics"
+              ? currentTab
               : "admin-organizations"
             : currentTab
         }
@@ -166,6 +167,8 @@ export default function DashboardPage() {
           {isSuperAdmin && !isInspecting ? (
             currentTab === "admin-platform-settings" ? (
               <PlatformSettingsView />
+            ) : currentTab === "admin-analytics" ? (
+              <VisitsAnalyticsView />
             ) : (
               <OrganizationsManagement onInspectTenant={handleInspectTenant} />
             )

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AnalyticsController;
 use App\Http\Controllers\Api\Admin\PlatformSettingsController;
 use App\Http\Controllers\Api\Admin\TenantManagementController;
 use App\Http\Controllers\Api\AuthController;
@@ -38,6 +39,7 @@ Route::prefix('v1')->group(function () {
     // Public NGO Portal (Rate-Limited)
     Route::middleware('throttle:60,1')->group(function () {
         Route::get('/public/platform-branding', [PlatformSettingsController::class, 'publicBranding']);
+        Route::post('/public/analytics/track', [AnalyticsController::class, 'track']);
         Route::get('/public/ngo/{slug_or_id}', [PublicPortalController::class, 'getPublicProfile']);
         Route::post('/public/donations', [PublicPortalController::class, 'storeDonation']);
         Route::post('/public/carts/track', [PublicPortalController::class, 'trackCart']);
@@ -61,6 +63,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);
             Route::post('/platform-settings', [PlatformSettingsController::class, 'update']);
             Route::post('/platform-settings/test-email', [PlatformSettingsController::class, 'sendTestEmail']);
+            Route::get('/analytics/visits', [AnalyticsController::class, 'summary']);
         });
 
         // Tenant NGO Operations (Gated by active subscription + Role-Based Access Control)

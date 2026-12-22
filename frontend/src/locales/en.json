@@ -8,6 +8,7 @@
   "nav": {
     "dashboard": "Dashboard",
     "organizations": "Organizations & Licensing",
+    "platform_analytics": "Traffic & Visits",
     "platform_settings": "Platform Settings",
     "accounting": "Financial Management",
     "chart_of_accounts": "Chart of Accounts",

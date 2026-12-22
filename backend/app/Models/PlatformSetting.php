@@ -30,6 +30,7 @@ class PlatformSetting extends Model
         'seo_keywords',
         'og_image_url',
         'google_analytics_id',
+        'gtm_id',
         'allow_public_registration',
         'default_trial_days',
         'payment_gateway',

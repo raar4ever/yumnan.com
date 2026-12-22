@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   Globe,
   ArrowLeft,
+  BarChart3,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -60,6 +61,7 @@ export function Sidebar({
       titleKey: "brand.saas_portal",
       items: [
         { id: "admin-organizations", labelKey: "nav.organizations", icon: Building2 },
+        { id: "admin-analytics", labelKey: "nav.platform_analytics", icon: BarChart3 },
         { id: "admin-platform-settings", labelKey: "nav.platform_settings", icon: Settings2 },
       ],
     },
