@@ -60,6 +60,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/tenants/{id}/suspend-subscription', [TenantManagementController::class, 'suspendSubscription']);
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);
             Route::post('/platform-settings', [PlatformSettingsController::class, 'update']);
+            Route::post('/platform-settings/test-email', [PlatformSettingsController::class, 'sendTestEmail']);
         });
 
         // Tenant NGO Operations (Gated by active subscription + Role-Based Access Control)

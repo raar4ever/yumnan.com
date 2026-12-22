@@ -164,6 +164,7 @@ class AuthController extends Controller
             );
 
             try {
+                PlatformSetting::applyMailConfig();
                 $branding = PlatformSetting::current();
                 $logoUrl = str_starts_with($branding->logo_url, 'http')
                     ? $branding->logo_url
