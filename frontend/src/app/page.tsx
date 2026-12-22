@@ -1,0 +1,170 @@
+"use client";
+
+import React, { useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
+import { Header } from "../components/layout/Header";
+import { Sidebar } from "../components/layout/Sidebar";
+import { SubscriptionBanner } from "../components/subscriptions/SubscriptionBanner";
+import { OrganizationsManagement, TenantData } from "../components/admin/OrganizationsManagement";
+import { TenantDashboard } from "../components/dashboard/TenantDashboard";
+import { AccountingView } from "../components/accounting/AccountingView";
+import { BeneficiariesView } from "../components/beneficiaries/BeneficiariesView";
+import { GovernanceView } from "../components/governance/GovernanceView";
+import { DonorsView } from "../components/donors/DonorsView";
+import { VolunteersView } from "../components/volunteers/VolunteersView";
+import { HrView } from "../components/hr/HrView";
+import { InventoryView } from "../components/inventory/InventoryView";
+import { CorrespondenceView } from "../components/correspondence/CorrespondenceView";
+import { FleetView } from "../components/fleet/FleetView";
+import { AuditTrailView } from "../components/audit/AuditTrailView";
+import { SettingsView } from "../components/settings/SettingsView";
+import { PublicPortalView } from "../components/public/PublicPortalView";
+import { LoginView } from "../components/auth/LoginView";
+import { RefreshCw, Building2, ArrowLeft } from "lucide-react";
+
+export default function Home() {
+  const { user, tenant, isLoading } = useAuth();
+  const { t } = useLanguage();
+  const [currentTab, setCurrentTab] = useState<string>("dashboard");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
+  const [activeRole, setActiveRole] = useState<string>("admin");
+
+  // Sync activeRole with authenticated user's real backend user_type
+  React.useEffect(() => {
+    if (user?.user_type) {
+      setActiveRole(user.user_type === "super_admin" ? "admin" : user.user_type);
+      setCurrentTab("dashboard");
+    }
+  }, [user?.id, user?.user_type]);
+
+  // Keyboard shortcut (⌘B or Ctrl+B) to toggle sidebar collapse
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setIsSidebarCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <RefreshCw className="w-8 h-8 text-[#059669] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginView />;
+  }
+
+  const isSuperAdmin = user.user_type === "super_admin";
+  const isInspecting = isSuperAdmin && !!inspectedTenant;
+
+  const handleExitInspect = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("yumnan_active_tenant_id");
+    }
+    setInspectedTenant(null);
+    setCurrentTab("dashboard");
+  };
+
+  const handleInspectTenant = (tenant: TenantData) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("yumnan_active_tenant_id", String(tenant.id));
+    }
+    setInspectedTenant(tenant);
+    setCurrentTab("dashboard");
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[#F8FAFC]">
+      {/* Sidebar with Collapse & Expand */}
+      <Sidebar
+        currentTab={isSuperAdmin && !isInspecting ? "admin-organizations" : currentTab}
+        onSelectTab={(tab) => setCurrentTab(tab)}
+        isOpenMobile={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        isInspecting={isInspecting}
+        onExitInspect={handleExitInspect}
+        activeRole={activeRole}
+      />
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 transition-all duration-300">
+        <Header
+          onToggleSidebar={() => setMobileSidebarOpen(true)}
+          isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebarCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          onSelectTab={setCurrentTab}
+          activeRole={activeRole}
+          onSelectRole={setActiveRole}
+        />
+
+        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+          {/* Inspection Mode Alert Banner */}
+          {isInspecting && (
+            <div className="mb-6 p-4 rounded-2xl bg-sky-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg border border-sky-800 animate-in fade-in">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-sky-900 border border-sky-700 flex items-center justify-center font-bold text-sky-200 shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold uppercase tracking-wider">
+                      {t("admin.inspecting_mode")}
+                    </span>
+                    <span className="text-sm font-bold text-white">{inspectedTenant.ngo_name}</span>
+                  </div>
+                  <p className="text-xs text-sky-300 mt-0.5">{t("admin.inspecting_desc")}</p>
+                </div>
+              </div>
+
+              <button
+                onClick={handleExitInspect}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-white text-sky-950 hover:bg-sky-50 transition-colors shadow-xs cursor-pointer flex items-center gap-2 shrink-0 self-end sm:self-auto"
+              >
+                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                <span>{t("admin.return_to_hub")}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Subscription Validity Banner */}
+          <SubscriptionBanner />
+
+          {/* Dynamic Views */}
+          {isSuperAdmin && !isInspecting ? (
+            <OrganizationsManagement onInspectTenant={handleInspectTenant} />
+          ) : (
+            <>
+              {currentTab === "dashboard" && <TenantDashboard />}
+              {currentTab === "accounting" && <AccountingView />}
+              {currentTab === "beneficiaries" && <BeneficiariesView />}
+              {currentTab === "governance" && <GovernanceView />}
+              {currentTab === "donors" && <DonorsView />}
+              {currentTab === "volunteers" && <VolunteersView />}
+              {currentTab === "hr" && <HrView />}
+              {currentTab === "inventory" && <InventoryView />}
+              {currentTab === "correspondence" && <CorrespondenceView />}
+              {currentTab === "fleet" && <FleetView />}
+              {currentTab === "audit-trail" && <AuditTrailView />}
+              {currentTab === "settings" && <SettingsView />}
+              {currentTab === "public-portal" && (
+                <PublicPortalView onBackToDashboard={() => setCurrentTab("dashboard")} />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

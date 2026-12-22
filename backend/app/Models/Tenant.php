@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Tenant extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'ngo_name',
+        'license_number',
+        'domain_subdomain',
+        'national_address',
+        'tax_number',
+        'subscription_status',
+        'subscription_start_at',
+        'subscription_end_at',
+        'is_activated',
+        'activated_by',
+        'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'subscription_start_at' => 'date',
+            'subscription_end_at' => 'date',
+            'is_activated' => 'boolean',
+        ];
+    }
+
+    public function users()
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function subscriptionLogs()
+    {
+        return $this->hasMany(TenantSubscriptionLog::class)->orderBy('created_at', 'desc');
+    }
+
+    public function chartOfAccounts()
+    {
+        return $this->hasMany(ChartOfAccount::class);
+    }
+
+    public function costCenters()
+    {
+        return $this->hasMany(CostCenter::class);
+    }
+
+    public function beneficiaries()
+    {
+        return $this->hasMany(Beneficiary::class);
+    }
+
+    public function aidRequests()
+    {
+        return $this->hasMany(AidRequest::class);
+    }
+
+    public function governanceMeetings()
+    {
+        return $this->hasMany(GovernanceMeeting::class);
+    }
+
+    public function complianceTrackers()
+    {
+        return $this->hasMany(NcnpComplianceTracker::class);
+    }
+
+    /**
+     * Check if the tenant subscription is valid and active.
+     */
+    public function isSubscriptionActive(): bool
+    {
+        if (!$this->is_activated || $this->subscription_status !== 'active') {
+            return false;
+        }
+
+        if ($this->subscription_end_at && Carbon::parse($this->subscription_end_at)->isPast()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Calculate days left before subscription ends.
+     */
+    public function getDaysRemainingAttribute(): int
+    {
+        if (!$this->subscription_end_at) {
+            return 0;
+        }
+
+        $endDate = Carbon::parse($this->subscription_end_at);
+        if ($endDate->isPast()) {
+            return 0;
+        }
+
+        return (int) now()->diffInDays($endDate);
+    }
+}

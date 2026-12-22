@@ -1,0 +1,331 @@
+<?php
+
+namespace App\Http\Controllers\Api\Tenant;
+
+use App\Http\Controllers\Controller;
+use App\Models\GovernanceMeeting;
+use App\Models\MeetingAttendee;
+use App\Models\MeetingResolution;
+use App\Models\NcnpComplianceTracker;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class GovernanceController extends Controller
+{
+    /**
+     * Get NCNP compliance tracker matrix and scores.
+     */
+    public function complianceTracker(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $standards = NcnpComplianceTracker::where('tenant_id', $tenantId)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $average = (float) $standards->avg('achieved_score');
+
+        return response()->json([
+            'success' => true,
+            'overall_score' => round($average, 1),
+            'data' => $standards,
+        ]);
+    }
+
+    /**
+     * Get governance board meetings, resolutions, and attendees.
+     */
+    public function meetings(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $meetings = GovernanceMeeting::with([
+            'resolutions' => function ($q) {
+                $q->orderBy('id', 'asc');
+            },
+            'attendees.user'
+        ])
+            ->where('tenant_id', $tenantId)
+            ->orderBy('meeting_date', 'desc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $meetings,
+        ]);
+    }
+
+    /**
+     * Update standard compliance score and status.
+     */
+    public function updateStandard(Request $request, $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $standard = NcnpComplianceTracker::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'status' => 'required|in:fully_compliant,partially_compliant,non_compliant,under_review',
+            'achieved_score' => 'required|numeric|min:0|max:100',
+            'evidence_path' => 'nullable|string|max:255',
+        ]);
+
+        $standard->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Compliance standard updated successfully.',
+            'data' => $standard,
+        ]);
+    }
+
+    /**
+     * Get eligible council members / users for meeting invitations.
+     */
+    public function getCouncilMembers(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $members = User::where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->select('id', 'name', 'email', 'user_type', 'national_id')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $members,
+        ]);
+    }
+
+    /**
+     * Create and schedule a new governance meeting with resolutions & attendees.
+     */
+    public function storeMeeting(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'meeting_type' => 'required|in:board,general_assembly_regular,general_assembly_extraordinary,executive_committee',
+            'meeting_title' => 'required|string|max:255',
+            'meeting_number' => 'nullable|string|max:50',
+            'meeting_date' => 'required|date',
+            'start_time' => 'nullable|string|max:20',
+            'location' => 'required|string|max:255',
+            'quorum_required' => 'nullable|integer|min:1|max:100',
+            'minutes_text' => 'nullable|string',
+            'resolutions' => 'nullable|array',
+            'resolutions.*.title' => 'required|string|max:255',
+            'resolutions.*.description' => 'required|string',
+            'resolutions.*.voting_type' => 'nullable|in:unanimous,majority,declined',
+            'attendee_ids' => 'nullable|array',
+            'attendee_ids.*' => 'exists:users,id',
+        ]);
+
+        return DB::transaction(function () use ($tenantId, $validated, $request) {
+            $meetingNumber = $validated['meeting_number'] ?? null;
+            if (empty($meetingNumber)) {
+                $count = GovernanceMeeting::where('tenant_id', $tenantId)->count() + 1;
+                $prefix = match ($validated['meeting_type']) {
+                    'board' => 'BM',
+                    'general_assembly_regular' => 'GAM-R',
+                    'general_assembly_extraordinary' => 'GAM-E',
+                    'executive_committee' => 'EXC',
+                    default => 'MTG',
+                };
+                $meetingNumber = $prefix . '-' . date('Y') . '-' . str_pad((string) $count, 2, '0', STR_PAD_LEFT);
+            }
+
+            $meeting = GovernanceMeeting::create([
+                'tenant_id' => $tenantId,
+                'meeting_type' => $validated['meeting_type'],
+                'meeting_title' => $validated['meeting_title'],
+                'meeting_number' => $meetingNumber,
+                'meeting_date' => $validated['meeting_date'],
+                'start_time' => $validated['start_time'] ?? '18:00',
+                'location' => $validated['location'],
+                'quorum_required' => $validated['quorum_required'] ?? 51,
+                'quorum_achieved' => true,
+                'status' => 'scheduled',
+                'minutes_text' => $validated['minutes_text'] ?? null,
+                'is_locked' => false,
+            ]);
+
+            // Create agenda resolutions
+            if (!empty($validated['resolutions'])) {
+                foreach ($validated['resolutions'] as $index => $resData) {
+                    MeetingResolution::create([
+                        'meeting_id' => $meeting->id,
+                        'resolution_number' => 'RES-' . date('Y') . '-' . str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
+                        'title' => $resData['title'],
+                        'description' => $resData['description'],
+                        'voting_type' => $resData['voting_type'] ?? 'majority',
+                        'votes_for' => 0,
+                        'votes_against' => 0,
+                        'abstentions' => 0,
+                        'status' => 'draft',
+                    ]);
+                }
+            }
+
+            // Create Attendees
+            $attendeeIds = $validated['attendee_ids'] ?? [];
+            if (!in_array($request->user()->id, $attendeeIds)) {
+                $attendeeIds[] = $request->user()->id;
+            }
+
+            foreach ($attendeeIds as $userId) {
+                MeetingAttendee::create([
+                    'meeting_id' => $meeting->id,
+                    'user_id' => $userId,
+                    'attendance_status' => 'attended',
+                    'signed_digitally' => false,
+                    'signed_at' => null,
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Meeting scheduled successfully.',
+                'data' => $meeting->load(['resolutions', 'attendees.user']),
+            ], 201);
+        });
+    }
+
+    /**
+     * Add a resolution to an existing meeting.
+     */
+    public function addResolution(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $meeting = GovernanceMeeting::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'voting_type' => 'nullable|in:unanimous,majority,declined',
+        ]);
+
+        $resCount = $meeting->resolutions()->count() + 1;
+        $resolutionNumber = 'RES-' . date('Y') . '-' . str_pad((string) $resCount, 2, '0', STR_PAD_LEFT);
+
+        $resolution = MeetingResolution::create([
+            'meeting_id' => $meeting->id,
+            'resolution_number' => $resolutionNumber,
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'voting_type' => $validated['voting_type'] ?? 'majority',
+            'votes_for' => 0,
+            'votes_against' => 0,
+            'abstentions' => 0,
+            'status' => 'draft',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Resolution added successfully.',
+            'data' => $resolution,
+        ], 201);
+    }
+
+    /**
+     * Cast electronic vote on a resolution (for, against, abstain).
+     */
+    public function voteResolution(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $resolution = MeetingResolution::whereHas('meeting', function ($q) use ($tenantId) {
+            $q->where('tenant_id', $tenantId);
+        })->findOrFail($id);
+
+        $validated = $request->validate([
+            'vote' => 'required|in:for,against,abstain',
+        ]);
+
+        if ($validated['vote'] === 'for') {
+            $resolution->increment('votes_for');
+        } elseif ($validated['vote'] === 'against') {
+            $resolution->increment('votes_against');
+        } else {
+            $resolution->increment('abstentions');
+        }
+
+        $resolution->refresh();
+
+        // Dynamically compute approved / rejected
+        if ($resolution->votes_for > $resolution->votes_against) {
+            $resolution->status = 'approved';
+            $resolution->voting_type = ($resolution->votes_against === 0 && $resolution->abstentions === 0) ? 'unanimous' : 'majority';
+        } elseif ($resolution->votes_against > $resolution->votes_for) {
+            $resolution->status = 'rejected';
+        }
+        $resolution->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Vote cast successfully.',
+            'data' => $resolution,
+        ]);
+    }
+
+    /**
+     * Digitally sign meeting minutes by the logged-in attendee.
+     */
+    public function signMeeting(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $userId = $request->user()->id;
+
+        $meeting = GovernanceMeeting::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $attendee = MeetingAttendee::firstOrCreate([
+            'meeting_id' => $meeting->id,
+            'user_id' => $userId,
+        ], [
+            'attendance_status' => 'attended',
+        ]);
+
+        $attendee->update([
+            'signed_digitally' => true,
+            'signed_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Meeting minutes digitally signed successfully.',
+            'data' => $meeting->load(['resolutions', 'attendees.user']),
+        ]);
+    }
+
+    /**
+     * Update meeting status, minutes text, or lock status.
+     */
+    public function updateMeeting(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $meeting = GovernanceMeeting::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'status' => 'nullable|in:scheduled,in_progress,completed,canceled',
+            'minutes_text' => 'nullable|string',
+            'quorum_achieved' => 'nullable|boolean',
+            'is_locked' => 'nullable|boolean',
+            'location' => 'nullable|string|max:255',
+            'meeting_date' => 'nullable|date',
+            'start_time' => 'nullable|string|max:20',
+        ]);
+
+        $meeting->update(array_filter($validated, fn($val) => $val !== null));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Meeting updated successfully.',
+            'data' => $meeting->load(['resolutions', 'attendees.user']),
+        ]);
+    }
+}
+

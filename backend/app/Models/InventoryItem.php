@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class InventoryItem extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'tenant_id',
+        'item_code',
+        'item_name',
+        'unit_of_measure',
+        'current_stock',
+        'reorder_level',
+        'estimated_unit_value',
+    ];
+
+    protected $casts = [
+        'current_stock' => 'integer',
+        'reorder_level' => 'integer',
+        'estimated_unit_value' => 'float',
+    ];
+
+    protected $appends = [
+        'current_quantity',
+        'min_reorder_level',
+        'cost_per_unit',
+        'total_stock_value',
+        'warehouse_location',
+    ];
+
+    public function tenant()
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(InventoryTransaction::class, 'item_id');
+    }
+
+    public function getCurrentQuantityAttribute(): int
+    {
+        return (int) $this->current_stock;
+    }
+
+    public function getMinReorderLevelAttribute(): int
+    {
+        return (int) $this->reorder_level;
+    }
+
+    public function getCostPerUnitAttribute(): float
+    {
+        return (float) $this->estimated_unit_value;
+    }
+
+    public function getWarehouseLocationAttribute(): string
+    {
+        return 'المستودع المركزي - الرياض';
+    }
+
+    public function getTotalStockValueAttribute(): float
+    {
+        return (float) ($this->current_stock * $this->estimated_unit_value);
+    }
+}

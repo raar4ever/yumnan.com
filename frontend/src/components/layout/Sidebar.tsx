@@ -1,0 +1,365 @@
+"use client";
+
+import React from "react";
+import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
+import {
+  LayoutDashboard,
+  Building2,
+  Receipt,
+  Users,
+  ShieldCheck,
+  X,
+  Search,
+  Sparkles,
+  ChevronDown,
+  FileSpreadsheet,
+  Settings2,
+  CheckCircle2,
+  Heart,
+  HandHeart,
+  UserCog,
+  Boxes,
+  Mail,
+  Car,
+  ShieldAlert,
+  Globe,
+  ArrowLeft,
+} from "lucide-react";
+
+interface SidebarProps {
+  currentTab: string;
+  onSelectTab: (tab: string) => void;
+  isOpenMobile?: boolean;
+  onCloseMobile?: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+  isInspecting?: boolean;
+  onExitInspect?: () => void;
+  activeRole?: string;
+}
+
+export function Sidebar({
+  currentTab,
+  onSelectTab,
+  isOpenMobile,
+  onCloseMobile,
+  isCollapsed = false,
+  onToggleCollapse,
+  isInspecting = false,
+  onExitInspect,
+  activeRole = "admin",
+}: SidebarProps) {
+  const { t, locale } = useLanguage();
+  const { user, tenant } = useAuth();
+
+  const isSuperAdmin = user?.user_type === "super_admin";
+
+  const adminSections = [
+    {
+      titleKey: "brand.saas_portal",
+      items: [
+        { id: "admin-organizations", labelKey: "nav.organizations", icon: Building2 },
+      ],
+    },
+  ];
+
+  const ngoSections = [
+    {
+      titleKey: "nav.dashboard",
+      items: [
+        { id: "dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
+      ],
+    },
+    {
+      titleKey: "nav.accounting",
+      items: [
+        { id: "accounting", labelKey: "nav.accounting", icon: Receipt },
+      ],
+    },
+    {
+      titleKey: "nav.beneficiaries",
+      items: [
+        { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
+      ],
+    },
+    {
+      titleKey: "nav.governance",
+      items: [
+        { id: "governance", labelKey: "nav.governance", icon: ShieldCheck },
+      ],
+    },
+    {
+      titleKey: "nav.donors",
+      items: [
+        { id: "donors", labelKey: "nav.donors", icon: Heart },
+      ],
+    },
+    {
+      titleKey: "nav.volunteers",
+      items: [
+        { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
+      ],
+    },
+    {
+      titleKey: "nav.hr",
+      items: [
+        { id: "hr", labelKey: "nav.hr", icon: UserCog },
+      ],
+    },
+    {
+      titleKey: "nav.inventory",
+      items: [
+        { id: "inventory", labelKey: "nav.inventory", icon: Boxes },
+      ],
+    },
+    {
+      titleKey: "nav.correspondence",
+      items: [
+        { id: "correspondence", labelKey: "nav.correspondence", icon: Mail },
+      ],
+    },
+    {
+      titleKey: "nav.fleet",
+      items: [
+        { id: "fleet", labelKey: "nav.fleet", icon: Car },
+      ],
+    },
+    {
+      titleKey: "nav.audit_trail",
+      items: [
+        { id: "audit-trail", labelKey: "nav.audit_trail", icon: ShieldAlert },
+      ],
+    },
+    {
+      titleKey: "nav.settings",
+      items: [
+        { id: "settings", labelKey: "nav.settings", icon: Settings2 },
+      ],
+    },
+    {
+      titleKey: "public_portal.nav_portal",
+      items: [
+        { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
+      ],
+    },
+  ];
+
+  // RBAC Permission Mapping (aligned with backend EnsureUserRole middleware)
+  const allowedTabsByRole: Record<string, string[]> = {
+    admin: [
+      "dashboard", "accounting", "beneficiaries", "governance", "donors",
+      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
+      "settings", "public-portal"
+    ],
+    employee: [
+      "dashboard", "accounting", "donors", "volunteers", "hr",
+      "inventory", "correspondence", "fleet", "audit-trail", "settings"
+    ],
+    accountant: ["dashboard", "accounting", "donors", "inventory", "audit-trail", "settings"],
+    researcher: ["dashboard", "beneficiaries", "donors", "volunteers", "correspondence", "public-portal"],
+    social_worker: ["dashboard", "beneficiaries", "donors", "public-portal"],
+    fleet_officer: ["dashboard", "fleet", "inventory"],
+    hr_manager: ["dashboard", "hr", "volunteers", "correspondence"],
+    board_member: ["dashboard", "governance", "correspondence", "audit-trail"],
+  };
+
+  const roleAllowed = allowedTabsByRole[activeRole] || allowedTabsByRole.admin;
+  const filteredNgoSections = ngoSections
+    .map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => roleAllowed.includes(item.id)),
+    }))
+    .filter((sec) => sec.items.length > 0);
+
+  const sections = isSuperAdmin && !isInspecting ? adminSections : filteredNgoSections;
+
+  const content = (
+    <div
+      className={`flex flex-col h-full bg-white text-zinc-700 select-none border-e border-zinc-200/80 shadow-[1px_0_0_0_rgba(0,0,0,0.02)] transition-all duration-300 ease-in-out ${
+        isCollapsed ? "w-18" : "w-64"
+      }`}
+    >
+      {/* Brand & Workspace Switcher Header */}
+      <div className={`p-3 border-b border-zinc-100 flex items-center ${isCollapsed ? "justify-center" : "justify-between"}`}>
+        {isCollapsed ? (
+          <div className="flex flex-col items-center gap-2">
+            <button
+              onClick={onToggleCollapse}
+              className="w-10 h-10 rounded-xl bg-zinc-900 text-white flex items-center justify-center font-bold text-sm shadow-xs hover:bg-zinc-800 transition-colors cursor-pointer group relative"
+              title={t("common.expand_sidebar")}
+            >
+              {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
+              <span className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+            </button>
+            {onToggleCollapse && (
+              <button
+                onClick={onToggleCollapse}
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+                title={t("common.expand_sidebar")}
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${locale === "ar" ? "rotate-90" : "-rotate-90"}`} />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="w-full flex items-center justify-between gap-2 p-2 rounded-xl border border-zinc-200/70 bg-zinc-50/70 hover:bg-zinc-100/80 transition-colors">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                {isSuperAdmin && !isInspecting ? "Y" : (tenant?.ngo_name?.charAt(0) || "Y")}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-zinc-900 truncate">
+                    {isSuperAdmin && !isInspecting ? t("brand.saas_portal") : (tenant?.ngo_name || "Yumnan NGO")}
+                  </span>
+                </div>
+                <p className="text-[10px] text-zinc-500 font-mono truncate">
+                  {isSuperAdmin && !isInspecting
+                    ? "Central Administration"
+                    : `${t("admin.license_no")}: ${tenant?.license_number || "NCNP-1024"}`}
+                </p>
+              </div>
+            </div>
+
+            {onCloseMobile ? (
+              <button
+                onClick={onCloseMobile}
+                className="lg:hidden p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            ) : (
+              <div className="flex items-center gap-1 shrink-0">
+                {onToggleCollapse && (
+                  <button
+                    onClick={onToggleCollapse}
+                    className="p-1 rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200 transition-colors cursor-pointer"
+                    title={t("common.collapse_sidebar")}
+                  >
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${locale === "ar" ? "-rotate-90" : "rotate-90"}`} />
+                  </button>
+                )}
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-100 text-emerald-800">
+                  PRO
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Return to Admin Hub Button when inspecting */}
+      {isInspecting && !isCollapsed && (
+        <div className="px-3 pt-2">
+          <button
+            onClick={onExitInspect}
+            className="w-full p-2 rounded-xl bg-sky-950 text-sky-100 hover:bg-sky-900 border border-sky-800 text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors shadow-2xs"
+          >
+            <div className="flex items-center gap-2">
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180 text-sky-400" />
+              <span>{t("admin.return_to_hub")}</span>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Navigation Groups */}
+      <nav className={`flex-1 ${isCollapsed ? "px-2 py-3 space-y-3" : "px-3 py-3 space-y-4"} overflow-y-auto`}>
+        {sections.map((section, idx) => (
+          <div key={idx} className="space-y-1">
+            {!isCollapsed ? (
+              <p className="px-2.5 text-[10px] font-semibold tracking-wider uppercase text-zinc-400">
+                {t(section.titleKey)}
+              </p>
+            ) : (
+              idx > 0 && <div className="h-px bg-zinc-100 my-2 mx-1" />
+            )}
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      if (onCloseMobile) onCloseMobile();
+                    }}
+                    title={isCollapsed ? t(item.labelKey) : undefined}
+                    className={`w-full flex items-center rounded-lg text-xs font-medium transition-all cursor-pointer relative group ${
+                      isCollapsed
+                        ? "justify-center p-2.5"
+                        : "gap-2.5 px-2.5 py-2"
+                    } ${
+                      isActive
+                        ? "bg-zinc-900 text-white shadow-xs font-semibold"
+                        : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-900"
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-zinc-400"}`} />
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-start truncate">{t(item.labelKey)}</span>
+                        {isActive && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        )}
+                      </>
+                    )}
+                    {isCollapsed && isActive && (
+                      <span className="absolute top-1.5 end-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    )}
+
+                    {/* Tooltip for collapsed state */}
+                    {isCollapsed && (
+                      <div className={`absolute ${locale === "ar" ? "right-full mr-2" : "left-full ml-2"} z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg pointer-events-none`}>
+                        {t(item.labelKey)}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Footer Info & System Specs */}
+      <div className={`p-3 border-t border-zinc-100 bg-zinc-50/50 ${isCollapsed ? "flex flex-col items-center justify-center text-center" : ""}`}>
+        {isCollapsed ? (
+          <div className="flex flex-col items-center gap-1" title="Cloud Enterprise v2.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span className="text-[9px] font-mono text-zinc-400">2.5</span>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between text-[11px] text-zinc-500">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span className="font-medium text-zinc-700">Cloud Enterprise</span>
+            </div>
+            <span className="text-[10px] font-mono text-zinc-400">v2.5</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <aside
+        className={`hidden lg:block h-screen sticky top-0 shrink-0 z-20 transition-all duration-300 ease-in-out ${
+          isCollapsed ? "w-18" : "w-64"
+        }`}
+      >
+        {content}
+      </aside>
+
+      {isOpenMobile && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs" onClick={onCloseMobile} />
+          <div className="relative w-72 max-w-[85vw] h-full shadow-xl z-10">{content}</div>
+        </div>
+      )}
+    </>
+  );
+}

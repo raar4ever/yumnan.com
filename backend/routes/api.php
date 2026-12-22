@@ -1,0 +1,187 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\TenantManagementController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PublicPortalController;
+use App\Http\Controllers\Api\Tenant\AccountingController;
+use App\Http\Controllers\Api\Tenant\AuditAndNotificationController;
+use App\Http\Controllers\Api\Tenant\BeneficiaryController;
+use App\Http\Controllers\Api\Tenant\CorrespondenceController;
+use App\Http\Controllers\Api\Tenant\DashboardController;
+use App\Http\Controllers\Api\Tenant\DonorController;
+use App\Http\Controllers\Api\Tenant\FleetController;
+use App\Http\Controllers\Api\Tenant\GovernanceController;
+use App\Http\Controllers\Api\Tenant\HrController;
+use App\Http\Controllers\Api\Tenant\InventoryController;
+use App\Http\Controllers\Api\Tenant\MembershipController;
+use App\Http\Controllers\Api\Tenant\SettingsController;
+use App\Http\Controllers\Api\Tenant\VolunteerController;
+use App\Http\Controllers\StatusController;
+use App\Http\Middleware\EnsureSubscriptionActive;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EnsureUserRole;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function () {
+    // Health & System Status
+    Route::get('/health', [StatusController::class, 'health']);
+    Route::get('/status', [StatusController::class, 'index']);
+
+    // Public Auth (Rate-Limited)
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/auth/login', [AuthController::class, 'login']);
+        Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+    });
+
+    // Public NGO Portal (Rate-Limited)
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('/public/ngo/{slug_or_id}', [PublicPortalController::class, 'getPublicProfile']);
+        Route::post('/public/donations', [PublicPortalController::class, 'storeDonation']);
+        Route::post('/public/carts/track', [PublicPortalController::class, 'trackCart']);
+        Route::post('/public/aid-requests', [PublicPortalController::class, 'submitAidRequest']);
+        Route::post('/public/payments/webhook', [PublicPortalController::class, 'handlePaymentWebhook']);
+    });
+
+    // Protected Routes
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
+
+        // Super Admin SaaS & Subscription Management (Strictly Super Admin Only)
+        Route::prefix('admin')->middleware(EnsureSuperAdmin::class)->group(function () {
+            Route::get('/tenants', [TenantManagementController::class, 'index']);
+            Route::post('/tenants', [TenantManagementController::class, 'store']);
+            Route::get('/tenants/{id}', [TenantManagementController::class, 'show']);
+            Route::post('/tenants/{id}/activate-subscription', [TenantManagementController::class, 'activateSubscription']);
+            Route::post('/tenants/{id}/suspend-subscription', [TenantManagementController::class, 'suspendSubscription']);
+        });
+
+        // Tenant NGO Operations (Gated by active subscription + Role-Based Access Control)
+        Route::prefix('tenant')->middleware(EnsureSubscriptionActive::class)->group(function () {
+            // Shared across all authenticated tenant roles
+            Route::get('/dashboard', [DashboardController::class, 'metrics']);
+            Route::get('/notifications', [AuditAndNotificationController::class, 'notifications']);
+
+            // Accounting & Financial Statements (Admin + Employee/Accountant; Board Member read-only on statements)
+            Route::middleware(EnsureUserRole::class . ':employee,accountant')->group(function () {
+                Route::get('/chart-of-accounts', [AccountingController::class, 'chartOfAccounts']);
+                Route::post('/chart-of-accounts', [AccountingController::class, 'storeAccount']);
+                Route::put('/chart-of-accounts/{id}', [AccountingController::class, 'updateAccount']);
+                Route::get('/cost-centers', [AccountingController::class, 'costCenters']);
+                Route::post('/cost-centers', [AccountingController::class, 'storeCostCenter']);
+                Route::put('/cost-centers/{id}', [AccountingController::class, 'updateCostCenter']);
+                Route::get('/journal-entries', [AccountingController::class, 'journalEntries']);
+                Route::post('/journal-entries', [AccountingController::class, 'storeJournalEntry']);
+                Route::get('/vouchers', [AccountingController::class, 'vouchers']);
+                Route::post('/receipt-vouchers', [AccountingController::class, 'storeReceiptVoucher']);
+            });
+
+            Route::middleware(EnsureUserRole::class . ':employee,accountant,board_member')->group(function () {
+                Route::get('/financial-statements', [AccountingController::class, 'financialStatements']);
+                Route::get('/activity-logs', [AuditAndNotificationController::class, 'activityLogs']);
+            });
+
+            // Beneficiaries & Aid Committee (Admin + Researcher/Social Worker)
+            Route::middleware(EnsureUserRole::class . ':researcher,social_worker')->group(function () {
+                Route::get('/beneficiaries', [BeneficiaryController::class, 'index']);
+                Route::post('/beneficiaries', [BeneficiaryController::class, 'store']);
+                Route::put('/beneficiaries/{id}', [BeneficiaryController::class, 'update']);
+                Route::get('/aid-requests', [BeneficiaryController::class, 'requests']);
+                Route::post('/aid-requests', [BeneficiaryController::class, 'storeAidRequest']);
+                Route::post('/aid-requests/{id}/decision', [BeneficiaryController::class, 'decision']);
+                Route::get('/aid-requests/export-sarie-payouts', [BeneficiaryController::class, 'exportSariePayouts']);
+            });
+
+            // Governance & General Assembly (Admin + Board Member)
+            Route::middleware(EnsureUserRole::class . ':board_member')->group(function () {
+                Route::get('/compliance-tracker', [GovernanceController::class, 'complianceTracker']);
+                Route::post('/compliance-tracker/{id}', [GovernanceController::class, 'updateStandard']);
+                Route::get('/meetings', [GovernanceController::class, 'meetings']);
+                Route::post('/meetings', [GovernanceController::class, 'storeMeeting']);
+                Route::put('/meetings/{id}', [GovernanceController::class, 'updateMeeting']);
+                Route::post('/meetings/{id}/resolutions', [GovernanceController::class, 'addResolution']);
+                Route::post('/meetings/resolutions/{id}/vote', [GovernanceController::class, 'voteResolution']);
+                Route::post('/meetings/{id}/sign', [GovernanceController::class, 'signMeeting']);
+                Route::get('/governance/members', [GovernanceController::class, 'getCouncilMembers']);
+                Route::get('/memberships', [MembershipController::class, 'index']);
+                Route::post('/memberships', [MembershipController::class, 'store']);
+                Route::put('/memberships/{id}', [MembershipController::class, 'update']);
+                Route::post('/memberships/{id}/fee-status', [MembershipController::class, 'updateFeeStatus']);
+            });
+
+            // Donors & Awqaf (Admin + Researcher + Employee)
+            Route::middleware(EnsureUserRole::class . ':researcher,employee,accountant')->group(function () {
+                Route::get('/donors', [DonorController::class, 'index']);
+                Route::post('/donors', [DonorController::class, 'store']);
+                Route::put('/donors/{id}', [DonorController::class, 'update']);
+                Route::get('/donors/{id}/statement', [DonorController::class, 'donorStatement']);
+                Route::post('/awqaf', [DonorController::class, 'storeWaqf']);
+                Route::put('/awqaf/{id}', [DonorController::class, 'updateWaqf']);
+                Route::get('/awqaf/leases', [DonorController::class, 'listWaqfLeases']);
+                Route::post('/awqaf/leases', [DonorController::class, 'storeWaqfLease']);
+                Route::post('/awqaf/leases/installments/{id}/collect', [DonorController::class, 'collectInstallment']);
+                Route::get('/donors/abandoned-carts', [DonorController::class, 'listAbandonedCarts']);
+                Route::post('/donors/abandoned-carts/{id}/remind', [DonorController::class, 'remindAbandonedCart']);
+            });
+
+            // Volunteers (Admin + Employee + HR + Researcher)
+            Route::middleware(EnsureUserRole::class . ':employee,hr_manager,researcher')->group(function () {
+                Route::get('/volunteers', [VolunteerController::class, 'index']);
+                Route::post('/volunteers', [VolunteerController::class, 'store']);
+                Route::put('/volunteers/{id}', [VolunteerController::class, 'update']);
+            });
+
+            // HR, Payroll & Self-Service (Admin + Employee + HR Manager)
+            Route::middleware(EnsureUserRole::class . ':employee,hr_manager')->group(function () {
+                Route::get('/hr', [HrController::class, 'index']);
+                Route::post('/hr/employees', [HrController::class, 'storeEmployee']);
+                Route::put('/hr/employees/{id}', [HrController::class, 'updateEmployee']);
+                Route::post('/hr/attendance', [HrController::class, 'recordAttendance']);
+                Route::get('/hr/wps-payroll', [HrController::class, 'exportWpsPayroll']);
+                Route::get('/hr/leaves', [HrController::class, 'listLeaves']);
+                Route::post('/hr/leaves', [HrController::class, 'storeLeave']);
+                Route::post('/hr/leaves/{id}/action', [HrController::class, 'actionLeave']);
+                Route::get('/hr/custodies', [HrController::class, 'listCustodies']);
+                Route::post('/hr/custodies', [HrController::class, 'storeCustody']);
+                Route::post('/hr/custodies/{id}/return', [HrController::class, 'returnCustody']);
+            });
+
+            // Inventory & In-Kind Donations (Admin + Employee + Accountant + Fleet Officer)
+            Route::middleware(EnsureUserRole::class . ':employee,accountant,fleet_officer')->group(function () {
+                Route::get('/inventory', [InventoryController::class, 'index']);
+                Route::post('/inventory/items', [InventoryController::class, 'storeItem']);
+                Route::put('/inventory/items/{id}', [InventoryController::class, 'updateItem']);
+                Route::post('/inventory/transactions', [InventoryController::class, 'storeTransaction']);
+            });
+
+            // Administrative Correspondence (Admin + Employee + HR + Board Member + Researcher)
+            Route::middleware(EnsureUserRole::class . ':employee,hr_manager,board_member,researcher')->group(function () {
+                Route::get('/correspondence', [CorrespondenceController::class, 'index']);
+                Route::post('/correspondence', [CorrespondenceController::class, 'store']);
+                Route::get('/correspondence/{id}', [CorrespondenceController::class, 'show']);
+                Route::post('/correspondence/{id}/refer', [CorrespondenceController::class, 'refer']);
+                Route::post('/correspondence/{id}/status', [CorrespondenceController::class, 'updateStatus']);
+            });
+
+            // Fleet & Maintenance (Admin + Employee + Fleet Officer)
+            Route::middleware(EnsureUserRole::class . ':employee,fleet_officer')->group(function () {
+                Route::get('/fleet', [FleetController::class, 'index']);
+                Route::post('/fleet/vehicles', [FleetController::class, 'storeVehicle']);
+                Route::put('/fleet/vehicles/{id}', [FleetController::class, 'updateVehicle']);
+                Route::post('/fleet/trips', [FleetController::class, 'storeTrip']);
+                Route::post('/fleet/trips/{id}/complete', [FleetController::class, 'completeTrip']);
+                Route::post('/fleet/maintenances', [FleetController::class, 'storeMaintenance']);
+            });
+
+            // Institutional Settings & User Management (Admin Only for mutations; Employee read-only)
+            Route::get('/settings', [SettingsController::class, 'getSettings'])
+                ->middleware(EnsureUserRole::class . ':employee,accountant');
+            Route::middleware(EnsureUserRole::class . ':admin')->group(function () {
+                Route::post('/settings/profile', [SettingsController::class, 'updateProfile']);
+                Route::post('/settings/disclosures', [SettingsController::class, 'storeDisclosure']);
+                Route::post('/settings/users', [SettingsController::class, 'storeUser']);
+            });
+        });
+    });
+});

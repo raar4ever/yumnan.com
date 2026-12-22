@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AidRequest;
+use App\Models\AwqafAsset;
+use App\Models\Beneficiary;
+use App\Models\CostCenter;
+use App\Models\Donor;
+use App\Models\NcnpComplianceTracker;
+use App\Models\ReceiptVoucher;
+use App\Models\Tenant;
+use App\Models\TransparencyDisclosure;
+use App\Services\PaymentGatewayService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class PublicPortalController extends Controller
+{
+    /**
+     * Get public profile and disclosures for an NGO.
+     */
+    public function getPublicProfile(string $slugOrId): JsonResponse
+    {
+        $tenant = Tenant::where('id', $slugOrId)
+            ->orWhere('domain_subdomain', $slugOrId)
+            ->first();
+
+        if (!$tenant) {
+            return response()->json([
+                'success' => false,
+                'message' => 'NGO profile not found.',
+            ], 404);
+        }
+
+        $disclosures = TransparencyDisclosure::where('tenant_id', $tenant->id)
+            ->where('is_public', true)
+            ->orderBy('year', 'desc')
+            ->get();
+
+        $projects = CostCenter::where('tenant_id', $tenant->id)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($cc) {
+                return [
+                    'id' => $cc->id,
+                    'code' => $cc->center_code,
+                    'name' => $cc->center_name,
+                    'allocated_budget' => (float) $cc->allocated_budget,
+                    'spent_amount' => (float) ($cc->spent_amount ?? 0),
+                    'target_remaining' => max(0, (float) $cc->allocated_budget - (float) ($cc->spent_amount ?? 0)),
+                    'completion_percentage' => $cc->allocated_budget > 0 
+                        ? round((($cc->spent_amount ?? 0) / $cc->allocated_budget) * 100, 1) 
+                        : 0,
+                ];
+            });
+
+        $awqaf = AwqafAsset::where('tenant_id', $tenant->id)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $complianceCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)->count();
+        $compliantCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)
+            ->where('status', 'fully_compliant')
+            ->count();
+        $governanceScore = $complianceCount > 0 ? round(($compliantCount / $complianceCount) * 100) : 94;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'tenant' => [
+                    'id' => $tenant->id,
+                    'ngo_name' => $tenant->ngo_name,
+                    'license_number' => $tenant->license_number,
+                    'domain_subdomain' => $tenant->domain_subdomain,
+                    'tax_number' => $tenant->tax_number,
+                    'national_address' => $tenant->national_address,
+                    'governance_score' => $governanceScore,
+                ],
+                'disclosures' => $disclosures,
+                'projects' => $projects,
+                'awqaf' => $awqaf,
+            ],
+        ]);
+    }
+
+    /**
+     * Submit a direct public donation.
+     */
+    public function storeDonation(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tenant_id' => 'required|exists:tenants,id',
+            'donor_name' => 'required|string|max:255',
+            'donor_phone' => 'required|string|max:25',
+            'donor_email' => 'nullable|email|max:255',
+            'amount' => 'required|numeric|min:10',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
+            'payment_method' => 'required|in:mada,apple_pay,credit_card,bank_transfer',
+            'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
+            'notes' => 'nullable|string|max:500',
+            'is_gift' => 'nullable|boolean',
+            'recipient_name' => 'nullable|string|max:255',
+            'recipient_phone' => 'nullable|string|max:25',
+            'occasion' => 'nullable|string|max:100',
+            'gift_message' => 'nullable|string|max:500',
+            'gift_card_theme' => 'nullable|string|in:emerald,gold,blue,royal_blue,ruby',
+            'cart_token' => 'nullable|string|max:100',
+            'payment_id' => 'nullable|string|max:120',
+        ]);
+
+        $paymentGateway = app(PaymentGatewayService::class);
+        $paymentResult = $paymentGateway->processDonationPayment($validated);
+
+        if (!$paymentResult['verified']) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'PAYMENT_VERIFICATION_FAILED',
+                'message' => $paymentResult['message'],
+                'payment' => $paymentResult,
+            ], 422);
+        }
+
+        $voucherNumber = 'RV-' . date('Y') . '-' . str_pad((string) (ReceiptVoucher::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+
+        $isGift = !empty($validated['is_gift']);
+        $giftNote = $isGift ? ' [بطاقة إهداء خيري: ' . ($validated['recipient_name'] ?? '') . ' بمناسبة ' . ($validated['occasion'] ?? '') . ']' : '';
+        $dbPaymentMethod = in_array($validated['payment_method'], ['mada', 'apple_pay'], true)
+            ? 'online'
+            : $validated['payment_method'];
+        $txRefNote = ' [Method: ' . $validated['payment_method'] . ' | Ref: ' . $paymentResult['transaction_reference'] . ' | ' . $paymentResult['provider'] . ']';
+
+        $voucher = ReceiptVoucher::create([
+            'tenant_id' => $validated['tenant_id'],
+            'voucher_number' => $voucherNumber,
+            'voucher_date' => Carbon::now()->toDateString(),
+            'amount' => $validated['amount'],
+            'donor_name' => $validated['donor_name'],
+            'donor_phone' => $validated['donor_phone'],
+            'payment_method' => $dbPaymentMethod,
+            'cost_center_id' => $validated['cost_center_id'] ?? null,
+            'restriction_type' => $validated['restriction_type'] ?? 'unrestricted',
+            'notes' => ($validated['notes'] ?? 'Public Portal Online Contribution') . $giftNote . $txRefNote,
+            'status' => 'confirmed',
+        ]);
+
+        // Find project name if cost center provided
+        $projectName = 'تبرع عام لصالح برامج الجمعية';
+        if (!empty($validated['cost_center_id'])) {
+            $costCenter = CostCenter::find($validated['cost_center_id']);
+            if ($costCenter) {
+                $projectName = $costCenter->center_name;
+            }
+        }
+
+        // Record or recover donation cart
+        $cart = null;
+        if (!empty($validated['cart_token'])) {
+            $cart = \App\Models\DonationCart::where('tenant_id', $validated['tenant_id'])
+                ->where('cart_token', $validated['cart_token'])
+                ->first();
+        }
+
+        if (!$cart) {
+            $cart = new \App\Models\DonationCart();
+            $cart->tenant_id = $validated['tenant_id'];
+            $cart->cart_token = $validated['cart_token'] ?? Str::uuid()->toString();
+        }
+
+        $wasAbandoned = ($cart->status === 'abandoned');
+        $cart->donor_name = $validated['donor_name'];
+        $cart->donor_phone = $validated['donor_phone'];
+        $cart->donor_email = $validated['donor_email'] ?? null;
+        $cart->program_name = $projectName;
+        $cart->amount = $validated['amount'];
+        $cart->is_gift = $isGift;
+        $cart->recipient_name = $validated['recipient_name'] ?? null;
+        $cart->recipient_phone = $validated['recipient_phone'] ?? null;
+        $cart->occasion = $validated['occasion'] ?? null;
+        $cart->gift_message = $validated['gift_message'] ?? null;
+        $cart->gift_card_theme = $validated['gift_card_theme'] ?? 'emerald';
+        $cart->status = $wasAbandoned ? 'recovered' : 'completed';
+        $cart->completed_at = Carbon::now();
+        $cart->receipt_voucher_id = $voucher->id;
+        $cart->save();
+
+        // Update or create donor in CRM
+        $donor = Donor::firstOrNew([
+            'tenant_id' => $validated['tenant_id'],
+            'phone' => $validated['donor_phone'],
+        ]);
+
+        if (!$donor->exists) {
+            $donor->name = $validated['donor_name'];
+            $donor->donor_type = 'individual';
+            $donor->donor_tier = 'regular';
+            $donor->total_contributions = 0;
+        }
+
+        $donor->total_contributions = ((float) $donor->total_contributions) + ((float) $validated['amount']);
+        if ($donor->total_contributions >= 100000) {
+            $donor->donor_tier = 'platinum';
+        } elseif ($donor->total_contributions >= 50000) {
+            $donor->donor_tier = 'gold';
+        } else {
+            $donor->donor_tier = 'regular';
+        }
+
+        $donor->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Donation processed successfully and receipt voucher issued.',
+            'data' => [
+                'receipt_voucher' => $voucher,
+                'donor' => $donor,
+                'cart' => $cart,
+                'payment' => $paymentResult,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Handle verified payment gateway webhooks (e.g. Moyasar / HyperPay).
+     */
+    public function handlePaymentWebhook(Request $request, PaymentGatewayService $gateway): JsonResponse
+    {
+        $signature = $request->header('X-Webhook-Signature');
+        if (!$gateway->verifyWebhookSignature($signature, $request->getContent())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid webhook signature.',
+            ], 401);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Webhook acknowledged.',
+        ]);
+    }
+
+    /**
+     * Record initiated cart (for abandoned cart tracking)
+     */
+    public function trackCart(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tenant_id' => 'required|exists:tenants,id',
+            'cart_token' => 'required|string|max:100',
+            'donor_name' => 'required|string|max:255',
+            'donor_phone' => 'required|string|max:25',
+            'donor_email' => 'nullable|email|max:255',
+            'program_name' => 'required|string|max:255',
+            'amount' => 'required|numeric|min:10',
+            'is_gift' => 'nullable|boolean',
+            'recipient_name' => 'nullable|string|max:255',
+            'recipient_phone' => 'nullable|string|max:25',
+            'occasion' => 'nullable|string|max:100',
+            'gift_message' => 'nullable|string|max:500',
+            'gift_card_theme' => 'nullable|string|in:emerald,gold,blue,royal_blue,ruby',
+        ]);
+
+        $cart = \App\Models\DonationCart::firstOrNew([
+            'tenant_id' => $validated['tenant_id'],
+            'cart_token' => $validated['cart_token'],
+        ]);
+
+        if ($cart->status !== 'completed' && $cart->status !== 'recovered') {
+            $cart->donor_name = $validated['donor_name'];
+            $cart->donor_phone = $validated['donor_phone'];
+            $cart->donor_email = $validated['donor_email'] ?? null;
+            $cart->program_name = $validated['program_name'];
+            $cart->amount = $validated['amount'];
+            $cart->is_gift = !empty($validated['is_gift']);
+            $cart->recipient_name = $validated['recipient_name'] ?? null;
+            $cart->recipient_phone = $validated['recipient_phone'] ?? null;
+            $cart->occasion = $validated['occasion'] ?? null;
+            $cart->gift_message = $validated['gift_message'] ?? null;
+            $cart->gift_card_theme = $validated['gift_card_theme'] ?? 'emerald';
+            $cart->status = 'abandoned';
+            $cart->abandoned_at = Carbon::now();
+            $cart->save();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Cart state tracked.',
+            'data' => $cart,
+        ]);
+    }
+
+    /**
+     * Submit remote assistance / aid request from citizens.
+     */
+    public function submitAidRequest(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tenant_id' => 'required|exists:tenants,id',
+            'full_name' => 'required|string|max:255',
+            'national_id' => 'required|string|max:20',
+            'phone' => 'required|string|max:25',
+            'marital_status' => 'required|in:married,single,widowed,divorced',
+            'family_members_count' => 'required|integer|min:1',
+            'monthly_income' => 'required|numeric|min:0',
+            'monthly_expenses' => 'required|numeric|min:0',
+            'social_status_category' => 'required|in:orphans,widows,special_needs,impoverished,chronic_illness',
+            'assistance_type' => 'required|string|max:255',
+            'requested_amount' => 'required|numeric|min:100',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        // Poverty line threshold in KSA: baseline 4000 + 1000 per dependent
+        $familyPovertyLine = 4000 + (max(0, $validated['family_members_count'] - 1) * 1000);
+        $gap = max(0, $familyPovertyLine - $validated['monthly_income']);
+
+        $beneficiary = Beneficiary::firstOrNew([
+            'tenant_id' => $validated['tenant_id'],
+            'national_id' => $validated['national_id'],
+        ]);
+
+        if (!$beneficiary->exists) {
+            $beneficiary->file_number = 'BF-' . date('Y') . '-' . str_pad((string) (Beneficiary::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+            $beneficiary->status = 'active';
+        }
+
+        $beneficiary->full_name = $validated['full_name'];
+        $beneficiary->phone = $validated['phone'];
+        $beneficiary->marital_status = $validated['marital_status'];
+        $beneficiary->family_members_count = $validated['family_members_count'];
+        $beneficiary->monthly_income = $validated['monthly_income'];
+        $beneficiary->monthly_expenses = $validated['monthly_expenses'];
+        $beneficiary->poverty_line_gap = $gap;
+        $beneficiary->social_status_category = $validated['social_status_category'];
+        $beneficiary->save();
+
+        $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((string) (AidRequest::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+
+        $aidRequest = AidRequest::create([
+            'tenant_id' => $validated['tenant_id'],
+            'beneficiary_id' => $beneficiary->id,
+            'request_number' => $requestNumber,
+            'request_date' => Carbon::now()->toDateString(),
+            'assistance_type' => $validated['assistance_type'],
+            'requested_amount' => $validated['requested_amount'],
+            'recommended_amount' => 0.00,
+            'status' => 'pending_research',
+            'notes' => $validated['notes'] ?? 'Public portal remote application',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Assistance application submitted successfully.',
+            'data' => [
+                'request_number' => $requestNumber,
+                'file_number' => $beneficiary->file_number,
+                'status' => $aidRequest->status,
+            ],
+        ], 201);
+    }
+}
