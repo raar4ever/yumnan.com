@@ -100,8 +100,8 @@ class FleetController extends Controller
         $vehicle = Vehicle::create(array_merge($validated, [
             'tenant_id' => $tenantId,
             'current_odometer' => $validated['current_odometer'] ?? 0,
-            'registration_expiry' => $validated['registration_expiry'] ?: now()->addYear()->toDateString(),
-            'insurance_expiry' => $validated['insurance_expiry'] ?: now()->addYear()->toDateString(),
+            'registration_expiry' => !empty($validated['registration_expiry']) ? $validated['registration_expiry'] : now()->addYear()->toDateString(),
+            'insurance_expiry' => !empty($validated['insurance_expiry']) ? $validated['insurance_expiry'] : now()->addYear()->toDateString(),
             'status' => $validated['status'] ?? 'available',
         ]));
 
