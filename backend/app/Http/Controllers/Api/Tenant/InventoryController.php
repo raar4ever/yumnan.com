@@ -36,6 +36,9 @@ class InventoryController extends Controller
                 $unitCost = (float) (($tx->unit_cost ?? 0) > 0 ? $tx->unit_cost : ($tx->item?->estimated_unit_value ?? 0));
                 $row['unit_cost'] = round($unitCost, 2);
                 $row['total_cost'] = round(((float) $tx->quantity) * $unitCost, 2);
+                if (empty($row['reference_document'])) {
+                    $row['reference_document'] = 'INV-TX-' . str_pad((string) $tx->id, 4, '0', STR_PAD_LEFT);
+                }
                 return $row;
             });
 

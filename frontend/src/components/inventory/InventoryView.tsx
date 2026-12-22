@@ -38,6 +38,10 @@ type TransactionType =
   | "purchase_in"
   | "distribution_out"
   | "damaged_out"
+  | "in_donation"
+  | "in_purchase"
+  | "out_aid"
+  | "out_damage"
   | "adjustment";
 
 type InventoryTab = "stock" | "transactions" | "audit";
@@ -58,6 +62,12 @@ interface InventoryTransactionItem {
   donor_name: string | null;
   beneficiary_name: string | null;
   reference_document: string | null;
+  notes?: string | null;
+  journal_entry_id?: number | null;
+  journal_entry?: {
+    id: number;
+    entry_number: string;
+  } | null;
   created_at: string;
   item?: {
     id: number;
@@ -407,24 +417,28 @@ export function InventoryView() {
   } => {
     switch (type) {
       case "donation_in":
+      case "in_donation":
         return {
           label: t("inventory.type_donation_in") || tr("تبرع عيني وارد", "In-kind donation"),
           tone: "success",
           icon: ArrowDownLeft,
         };
       case "distribution_out":
+      case "out_aid":
         return {
           label: t("inventory.type_distribution_out") || tr("صرف وتوزيع", "Distribution out"),
           tone: "info",
           icon: ArrowUpRight,
         };
       case "purchase_in":
+      case "in_purchase":
         return {
           label: t("inventory.type_purchase_in") || tr("توريد مشتريات", "Purchase in"),
           tone: "brand",
           icon: ArrowDownLeft,
         };
       case "damaged_out":
+      case "out_damage":
         return {
           label: t("inventory.type_damaged_out") || tr("تالف ومستبعد", "Damaged out"),
           tone: "danger",
@@ -450,10 +464,10 @@ export function InventoryView() {
   };
 
   const getVoucherTitle = (tx: InventoryTransactionItem) => {
-    if (tx.transaction_type === "donation_in") {
+    if (tx.transaction_type === "donation_in" || tx.transaction_type === "in_donation") {
       return t("inventory.voucher_title_in");
     }
-    if (tx.transaction_type === "distribution_out") {
+    if (tx.transaction_type === "distribution_out" || tx.transaction_type === "out_aid") {
       return t("inventory.voucher_title_out");
     }
     return t("inventory.voucher_title_general");
@@ -798,7 +812,20 @@ export function InventoryView() {
                           )}
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                          {tx.reference_document || "—"}
+                          <div className="flex flex-col gap-1">
+                            <span className="font-semibold text-ink">
+                              {tx.reference_document || `INV-TX-${String(tx.id).padStart(4, "0")}`}
+                            </span>
+                            {tx.journal_entry?.entry_number ? (
+                              <Badge tone="success" className="w-fit font-mono text-[10px]">
+                                {tx.journal_entry.entry_number}
+                              </Badge>
+                            ) : (
+                              <Badge tone="warning" className="w-fit text-[10px]">
+                                {tr("غير مرحّل", "Unposted")}
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
                           {tx.created_at ? tx.created_at.split("T")[0] : "—"}
