@@ -165,12 +165,18 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
                 <tr key={r.id}>
                   <td className="py-2.5 px-3 font-mono font-bold text-brand">{r.payroll_month}</td>
                   <td className="py-2.5 px-3 font-mono">{r.employees_count}</td>
-                  <td className="py-2.5 px-3 font-mono font-semibold">{Number(r.gross_salaries).toLocaleString()} {currency}</td>
-                  <td className="py-2.5 px-3 font-mono text-ink-soft">
-                    {Number(r.employee_gosi).toLocaleString()} / {Number(r.employer_gosi).toLocaleString()}
+                  <td className="py-2.5 px-3 font-mono font-semibold">
+                    {Number(r.gross_salaries).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
                   </td>
-                  <td className="py-2.5 px-3 font-mono text-ink-soft">{Number(r.eosb_provision).toLocaleString()} {currency}</td>
-                  <td className="py-2.5 px-3 font-mono font-bold text-success">{Number(r.net_salaries).toLocaleString()} {currency}</td>
+                  <td className="py-2.5 px-3 font-mono text-ink-soft">
+                    {Number(r.employee_gosi).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / {Number(r.employer_gosi).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-ink-soft">
+                    {Number(r.eosb_provision).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-success">
+                    {Number(r.net_salaries).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                  </td>
                   <td className="py-2.5 px-3">
                     <div className="flex flex-wrap items-center gap-1">
                       <Badge tone={r.status === "paid" ? "success" : r.status === "approved" ? "info" : "warning"}>
