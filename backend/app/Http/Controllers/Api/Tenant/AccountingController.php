@@ -877,6 +877,18 @@ class AccountingController extends Controller
             'fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null,
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'update',
+                !empty($validated['fiscal_lock_date'])
+                    ? "إقفال الفترة المالية حتى تاريخ {$validated['fiscal_lock_date']}"
+                    : 'إعادة فتح الفترة المالية للسماح بالترحيل',
+                ['fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => $tenant->fiscal_lock_date

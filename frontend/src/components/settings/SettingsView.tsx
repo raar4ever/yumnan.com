@@ -319,6 +319,8 @@ export function SettingsView() {
   };
 
   const getRoleLabel = (role: string) => {
+    if (role === "accountant") return isAr ? "محاسب مالي" : "Accountant";
+    if (role === "auditor") return isAr ? "مدقق داخلي" : "Auditor";
     if (KNOWN_ROLES.has(role)) {
       return t(`settings.role_${role}`);
     }

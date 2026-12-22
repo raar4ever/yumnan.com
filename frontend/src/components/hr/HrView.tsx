@@ -1927,6 +1927,7 @@ export function HrView() {
             <div className="flex items-center justify-end gap-2">
               <Button
                 variant="secondary"
+                disabled={wpsData.is_valid === false}
                 onClick={() => {
                   navigator.clipboard.writeText(wpsData.raw_wps_file);
                   setWpsCopied(true);
@@ -1938,6 +1939,7 @@ export function HrView() {
               </Button>
               <Button
                 variant="primary"
+                disabled={wpsData.is_valid === false}
                 onClick={() => {
                   const blob = new Blob([wpsData.raw_wps_file], { type: "text/plain;charset=utf-8" });
                   const url = URL.createObjectURL(blob);
@@ -1973,13 +1975,41 @@ export function HrView() {
               <div className="col-span-2 sm:col-span-1">
                 <span className="text-ink-muted">{t("common.status")}</span>
                 <div className="mt-1">
-                  <Badge tone="success">
-                    <CheckCircle2 className="w-3 h-3" />
-                    <span>{t("hr.wps_verified")}</span>
-                  </Badge>
+                  {wpsData.is_valid === false ? (
+                    <Badge tone="danger">
+                      <AlertCircle className="w-3 h-3" />
+                      <span>{tr("بيانات غير مكتملة", "Validation Failed")}</span>
+                    </Badge>
+                  ) : (
+                    <Badge tone="success">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>{t("hr.wps_verified")}</span>
+                    </Badge>
+                  )}
                 </div>
               </div>
             </div>
+
+            {wpsData.is_test_mode && (
+              <div className="p-3 rounded-control bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+                {tr("وضع اختبار معلّم: هذا الملف صادر لجمعية اختبارية ولا يُرفع لنظام مُدد الفعلي.", "Test Mode: Generated for a demo/test organization.")}
+              </div>
+            )}
+
+            {wpsData.validation_errors && wpsData.validation_errors.length > 0 && (
+              <div className="p-3.5 rounded-control bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1.5">
+                <p className="font-bold">
+                  {tr("لا يمكن تصدير ملف حماية الأجور (.sif) قبل تصحيح الأخطاء التالية:", "Cannot export WPS (.sif) until these errors are fixed:")}
+                </p>
+                <ul className="list-disc ps-5 space-y-1">
+                  {wpsData.validation_errors.map((ve) => (
+                    <li key={ve.employee_id}>
+                      <strong>{ve.full_name}</strong> ({ve.employee_code}): {ve.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <Field label={tr("بيانات ملف حماية الأجور (SIF / WPS)", "SIF / WPS Raw Data")}>
               <Textarea

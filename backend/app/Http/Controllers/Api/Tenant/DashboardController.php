@@ -80,7 +80,7 @@ class DashboardController extends Controller
         };
 
         $governanceDimensions = [
-            'compliance' => $dimAvg(['compliance', 'adherence', 'compliance_adherence']),
+            'compliance' => $dimAvg(['compliance', 'adherence', 'compliance_adherence', 'compliance_commitment']),
             'transparency' => $dimAvg(['transparency', 'disclosure', 'transparency_disclosure']),
             'financial' => $dimAvg(['financial', 'financial_safety', 'financial_integrity']),
         ];

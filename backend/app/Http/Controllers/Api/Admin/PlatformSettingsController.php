@@ -48,10 +48,17 @@ class PlatformSettingsController extends Controller
     public function show(): JsonResponse
     {
         $setting = PlatformSetting::current();
+        $emailLogs = \Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')
+            ? \Illuminate\Support\Facades\DB::table('email_delivery_logs')
+                ->orderByDesc('id')
+                ->limit(25)
+                ->get()
+            : collect();
 
         return response()->json([
             'success' => true,
             'data' => $setting,
+            'email_delivery_logs' => $emailLogs,
         ]);
     }
 

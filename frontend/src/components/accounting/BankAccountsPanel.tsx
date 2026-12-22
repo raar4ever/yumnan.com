@@ -68,6 +68,17 @@ export function BankAccountsPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedIban = form.iban.replace(/\s+/g, "").toUpperCase();
+    if (!/^SA\d{22}$/.test(cleanedIban)) {
+      setFeedback({
+        ok: false,
+        text: tr(
+          "صيغة الآيبان السعودي غير صحيحة: يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً بالضبط.",
+          "Invalid Saudi IBAN: must start with SA followed by exactly 22 digits."
+        ),
+      });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
@@ -76,7 +87,7 @@ export function BankAccountsPanel({
         body: JSON.stringify({
           account_name: form.account_name,
           bank_name: form.bank_name,
-          iban: form.iban.trim().toUpperCase(),
+          iban: cleanedIban,
           opening_balance: Number(form.opening_balance) || 0,
         }),
       });

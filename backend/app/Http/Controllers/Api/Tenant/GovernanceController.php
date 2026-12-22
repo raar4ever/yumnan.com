@@ -410,12 +410,12 @@ class GovernanceController extends Controller
         }
 
         $officialStandards = [
-            ['standard_code' => 'NCNP-C1', 'standard_name' => 'تشكيل مجلس الإدارة والجمعية العمومية وفق اللائحة الأساسية', 'dimension' => 'compliance', 'weight' => 20],
-            ['standard_code' => 'NCNP-C2', 'standard_name' => 'الالتزام بالأنظمة واللوائح وحفظ محاضر الاجتماعات المعتمدة', 'dimension' => 'compliance', 'weight' => 15],
-            ['standard_code' => 'NCNP-T1', 'standard_name' => 'نشر التقارير السنوية والسياسات واللائحة الأساسية في البوابة', 'dimension' => 'transparency', 'weight' => 20],
-            ['standard_code' => 'NCNP-T2', 'standard_name' => 'الإفصاح عن أعضاء مجلس الإدارة وقنوات التواصل والشكاوى', 'dimension' => 'transparency', 'weight' => 15],
-            ['standard_code' => 'NCNP-F1', 'standard_name' => 'اعتماد القوائم المالية المدققة ومطابقة الحسابات البنكية', 'dimension' => 'financial', 'weight' => 15],
-            ['standard_code' => 'NCNP-F2', 'standard_name' => 'الالتزام بضوابط الصرف ومراكز التكلفة والفصل بين الصلاحيات', 'dimension' => 'financial', 'weight' => 15],
+            ['standard_code' => 'NCNP-C1', 'standard_name' => 'تشكيل مجلس الإدارة والجمعية العمومية وفق اللائحة الأساسية', 'dimension' => 'compliance_commitment'],
+            ['standard_code' => 'NCNP-C2', 'standard_name' => 'الالتزام بالأنظمة واللوائح وحفظ محاضر الاجتماعات المعتمدة', 'dimension' => 'compliance_commitment'],
+            ['standard_code' => 'NCNP-T1', 'standard_name' => 'نشر التقارير السنوية والسياسات واللائحة الأساسية في البوابة', 'dimension' => 'transparency_disclosure'],
+            ['standard_code' => 'NCNP-T2', 'standard_name' => 'الإفصاح عن أعضاء مجلس الإدارة وقنوات التواصل والشكاوى', 'dimension' => 'transparency_disclosure'],
+            ['standard_code' => 'NCNP-F1', 'standard_name' => 'اعتماد القوائم المالية المدققة ومطابقة الحسابات البنكية', 'dimension' => 'financial_safety'],
+            ['standard_code' => 'NCNP-F2', 'standard_name' => 'الالتزام بضوابط الصرف ومراكز التكلفة والفصل بين الصلاحيات', 'dimension' => 'financial_safety'],
         ];
 
         foreach ($officialStandards as $std) {

@@ -241,6 +241,9 @@ export function AccountingView() {
   const [entryError, setEntryError] = useState<string | null>(null);
   const [fiscalLockDate, setFiscalLockDate] = useState<string>("");
   const [fiscalFeedback, setFiscalFeedback] = useState<string | null>(null);
+  const [reverseModal, setReverseModal] = useState<{ id: number; entry_number: string; reason: string } | null>(null);
+  const [reversing, setReversing] = useState(false);
+  const [reverseError, setReverseError] = useState<string | null>(null);
 
   // Account Drawer States
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
@@ -1109,18 +1112,9 @@ export function AccountingView() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={async () => {
-                              const reason = window.prompt(tr(`سبب عكس القيد ${je.entry_number}:`, `Reason to reverse ${je.entry_number}:`));
-                              if (!reason || !reason.trim()) return;
-                              try {
-                                await apiRequest(`/tenant/journal-entries/${je.id}/reverse`, {
-                                  method: "POST",
-                                  body: JSON.stringify({ reason: reason.trim() }),
-                                });
-                                await fetchAccountingData();
-                              } catch (err) {
-                                console.error("Reverse failed", err);
-                              }
+                            onClick={() => {
+                              setReverseError(null);
+                              setReverseModal({ id: je.id, entry_number: je.entry_number, reason: "" });
                             }}
                           >
                             <RotateCcw className="w-3.5 h-3.5 text-danger" />
@@ -1751,6 +1745,67 @@ export function AccountingView() {
             </Field>
           </div>
         </form>
+      </Drawer>
+
+      {/* DRAWER: Reverse Journal Entry (In-app modal — no browser prompt) */}
+      <Drawer
+        open={reverseModal !== null}
+        onClose={() => setReverseModal(null)}
+        title={tr("إصدار قيد عكسي", "Reverse Journal Entry")}
+        description={
+          reverseModal
+            ? tr(`سيتم إصدار قيد عكسي متوازن للقيد ${reverseModal.entry_number} وتوثيق السبب في سجل التدقيق.`, `A balanced reversing entry will be issued for ${reverseModal.entry_number}.`)
+            : undefined
+        }
+        className="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setReverseModal(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={reversing || !reverseModal?.reason.trim()}
+              onClick={async () => {
+                if (!reverseModal || !reverseModal.reason.trim()) return;
+                setReversing(true);
+                setReverseError(null);
+                try {
+                  await apiRequest(`/tenant/journal-entries/${reverseModal.id}/reverse`, {
+                    method: "POST",
+                    body: JSON.stringify({ reason: reverseModal.reason.trim() }),
+                  });
+                  setReverseModal(null);
+                  await fetchAccountingData();
+                } catch (err: unknown) {
+                  setReverseError(err instanceof Error ? err.message : tr("تعذّر عكس القيد", "Reversal failed"));
+                } finally {
+                  setReversing(false);
+                }
+              }}
+            >
+              {reversing ? t("common.loading") : tr("تأكيد عكس القيد", "Confirm Reversal")}
+            </Button>
+          </div>
+        }
+      >
+        {reverseModal && (
+          <div className="space-y-4">
+            {reverseError && (
+              <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+                {reverseError}
+              </div>
+            )}
+            <Field label={tr("سبب عكس القيد (إلزامي للتدقيق)", "Reversal reason (required for audit)")} required>
+              <Input
+                type="text"
+                required
+                value={reverseModal.reason}
+                onChange={(e) => setReverseModal({ ...reverseModal, reason: e.target.value })}
+              />
+            </Field>
+          </div>
+        )}
       </Drawer>
 
       {/* DRAWER: Create New Cost Center */}

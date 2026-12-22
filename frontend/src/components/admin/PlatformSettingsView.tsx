@@ -169,6 +169,17 @@ export function PlatformSettingsView() {
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState("120");
   const [requireEmailVerification, setRequireEmailVerification] = useState(true);
+  const [emailLogs, setEmailLogs] = useState<Array<{
+    id: number;
+    recipient_email: string;
+    subject: string;
+    purpose: string;
+    status: string;
+    smtp_host: string | null;
+    encryption: string | null;
+    error_message: string | null;
+    created_at: string;
+  }>>([]);
 
   const isArRef = useRef(isAr);
   useEffect(() => {
@@ -218,6 +229,9 @@ export function PlatformSettingsView() {
       const res = await apiRequest("/admin/platform-settings");
       if (res?.success && res?.data) {
         applySettings(res.data as PlatformSettingsData);
+        if (Array.isArray(res.email_delivery_logs)) {
+          setEmailLogs(res.email_delivery_logs);
+        }
       }
     } catch {
       showToast(
@@ -235,6 +249,9 @@ export function PlatformSettingsView() {
       .then((res) => {
         if (active && res?.success && res?.data) {
           applySettings(res.data as PlatformSettingsData);
+          if (Array.isArray(res.email_delivery_logs)) {
+            setEmailLogs(res.email_delivery_logs);
+          }
         }
       })
       .catch(() => {
@@ -667,6 +684,54 @@ export function PlatformSettingsView() {
               </Button>
             </div>
           </SurfaceCard>
+
+          <div className="lg:col-span-3">
+            <SurfaceCard>
+              <SectionHead
+                title={isAr ? "سجل اختبار ووصول البريد (SMTP Delivery Log)" : "Email Delivery & Test Log"}
+                hint={isAr ? "آخر 25 محاولة إرسال (اختبارات SMTP ودعوات المستخدمين) مع حالة التشفير." : "Latest 25 delivery attempts with host and encryption status."}
+              />
+              {emailLogs.length === 0 ? (
+                <p className="text-xs text-ink-muted py-4 text-center">
+                  {isAr ? "لا توجد محاولات إرسال مسجلة بعد. أرسل رسالة اختبار أعلاه للتحقق." : "No email delivery logs yet."}
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-start text-xs">
+                    <thead>
+                      <tr className="border-b border-line bg-surface-muted/60 text-ink-muted font-semibold">
+                        <th className="py-2 px-3 text-start">{isAr ? "المستلم" : "Recipient"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "الغرض" : "Purpose"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "الخادم / التشفير" : "Host / TLS"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "الحالة" : "Status"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "التوقيت" : "Time"}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {emailLogs.map((log) => (
+                        <tr key={log.id}>
+                          <td className="py-2 px-3 font-mono">{log.recipient_email}</td>
+                          <td className="py-2 px-3">{log.purpose === "invite" ? (isAr ? "دعوة مستخدم" : "Invite") : (isAr ? "اختبار SMTP" : "SMTP Test")}</td>
+                          <td className="py-2 px-3 font-mono text-ink-soft">
+                            {log.smtp_host || "—"} ({log.encryption || "none"})
+                          </td>
+                          <td className="py-2 px-3">
+                            <span className={log.status === "sent" ? "text-emerald-700 font-bold" : "text-rose-700 font-bold"}>
+                              {log.status === "sent" ? (isAr ? "تم الإرسال" : "Sent") : (isAr ? "فشل" : "Failed")}
+                            </span>
+                            {log.error_message && (
+                              <span className="block text-[10px] text-rose-600 truncate max-w-xs">{log.error_message}</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-ink-muted">{String(log.created_at || "").slice(0, 19).replace("T", " ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </SurfaceCard>
+          </div>
         </div>
       )}
 

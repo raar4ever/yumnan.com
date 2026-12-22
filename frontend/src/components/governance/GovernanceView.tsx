@@ -282,10 +282,12 @@ export function GovernanceView() {
   const [selectedStandard, setSelectedStandard] = useState<StandardItem | null>(null);
   const [submittingStandard, setSubmittingStandard] = useState(false);
   const [standardForm, setStandardForm] = useState({
-    status: "fully_compliant",
-    achieved_score: 100,
+    status: "under_review",
+    achieved_score: 0,
     evidence_path: "",
+    lock: false,
   });
+  const [standardError, setStandardError] = useState<string | null>(null);
 
   // Certified Board Meeting Minutes Modal State
   const [selectedMeetingForMinutes, setSelectedMeetingForMinutes] =
@@ -659,10 +661,12 @@ export function GovernanceView() {
 
   const handleOpenUpdateModal = (st: StandardItem) => {
     setSelectedStandard(st);
+    setStandardError(null);
     setStandardForm({
       status: st.status,
       achieved_score: st.achieved_score,
       evidence_path: st.evidence_path || "",
+      lock: false,
     });
   };
 
@@ -670,6 +674,7 @@ export function GovernanceView() {
     e.preventDefault();
     if (!selectedStandard) return;
     setSubmittingStandard(true);
+    setStandardError(null);
     try {
       const res = await apiRequest<ApiResponse<StandardItem>>(
         `/tenant/compliance-tracker/${selectedStandard.id}`,
@@ -683,7 +688,7 @@ export function GovernanceView() {
         await fetchGovernanceData();
       }
     } catch (err: unknown) {
-      console.error("Failed to update standard", err);
+      setStandardError(err instanceof Error ? err.message : tr("تعذّر تحديث المعيار", "Failed to update standard"));
     } finally {
       setSubmittingStandard(false);
     }
@@ -1641,6 +1646,12 @@ export function GovernanceView() {
             />
           </Field>
 
+          {standardError && (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+              {standardError}
+            </div>
+          )}
+
           <Field label={t("governance.evidence_file")}>
             <Input
               type="text"
@@ -1649,6 +1660,16 @@ export function GovernanceView() {
               className="font-mono"
             />
           </Field>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={standardForm.lock}
+              onChange={(e) => setStandardForm({ ...standardForm, lock: e.target.checked })}
+              className="rounded border-line text-brand"
+            />
+            <span>{tr("اعتماد وقفل التقييم نهائياً (لا يمكن تعديله بعد القفل)", "Approve & lock evaluation permanently")}</span>
+          </label>
         </form>
       </Drawer>
 
