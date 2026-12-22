@@ -75,6 +75,24 @@ function getActionMeta(action: string): { label: string; csvLabel: string; tone:
 }
 
 function formatTimestamp(value: string): string {
+  try {
+    const dt = new Date(value);
+    if (!Number.isNaN(dt.getTime())) {
+      const formatted = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Riyadh",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      }).format(dt);
+      return `${formatted} (الرياض)`;
+    }
+  } catch {
+    // fallback
+  }
   return value.replace("T", " ").slice(0, 19);
 }
 

@@ -494,7 +494,7 @@ export function InventoryView() {
               }}
             >
               <CheckCircle className="w-4 h-4" />
-              <span>{tr("إثبات الرصيد الافتتاحي", "Post opening stock")}</span>
+              <span>{tr("مطابقة وترحيل المخزون", "Reconcile & post stock")}</span>
             </Button>
             <Button
               variant="secondary"

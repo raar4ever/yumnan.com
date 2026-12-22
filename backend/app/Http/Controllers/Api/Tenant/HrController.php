@@ -373,6 +373,16 @@ class HrController extends Controller
             'net_salaries' => round($gross - $empGosi, 2),
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'hr',
+                'create',
+                "إنشاء مسودة مسير رواتب لشهر {$month} ({$employees->count()} موظف، صافي {$run->net_salaries} ر.س)",
+                ['payroll_run_id' => $run->id, 'month' => $month]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => "تم إنشاء مسودة مسير رواتب شهر {$month} بنجاح.",
@@ -395,13 +405,17 @@ class HrController extends Controller
             ], 422);
         }
 
+        $adminCcId = $request->input('cost_center_id')
+            ?: (\App\Models\CostCenter::where('tenant_id', $tenantId)->whereIn('category', ['admin', 'administrative'])->value('id')
+                ?? \App\Models\CostCenter::where('tenant_id', $tenantId)->where('is_active', true)->value('id'));
+
         $entry = AccountingPostingService::postPayrollRun(
             $tenantId,
             $run->payroll_month,
             $run->gross_salaries,
             $run->employee_gosi,
             $run->employer_gosi,
-            null,
+            $adminCcId,
             $request->user()->id
         );
 
@@ -411,6 +425,16 @@ class HrController extends Controller
             'approved_by' => $request->user()->id,
             'approved_at' => now(),
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'hr',
+                'approve',
+                "اعتماد مسير رواتب شهر {$run->payroll_month} وترحيل القيد ({$entry?->entry_number})",
+                ['payroll_run_id' => $run->id, 'journal_entry' => $entry?->entry_number, 'cost_center_id' => $adminCcId]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
@@ -435,14 +459,33 @@ class HrController extends Controller
         }
 
         $validated = $request->validate([
+            'payment_method' => 'nullable|in:wps,bank_transfer,cash',
             'payment_reference' => 'required|string|max:120',
         ]);
 
+        $methodLabels = [
+            'wps' => 'حماية الأجور (مُدد)',
+            'bank_transfer' => 'تحويل بنكي',
+            'cash' => 'نقدي',
+        ];
+        $methodText = isset($validated['payment_method']) ? ($methodLabels[$validated['payment_method']] ?? '') : '';
+        $fullRef = $methodText ? "{$methodText} — {$validated['payment_reference']}" : $validated['payment_reference'];
+
         $run->update([
             'status' => 'paid',
-            'payment_reference' => $validated['payment_reference'],
+            'payment_reference' => $fullRef,
             'paid_at' => now(),
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'hr',
+                'approve',
+                "توثيق سداد مسير رواتب شهر {$run->payroll_month} ({$fullRef})",
+                ['payroll_run_id' => $run->id, 'payment_reference' => $fullRef]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

@@ -58,6 +58,7 @@ interface CostCenterItem {
   category: string;
   allocated_budget: number;
   spent_amount?: number;
+  revenue_amount?: number;
 }
 
 interface JournalEntryLine {
@@ -874,13 +875,20 @@ export function AccountingView() {
                       {(() => {
                         const budget = Number(cc.allocated_budget) || 0;
                         const spent = Number(cc.spent_amount) || 0;
+                        const revenue = Number(cc.revenue_amount) || 0;
                         const remaining = budget - spent;
                         const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 1000) / 10) : (spent > 0 ? 100 : 0);
                         return (
                           <>
-                            <div className="grid grid-cols-3 gap-2 text-2xs">
+                            <div className="grid grid-cols-2 gap-2 text-2xs">
                               <div>
-                                <span className="text-ink-muted block">{tr("الموازنة", "Budget")}</span>
+                                <span className="text-ink-muted block">{tr("الإيرادات المحصّلة", "Revenues")}</span>
+                                <span className="font-mono font-bold text-emerald-700 tabular-nums">
+                                  {revenue.toLocaleString()} {currency}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-ink-muted block">{tr("الموازنة المعتمدة", "Budget")}</span>
                                 <span className="font-mono font-bold text-ink tabular-nums">
                                   {budget.toLocaleString()} {currency}
                                 </span>
@@ -892,7 +900,7 @@ export function AccountingView() {
                                 </span>
                               </div>
                               <div>
-                                <span className="text-ink-muted block">{tr("المتبقي", "Remaining")}</span>
+                                <span className="text-ink-muted block">{tr("المتبقي من الموازنة", "Remaining")}</span>
                                 <span className={`font-mono font-bold tabular-nums ${remaining < 0 ? "text-danger" : "text-success"}`}>
                                   {remaining.toLocaleString()} {currency}
                                 </span>

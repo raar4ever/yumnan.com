@@ -178,6 +178,16 @@ class BeneficiaryController extends Controller
             'status' => 'committee_review',
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'beneficiaries',
+                'create',
+                "إنشاء طلب مساعدة داخلي ({$requestNumber}) للمستفيد {$beneficiary->full_name} بمبلغ {$validated['requested_amount']} ر.س",
+                ['aid_request_id' => $aidRequest->id, 'need_score' => $needScore]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم تسجيل طلب المساعدة وحساب درجة الاحتياج بنجاح.',
@@ -214,6 +224,16 @@ class BeneficiaryController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'decision_date' => $decisionDate,
             ]);
+
+            try {
+                \App\Models\ActivityLog::record(
+                    $tenantId,
+                    'beneficiaries',
+                    'approve',
+                    "قرار لجنة المساعدات على الطلب {$aidRequest->request_number}: {$validated['decision_type']} بمبلغ {$validated['approved_amount']} ر.س ({$installmentsCount} دفعات)",
+                    ['aid_request_id' => $aidRequest->id, 'decision_type' => $validated['decision_type'], 'approved_amount' => $validated['approved_amount']]
+                );
+            } catch (\Throwable) {}
 
             if (in_array($validated['decision_type'], ['full_approval', 'partial_approval'])) {
                 $aidRequest->update([

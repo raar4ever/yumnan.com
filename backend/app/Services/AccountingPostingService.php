@@ -54,7 +54,7 @@ class AccountingPostingService
     /**
      * Generate a strictly monotonic, never-reused sequential Journal Entry number for the tenant.
      */
-    private static function nextEntryNumber(int $tenantId): string
+    public static function nextEntryNumber(int $tenantId): string
     {
         $prefix = 'JE-' . date('Y') . '-';
         $existingNumbers = JournalEntry::where('tenant_id', $tenantId)
@@ -69,12 +69,35 @@ class AccountingPostingService
             }
         }
 
-        // Also factor in max journal_entry ID across activity logs so deleted numbers are never reused
-        $maxId = (int) JournalEntry::where('tenant_id', $tenantId)->max('id');
-        $seq = max($maxSeq, $maxId) + 1;
-
+        $seq = $maxSeq + 1;
         $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         while (JournalEntry::where('tenant_id', $tenantId)->where('entry_number', $num)->exists()) {
+            $seq++;
+            $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        }
+        return $num;
+    }
+
+    /**
+     * Generate a globally unique, monotonic Receipt Voucher number for the tenant (prevents duplicate collisions).
+     */
+    public static function nextVoucherNumber(int $tenantId, string $code = 'RV'): string
+    {
+        $prefix = $code . '-' . date('Y') . '-';
+        $existingNumbers = ReceiptVoucher::where('voucher_number', 'like', $prefix . '%')
+            ->pluck('voucher_number');
+
+        $maxSeq = 0;
+        foreach ($existingNumbers as $vn) {
+            $suffix = (int) substr((string) $vn, strlen($prefix));
+            if ($suffix > $maxSeq) {
+                $maxSeq = $suffix;
+            }
+        }
+
+        $seq = $maxSeq + 1;
+        $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        while (ReceiptVoucher::where('voucher_number', $num)->exists()) {
             $seq++;
             $num = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
         }

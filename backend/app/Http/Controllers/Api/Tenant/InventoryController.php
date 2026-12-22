@@ -130,14 +130,19 @@ class InventoryController extends Controller
     }
 
     /**
-     * Post opening inventory balance JEs for existing items that have stock without an opening receipt JE.
+     * Post opening inventory balance JEs AND any legacy unposted inventory transactions
+     * so GL Inventory (1104) matches actual physical warehouse valuation 100%.
      */
     public function postOpeningBalances(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+        $programCcId = \App\Models\CostCenter::where('tenant_id', $tenantId)->where('category', 'program')->value('id')
+            ?? \App\Models\CostCenter::where('tenant_id', $tenantId)->where('is_active', true)->value('id');
+
         $items = InventoryItem::where('tenant_id', $tenantId)->get();
         $postedCount = 0;
 
+        // 1) Post opening balances for items that lack a posted inbound transaction
         foreach ($items as $item) {
             $hasInbound = InventoryTransaction::where('tenant_id', $tenantId)
                 ->where('item_id', $item->id)
@@ -145,40 +150,69 @@ class InventoryController extends Controller
                 ->whereNotNull('journal_entry_id')
                 ->exists();
 
-            if ($hasInbound) {
+            if (!$hasInbound) {
+                $outQty = (int) InventoryTransaction::where('tenant_id', $tenantId)
+                    ->where('item_id', $item->id)
+                    ->whereIn('transaction_type', ['out_aid', 'out_damage'])
+                    ->sum('quantity');
+
+                $openingQty = (int) $item->current_stock + $outQty;
+                $unitCost = (float) $item->estimated_unit_value;
+
+                if ($openingQty > 0 && $unitCost > 0) {
+                    $tx = InventoryTransaction::create([
+                        'tenant_id' => $tenantId,
+                        'item_id' => $item->id,
+                        'transaction_type' => 'in_donation',
+                        'quantity' => $openingQty,
+                        'notes' => "إثبات رصيد افتتاحي عيني للصنف ({$item->item_name}) — {$openingQty} {$item->unit_of_measure}",
+                        'created_by' => $request->user()->id,
+                    ]);
+
+                    AccountingPostingService::postInventoryTransaction($tx, $item, $unitCost, $programCcId, $request->user()->id);
+                    $postedCount++;
+                }
+            }
+        }
+
+        // 2) Post any legacy unposted inventory movements (e.g. out_aid without journal_entry_id)
+        $unpostedTxs = InventoryTransaction::with('item')
+            ->where('tenant_id', $tenantId)
+            ->whereNull('journal_entry_id')
+            ->whereIn('transaction_type', ['in_donation', 'in_purchase', 'out_aid', 'out_damage'])
+            ->get();
+
+        foreach ($unpostedTxs as $utx) {
+            if (!$utx->item) {
                 continue;
             }
-
-            $outQty = (int) InventoryTransaction::where('tenant_id', $tenantId)
-                ->where('item_id', $item->id)
-                ->whereIn('transaction_type', ['out_aid', 'out_damage'])
-                ->sum('quantity');
-
-            $openingQty = (int) $item->current_stock + $outQty;
-            $unitCost = (float) $item->estimated_unit_value;
-
-            if ($openingQty <= 0 || $unitCost <= 0) {
+            $unitCost = (float) ($utx->unit_cost > 0 ? $utx->unit_cost : $utx->item->estimated_unit_value);
+            if ($unitCost <= 0) {
                 continue;
             }
+            $je = AccountingPostingService::postInventoryTransaction($utx, $utx->item, $unitCost, $programCcId, $request->user()->id);
+            if ($je) {
+                $postedCount++;
+            }
+        }
 
-            $tx = InventoryTransaction::create([
-                'tenant_id' => $tenantId,
-                'item_id' => $item->id,
-                'transaction_type' => 'in_donation',
-                'quantity' => $openingQty,
-                'notes' => "إثبات رصيد افتتاحي عيني للصنف ({$item->item_name}) — {$openingQty} {$item->unit_of_measure}",
-                'created_by' => $request->user()->id,
-            ]);
-
-            AccountingPostingService::postInventoryTransaction($tx, $item, $unitCost, null, $request->user()->id);
-            $postedCount++;
+        if ($postedCount > 0) {
+            try {
+                \App\Models\ActivityLog::record(
+                    $tenantId,
+                    'inventory',
+                    'approve',
+                    "مطابقة وترحيل حركات وأرصدة المخزون للمحاسبة (عدد {$postedCount} قيد)",
+                    ['posted_count' => $postedCount]
+                );
+            } catch (\Throwable) {}
         }
 
         return response()->json([
             'success' => true,
             'message' => $postedCount > 0
-                ? "تم إثبات الرصيد الافتتاحي وترحيل القيود لعدد ({$postedCount}) صنف بنجاح."
-                : 'جميع أصناف المستودع مرحّلة أرصدتها الافتتاحية مسبقاً.',
+                ? "تمت مطابقة المخزون وترحيل عدد ({$postedCount}) قيد محاسبي بنجاح."
+                : 'رصيد المخزون المحاسبي مطابق للمستودع بالكامل ولا توجد حركات غير مرحّلة.',
             'data' => ['posted_count' => $postedCount],
         ]);
     }
@@ -249,7 +283,7 @@ class InventoryController extends Controller
         $dbType = $typeMap[$validated['transaction_type']];
         $userId = $request->user()->id;
 
-        return DB::transaction(function () use ($tenantId, $validated, $dbType, $userId) {
+        return DB::transaction(function () use ($tenantId, $validated, $dbType, $userId, $request) {
             $item = InventoryItem::where('tenant_id', $tenantId)
                 ->findOrFail($validated['inventory_item_id']);
 
@@ -284,8 +318,23 @@ class InventoryController extends Controller
                 'created_by' => $userId,
             ]);
 
+            // Link inventory movement to Program cost center (or requested cost center)
+            $costCenterId = $request->input('cost_center_id')
+                ?: (\App\Models\CostCenter::where('tenant_id', $tenantId)->where('category', 'program')->value('id')
+                    ?? \App\Models\CostCenter::where('tenant_id', $tenantId)->where('is_active', true)->value('id'));
+
             // Auto-post balanced double-entry Journal Entry (Dr Inventory / Cr In-Kind Revenue, or Dr Aid Expense / Cr Inventory)
-            $journalEntry = AccountingPostingService::postInventoryTransaction($transaction, $item, $unitCost, null, $userId);
+            $journalEntry = AccountingPostingService::postInventoryTransaction($transaction, $item, $unitCost, $costCenterId, $userId);
+
+            try {
+                \App\Models\ActivityLog::record(
+                    $tenantId,
+                    'inventory',
+                    'create',
+                    "حركة مستودع ({$dbType}) على {$item->item_name} بكمية {$quantity} — الرصيد الجديد: {$item->current_stock}",
+                    ['transaction_id' => $transaction->id, 'journal_entry' => $journalEntry?->entry_number]
+                );
+            } catch (\Throwable) {}
 
             return response()->json([
                 'success' => true,

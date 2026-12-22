@@ -5,6 +5,8 @@ import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
+import { Drawer } from "../ui/Drawer";
+import { Field, Input, Select } from "../ui/Field";
 import { CheckCircle2, FileCheck2, Plus, RefreshCw } from "lucide-react";
 
 interface PayrollRunRow {
@@ -27,6 +29,13 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [payModal, setPayModal] = useState<{
+    id: number;
+    month: string;
+    net: number;
+    payment_method: "wps" | "bank_transfer" | "cash";
+    payment_reference: string;
+  } | null>(null);
 
   const loadRuns = useCallback(async () => {
     try {
@@ -75,16 +84,20 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
     }
   };
 
-  const handleMarkPaid = async (id: number) => {
-    const ref = window.prompt(tr("أدخل مرجع الحوالة البنكية / ملف حماية الأجور (WPS):", "Enter Bank/WPS payment reference:"));
-    if (!ref || !ref.trim()) return;
+  const handleMarkPaidSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payModal || !payModal.payment_reference.trim()) return;
     try {
       setBusy(true);
       setFeedback(null);
-      const res = await apiRequest<{ success?: boolean; message?: string }>(`/tenant/hr/payroll-runs/${id}/pay`, {
+      const res = await apiRequest<{ success?: boolean; message?: string }>(`/tenant/hr/payroll-runs/${payModal.id}/pay`, {
         method: "POST",
-        body: JSON.stringify({ payment_reference: ref.trim() }),
+        body: JSON.stringify({
+          payment_method: payModal.payment_method,
+          payment_reference: payModal.payment_reference.trim(),
+        }),
       });
+      setPayModal(null);
       setFeedback({ ok: true, text: res?.message || tr("تم توثيق الصرف بنجاح", "Marked as paid") });
       await loadRuns();
     } catch (err: unknown) {
@@ -176,7 +189,20 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
                       </Button>
                     )}
                     {r.status === "approved" && (
-                      <Button size="sm" variant="primary" disabled={busy} onClick={() => handleMarkPaid(r.id)}>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() =>
+                          setPayModal({
+                            id: r.id,
+                            month: r.payroll_month,
+                            net: Number(r.net_salaries),
+                            payment_method: "wps",
+                            payment_reference: "",
+                          })
+                        }
+                      >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{tr("توثيق الصرف", "Mark Paid")}</span>
                       </Button>
@@ -191,6 +217,68 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
           </table>
         </div>
       )}
+
+      <Drawer
+        open={payModal !== null}
+        onClose={() => setPayModal(null)}
+        title={tr("توثيق سداد مسير الرواتب", "Record Payroll Payment")}
+        description={
+          payModal
+            ? tr(
+                `مسير شهر ${payModal.month} — الصافي: ${payModal.net.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`,
+                `Month ${payModal.month} — Net: ${payModal.net.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+              )
+            : undefined
+        }
+        className="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setPayModal(null)}>
+              {tr("إلغاء", "Cancel")}
+            </Button>
+            <Button
+              type="submit"
+              form="payroll-mark-paid-form"
+              variant="primary"
+              disabled={busy || !payModal?.payment_reference.trim()}
+            >
+              {busy ? tr("جارٍ الحفظ...", "Saving...") : tr("تأكيد السداد", "Confirm Payment")}
+            </Button>
+          </div>
+        }
+      >
+        {payModal && (
+          <form id="payroll-mark-paid-form" onSubmit={handleMarkPaidSubmit} className="space-y-4">
+            <Field label={tr("طريقة السداد", "Payment method")} required>
+              <Select
+                value={payModal.payment_method}
+                onChange={(e) =>
+                  setPayModal({
+                    ...payModal,
+                    payment_method: e.target.value as "wps" | "bank_transfer" | "cash",
+                  })
+                }
+              >
+                <option value="wps">{tr("نظام حماية الأجور (مُدد / WPS)", "WPS / Mudad")}</option>
+                <option value="bank_transfer">{tr("تحويل بنكي مباشر", "Direct Bank Transfer")}</option>
+                <option value="cash">{tr("نقدي", "Cash")}</option>
+              </Select>
+            </Field>
+            <Field label={tr("مرجع الحوالة / ملف حماية الأجور", "Transfer / WPS Reference")} required>
+              <Input
+                type="text"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={payModal.payment_reference}
+                onChange={(e) =>
+                  setPayModal({ ...payModal, payment_reference: e.target.value })
+                }
+              />
+            </Field>
+          </form>
+        )}
+      </Drawer>
     </SurfaceCard>
   );
 }

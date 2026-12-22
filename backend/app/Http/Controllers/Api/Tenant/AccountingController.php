@@ -50,8 +50,14 @@ class AccountingController extends Controller
                     ->where('chart_of_accounts.account_type', 'expense')
                     ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as s')
                     ->value('s');
+                $revenue = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+                    ->where('journal_entry_lines.cost_center_id', $cc->id)
+                    ->where('chart_of_accounts.account_type', 'revenue')
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.credit - journal_entry_lines.debit),0) as r')
+                    ->value('r');
                 $row = $cc->toArray();
                 $row['spent_amount'] = round($spent, 2);
+                $row['revenue_amount'] = round($revenue, 2);
                 return $row;
             });
 
@@ -141,9 +147,9 @@ class AccountingController extends Controller
             ], 422);
         }
 
-        $entryNumber = 'JE-' . date('Y') . '-' . str_pad((JournalEntry::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
+        $entryNumber = \App\Services\AccountingPostingService::nextEntryNumber($tenantId);
 
-        $entry = \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $validated, $entryNumber, $request) {
+        $entry = \Illuminate\Support\Facades\DB::transaction(function () use ($tenantId, $validated, $entryNumber, $request, $totalDebit) {
             $journalEntry = JournalEntry::create([
                 'tenant_id' => $tenantId,
                 'entry_number' => $entryNumber,
@@ -165,6 +171,16 @@ class AccountingController extends Controller
                     'memo' => $lineData['memo'] ?? null,
                 ]);
             }
+
+            try {
+                \App\Models\ActivityLog::record(
+                    $tenantId,
+                    'financial',
+                    'create',
+                    "قيد محاسبي يدوي ({$entryNumber}) بمبلغ {$totalDebit} ر.س — {$validated['description']}",
+                    ['entry_id' => $journalEntry->id, 'amount' => $totalDebit]
+                );
+            } catch (\Throwable) {}
 
             return $journalEntry;
         });
@@ -326,7 +342,7 @@ class AccountingController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $voucherNumber = 'RV-' . date('Y') . '-' . str_pad((string) (ReceiptVoucher::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
+        $voucherNumber = \App\Services\AccountingPostingService::nextVoucherNumber($tenantId, 'RV');
 
         $voucher = ReceiptVoucher::create([
             'tenant_id' => $tenantId,

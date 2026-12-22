@@ -1163,12 +1163,14 @@ export function HrView() {
             />
             <KpiCard
               label={tr("حصة صاحب العمل (11.75%)", "Employer GOSI (11.75%)")}
-              value={Math.round(
-                (data?.employees || []).reduce(
-                  (sum, e) => sum + (Number(e.basic_salary || 0) + Number(e.housing_allowance || 0)) * 0.1175,
-                  0
-                )
-              ).toLocaleString()}
+              value={(
+                Math.round(
+                  (data?.employees || []).reduce(
+                    (sum, e) => sum + (Number(e.basic_salary || 0) + Number(e.housing_allowance || 0)) * 0.1175,
+                    0
+                  ) * 100
+                ) / 100
+              ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               unit={currency}
               tone="amber"
             />

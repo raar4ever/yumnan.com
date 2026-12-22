@@ -200,7 +200,7 @@ class DonorController extends Controller
 
             $costCenterId = $validated['cost_center_id'] ?? $campaign?->cost_center_id;
             $restriction = $validated['restriction_type'] ?? ($campaign?->restriction_type ?? 'unrestricted');
-            $voucherNumber = 'RV-' . date('Y') . '-' . str_pad((string) (ReceiptVoucher::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
+            $voucherNumber = AccountingPostingService::nextVoucherNumber($tenantId, 'RV');
             $dbMethod = in_array($validated['payment_method'], ['mada', 'apple_pay'], true) ? 'online' : $validated['payment_method'];
 
             $voucher = ReceiptVoucher::create([
