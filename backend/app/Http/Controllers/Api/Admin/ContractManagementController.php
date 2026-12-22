@@ -191,16 +191,54 @@ class ContractManagementController extends Controller
         });
 
         $allReceipts = SaasPaymentReceipt::with([
-            'tenant:id,ngo_name,license_number',
+            'tenant:id,ngo_name,license_number,is_demo',
             'contract:id,contract_number',
             'invoice:id,invoice_number',
             'recorder:id,name',
         ])->orderByDesc('created_at')->limit(100)->get();
 
+        // Traceable KPI summary: REAL non-demo contracts ONLY, with separate demo counter
+        $realContracts = $contracts->filter(fn ($c) => !($c['tenant']?->is_demo));
+        $demoContractsCount = $contracts->count() - $realContracts->count();
+        $activeRealContracts = $realContracts->filter(fn ($c) => in_array($c['status'], ['active', 'signed'], true));
+
+        $activeValueInclVat = round((float) $activeRealContracts->sum('total_amount_sar'), 2);
+        $contractedMrrPreVat = round((float) $activeRealContracts->sum(
+            fn ($c) => ($c['duration_months'] ?? 0) > 0 ? ((float) $c['agreed_amount_sar'] / (int) $c['duration_months']) : 0
+        ), 2);
+        $collectedInclVat = round((float) $realContracts->sum('paid_sar'), 2);
+        $remainingInclVat = round((float) $realContracts->sum('remaining_sar'), 2);
+
+        $overdueCount = 0;
+        $dueSoonCount = 0;
+        $today = Carbon::today();
+        $soonLimit = Carbon::today()->addDays(14);
+        foreach ($contracts as $c) {
+            foreach (($c['installments'] ?? []) as $inst) {
+                if ($inst->status === 'paid') continue;
+                $due = Carbon::parse($inst->due_date);
+                if ($due->lt($today)) {
+                    $overdueCount++;
+                } elseif ($due->lte($soonLimit)) {
+                    $dueSoonCount++;
+                }
+            }
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
-                'contracts' => $contracts,
+                'summary' => [
+                    'active_contracts_value_incl_vat' => $activeValueInclVat,
+                    'contracted_mrr_pre_vat' => $contractedMrrPreVat,
+                    'collected_incl_vat' => $collectedInclVat,
+                    'remaining_incl_vat' => $remainingInclVat,
+                    'real_contracts_count' => $realContracts->count(),
+                    'demo_contracts_count' => $demoContractsCount,
+                    'overdue_installments_count' => $overdueCount,
+                    'due_soon_installments_count' => $dueSoonCount,
+                ],
+                'contracts' => $contracts->values(),
                 'receipts' => $allReceipts,
                 'tenants' => Tenant::orderBy('ngo_name')->get(['id', 'ngo_name', 'license_number', 'is_demo']),
                 'plans' => SubscriptionPlan::orderBy('sort_order')->get(['id', 'name', 'code', 'price_sar', 'billing_cycle']),

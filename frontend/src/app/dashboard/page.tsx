@@ -48,6 +48,57 @@ export default function DashboardPage() {
   const activeRole = roleOverride ?? defaultRole;
   const currentTab = tabOverride ?? defaultTab;
 
+  // Read initial section from URL (?section=...) and support browser Back/Forward
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const sec = sp.get("section");
+      if (sec) setCurrentTab(sec);
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, []);
+
+  // Push section to URL and update document.title dynamically
+  const selectTab = (nextTab: string) => {
+    setCurrentTab(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", nextTab);
+      window.history.pushState({}, "", url.toString());
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const tabTitleMap: Record<string, string> = {
+      "admin-overview": t("nav.admin_overview"),
+      "admin-organizations": t("nav.organizations"),
+      "admin-leads": t("nav.admin_leads"),
+      "admin-contracts": t("nav.admin_contracts"),
+      "admin-billing": t("nav.admin_billing"),
+      "admin-broadcasts": t("nav.admin_broadcasts"),
+      "admin-support": t("nav.admin_support"),
+      "admin-analytics": t("nav.platform_analytics"),
+      "admin-platform-settings": t("nav.platform_settings"),
+      dashboard: t("nav.dashboard"),
+      accounting: t("nav.accounting"),
+      beneficiaries: t("nav.beneficiaries"),
+      governance: t("nav.governance"),
+      donors: t("nav.donors"),
+      volunteers: t("nav.volunteers"),
+      hr: t("nav.hr"),
+      inventory: t("nav.inventory"),
+      correspondence: t("nav.correspondence"),
+      fleet: t("nav.fleet"),
+      settings: t("nav.settings"),
+    };
+    const label = tabTitleMap[currentTab] || t("brand.name");
+    document.title = `${label} | ${t("brand.name")}`;
+  }, [currentTab, t]);
+
   // Redirect unauthenticated users to /login
   useEffect(() => {
     if (!isLoading && !user) {
@@ -108,7 +159,7 @@ export default function DashboardPage() {
               : "admin-overview"
             : currentTab
         }
-        onSelectTab={(tab) => setCurrentTab(tab)}
+        onSelectTab={selectTab}
         isOpenMobile={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         isCollapsed={isSidebarCollapsed}
@@ -125,7 +176,7 @@ export default function DashboardPage() {
           onToggleSidebar={() => setMobileSidebarOpen(true)}
           isSidebarCollapsed={isSidebarCollapsed}
           onToggleSidebarCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-          onSelectTab={setCurrentTab}
+          onSelectTab={selectTab}
           onOpenCommandPalette={() => setCommandOpen(true)}
           activeRole={activeRole}
           onSelectRole={setActiveRole}
@@ -134,7 +185,7 @@ export default function DashboardPage() {
         <CommandPalette
           isOpen={commandOpen}
           onClose={() => setCommandOpen(false)}
-          onSelectTab={(tab) => setCurrentTab(tab)}
+          onSelectTab={selectTab}
           activeRole={activeRole}
         />
 
@@ -186,7 +237,7 @@ export default function DashboardPage() {
             ) : currentTab === "admin-organizations" ? (
               <OrganizationsManagement onInspectTenant={handleInspectTenant} />
             ) : (
-              <ExecutiveOverviewView onNavigateTab={(tab) => setCurrentTab(tab)} />
+              <ExecutiveOverviewView onNavigateTab={selectTab} />
             )
           ) : (
             <>

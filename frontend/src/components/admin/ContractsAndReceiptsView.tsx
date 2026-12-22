@@ -5,6 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { KpiCard } from "../ui/KpiCard";
 import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { useToast } from "../ui/ToastProvider";
 import {
@@ -17,6 +18,10 @@ import {
   RotateCcw,
   X,
   Search,
+  AlertTriangle,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 type TabType = "contracts" | "receipts";
@@ -28,12 +33,14 @@ export function ContractsAndReceiptsView() {
 
   const [tab, setTab] = useState<TabType>("contracts");
   const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<any | null>(null);
   const [contracts, setContracts] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
   const [tenants, setTenants] = useState<any[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [expandedContractId, setExpandedContractId] = useState<number | null>(null);
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -46,7 +53,7 @@ export function ContractsAndReceiptsView() {
     tenant_id: "",
     plan_id: "",
     contract_type: "new",
-    agreed_amount_sar: "9600",
+    agreed_amount_sar: "",
     duration_months: "12",
     start_date: new Date().toISOString().slice(0, 10),
     payment_schedule: "single",
@@ -69,8 +76,9 @@ export function ContractsAndReceiptsView() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiRequest("/admin/contracts");
+      const res = await apiRequest(`/admin/contracts?_t=${Date.now()}`);
       if (res?.success && res?.data) {
+        setSummary(res.data.summary || null);
         setContracts(res.data.contracts || []);
         setReceipts(res.data.receipts || []);
         setTenants(res.data.tenants || []);
@@ -239,6 +247,64 @@ export function ContractsAndReceiptsView() {
         }
       />
 
+      {/* Real Traceable Financial Summary (Excludes Demo/Test Contracts) */}
+      {summary && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KpiCard
+              label={isAr ? "قيمة العقود السارية (شامل الضريبة)" : "Active Contracts (incl. VAT)"}
+              value={Number(summary.active_contracts_value_incl_vat || 0).toLocaleString("en-US")}
+              unit={isAr ? "ر.س" : "SAR"}
+              subtext={
+                isAr
+                  ? `${summary.real_contracts_count ?? 0} عقد حقيقي · ${summary.demo_contracts_count ?? 0} اختباري مستبعد`
+                  : `${summary.real_contracts_count ?? 0} real · ${summary.demo_contracts_count ?? 0} demo excluded`
+              }
+              icon={<FileText className="w-4 h-4" />}
+              tone="navy"
+            />
+            <KpiCard
+              label={isAr ? "الإيراد الشهري المكافئ (قبل الضريبة)" : "Contracted MRR (excl. VAT)"}
+              value={Number(summary.contracted_mrr_pre_vat || 0).toLocaleString("en-US")}
+              unit={isAr ? "ر.س" : "SAR"}
+              subtext={isAr ? "محسوب من العقود الحقيقية السارية فقط" : "Real active contracts only"}
+              icon={<CalendarClock className="w-4 h-4" />}
+              tone="sky"
+            />
+            <KpiCard
+              label={isAr ? "المحصّل بسندات قبض (شامل الضريبة)" : "Collected Receipts (incl. VAT)"}
+              value={Number(summary.collected_incl_vat || 0).toLocaleString("en-US")}
+              unit={isAr ? "ر.س" : "SAR"}
+              subtext={isAr ? "صافي سندات القبض الحقيقية" : "Net real payment receipts"}
+              icon={<Receipt className="w-4 h-4" />}
+              tone="emerald"
+            />
+            <KpiCard
+              label={isAr ? "المتبقي غير المحصّل (شامل الضريبة)" : "Remaining Unpaid (incl. VAT)"}
+              value={Number(summary.remaining_incl_vat || 0).toLocaleString("en-US")}
+              unit={isAr ? "ر.س" : "SAR"}
+              subtext={
+                isAr
+                  ? `${summary.overdue_installments_count ?? 0} دفعة متأخرة · ${summary.due_soon_installments_count ?? 0} تستحق خلال 14 يوماً`
+                  : `${summary.overdue_installments_count ?? 0} overdue · ${summary.due_soon_installments_count ?? 0} due in 14d`
+              }
+              icon={<AlertTriangle className="w-4 h-4" />}
+              tone="amber"
+            />
+          </div>
+          {(summary.overdue_installments_count > 0 || summary.due_soon_installments_count > 0) && (
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                {isAr
+                  ? `تنبيه استحقاق الدفعات: يوجد ${summary.overdue_installments_count} دفعة متأخرة و${summary.due_soon_installments_count} دفعة تستحق خلال 14 يوماً.`
+                  : `Installment alert: ${summary.overdue_installments_count} overdue and ${summary.due_soon_installments_count} due within 14 days.`}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex flex-wrap gap-1.5 p-1.5 bg-white rounded-2xl border border-line shadow-2xs">
         <button
@@ -296,77 +362,139 @@ export function ContractsAndReceiptsView() {
                   <tr className="border-b border-line text-ink-muted font-semibold">
                     <th className="py-3 px-2 text-start">{isAr ? "رقم العقد" : "Contract #"}</th>
                     <th className="py-3 px-2 text-start">{isAr ? "المنظمة" : "Organization"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "الفترة" : "Period"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "القيمة / المدفوع / المتبقي" : "Total / Paid / Remaining"}</th>
+                    <th className="py-3 px-2 text-start">{isAr ? "الفترة والاستحقاق القادم" : "Period & Next Due"}</th>
+                    <th className="py-3 px-2 text-start">{isAr ? "القيمة (شامل الضريبة) / المدفوع / المتبقي" : "Total (incl. VAT) / Paid / Due"}</th>
                     <th className="py-3 px-2 text-start">{isAr ? "الحالة" : "Status"}</th>
                     <th className="py-3 px-2 text-end">{isAr ? "إجراءات" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {filteredContracts.map((c) => (
-                    <tr key={c.id} className="hover:bg-surface-muted/50">
-                      <td className="py-3 px-2 font-mono font-bold text-brand">
-                        {c.contract_number}
-                        <div className="text-[10px] text-ink-muted font-normal">{c.contract_type}</div>
-                      </td>
-                      <td className="py-3 px-2">
-                        <div className="font-bold text-ink">{c.tenant?.ngo_name || "—"}</div>
-                        <div className="text-[11px] text-ink-muted">{c.plan?.name || (isAr ? "اتفاق مخصص" : "Custom")}</div>
-                      </td>
-                      <td className="py-3 px-2 font-mono text-[11px] text-ink-soft" dir="ltr">
-                        {c.start_date} → {c.end_date}
-                      </td>
-                      <td className="py-3 px-2 font-mono">
-                        <div className="font-bold text-ink">{Number(c.total_amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}</div>
-                        <div className="text-[11px] text-success">
-                          {isAr ? "مدفوع:" : "Paid:"} {Number(c.paid_sar).toLocaleString()} |{" "}
-                          <span className="text-warning">{isAr ? "متبقي:" : "Due:"} {Number(c.remaining_sar).toLocaleString()}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-2">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusMeta[c.status]?.cls || ""}`}>
-                          {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 text-end">
-                        <div className="inline-flex items-center gap-1.5">
-                          {c.status !== "active" && c.status !== "cancelled" && (
+                  {filteredContracts.map((c) => {
+                    const isExpanded = expandedContractId === c.id;
+                    const installments = Array.isArray(c.installments) ? c.installments : [];
+                    return (
+                      <React.Fragment key={c.id}>
+                        <tr className="hover:bg-surface-muted/50">
+                          <td className="py-3 px-2 font-mono font-bold text-brand">
                             <button
                               type="button"
-                              onClick={() => handleContractStatus(c.id, "active")}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer"
+                              onClick={() => setExpandedContractId(isExpanded ? null : c.id)}
+                              className="inline-flex items-center gap-1 hover:underline cursor-pointer"
                             >
-                              {isAr ? "اعتماد وتفعيل" : "Activate"}
+                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              <span>{c.contract_number}</span>
                             </button>
-                          )}
-                          {c.remaining_sar > 0 && c.status !== "cancelled" && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReceiptContract(c);
-                                setReceiptForm((prev) => ({
-                                  ...prev,
-                                  installment_id: c.next_installment ? String(c.next_installment.id) : "",
-                                  amount_sar: String(c.next_installment ? c.next_installment.amount_sar - c.next_installment.paid_amount_sar : c.remaining_sar),
-                                }));
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-brand hover:bg-brand-hover text-white text-[11px] font-bold cursor-pointer"
-                            >
-                              {isAr ? "سند قبض" : "Issue Receipt"}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setPrintContract(c)}
-                            className="p-1.5 rounded-lg border border-line bg-white hover:bg-surface-muted text-ink-soft cursor-pointer"
-                            title={isAr ? "عرض / طباعة PDF" : "View / Print PDF"}
-                          >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            <div className="text-[10px] text-ink-muted font-normal">
+                              {c.contract_type === "renewal"
+                                ? isAr ? "تجديد" : "Renewal"
+                                : c.contract_type === "addendum"
+                                ? isAr ? "ملحق" : "Addendum"
+                                : isAr ? "جديد" : "New"}
+                              {` · ${installments.length} ${isAr ? "دفعات" : "inst."}`}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold text-ink">{c.tenant?.ngo_name || "—"}</span>
+                              {c.tenant?.is_demo && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
+                                  {isAr ? "اختبارية" : "Demo"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-ink-muted">{c.plan?.name || (isAr ? "اتفاق مخصص" : "Custom")}</div>
+                          </td>
+                          <td className="py-3 px-2 font-mono text-[11px] text-ink-soft" dir="ltr">
+                            <div>{c.start_date} → {c.end_date}</div>
+                            {c.next_installment?.due_date && (
+                              <div className="text-[10px] text-amber-700 font-sans mt-0.5">
+                                {isAr ? `الدفعة القادمة: ${c.next_installment.due_date}` : `Next due: ${c.next_installment.due_date}`}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-2 font-mono">
+                            <div className="font-bold text-ink">{Number(c.total_amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}</div>
+                            <div className="text-[11px] text-success">
+                              {isAr ? "مدفوع:" : "Paid:"} {Number(c.paid_sar).toLocaleString()} |{" "}
+                              <span className="text-warning">{isAr ? "متبقي:" : "Due:"} {Number(c.remaining_sar).toLocaleString()}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-2">
+                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusMeta[c.status]?.cls || ""}`}>
+                              {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-2 text-end">
+                            <div className="inline-flex items-center gap-1.5">
+                              {c.status !== "active" && c.status !== "cancelled" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleContractStatus(c.id, "active")}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer"
+                                >
+                                  {isAr ? "اعتماد وتفعيل" : "Activate"}
+                                </button>
+                              )}
+                              {c.remaining_sar > 0 && c.status !== "cancelled" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReceiptContract(c);
+                                    setReceiptForm((prev) => ({
+                                      ...prev,
+                                      installment_id: c.next_installment ? String(c.next_installment.id) : "",
+                                      amount_sar: String(c.next_installment ? c.next_installment.amount_sar - c.next_installment.paid_amount_sar : c.remaining_sar),
+                                    }));
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-brand hover:bg-brand-hover text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  {isAr ? "سند قبض" : "Issue Receipt"}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setPrintContract(c)}
+                                className="p-1.5 rounded-lg border border-line bg-white hover:bg-surface-muted text-ink-soft cursor-pointer"
+                                title={isAr ? "عرض / طباعة PDF" : "View / Print PDF"}
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && installments.length > 0 && (
+                          <tr className="bg-surface-muted/40">
+                            <td colSpan={6} className="p-3">
+                              <div className="text-[11px] font-bold text-ink mb-2">
+                                {isAr ? `جدول الدفعات والاستحقاقات (${installments.length})` : `Installments Schedule (${installments.length})`}
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                                {installments.map((inst: any) => {
+                                  const dueStr = String(inst.due_date || "").slice(0, 10);
+                                  const rem = Math.max(0, Number(inst.amount_sar) - Number(inst.paid_amount_sar || 0));
+                                  return (
+                                    <div key={inst.id} className="p-2.5 rounded-xl bg-white border border-line text-[11px] space-y-1">
+                                      <div className="flex items-center justify-between">
+                                        <span className="font-bold text-ink">{isAr ? `الدفعة #${inst.installment_number}` : `Inst #${inst.installment_number}`}</span>
+                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${inst.status === "paid" ? "bg-emerald-50 text-emerald-700" : inst.status === "partial" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-800"}`}>
+                                          {inst.status === "paid" ? (isAr ? "مدفوعة" : "Paid") : inst.status === "partial" ? (isAr ? "جزئية" : "Partial") : (isAr ? "مستحقة" : "Due")}
+                                        </span>
+                                      </div>
+                                      <div dir="ltr" className="font-mono text-ink-muted text-start">{isAr ? `الاستحقاق: ${dueStr}` : `Due: ${dueStr}`}</div>
+                                      <div className="font-mono font-bold text-ink">
+                                        {Number(inst.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}{" "}
+                                        {rem > 0 && <span className="text-warning font-normal">({isAr ? "متبقي" : "rem"}: {rem.toLocaleString()})</span>}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -460,8 +588,17 @@ export function ContractsAndReceiptsView() {
                 <select
                   value={contractForm.plan_id}
                   onChange={(e) => {
-                    const p = plans.find((x) => String(x.id) === e.target.value);
-                    setContractForm({ ...contractForm, plan_id: e.target.value, agreed_amount_sar: p ? String(p.price_sar) : contractForm.agreed_amount_sar });
+                    const pid = e.target.value;
+                    const p = plans.find((x) => String(x.id) === pid);
+                    setContractForm((prev) => ({
+                      ...prev,
+                      plan_id: pid,
+                      // Never overwrite a manually entered agreed amount; only pre-fill if empty
+                      agreed_amount_sar:
+                        prev.agreed_amount_sar.trim() === "" && p
+                          ? String(p.price_sar)
+                          : prev.agreed_amount_sar,
+                    }));
                   }}
                   className={inputClass}
                 >
@@ -472,6 +609,21 @@ export function ContractsAndReceiptsView() {
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">{isAr ? "المبلغ المتفق عليه (قبل الضريبة)" : "Agreed Amount (SAR)"}</label>
                 <input required type="number" min={0} value={contractForm.agreed_amount_sar} onChange={(e) => setContractForm({ ...contractForm, agreed_amount_sar: e.target.value })} className={`${inputClass} font-mono`} />
+                {(() => {
+                  const chosen = plans.find((x) => String(x.id) === contractForm.plan_id);
+                  if (!chosen || String(chosen.price_sar) === contractForm.agreed_amount_sar.trim()) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setContractForm((prev) => ({ ...prev, agreed_amount_sar: String(chosen.price_sar) }))}
+                      className="mt-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                    >
+                      {isAr
+                        ? `استخدام سعر الباقة (${Number(chosen.price_sar).toLocaleString()} ر.س)`
+                        : `Use plan price (${Number(chosen.price_sar).toLocaleString()} SAR)`}
+                    </button>
+                  );
+                })()}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">{isAr ? "المدة (بالأشهر)" : "Duration (Months)"}</label>
@@ -599,11 +751,42 @@ export function ContractsAndReceiptsView() {
               </div>
             </div>
             <div className="p-4 rounded-xl bg-canvas border border-line text-xs space-y-2">
-              <div className="flex justify-between"><span>{isAr ? "المبلغ المتفق عليه:" : "Agreed Amount:"}</span><strong className="font-mono">{Number(printContract.agreed_amount_sar).toLocaleString()} ر.س</strong></div>
-              <div className="flex justify-between"><span>{isAr ? "ضريبة القيمة المضافة:" : "VAT:"}</span><strong className="font-mono">{Number(printContract.vat_sar).toLocaleString()} ر.س</strong></div>
-              <div className="flex justify-between border-t border-line pt-2 text-sm"><span className="font-bold">{isAr ? "الإجمالي المستحق:" : "Total:"}</span><strong className="font-mono text-brand">{Number(printContract.total_amount_sar).toLocaleString()} ر.س</strong></div>
+              <div className="flex justify-between"><span>{isAr ? "المبلغ المتفق عليه (قبل الضريبة):" : "Agreed Amount (excl. VAT):"}</span><strong className="font-mono">{Number(printContract.agreed_amount_sar).toLocaleString()} ر.س</strong></div>
+              <div className="flex justify-between"><span>{isAr ? "ضريبة القيمة المضافة (15%):" : "VAT (15%):"}</span><strong className="font-mono">{Number(printContract.vat_sar).toLocaleString()} ر.س</strong></div>
+              <div className="flex justify-between border-t border-line pt-2 text-sm"><span className="font-bold">{isAr ? "الإجمالي المستحق (شامل الضريبة):" : "Total (incl. VAT):"}</span><strong className="font-mono text-brand">{Number(printContract.total_amount_sar).toLocaleString()} ر.س</strong></div>
               <div className="flex justify-between"><span>{isAr ? "المدة:" : "Period:"}</span><strong className="font-mono">{printContract.start_date} → {printContract.end_date} ({printContract.duration_months} شهر)</strong></div>
             </div>
+            {Array.isArray(printContract.installments) && printContract.installments.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-ink">{isAr ? "جدول الدفعات وتواريخ الاستحقاق" : "Payment Installments Schedule"}</div>
+                <div className="overflow-x-auto border border-line rounded-xl">
+                  <table className="w-full text-[11px] text-start">
+                    <thead>
+                      <tr className="bg-canvas border-b border-line text-ink-muted">
+                        <th className="py-2 px-3 text-start">{isAr ? "الدفعة" : "#"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "تاريخ الاستحقاق" : "Due Date"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "المبلغ (شامل الضريبة)" : "Amount"}</th>
+                        <th className="py-2 px-3 text-start">{isAr ? "المدفوع" : "Paid"}</th>
+                        <th className="py-2 px-3 text-end">{isAr ? "الحالة" : "Status"}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {printContract.installments.map((inst: any) => (
+                        <tr key={inst.id}>
+                          <td className="py-2 px-3 font-bold">#{inst.installment_number}</td>
+                          <td className="py-2 px-3 font-mono" dir="ltr">{String(inst.due_date || "").slice(0, 10)}</td>
+                          <td className="py-2 px-3 font-mono font-bold">{Number(inst.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}</td>
+                          <td className="py-2 px-3 font-mono text-success">{Number(inst.paid_amount_sar || 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}</td>
+                          <td className="py-2 px-3 text-end font-semibold">
+                            {inst.status === "paid" ? (isAr ? "مدفوعة" : "Paid") : inst.status === "partial" ? (isAr ? "مدفوعة جزئياً" : "Partial") : (isAr ? "مستحقة" : "Due")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
             <p className="text-xs text-ink-soft leading-relaxed">
               {printContract.terms_snapshot?.scope}
             </p>

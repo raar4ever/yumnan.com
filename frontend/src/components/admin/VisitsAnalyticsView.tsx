@@ -25,8 +25,8 @@ import {
 } from "lucide-react";
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -277,61 +277,56 @@ export function VisitsAnalyticsView() {
           </div>
         </div>
 
-        <div className="h-72 w-full" dir="ltr">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data?.daily_series || []} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-              <defs>
-                <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-brand)" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="var(--color-brand)" stopOpacity={0.01} />
-                </linearGradient>
-                <linearGradient id="visitorsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0.01} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
-                tickFormatter={(v: string | number) => String(v).slice(5)}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
-                axisLine={false}
-                tickLine={false}
-                allowDecimals={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--color-surface)",
-                  border: "1px solid var(--color-line)",
-                  borderRadius: "var(--radius-control)",
-                  fontSize: "12px",
-                  color: "var(--color-ink)",
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="views"
-                name={tr("المشاهدات", "Views")}
-                stroke="var(--color-brand)"
-                strokeWidth={2.2}
-                fill="url(#viewsGrad)"
-              />
-              <Area
-                type="monotone"
-                dataKey="visitors"
-                name={tr("الزوار الفريدون", "Unique Visitors")}
-                stroke="var(--color-accent)"
-                strokeWidth={2.2}
-                fill="url(#visitorsGrad)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+        {(data?.kpis.total_views ?? 0) === 0 ? (
+          <EmptyState
+            icon={Eye}
+            title={tr("لا توجد زيارات مسجلة خلال هذه الفترة", "No visits recorded in this period")}
+          />
+        ) : (
+          <div className="h-72 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data?.daily_series || []} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                  tickFormatter={(v: string | number) => String(v).slice(5)}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                  axisLine={false}
+                  tickLine={false}
+                  allowDecimals={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--color-surface)",
+                    border: "1px solid var(--color-line)",
+                    borderRadius: "var(--radius-control)",
+                    fontSize: "12px",
+                    color: "var(--color-ink)",
+                  }}
+                />
+                <Bar
+                  dataKey="views"
+                  name={tr("المشاهدات", "Views")}
+                  fill="var(--color-brand)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={24}
+                />
+                <Bar
+                  dataKey="visitors"
+                  name={tr("الزوار الفريدون", "Unique Visitors")}
+                  fill="var(--color-accent)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={24}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </SurfaceCard>
 
       {/* Top Pages & Sources / Devices */}

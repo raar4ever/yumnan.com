@@ -590,6 +590,11 @@ class SaasAdminController extends Controller
         } catch (\Throwable) {
         }
 
+        $isLocalRelay = in_array($setting->mail_host, ['127.0.0.1', 'localhost'], true);
+        $lastSmtpLog = AdminAuditLog::whereIn('action', ['smtp_test_succeeded', 'smtp_test_failed'])
+            ->orderByDesc('created_at')
+            ->first();
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -599,7 +604,13 @@ class SaasAdminController extends Controller
                     'laravel_version' => app()->version(),
                     'environment' => app()->environment(),
                     'db_connected' => true,
-                    'smtp_configured' => !empty($setting->mail_host) && $setting->has_mail_password,
+                    'smtp_configured' => !empty($setting->mail_host) && ($setting->has_mail_password || $isLocalRelay),
+                    'smtp_host' => $setting->mail_host,
+                    'last_smtp_test' => $lastSmtpLog ? [
+                        'status' => $lastSmtpLog->action === 'smtp_test_succeeded' ? 'success' : 'failed',
+                        'description' => $lastSmtpLog->description,
+                        'tested_at' => $lastSmtpLog->created_at?->toIso8601String(),
+                    ] : null,
                     'gtm_id' => $setting->gtm_id ?: 'GTM-NWQ2BK6X',
                     'pending_jobs' => $pendingJobs,
                     'failed_jobs' => $failedJobs,

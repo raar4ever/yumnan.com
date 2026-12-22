@@ -222,11 +222,25 @@ class PlatformSettingsController extends Controller
                     ->subject('رسالة اختبار إعدادات البريد — ' . ($setting->platform_name ?: 'منصة يمنان'));
             });
 
+            AdminAuditLog::record(
+                'smtp_test_succeeded',
+                'نجح إرسال البريد التجريبي إلى ' . $validated['to_email'] . ' عبر ' . ($setting->mail_host ?: 'SMTP'),
+                'settings',
+                $setting->id
+            );
+
             return response()->json([
                 'success' => true,
                 'message' => 'تم إرسال البريد التجريبي بنجاح إلى ' . $validated['to_email'],
             ]);
         } catch (\Throwable $e) {
+            AdminAuditLog::record(
+                'smtp_test_failed',
+                'فشل إرسال البريد التجريبي إلى ' . $validated['to_email'] . ': ' . mb_substr($e->getMessage(), 0, 200),
+                'settings',
+                $setting->id
+            );
+
             return response()->json([
                 'success' => false,
                 'message' => 'فشل الاتصال بخادم البريد: ' . $e->getMessage(),

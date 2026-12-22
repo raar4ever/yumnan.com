@@ -187,8 +187,16 @@ export function SupportAndAuditView() {
                 <p className="text-xs font-semibold text-ink-muted">{tr("البريد SMTP", "SMTP")}</p>
                 <p className={`flex items-center gap-1.5 text-sm font-bold mt-1 ${health.smtp_configured ? "text-success" : "text-warning"}`}>
                   {health.smtp_configured ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-                  {health.smtp_configured ? tr("مهيأ", "Configured") : tr("غير مكتمل", "Incomplete")}
+                  {health.smtp_configured ? tr("مهيأ وجاهز", "Configured") : tr("غير مكتمل", "Incomplete")}
                 </p>
+                {(health as any).last_smtp_test && (
+                  <p className={`text-[11px] mt-1 ${(health as any).last_smtp_test.status === "success" ? "text-emerald-700" : "text-rose-700"}`}>
+                    {(health as any).last_smtp_test.status === "success"
+                      ? tr("آخر اختبار: ناجح", "Last test: OK")
+                      : tr("آخر اختبار: فشل", "Last test: Failed")}{" "}
+                    · {new Date((health as any).last_smtp_test.tested_at).toLocaleDateString(isAr ? "ar-SA" : "en-US")}
+                  </p>
+                )}
               </SurfaceCard>
               <SurfaceCard>
                 <p className="text-xs font-semibold text-ink-muted">{tr("طابور المهام", "Queue")}</p>

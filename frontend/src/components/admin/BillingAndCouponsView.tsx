@@ -308,21 +308,43 @@ export function BillingAndCouponsView() {
                   <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
                     <th className="py-3 px-4 text-start">{tr("رقم الفاتورة", "Invoice #")}</th>
                     <th className="py-3 px-4 text-start">{tr("الجهة", "Organization")}</th>
-                    <th className="py-3 px-4 text-start">{tr("الإجمالي مع الضريبة", "Total incl. VAT")}</th>
+                    <th className="py-3 px-4 text-start">{tr("تاريخ الاستحقاق", "Due Date")}</th>
+                    <th className="py-3 px-4 text-start">{tr("الإجمالي (شامل الضريبة)", "Total incl. VAT")}</th>
                     <th className="py-3 px-4 text-end">{tr("الحالة", "Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {invoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-surface-muted/60">
-                      <td className="py-3 px-4 font-mono font-bold text-brand">{inv.invoice_number}</td>
-                      <td className="py-3 px-4 font-semibold text-ink">{inv.tenant?.ngo_name || "—"}</td>
-                      <td className="py-3 px-4 font-bold text-ink tabular-nums">{Number(inv.total_sar).toLocaleString("en-US")} {currency}</td>
-                      <td className="py-3 px-4 text-end">
-                        <Badge tone={inv.status === "paid" ? "success" : "warning"}>{inv.status === "paid" ? tr("مدفوعة", "Paid") : tr("معلّقة", "Pending")}</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {invoices.map((inv: any) => {
+                    const dueStr = inv.due_date ? String(inv.due_date).slice(0, 10) : null;
+                    const isOverdue =
+                      inv.status !== "paid" &&
+                      dueStr &&
+                      new Date(dueStr + "T23:59:59").getTime() < Date.now();
+                    return (
+                      <tr key={inv.id} className="hover:bg-surface-muted/60">
+                        <td className="py-3 px-4 font-mono font-bold text-brand">{inv.invoice_number}</td>
+                        <td className="py-3 px-4 font-semibold text-ink">{inv.tenant?.ngo_name || "—"}</td>
+                        <td className="py-3 px-4 font-mono text-xs text-ink-soft" dir="ltr">
+                          {dueStr || "—"}
+                          {isOverdue && (
+                            <span className="ms-2 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-sans text-[10px] font-bold">
+                              {tr("متأخرة", "Overdue")}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 font-bold text-ink tabular-nums">{Number(inv.total_sar).toLocaleString("en-US")} {currency}</td>
+                        <td className="py-3 px-4 text-end">
+                          <Badge tone={inv.status === "paid" ? "success" : isOverdue ? "danger" : "warning"}>
+                            {inv.status === "paid"
+                              ? tr("مدفوعة", "Paid")
+                              : isOverdue
+                              ? tr("متأخرة", "Overdue")
+                              : tr("مستحقة", "Pending")}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

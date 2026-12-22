@@ -32,7 +32,7 @@ export function KpiCard({
     <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-2xs hover:border-zinc-300 transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-zinc-500 truncate">{label}</p>
+          <p className="text-xs font-medium text-zinc-500 leading-snug">{label}</p>
           <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
             <span className="text-2xl font-bold text-zinc-900 tabular-nums">
               {value}

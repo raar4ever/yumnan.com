@@ -175,7 +175,7 @@ export function ExecutiveOverviewView({
       {/* 4 Traceable Financial KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label={tr("قيمة العقود السارية", "Active Contracts Value")}
+          label={tr("قيمة العقود السارية (شامل الضريبة)", "Active Contracts (incl. VAT)")}
           value={(data?.kpis.active_contracts_value_sar ?? 0).toLocaleString("en-US")}
           unit={currency}
           subtext={tr(
@@ -186,18 +186,18 @@ export function ExecutiveOverviewView({
           tone="navy"
         />
         <KpiCard
-          label={tr("الإيراد الشهري المتكرر المكافئ", "Contracted MRR")}
+          label={tr("الإيراد الشهري المكافئ (قبل الضريبة)", "Contracted MRR (excl. VAT)")}
           value={(data?.kpis.contracted_mrr_sar ?? 0).toLocaleString("en-US")}
           unit={currency}
           subtext={tr(
-            `السنوي المكافئ: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`,
-            `ARR: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`
+            `السنوي قبل الضريبة: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`,
+            `ARR excl. VAT: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`
           )}
           icon={<TrendingUp className="w-4 h-4" />}
           tone="sky"
         />
         <KpiCard
-          label={tr("مفوتر غير محصّل (ذمم)", "Invoiced & Unpaid")}
+          label={tr("المفوتر غير المحصّل — ذمم (شامل الضريبة)", "Invoiced Unpaid (incl. VAT)")}
           value={(data?.kpis.invoiced_unpaid_sar ?? 0).toLocaleString("en-US")}
           unit={currency}
           subtext={tr(
@@ -208,7 +208,7 @@ export function ExecutiveOverviewView({
           tone="amber"
         />
         <KpiCard
-          label={tr("المحصّل فعلياً بسندات قبض", "Collected via Receipts")}
+          label={tr("المحصّل بسندات قبض (شامل الضريبة)", "Collected Receipts (incl. VAT)")}
           value={(data?.kpis.collected_receipts_sar ?? 0).toLocaleString("en-US")}
           unit={currency}
           subtext={tr(
@@ -358,7 +358,15 @@ export function ExecutiveOverviewView({
           {!data?.expiring_soon?.length ? (
             <EmptyState
               icon={CheckCircle2}
-              title={tr("جميع الاشتراكات سارية", "All subscriptions are active")}
+              title={
+                (data?.kpis.active_tenants ?? 0) === 0
+                  ? tr("لا توجد اشتراكات نشطة حالياً", "No active subscriptions yet")
+                  : tr("لا توجد اشتراكات قريبة من الانتهاء", "No subscriptions expiring soon")
+              }
+              description={tr(
+                "عتبة التنبيه: الاشتراكات التي يتبقى على انتهائها 30 يوماً أو أقل.",
+                "Alert threshold: subscriptions with 30 days or fewer remaining."
+              )}
             />
           ) : (
             <div className="space-y-2.5">
