@@ -30,7 +30,14 @@ class InventoryController extends Controller
             ->with(['item', 'journalEntry:id,entry_number'])
             ->orderBy('created_at', 'desc')
             ->limit(30)
-            ->get();
+            ->get()
+            ->map(function ($tx) {
+                $row = $tx->toArray();
+                $unitCost = (float) (($tx->unit_cost ?? 0) > 0 ? $tx->unit_cost : ($tx->item?->estimated_unit_value ?? 0));
+                $row['unit_cost'] = round($unitCost, 2);
+                $row['total_cost'] = round(((float) $tx->quantity) * $unitCost, 2);
+                return $row;
+            });
 
         $totalValuation = $items->sum(function ($item) {
             return (float) $item->current_quantity * (float) $item->cost_per_unit;

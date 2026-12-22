@@ -781,7 +781,12 @@ export function InventoryView() {
                           {tx.quantity} {tx.item?.unit_of_measure}
                         </td>
                         <td className="py-3 px-4 font-mono text-success font-semibold tabular-nums">
-                          {Number(tx.total_cost).toLocaleString()} {currency}
+                          {(
+                            Number.isFinite(Number(tx.total_cost)) && Number(tx.total_cost) > 0
+                              ? Number(tx.total_cost)
+                              : Number(tx.quantity || 0) * Number(tx.unit_cost || 0)
+                          ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
+                          {currency}
                         </td>
                         <td className="py-3 px-4 text-xs">
                           {tx.donor_name ? (

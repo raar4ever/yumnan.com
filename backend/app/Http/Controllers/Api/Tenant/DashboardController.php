@@ -121,7 +121,7 @@ class DashboardController extends Controller
                     ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as s')
                     ->value('s');
                 $budget = (float) $cc->allocated_budget;
-                $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : 0;
+                $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : null;
 
                 return [
                     'id' => $cc->id,

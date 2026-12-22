@@ -27,7 +27,9 @@ class AuditAndNotificationController extends Controller
             $this->seedInitialActivityLogs($tenantId, $request->user());
         }
 
-        $query = ActivityLog::where('tenant_id', $tenantId)->latest();
+        $query = ActivityLog::where('tenant_id', $tenantId)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc');
 
         if ($request->has('module') && $request->module !== 'all') {
             $query->where('module', $request->module);

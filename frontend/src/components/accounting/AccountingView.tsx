@@ -877,7 +877,8 @@ export function AccountingView() {
                         const spent = Number(cc.spent_amount) || 0;
                         const revenue = Number(cc.revenue_amount) || 0;
                         const remaining = budget - spent;
-                        const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 1000) / 10) : (spent > 0 ? 100 : 0);
+                        const hasBudget = budget > 0;
+                        const pct = hasBudget ? Math.min(100, Math.round((spent / budget) * 1000) / 10) : null;
                         return (
                           <>
                             <div className="grid grid-cols-2 gap-2 text-2xs">
@@ -901,19 +902,21 @@ export function AccountingView() {
                               </div>
                               <div>
                                 <span className="text-ink-muted block">{tr("المتبقي من الموازنة", "Remaining")}</span>
-                                <span className={`font-mono font-bold tabular-nums ${remaining < 0 ? "text-danger" : "text-success"}`}>
-                                  {remaining.toLocaleString()} {currency}
+                                <span className={`font-mono font-bold tabular-nums ${hasBudget && remaining < 0 ? "text-danger" : "text-success"}`}>
+                                  {hasBudget ? `${remaining.toLocaleString()} ${currency}` : tr("بدون موازنة", "No budget")}
                                 </span>
                               </div>
                             </div>
                             <div className="flex items-center justify-between text-2xs">
                               <span className="text-ink-muted">{tr("نسبة الاستهلاك الفعلي", "Burn rate")}</span>
-                              <span className="font-mono font-bold text-brand tabular-nums">{pct}%</span>
+                              <span className="font-mono font-bold text-brand tabular-nums">
+                                {pct !== null ? `${pct}%` : tr("بدون موازنة", "No budget")}
+                              </span>
                             </div>
                             <div className="w-full bg-surface-muted h-1.5 rounded-full overflow-hidden border border-line/60">
                               <div
-                                className={`h-full rounded-full transition-all ${remaining < 0 ? "bg-danger" : "bg-brand"}`}
-                                style={{ width: `${pct}%` }}
+                                className={`h-full rounded-full transition-all ${hasBudget && remaining < 0 ? "bg-danger" : "bg-brand"}`}
+                                style={{ width: `${pct ?? 0}%` }}
                               />
                             </div>
                           </>

@@ -246,6 +246,12 @@ class AccountingPostingService
 
         $waqfRevAccount = self::ensureAccount($tenantId, '4103', 'ريع الأوقاف والاستثمار الخيري', 'revenue', 'permanently_restricted', 2);
 
+        $ccId = $voucher->cost_center_id
+            ?? $installment->lease?->waqf?->cost_center_id
+            ?? CostCenter::where('tenant_id', $tenantId)->where('center_code', 'like', 'CC-WQF%')->value('id')
+            ?? CostCenter::where('tenant_id', $tenantId)->where('center_code', 'like', 'CC-FND%')->value('id')
+            ?? CostCenter::where('tenant_id', $tenantId)->where('is_active', true)->value('id');
+
         $desc = "تحصيل إيجار وقف — سند {$voucher->voucher_number} (قسط #{$installment->installment_number})";
         $entry = self::postBalancedEntry(
             $tenantId,
@@ -254,8 +260,8 @@ class AccountingPostingService
             $installment->id,
             $desc,
             [
-                ['account_id' => $bankAccount->id, 'debit' => $amount, 'credit' => 0, 'cost_center_id' => $voucher->cost_center_id, 'memo' => $desc],
-                ['account_id' => $waqfRevAccount->id, 'debit' => 0, 'credit' => $amount, 'cost_center_id' => $voucher->cost_center_id, 'memo' => $desc],
+                ['account_id' => $bankAccount->id, 'debit' => $amount, 'credit' => 0, 'cost_center_id' => $ccId, 'memo' => $desc],
+                ['account_id' => $waqfRevAccount->id, 'debit' => 0, 'credit' => $amount, 'cost_center_id' => $ccId, 'memo' => $desc],
             ],
             $userId
         );
@@ -309,6 +315,45 @@ class AccountingPostingService
         }
 
         return self::postBalancedEntry($tenantId, now()->toDateString(), 'salary', null, $desc, $lines, $userId);
+    }
+
+    /**
+     * 3b) Payroll Payment Settlement: Dr Accrued Salaries (2101) / Cr Bank (1102) or Cash (1101).
+     */
+    public static function postPayrollPayment(
+        int $tenantId,
+        string $month,
+        float $netSalaries,
+        string $paymentMethod = 'wps',
+        string $reference = '',
+        ?int $costCenterId = null,
+        ?int $userId = null
+    ): ?JournalEntry {
+        $net = round($netSalaries, 2);
+        if ($net <= 0) {
+            return null;
+        }
+
+        $accruedSal = self::ensureAccount($tenantId, '2101', 'رواتب وأجور مستحقة الدفع', 'liability', 'unrestricted', 2);
+        $bank = $paymentMethod === 'cash'
+            ? self::ensureAccount($tenantId, '1101', 'صندوق النثرية والمقر الرئيسي', 'asset')
+            : self::ensureAccount($tenantId, '1102', 'الحساب البنكي الرئيسي - مصرف الراجحي', 'asset');
+
+        $refSuffix = $reference !== '' ? " ({$reference})" : '';
+        $desc = "سداد صافي مسير الرواتب لشهر {$month}{$refSuffix}";
+
+        return self::postBalancedEntry(
+            $tenantId,
+            now()->toDateString(),
+            'salary',
+            null,
+            $desc,
+            [
+                ['account_id' => $accruedSal->id, 'debit' => $net, 'credit' => 0, 'cost_center_id' => $costCenterId, 'memo' => $desc],
+                ['account_id' => $bank->id, 'debit' => 0, 'credit' => $net, 'cost_center_id' => $costCenterId, 'memo' => $desc],
+            ],
+            $userId
+        );
     }
 
     /**

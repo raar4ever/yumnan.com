@@ -471,6 +471,19 @@ class HrController extends Controller
         $methodText = isset($validated['payment_method']) ? ($methodLabels[$validated['payment_method']] ?? '') : '';
         $fullRef = $methodText ? "{$methodText} — {$validated['payment_reference']}" : $validated['payment_reference'];
 
+        $adminCcId = \App\Models\CostCenter::where('tenant_id', $tenantId)->whereIn('category', ['admin', 'administrative'])->value('id')
+            ?? \App\Models\CostCenter::where('tenant_id', $tenantId)->where('is_active', true)->value('id');
+
+        $payEntry = AccountingPostingService::postPayrollPayment(
+            $tenantId,
+            $run->payroll_month,
+            (float) $run->net_salaries,
+            $validated['payment_method'] ?? 'wps',
+            $fullRef,
+            $adminCcId,
+            $request->user()->id
+        );
+
         $run->update([
             'status' => 'paid',
             'payment_reference' => $fullRef,
@@ -482,14 +495,16 @@ class HrController extends Controller
                 $tenantId,
                 'hr',
                 'approve',
-                "توثيق سداد مسير رواتب شهر {$run->payroll_month} ({$fullRef})",
-                ['payroll_run_id' => $run->id, 'payment_reference' => $fullRef]
+                "توثيق سداد مسير رواتب شهر {$run->payroll_month} ({$fullRef}) — قيد السداد {$payEntry?->entry_number}",
+                ['payroll_run_id' => $run->id, 'payment_reference' => $fullRef, 'payment_journal_entry' => $payEntry?->entry_number]
             );
         } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
-            'message' => "تم توثيق صرف مسير {$run->payroll_month} بمرجع ({$run->payment_reference}).",
+            'message' => $payEntry
+                ? "تم توثيق صرف مسير {$run->payroll_month} وترحيل قيد السداد ({$payEntry->entry_number}) بنجاح."
+                : "تم توثيق صرف مسير {$run->payroll_month} بمرجع ({$run->payment_reference}).",
             'data' => $run->fresh(['journalEntry:id,entry_number']),
         ]);
     }

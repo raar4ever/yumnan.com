@@ -70,7 +70,7 @@ interface DashboardData {
     center_name: string;
     allocated_budget: number;
     spent_amount: number;
-    burn_rate_percentage: number;
+    burn_rate_percentage: number | null;
   }>;
   recent_transactions: Array<{
     type: "receipt" | "payment";
@@ -409,17 +409,19 @@ export function TenantDashboard() {
                   <div className="flex items-center justify-between gap-2 mb-1.5 text-xs">
                     <span className="font-semibold text-ink truncate">{proj.center_name}</span>
                     <Badge
-                      tone={proj.burn_rate_percentage >= 90 ? "warning" : "neutral"}
+                      tone={proj.burn_rate_percentage !== null && proj.burn_rate_percentage >= 90 ? "warning" : "neutral"}
                       className="font-mono shrink-0"
                     >
-                      {proj.burn_rate_percentage}%
+                      {proj.burn_rate_percentage !== null
+                        ? `${proj.burn_rate_percentage}%`
+                        : tr("بدون موازنة", "No budget")}
                     </Badge>
                   </div>
 
                   <div className="w-full h-2 rounded-full bg-line overflow-hidden mb-2">
                     <div
                       className="h-full bg-accent rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, proj.burn_rate_percentage)}%` }}
+                      style={{ width: `${Math.min(100, proj.burn_rate_percentage ?? 0)}%` }}
                     />
                   </div>
 
