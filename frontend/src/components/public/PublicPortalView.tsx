@@ -72,6 +72,76 @@ interface PortalData {
   awqaf: WaqfItem[];
 }
 
+const DEMO_SHOWCASE_PORTAL: PortalData = {
+  tenant: {
+    id: 0,
+    ngo_name: "جمعية نموذجية للعرض (مثال افتراضي على يُمْنان)",
+    license_number: "DEMO-0000",
+    domain_subdomain: "yumnan-demo",
+    tax_number: "—",
+    national_address: "بيئة عرض افتراضية — لا تمثل جهة مسجلة",
+    governance_score: 0,
+  },
+  projects: [
+    {
+      id: 101,
+      code: "DEMO-PRG-01",
+      name: "برنامج كفالة ورعاية الأسر (مشروع عرض افتراضي)",
+      allocated_budget: 250000,
+      spent_amount: 162500,
+      target_remaining: 87500,
+      completion_percentage: 65,
+    },
+    {
+      id: 102,
+      code: "DEMO-PRG-02",
+      name: "سلال الإطعام والرعاية الموسمية (مشروع عرض افتراضي)",
+      allocated_budget: 120000,
+      spent_amount: 90000,
+      target_remaining: 30000,
+      completion_percentage: 75,
+    },
+    {
+      id: 103,
+      code: "DEMO-PRG-03",
+      name: "تأهيل وتمكين الأيتام تعليمياً (مشروع عرض افتراضي)",
+      allocated_budget: 180000,
+      spent_amount: 72000,
+      target_remaining: 108000,
+      completion_percentage: 40,
+    },
+  ],
+  awqaf: [
+    {
+      id: 201,
+      waqf_name: "وقف استثماري نموذجي (مثال عرض افتراضي)",
+      waqf_deed_number: "DEMO-WAQF-01",
+      annual_rental_value: 180000,
+      waqf_condition_text: "نموذج توضيحي لكيفية عرض الأوقاف وشروط الواقف للمتبرعين في البوابة.",
+    },
+  ],
+  disclosures: [
+    {
+      id: 301,
+      title: "نموذج التقرير السنوي والشفافية المالية (مثال افتراضي)",
+      document_type: "financial_report",
+      year: 2026,
+      published_date: "2026-01-15",
+      file_url: "#",
+      description: "مثال توضيحي لكيفية نشر القوائم المالية وتقارير الإفصاح للعموم عبر بوابة يُمْنان.",
+    },
+    {
+      id: 302,
+      title: "نموذج اللائحة الأساسية وسياسات الحوكمة (مثال افتراضي)",
+      document_type: "governance_policy",
+      year: 2026,
+      published_date: "2026-01-10",
+      file_url: "#",
+      description: "مثال توضيحي لعرض السياسات واللوائح التنظيمية المعتمدة على بوابة الجمعية.",
+    },
+  ],
+};
+
 export function PublicPortalView({
   onBackToDashboard,
   slugOrId = "1",
@@ -165,6 +235,13 @@ export function PublicPortalView({
   }, [donorPhone, donorName, donationAmount, isGift, recipientName, selectedCampaignId]);
 
   const fetchPortalData = async () => {
+    if (isDemo || slugOrId === "yumnan-demo" || slugOrId.startsWith("demo")) {
+      setPortalData(DEMO_SHOWCASE_PORTAL);
+      setSelectedCampaignId(DEMO_SHOWCASE_PORTAL.projects[0].id);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const res = await apiRequest(`/public/ngo/${encodeURIComponent(slugOrId)}`);

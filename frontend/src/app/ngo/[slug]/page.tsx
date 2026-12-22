@@ -80,10 +80,10 @@ function PublicNgoContent() {
               </span>
             </div>
             <Link
-              href="/#pricing"
+              href="/#request-activation"
               className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-2xs font-bold transition-colors"
             >
-              <span>{isAr ? "اشترك لجمعيتك" : "Get This for Your NGO"}</span>
+              <span>{isAr ? "اطلب تفعيل جمعيتك" : "Request activation"}</span>
               <DiagArrow className="w-3 h-3" />
             </Link>
           </div>
