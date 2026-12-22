@@ -30,6 +30,8 @@ import {
   Pencil,
   BarChart3,
   BookOpen,
+  RotateCcw,
+  Lock,
 } from "lucide-react";
 import { VouchersTab } from "./VouchersTab";
 
@@ -894,9 +896,29 @@ export function AccountingView() {
               <h2 className="text-base font-bold text-ink">{t("accounting.tab_journal_entries")}</h2>
               <p className="text-xs text-ink-muted mt-0.5">{t("accounting.balance_status")}</p>
             </div>
-            <Badge tone="neutral" className="font-mono tabular-nums w-fit">
-              {journalEntries.length} {tr("قيد", "entries")}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-control bg-surface-muted border border-line text-xs">
+                <Lock className="w-3.5 h-3.5 text-brand" />
+                <span className="text-ink-muted font-semibold">{tr("إقفال الفترة حتى:", "Fiscal lock:")}</span>
+                <input
+                  type="date"
+                  onChange={async (e) => {
+                    try {
+                      await apiRequest("/tenant/accounting/fiscal-lock", {
+                        method: "PUT",
+                        body: JSON.stringify({ fiscal_lock_date: e.target.value || null }),
+                      });
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="bg-transparent font-mono text-xs text-ink focus:outline-none"
+                />
+              </div>
+              <Badge tone="neutral" className="font-mono tabular-nums w-fit">
+                {journalEntries.length} {tr("قيد", "entries")}
+              </Badge>
+            </div>
           </div>
 
           {loading ? (
@@ -947,6 +969,28 @@ export function AccountingView() {
                         <Badge tone="success" className="font-mono tabular-nums">
                           {Number(je.total_debit).toLocaleString()} {currency}
                         </Badge>
+                        {je.entry_type !== "reversing" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={async () => {
+                              const reason = window.prompt(tr(`سبب عكس القيد ${je.entry_number}:`, `Reason to reverse ${je.entry_number}:`));
+                              if (!reason || !reason.trim()) return;
+                              try {
+                                await apiRequest(`/tenant/journal-entries/${je.id}/reverse`, {
+                                  method: "POST",
+                                  body: JSON.stringify({ reason: reason.trim() }),
+                                });
+                                await fetchAccountingData();
+                              } catch (err) {
+                                console.error("Reverse failed", err);
+                              }
+                            }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 text-danger" />
+                            <span className="text-danger">{tr("عكس القيد", "Reverse")}</span>
+                          </Button>
+                        )}
                       </div>
                     </div>
 

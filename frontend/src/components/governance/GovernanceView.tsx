@@ -927,6 +927,13 @@ export function GovernanceView() {
                               )}
                               <span>{statusMeta.label}</span>
                             </Badge>
+                            <Badge tone={(meeting as any).approval_status === "signed_approved" || meeting.is_locked ? "success" : "neutral"}>
+                              {(meeting as any).approval_status === "signed_approved" || meeting.is_locked
+                                ? tr("محضر معتمد وموقّع", "Minutes Signed")
+                                : (meeting as any).approval_status === "minutes_uploaded"
+                                ? tr("محضر بانتظار التوقيع", "Minutes Uploaded")
+                                : tr("مسودة محضر", "Draft Minutes")}
+                            </Badge>
                           </div>
                           <h3 className="text-sm font-bold text-ink">{meeting.meeting_title}</h3>
                         </div>
@@ -942,6 +949,35 @@ export function GovernanceView() {
                               {t("governance.location")}: {meeting.location}
                             </div>
                           </div>
+
+                          {!meeting.is_locked && (
+                            <Button
+                              size="sm"
+                              variant="accent"
+                              onClick={async () => {
+                                const minutes = window.prompt(
+                                  tr("أدخل ملخص محضر الاجتماع للاعتماد والتوقيع النهائي:", "Enter meeting minutes to approve and sign:"),
+                                  meeting.minutes_text || ""
+                                );
+                                if (!minutes || minutes.trim().length < 10) return;
+                                try {
+                                  await apiRequest(`/tenant/meetings/${meeting.id}/approve`, {
+                                    method: "POST",
+                                    body: JSON.stringify({
+                                      approval_status: "signed_approved",
+                                      minutes_text: minutes.trim(),
+                                      quorum_achieved: true,
+                                    }),
+                                  });
+                                  await fetchGovernanceData();
+                                } catch (err) {
+                                  console.error("Approve meeting failed", err);
+                                }
+                              }}
+                            >
+                              <span>{tr("اعتماد وتوقيع المحضر", "Approve & Sign")}</span>
+                            </Button>
+                          )}
 
                           {/* Interactive Session Controls */}
                           {meeting.status === "scheduled" && (

@@ -262,10 +262,34 @@ class FleetController extends Controller
             ]);
         }
 
+        // Auto-post balanced accounting entry for fleet maintenance expense (Dr 5202 / Cr 1102)
+        $journalEntry = null;
+        $cost = round((float) ($validated['cost'] ?? 0), 2);
+        if ($cost > 0) {
+            $maintExp = \App\Services\AccountingPostingService::ensureAccount($tenantId, '5202', 'مصاريف تشغيل وصيانة أسطول الحركة', 'expense', 'unrestricted', 2);
+            $bank = \App\Services\AccountingPostingService::ensureAccount($tenantId, '1102', 'الحساب البنكي الرئيسي - مصرف الراجحي', 'asset');
+            $desc = "صيانة مركبة ({$vehicle->plate_number}) — {$validated['workshop_name']}";
+            $journalEntry = \App\Services\AccountingPostingService::postBalancedEntry(
+                $tenantId,
+                $validated['maintenance_date'],
+                'aid_payout',
+                $maintenance->id,
+                $desc,
+                [
+                    ['account_id' => $maintExp->id, 'debit' => $cost, 'credit' => 0, 'memo' => $desc],
+                    ['account_id' => $bank->id, 'debit' => 0, 'credit' => $cost, 'memo' => $desc],
+                ],
+                $request->user()->id
+            );
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Maintenance record logged successfully',
+            'message' => $journalEntry
+                ? "تم تسجيل سجل الصيانة وترحيل القيد المحاسبي ({$journalEntry->entry_number}) بنجاح."
+                : 'تم تسجيل سجل الصيانة بنجاح.',
             'data' => $maintenance,
+            'journal_entry_number' => $journalEntry?->entry_number,
         ], 201);
     }
 }

@@ -12,6 +12,7 @@ import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { PayrollRunsPanel } from "./PayrollRunsPanel";
 import {
   Users,
   UserCheck,
@@ -273,7 +274,7 @@ function createInitialEmpForm(): EmpFormState {
     housing_allowance: 2000,
     transport_allowance: 1000,
     gosi_deduction: 900,
-    iban: "SA",
+    iban: "",
     phone: "+9665",
     email: "",
   };
@@ -368,7 +369,7 @@ export function HrView() {
     housing_allowance: 2000,
     transport_allowance: 1000,
     gosi_number: "",
-    iban: "SA",
+    iban: "",
     phone: "",
     email: "",
     status: "active",
@@ -467,7 +468,7 @@ export function HrView() {
       housing_allowance: Number(emp.housing_allowance) || 0,
       transport_allowance: Number(emp.transport_allowance) || 0,
       gosi_number: emp.gosi_number || "",
-      iban: emp.iban || "SA",
+      iban: emp.iban || "",
       phone: emp.phone || "",
       email: emp.email || "",
       status: emp.status || "active",
@@ -1144,6 +1145,8 @@ export function HrView() {
               {payrollPostFeedback.text}
             </div>
           )}
+
+          <PayrollRunsPanel isAr={isAr} currency={currency} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
