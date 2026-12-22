@@ -339,6 +339,8 @@ export function HrView() {
   // WPS Payroll State
   const [wpsData, setWpsData] = useState<WpsPayrollData | null>(null);
   const [loadingWps, setLoadingWps] = useState(false);
+  const [postingPayroll, setPostingPayroll] = useState(false);
+  const [payrollPostFeedback, setPayrollPostFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [showWpsModal, setShowWpsModal] = useState(false);
   const [selectedEmpForPayslip, setSelectedEmpForPayslip] = useState<EmployeeItem | null>(null);
   const [showPayslipModal, setShowPayslipModal] = useState(false);
@@ -1088,19 +1090,60 @@ export function HrView() {
               <p className="text-xs text-ink-muted mt-1 max-w-2xl">{t("hr.wps_desc")}</p>
             </div>
 
-            <Button
-              variant="primary"
-              disabled={loadingWps}
-              onClick={async () => {
-                await fetchWpsPayroll();
-                setShowWpsModal(true);
-              }}
-              className="shrink-0"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>{loadingWps ? t("common.loading") : t("hr.export_wps_btn")}</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                variant="accent"
+                disabled={postingPayroll}
+                onClick={async () => {
+                  try {
+                    setPostingPayroll(true);
+                    setPayrollPostFeedback(null);
+                    const month = new Date().toISOString().slice(0, 7);
+                    const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/hr/payroll/post", {
+                      method: "POST",
+                      body: JSON.stringify({ month }),
+                    });
+                    setPayrollPostFeedback({
+                      ok: true,
+                      text: res?.message || tr("تم اعتماد وترحيل مسير الرواتب للمحاسبة", "Payroll posted to accounting"),
+                    });
+                  } catch (err: unknown) {
+                    setPayrollPostFeedback({
+                      ok: false,
+                      text: err instanceof Error ? err.message : tr("تعذّر ترحيل المسير", "Failed to post payroll"),
+                    });
+                  } finally {
+                    setPostingPayroll(false);
+                  }
+                }}
+              >
+                <span>{postingPayroll ? t("common.loading") : tr("اعتماد وترحيل للمحاسبة", "Post Payroll to GL")}</span>
+              </Button>
+              <Button
+                variant="primary"
+                disabled={loadingWps}
+                onClick={async () => {
+                  await fetchWpsPayroll();
+                  setShowWpsModal(true);
+                }}
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>{loadingWps ? t("common.loading") : t("hr.export_wps_btn")}</span>
+              </Button>
+            </div>
           </SurfaceCard>
+
+          {payrollPostFeedback && (
+            <div
+              className={`p-3 rounded-control border text-xs font-semibold ${
+                payrollPostFeedback.ok
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-rose-50 border-rose-200 text-rose-800"
+              }`}
+            >
+              {payrollPostFeedback.text}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard

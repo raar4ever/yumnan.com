@@ -12,6 +12,7 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { CampaignsAndDonationsTab } from "./CampaignsAndDonationsTab";
 import {
   Heart,
   Building,
@@ -69,7 +70,7 @@ type PaymentFrequency = "annual" | "semi_annual" | "quarterly" | "monthly";
 type LeaseStatus = "active" | "expired" | "terminated" | "pending_payment";
 type PaymentMethod = "bank_transfer" | "mada" | "cash" | "cheque";
 type CartStatus = "pending" | "completed" | "abandoned" | "recovered";
-type DonorsTab = "donors" | "awqaf" | "leases" | "carts";
+type DonorsTab = "donors" | "campaigns" | "awqaf" | "leases" | "carts";
 type BadgeTone = NonNullable<BadgeProps["tone"]>;
 
 interface WaqfLeaseInstallmentItem {
@@ -260,13 +261,13 @@ const INITIAL_DONOR_FORM: DonorFormState = {
   donor_tier: "regular",
   phone: "",
   email: "",
-  total_contributions: 10000,
+  total_contributions: 0,
 };
 
 const INITIAL_WAQF_FORM: WaqfFormState = {
   waqf_name: "",
   waqf_deed_number: "",
-  annual_rental_value: 150000,
+  annual_rental_value: 0,
   waqf_condition_text: "",
 };
 
@@ -882,6 +883,12 @@ export function DonorsView() {
             count: donorsList.length,
           },
           {
+            id: "campaigns",
+            label: tr("الحملات والتبرعات", "Campaigns & Donations"),
+            icon: TrendingUp,
+            count: ((data as any)?.campaigns || []).length,
+          },
+          {
             id: "awqaf",
             label: t("donors.tab_awqaf"),
             icon: Building,
@@ -901,6 +908,20 @@ export function DonorsView() {
           },
         ]}
       />
+
+      {/* TAB: Campaigns & Linked Donations */}
+      {activeTab === "campaigns" && (
+        <CampaignsAndDonationsTab
+          isAr={isAr}
+          currency={currency}
+          donors={donorsList}
+          campaigns={(data as any)?.campaigns || []}
+          costCenters={(data as any)?.cost_centers || []}
+          bankAccounts={(data as any)?.bank_accounts || []}
+          vouchers={(data as any)?.vouchers || []}
+          onRefresh={fetchData}
+        />
+      )}
 
       {/* TAB 1: Donors List */}
       {activeTab === "donors" && (
@@ -1556,7 +1577,13 @@ export function DonorsView() {
                   {tr("توثيق محاسبي معتمد", "Verified accounting record")}
                 </span>
               </div>
-              <Badge tone="success">{tr("تم القيد", "Posted")}</Badge>
+              {(collectedVoucher as any).journal_entry?.entry_number ? (
+                <Badge tone="success" className="font-mono">
+                  {tr("تم القيد", "Posted")} ({(collectedVoucher as any).journal_entry.entry_number})
+                </Badge>
+              ) : (
+                <Badge tone="warning">{tr("غير مرحّل بعد", "Unposted")}</Badge>
+              )}
             </div>
           </div>
         )}
@@ -1770,20 +1797,12 @@ export function DonorsView() {
             />
           </Field>
 
-          <Field label={`${t("donors.contributions")} (${currency})`} required>
-            <Input
-              type="number"
-              required
-              className="font-mono font-bold"
-              value={donorForm.total_contributions}
-              onChange={(e) =>
-                setDonorForm({
-                  ...donorForm,
-                  total_contributions: parseFloat(e.target.value) || 0,
-                })
-              }
-            />
-          </Field>
+          <p className="text-xs text-ink-muted bg-surface-muted border border-line rounded-control p-3">
+            {tr(
+              "يُشتق إجمالي مساهمات المتبرع تلقائياً من سندات القبض والتبرعات المؤكدة المرتبطة به.",
+              "Total contributions are automatically derived from confirmed receipt vouchers."
+            )}
+          </p>
         </form>
       </Drawer>
 

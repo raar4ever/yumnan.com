@@ -79,29 +79,35 @@ class FleetController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         $validated = $request->validate([
-            'plate_number' => 'required|string|max:20',
+            'plate_number' => 'required|string|max:30',
             'vehicle_type' => 'required|string|max:50',
             'make_model' => 'required|string|max:100',
-            'year' => 'required|integer|min:2000|max:2030',
+            'year' => 'required|integer|min:1990|max:2035',
             'vin_number' => 'nullable|string|max:50',
             'driver_name' => 'nullable|string|max:100',
             'current_odometer' => 'nullable|integer|min:0',
-            'registration_expiry' => 'required|date',
-            'insurance_expiry' => 'required|date',
+            'registration_expiry' => 'nullable|date',
+            'insurance_expiry' => 'nullable|date',
             'inspection_expiry' => 'nullable|date',
             'status' => 'nullable|in:available,on_mission,maintenance,out_of_service',
             'notes' => 'nullable|string|max:500',
+        ], [
+            'plate_number.required' => 'رقم اللوحة مطلوب.',
+            'make_model.required' => 'نوع وموديل المركبة مطلوب.',
+            'year.required' => 'سنة الصنع مطلوبة.',
         ]);
 
         $vehicle = Vehicle::create(array_merge($validated, [
             'tenant_id' => $tenantId,
             'current_odometer' => $validated['current_odometer'] ?? 0,
+            'registration_expiry' => $validated['registration_expiry'] ?: now()->addYear()->toDateString(),
+            'insurance_expiry' => $validated['insurance_expiry'] ?: now()->addYear()->toDateString(),
             'status' => $validated['status'] ?? 'available',
         ]));
 
         return response()->json([
             'success' => true,
-            'message' => 'Vehicle registered successfully',
+            'message' => 'تم تسجيل المركبة بنجاح.',
             'data' => $vehicle,
         ], 201);
     }

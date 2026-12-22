@@ -132,6 +132,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/aid-requests', [BeneficiaryController::class, 'requests']);
                 Route::post('/aid-requests', [BeneficiaryController::class, 'storeAidRequest']);
                 Route::post('/aid-requests/{id}/decision', [BeneficiaryController::class, 'decision']);
+                Route::post('/aid-disbursements/{id}/disburse', [BeneficiaryController::class, 'disburseInstallment']);
                 Route::get('/aid-requests/export-sarie-payouts', [BeneficiaryController::class, 'exportSariePayouts']);
             });
 
@@ -157,6 +158,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('/donors', [DonorController::class, 'index']);
                 Route::post('/donors', [DonorController::class, 'store']);
                 Route::put('/donors/{id}', [DonorController::class, 'update']);
+                Route::post('/campaigns', [DonorController::class, 'storeCampaign']);
+                Route::post('/donations', [DonorController::class, 'recordDonation']);
                 Route::get('/donors/{id}/statement', [DonorController::class, 'donorStatement']);
                 Route::post('/awqaf', [DonorController::class, 'storeWaqf']);
                 Route::put('/awqaf/{id}', [DonorController::class, 'updateWaqf']);
@@ -180,6 +183,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/hr/employees', [HrController::class, 'storeEmployee']);
                 Route::put('/hr/employees/{id}', [HrController::class, 'updateEmployee']);
                 Route::post('/hr/attendance', [HrController::class, 'recordAttendance']);
+                Route::post('/hr/payroll/post', [HrController::class, 'postPayrollRun']);
                 Route::get('/hr/wps-payroll', [HrController::class, 'exportWpsPayroll']);
                 Route::get('/hr/leaves', [HrController::class, 'listLeaves']);
                 Route::post('/hr/leaves', [HrController::class, 'storeLeave']);

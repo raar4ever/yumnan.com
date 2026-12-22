@@ -18,12 +18,18 @@ class AidRequest extends Model
         'researcher_id',
         'research_report',
         'recommended_amount',
+        'need_score',
+        'installments_count',
+        'disbursed_amount',
+        'cost_center_id',
+        'journal_entry_id',
         'status',
     ];
 
     protected $casts = [
         'requested_amount' => 'float',
         'recommended_amount' => 'float',
+        'disbursed_amount' => 'float',
     ];
 
     public function beneficiary()
@@ -39,5 +45,15 @@ class AidRequest extends Model
     public function decisions()
     {
         return $this->hasMany(CommitteeDecision::class);
+    }
+
+    public function disbursements()
+    {
+        return $this->hasMany(AidDisbursement::class)->orderBy('installment_number');
+    }
+
+    public function journalEntry()
+    {
+        return $this->belongsTo(JournalEntry::class);
     }
 }

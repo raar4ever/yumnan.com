@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Api\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Models\AidDisbursement;
 use App\Models\AidRequest;
 use App\Models\Beneficiary;
+use App\Services\AccountingPostingService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class BeneficiaryController extends Controller
@@ -36,7 +40,7 @@ class BeneficiaryController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
-        $requests = AidRequest::with(['beneficiary', 'researcher', 'decisions'])
+        $requests = AidRequest::with(['beneficiary', 'researcher', 'decisions', 'disbursements.journalEntry:id,entry_number', 'journalEntry:id,entry_number'])
             ->where('tenant_id', $tenantId)
             ->orderBy('id', 'desc')
             ->get();
@@ -134,6 +138,13 @@ class BeneficiaryController extends Controller
 
         $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((AidRequest::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
 
+        $beneficiary = Beneficiary::where('tenant_id', $tenantId)->findOrFail($validated['beneficiary_id']);
+        $familyPovertyLine = 4000 + (max(0, ((int) $beneficiary->family_members_count) - 1) * 1000);
+        $gap = max(0, $familyPovertyLine - (float) $beneficiary->monthly_income);
+        $deficit = max(0, (float) $beneficiary->monthly_expenses - (float) $beneficiary->monthly_income);
+        $gapRatio = $familyPovertyLine > 0 ? min(1, $gap / $familyPovertyLine) : 0;
+        $needScore = (int) min(100, max(10, round(($gapRatio * 65) + min(25, ($deficit / 200)) + ($beneficiary->family_members_count >= 5 ? 10 : 0))));
+
         $aidRequest = AidRequest::create([
             'tenant_id' => $tenantId,
             'beneficiary_id' => $validated['beneficiary_id'],
@@ -143,13 +154,16 @@ class BeneficiaryController extends Controller
             'researcher_id' => $request->user()->id,
             'research_report' => $validated['research_report'] ?? null,
             'recommended_amount' => $validated['requested_amount'],
+            'need_score' => $needScore,
+            'installments_count' => 1,
+            'disbursed_amount' => 0.00,
             'status' => 'committee_review',
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Aid request registered successfully.',
-            'data' => $aidRequest->load(['beneficiary', 'researcher']),
+            'message' => 'تم تسجيل طلب المساعدة وحساب درجة الاحتياج بنجاح.',
+            'data' => $aidRequest->load(['beneficiary', 'researcher', 'disbursements']),
         ], 201);
     }
 
@@ -165,45 +179,131 @@ class BeneficiaryController extends Controller
         $validated = $request->validate([
             'decision_type' => 'required|in:full_approval,partial_approval,rejection,deferred',
             'approved_amount' => 'required|numeric|min:0',
+            'installments_count' => 'nullable|integer|min:1|max:12',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
             'notes' => 'nullable|string',
             'decision_date' => 'nullable|date',
         ]);
 
         $decisionDate = $validated['decision_date'] ?? now()->toDateString();
+        $installmentsCount = max(1, min(12, (int) ($validated['installments_count'] ?? 1)));
 
-        $decision = \App\Models\CommitteeDecision::create([
-            'aid_request_id' => $aidRequest->id,
-            'decision_type' => $validated['decision_type'],
-            'approved_amount' => $validated['approved_amount'],
-            'notes' => $validated['notes'] ?? null,
-            'decision_date' => $decisionDate,
-        ]);
+        return DB::transaction(function () use ($tenantId, $aidRequest, $validated, $decisionDate, $installmentsCount) {
+            $decision = \App\Models\CommitteeDecision::create([
+                'aid_request_id' => $aidRequest->id,
+                'decision_type' => $validated['decision_type'],
+                'approved_amount' => $validated['approved_amount'],
+                'notes' => $validated['notes'] ?? null,
+                'decision_date' => $decisionDate,
+            ]);
 
-        // Update status of aid request based on committee decision
-        if (in_array($validated['decision_type'], ['full_approval', 'partial_approval'])) {
-            $aidRequest->update([
-                'status' => 'approved',
-                'recommended_amount' => $validated['approved_amount'],
+            if (in_array($validated['decision_type'], ['full_approval', 'partial_approval'])) {
+                $aidRequest->update([
+                    'status' => 'approved',
+                    'recommended_amount' => $validated['approved_amount'],
+                    'installments_count' => $installmentsCount,
+                    'cost_center_id' => $validated['cost_center_id'] ?? $aidRequest->cost_center_id,
+                ]);
+
+                // Generate installment disbursement schedule (only if not yet disbursed)
+                if ($aidRequest->disbursements()->count() === 0 && (float) $validated['approved_amount'] > 0) {
+                    $total = round((float) $validated['approved_amount'], 2);
+                    $base = round($total / $installmentsCount, 2);
+                    for ($i = 1; $i <= $installmentsCount; $i++) {
+                        $amt = $i === $installmentsCount
+                            ? round($total - ($base * ($installmentsCount - 1)), 2)
+                            : $base;
+                        AidDisbursement::create([
+                            'tenant_id' => $tenantId,
+                            'aid_request_id' => $aidRequest->id,
+                            'beneficiary_id' => $aidRequest->beneficiary_id,
+                            'installment_number' => $i,
+                            'amount' => $amt,
+                            'due_date' => Carbon::parse($decisionDate)->addMonths($i - 1)->toDateString(),
+                            'status' => 'scheduled',
+                        ]);
+                    }
+                }
+            } elseif ($validated['decision_type'] === 'rejection') {
+                $aidRequest->update([
+                    'status' => 'rejected',
+                    'recommended_amount' => 0.00,
+                ]);
+            } else {
+                $aidRequest->update([
+                    'status' => 'committee_review',
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'تم اعتماد قرار اللجنة وجدولة دفعات الصرف بنجاح.',
+                'data' => [
+                    'aid_request' => $aidRequest->fresh(['beneficiary', 'researcher', 'decisions', 'disbursements.journalEntry:id,entry_number']),
+                    'decision' => $decision,
+                ],
             ]);
-        } elseif ($validated['decision_type'] === 'rejection') {
-            $aidRequest->update([
-                'status' => 'rejected',
-                'recommended_amount' => 0.00,
-            ]);
-        } else {
-            $aidRequest->update([
-                'status' => 'committee_review',
-            ]);
+        });
+    }
+
+    /**
+     * Execute disbursement of a scheduled aid installment and auto-post balanced accounting entry.
+     */
+    public function disburseInstallment(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $disbursement = AidDisbursement::where('tenant_id', $tenantId)->findOrFail($id);
+
+        if ($disbursement->status === 'disbursed') {
+            return response()->json([
+                'success' => false,
+                'message' => 'هذه الدفعة مصروفة مسبقاً.',
+            ], 422);
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Committee decision recorded successfully.',
-            'data' => [
-                'aid_request' => $aidRequest->fresh(['beneficiary', 'researcher', 'decisions']),
-                'decision' => $decision,
-            ],
+        $validated = $request->validate([
+            'payment_method' => 'nullable|in:bank_transfer,sarie,cash,cheque',
+            'reference_number' => 'nullable|string|max:120',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
         ]);
+
+        return DB::transaction(function () use ($disbursement, $validated, $request) {
+            $aidRequest = AidRequest::with('beneficiary')->findOrFail($disbursement->aid_request_id);
+
+            $disbursement->update([
+                'payment_method' => $validated['payment_method'] ?? 'bank_transfer',
+                'reference_number' => $validated['reference_number'] ?? ('AID-PAY-' . date('Ymd') . '-' . $disbursement->id),
+                'status' => 'disbursed',
+                'disbursed_at' => now(),
+                'disbursed_by' => $request->user()->id,
+            ]);
+
+            // Auto-post Dr Cash Aid Expense (5101) / Cr Bank (1102)
+            $entry = AccountingPostingService::postAidDisbursement(
+                $disbursement,
+                $aidRequest,
+                $validated['cost_center_id'] ?? $aidRequest->cost_center_id,
+                $request->user()->id
+            );
+
+            $totalDisbursed = (float) $aidRequest->disbursements()->where('status', 'disbursed')->sum('amount');
+            $allDisbursed = $aidRequest->disbursements()->where('status', '!=', 'disbursed')->count() === 0;
+
+            $aidRequest->update([
+                'disbursed_amount' => round($totalDisbursed, 2),
+                'status' => $allDisbursed ? 'disbursed' : 'approved',
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "تم صرف الدفعة #{$disbursement->installment_number} بمبلغ {$disbursement->amount} ر.س وترحيل القيد ({$entry?->entry_number}).",
+                'data' => [
+                    'disbursement' => $disbursement->fresh('journalEntry:id,entry_number'),
+                    'aid_request' => $aidRequest->fresh(['beneficiary', 'disbursements.journalEntry:id,entry_number']),
+                    'journal_entry_number' => $entry?->entry_number,
+                ],
+            ]);
+        });
     }
 
     /**

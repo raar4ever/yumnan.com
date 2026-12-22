@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Tenant;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
+use App\Services\AccountingPostingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,9 +27,9 @@ class InventoryController extends Controller
             ->get();
 
         $transactions = InventoryTransaction::where('tenant_id', $tenantId)
-            ->with('item')
+            ->with(['item', 'journalEntry:id,entry_number'])
             ->orderBy('created_at', 'desc')
-            ->limit(20)
+            ->limit(30)
             ->get();
 
         $totalValuation = $items->sum(function ($item) {
@@ -167,13 +168,19 @@ class InventoryController extends Controller
                 ->findOrFail($validated['inventory_item_id']);
 
             $quantity = (int) $validated['quantity'];
+            $unitCost = isset($validated['unit_cost']) && (float) $validated['unit_cost'] > 0
+                ? (float) $validated['unit_cost']
+                : (float) $item->estimated_unit_value;
 
             // Update stock quantity on real DB column `current_stock`
             if (in_array($dbType, ['in_donation', 'in_purchase'])) {
                 $item->current_stock += $quantity;
             } elseif (in_array($dbType, ['out_aid', 'out_damage'])) {
                 if ($item->current_stock < $quantity) {
-                    abort(422, 'Insufficient quantity in stock');
+                    return response()->json([
+                        'success' => false,
+                        'message' => "الكمية المطلوبة للصرف ({$quantity}) تتجاوز الرصيد المتاح في المستودع ({$item->current_stock}).",
+                    ], 422);
                 }
                 $item->current_stock -= $quantity;
             } elseif ($dbType === 'adjustment') {
@@ -187,13 +194,20 @@ class InventoryController extends Controller
                 'item_id' => $item->id,
                 'transaction_type' => $dbType,
                 'quantity' => $quantity,
+                'unit_cost' => $unitCost,
                 'created_by' => $userId,
             ]);
 
+            // Auto-post balanced double-entry Journal Entry (Dr Inventory / Cr In-Kind Revenue, or Dr Aid Expense / Cr Inventory)
+            $journalEntry = AccountingPostingService::postInventoryTransaction($transaction, $item, $unitCost, null, $userId);
+
             return response()->json([
                 'success' => true,
-                'message' => 'Inventory transaction recorded successfully',
-                'data' => $transaction->load('item'),
+                'message' => $journalEntry
+                    ? "تم تسجيل حركة المستودع وتحديث الرصيد إلى {$item->current_stock} وترحيل القيد ({$journalEntry->entry_number})."
+                    : "تم تسجيل حركة المستودع وتحديث الرصيد إلى {$item->current_stock}.",
+                'data' => $transaction->fresh(['item', 'journalEntry:id,entry_number']),
+                'journal_entry_number' => $journalEntry?->entry_number,
             ], 201);
         });
     }

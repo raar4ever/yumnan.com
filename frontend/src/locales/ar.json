@@ -211,6 +211,8 @@
     "tab_coa": "دليل الحسابات الشجري",
     "tab_cost_centers": "المشاريع ومراكز التكلفة",
     "tab_journal_entries": "قيود اليومية والسندات",
+    "add_account": "إضافة حساب جديد",
+    "add_cost_center": "إضافة مركز تكلفة",
     "account_code": "رمز الحساب",
     "account_name": "اسم الحساب المحاسبي",
     "account_type": "التبويب",

@@ -129,6 +129,7 @@ interface EditBeneficiaryFormState extends BeneficiaryFormState {
 interface DecisionFormState {
   decision_type: string;
   approved_amount: number;
+  installments_count: number;
   notes: string;
   decision_date: string;
 }
@@ -198,9 +199,11 @@ export function BeneficiariesView() {
   const [decisionForm, setDecisionForm] = useState<DecisionFormState>({
     decision_type: "full_approval",
     approved_amount: 0,
+    installments_count: 1,
     notes: "",
     decision_date: todayIsoDate(),
   });
+  const [disbursingId, setDisbursingId] = useState<number | null>(null);
 
   // SARIE Payouts Drawer State
   const [sarieModalData, setSarieModalData] = useState<SarieExportData | null>(null);
@@ -309,9 +312,25 @@ export function BeneficiariesView() {
     setDecisionForm({
       decision_type: "full_approval",
       approved_amount: req.requested_amount,
+      installments_count: (req as any).installments_count || 1,
       notes: "",
       decision_date: todayIsoDate(),
     });
+  };
+
+  const handleDisburseInstallment = async (disbId: number) => {
+    setDisbursingId(disbId);
+    try {
+      await apiRequest(`/tenant/aid-disbursements/${disbId}/disburse`, {
+        method: "POST",
+        body: JSON.stringify({ payment_method: "bank_transfer" }),
+      });
+      await fetchData();
+    } catch (err: unknown) {
+      console.error("Failed to disburse installment", err);
+    } finally {
+      setDisbursingId(null);
+    }
   };
 
   const handleSubmitDecision = async (e: React.FormEvent) => {
@@ -764,6 +783,11 @@ export function BeneficiariesView() {
                               {req.request_number}
                             </span>
                             <Badge tone="info">{getAidTypeLabel(req.aid_type)}</Badge>
+                            {(req as any).need_score != null && (
+                              <Badge tone="warning" className="font-mono">
+                                {tr(`الاحتياج: ${(req as any).need_score}/100`, `Need: ${(req as any).need_score}/100`)}
+                              </Badge>
+                            )}
                           </div>
                           <h3 className="text-sm font-bold text-ink mt-1.5 truncate">
                             {req.beneficiary?.full_name || "—"}
@@ -813,6 +837,49 @@ export function BeneficiariesView() {
                             {t("beneficiaries.decision_notes")}
                           </span>
                           {req.decisions[0].notes || t("beneficiaries.decision_success")}
+                        </div>
+                      )}
+                      {/* Scheduled / Disbursed Installments Plan */}
+                      {Array.isArray((req as any).disbursements) && (req as any).disbursements.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          <span className="text-2xs font-bold text-ink block">
+                            {tr("خطة الصرف والدفعات:", "Disbursement Plan:")}
+                          </span>
+                          {(req as any).disbursements.map((disb: any) => (
+                            <div
+                              key={disb.id}
+                              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-control bg-surface-muted/70 border border-line text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-bold text-ink">
+                                  {tr(`دفعة #${disb.installment_number}`, `Inst #${disb.installment_number}`)}
+                                </span>
+                                <span className="mx-1.5 font-mono font-bold text-brand">
+                                  {Number(disb.amount).toLocaleString()} {t("common.sar")}
+                                </span>
+                                {disb.due_date && (
+                                  <span dir="ltr" className="text-2xs font-mono text-ink-muted">
+                                    ({String(disb.due_date).slice(0, 10)})
+                                  </span>
+                                )}
+                              </div>
+                              {disb.status === "disbursed" ? (
+                                <Badge tone="success" className="font-mono text-[10px]">
+                                  {tr("تم الصرف", "Disbursed")}
+                                  {disb.journal_entry?.entry_number ? ` · ${disb.journal_entry.entry_number}` : ""}
+                                </Badge>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="accent"
+                                  disabled={disbursingId === disb.id}
+                                  onClick={() => handleDisburseInstallment(disb.id)}
+                                >
+                                  {disbursingId === disb.id ? t("common.loading") : tr("صرف الدفعة", "Disburse")}
+                                </Button>
+                              )}
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -1176,6 +1243,23 @@ export function BeneficiariesView() {
                   setDecisionForm({
                     ...decisionForm,
                     approved_amount: parseFloat(e.target.value) || 0,
+                  })
+                }
+              />
+            </Field>
+
+            <Field label={tr("عدد دفعات الصرف", "Disbursement installments")}>
+              <Input
+                type="number"
+                min={1}
+                max={12}
+                disabled={decisionForm.decision_type === "rejection"}
+                className="font-mono"
+                value={decisionForm.installments_count}
+                onChange={(e) =>
+                  setDecisionForm({
+                    ...decisionForm,
+                    installments_count: Math.max(1, Math.min(12, parseInt(e.target.value, 10) || 1)),
                   })
                 }
               />

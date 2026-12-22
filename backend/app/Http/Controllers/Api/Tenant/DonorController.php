@@ -4,14 +4,19 @@ namespace App\Http\Controllers\Api\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\AwqafAsset;
+use App\Models\Campaign;
+use App\Models\ChartOfAccount;
+use App\Models\CostCenter;
 use App\Models\DonationCart;
 use App\Models\Donor;
 use App\Models\ReceiptVoucher;
 use App\Models\WaqfLease;
 use App\Models\WaqfLeaseInstallment;
+use App\Services\AccountingPostingService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DonorController extends Controller
 {
@@ -26,9 +31,32 @@ class DonorController extends Controller
             ->orderBy('total_contributions', 'desc')
             ->get();
 
-        $awqaf = AwqafAsset::with(['costCenter', 'leases'])
+        $awqaf = AwqafAsset::with(['costCenter', 'leases.installments.journalEntry:id,entry_number'])
             ->where('tenant_id', $tenantId)
             ->orderBy('annual_rental_value', 'desc')
+            ->get();
+
+        $campaigns = Campaign::with('costCenter:id,center_code,center_name')
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->get();
+
+        $costCenters = CostCenter::where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get(['id', 'center_code', 'center_name']);
+
+        $bankAccounts = ChartOfAccount::where('tenant_id', $tenantId)
+            ->where('account_type', 'asset')
+            ->where('account_code', 'like', '110%')
+            ->where('is_active', true)
+            ->orderBy('account_code')
+            ->get(['id', 'account_code', 'account_name']);
+
+        $vouchers = ReceiptVoucher::with(['donor:id,name', 'campaign:id,code,title', 'costCenter:id,center_name', 'journalEntry:id,entry_number'])
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->limit(50)
             ->get();
 
         $totalContributions = (float) $donors->sum('total_contributions');
@@ -39,11 +67,16 @@ class DonorController extends Controller
             'data' => [
                 'donors' => $donors,
                 'awqaf' => $awqaf,
+                'campaigns' => $campaigns,
+                'cost_centers' => $costCenters,
+                'bank_accounts' => $bankAccounts,
+                'vouchers' => $vouchers,
                 'metrics' => [
                     'total_donors' => $donors->count(),
                     'total_contributions' => $totalContributions,
                     'total_awqaf_assets' => $awqaf->count(),
                     'total_annual_rental' => $totalWaqfRental,
+                    'total_campaigns' => $campaigns->count(),
                 ],
             ],
         ]);
@@ -62,18 +95,132 @@ class DonorController extends Controller
             'donor_tier' => 'required|in:platinum,gold,regular,one_time',
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
-            'total_contributions' => 'required|numeric|min:0',
         ]);
 
+        // Zero fake numbers: donor total_contributions ALWAYS starts at 0 and derives from real confirmed vouchers
         $donor = Donor::create(array_merge($validated, [
             'tenant_id' => $tenantId,
+            'total_contributions' => 0.00,
         ]));
 
         return response()->json([
             'success' => true,
-            'message' => 'Donor registered successfully.',
+            'message' => 'تم تسجيل المتبرع بنجاح.',
             'data' => $donor,
         ], 201);
+    }
+
+    /**
+     * Create a fundraising campaign linked to a cost center and optionally published on the Public Portal.
+     */
+    public function storeCampaign(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:2000',
+            'goal_amount' => 'required|numeric|min:1',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
+            'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
+            'is_published_on_portal' => 'nullable|boolean',
+        ]);
+
+        $code = 'CMP-' . date('Y') . '-' . str_pad((string) (Campaign::where('tenant_id', $tenantId)->count() + 1), 3, '0', STR_PAD_LEFT);
+
+        $campaign = Campaign::create([
+            'tenant_id' => $tenantId,
+            'code' => $code,
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'goal_amount' => (float) $validated['goal_amount'],
+            'raised_amount' => 0.00,
+            'start_date' => $validated['start_date'] ?? now()->toDateString(),
+            'end_date' => $validated['end_date'] ?? null,
+            'cost_center_id' => $validated['cost_center_id'] ?? null,
+            'restriction_type' => $validated['restriction_type'] ?? 'temporarily_restricted',
+            'is_published_on_portal' => $request->has('is_published_on_portal') ? $request->boolean('is_published_on_portal') : true,
+            'status' => 'active',
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم إنشاء الحملة ({$campaign->code}) بنجاح.",
+            'data' => $campaign->load('costCenter:id,center_code,center_name'),
+        ], 201);
+    }
+
+    /**
+     * Record a linked donation from CRM (Donor + Campaign + Cost Center + Bank Account) with auto Journal Entry.
+     */
+    public function recordDonation(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'donor_id' => 'required|exists:donors,id',
+            'campaign_id' => 'nullable|exists:campaigns,id',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
+            'bank_account_id' => 'nullable|exists:chart_of_accounts,id',
+            'amount' => 'required|numeric|min:1',
+            'payment_method' => 'required|in:bank_transfer,mada,apple_pay,cash,check,online,pos',
+            'transfer_reference' => 'nullable|string|max:120',
+            'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        return DB::transaction(function () use ($tenantId, $validated, $request) {
+            $donor = Donor::where('tenant_id', $tenantId)->findOrFail($validated['donor_id']);
+            $campaign = !empty($validated['campaign_id'])
+                ? Campaign::where('tenant_id', $tenantId)->findOrFail($validated['campaign_id'])
+                : null;
+
+            $costCenterId = $validated['cost_center_id'] ?? $campaign?->cost_center_id;
+            $restriction = $validated['restriction_type'] ?? ($campaign?->restriction_type ?? 'unrestricted');
+            $voucherNumber = 'RV-' . date('Y') . '-' . str_pad((string) (ReceiptVoucher::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
+            $dbMethod = in_array($validated['payment_method'], ['mada', 'apple_pay'], true) ? 'online' : $validated['payment_method'];
+
+            $voucher = ReceiptVoucher::create([
+                'tenant_id' => $tenantId,
+                'donor_id' => $donor->id,
+                'voucher_number' => $voucherNumber,
+                'voucher_date' => now()->toDateString(),
+                'amount' => (float) $validated['amount'],
+                'donor_name' => $donor->name,
+                'donor_phone' => $donor->phone,
+                'payment_method' => $dbMethod,
+                'transfer_reference' => $validated['transfer_reference'] ?? null,
+                'cost_center_id' => $costCenterId,
+                'campaign_id' => $campaign?->id,
+                'bank_account_id' => $validated['bank_account_id'] ?? null,
+                'restriction_type' => $restriction,
+                'notes' => $validated['notes'] ?? ($campaign ? "تبرع لصالح حملة: {$campaign->title}" : 'تبرع عبر وحدة تنمية الموارد'),
+                'status' => 'confirmed',
+            ]);
+
+            // Update derived totals on Donor & Campaign
+            $donor->total_contributions = round((float) $donor->total_contributions + (float) $validated['amount'], 2);
+            $donor->save();
+
+            if ($campaign) {
+                $campaign->raised_amount = round((float) $campaign->raised_amount + (float) $validated['amount'], 2);
+                $campaign->save();
+            }
+
+            // Auto-post balanced double-entry Journal Entry (Dr Bank / Cr Donation Revenue)
+            $entry = AccountingPostingService::postDonationReceipt($voucher, $request->user()->id);
+
+            return response()->json([
+                'success' => true,
+                'message' => "تم تسجيل التبرع بسند قبض ({$voucher->voucher_number}) وترحيل القيد المحاسبي ({$entry?->entry_number}) بنجاح.",
+                'data' => [
+                    'voucher' => $voucher->fresh(['donor:id,name', 'campaign:id,code,title', 'costCenter:id,center_name', 'journalEntry:id,entry_number']),
+                    'journal_entry_number' => $entry?->entry_number,
+                ],
+            ], 201);
+        });
     }
 
     /**
@@ -347,6 +494,9 @@ class DonorController extends Controller
         $installment->status = $installment->paid_amount >= $installment->amount ? 'paid' : 'partially_paid';
         $installment->save();
 
+        // Auto-post balanced double-entry Journal Entry (Dr Bank / Cr Waqf Revenue 4103)
+        $journalEntry = AccountingPostingService::postWaqfRentCollection($voucher, $installment, $request->user()->id);
+
         // Update parent lease
         $lease->total_collected += $collectedAmount;
         if ($lease->total_collected >= $lease->total_due) {
@@ -356,11 +506,12 @@ class DonorController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Waqf rent installment collected and receipt voucher issued.',
+            'message' => "تم تحصيل قسط الإيجار بسند ({$voucherNumber}) وترحيل القيد المحاسبي ({$journalEntry?->entry_number}).",
             'data' => [
-                'installment' => $installment,
-                'lease' => $lease->fresh(['installments']),
-                'receipt_voucher' => $voucher,
+                'installment' => $installment->fresh('journalEntry:id,entry_number'),
+                'lease' => $lease->fresh(['installments.journalEntry:id,entry_number']),
+                'receipt_voucher' => $voucher->fresh('journalEntry:id,entry_number'),
+                'journal_entry_number' => $journalEntry?->entry_number,
             ],
         ]);
     }

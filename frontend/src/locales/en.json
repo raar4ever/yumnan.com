@@ -211,6 +211,8 @@
     "tab_coa": "Chart of Accounts",
     "tab_cost_centers": "Projects & Cost Centers",
     "tab_journal_entries": "Journal Entries & Vouchers",
+    "add_account": "Add Account",
+    "add_cost_center": "Add Cost Center",
     "account_code": "Account Code",
     "account_name": "Account Name",
     "account_type": "Type",

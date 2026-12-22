@@ -65,7 +65,8 @@ interface PortalData {
     domain_subdomain: string;
     tax_number: string;
     national_address: string;
-    governance_score: number;
+    governance_score: number | null;
+    governance_evaluated_count?: number;
   };
   disclosures: DisclosureItem[];
   projects: ProjectItem[];
@@ -80,7 +81,7 @@ const DEMO_SHOWCASE_PORTAL: PortalData = {
     domain_subdomain: "yumnan-demo",
     tax_number: "—",
     national_address: "بيئة عرض افتراضية — لا تمثل جهة مسجلة",
-    governance_score: 0,
+    governance_score: null,
   },
   projects: [
     {
@@ -183,18 +184,18 @@ export function PublicPortalView({
   const [giftTheme, setGiftTheme] = useState<"emerald" | "gold" | "blue" | "ruby">("emerald");
   const [showGiftCardModal, setShowGiftCardModal] = useState(false);
 
-  // Aid Application Form State
+  // Aid Application Form State (starts completely empty — no pre-filled mock personal data)
   const [aidForm, setAidForm] = useState({
     full_name: "",
     national_id: "",
     phone: "",
     marital_status: "married",
-    family_members_count: 4,
-    monthly_income: 2800,
-    monthly_expenses: 5200,
+    family_members_count: 1,
+    monthly_income: 0,
+    monthly_expenses: 0,
     social_status_category: "impoverished",
-    assistance_type: "سداد إيجار مسكن عاجل ورعاية أسرية",
-    requested_amount: 4000,
+    assistance_type: "",
+    requested_amount: 0,
     notes: "",
   });
   const [submittingAid, setSubmittingAid] = useState(false);
@@ -287,6 +288,7 @@ export function PublicPortalView({
 
     try {
       setSubmittingDonation(true);
+      const selectedProj: any = portalData.projects.find((p) => p.id === selectedCampaignId);
       const res = await apiRequest("/public/donations", {
         method: "POST",
         body: JSON.stringify({
@@ -295,7 +297,8 @@ export function PublicPortalView({
           donor_phone: donorPhone || "+966500000000",
           donor_email: donorEmail || null,
           amount: parseFloat(donationAmount),
-          cost_center_id: selectedCampaignId,
+          campaign_id: selectedProj?.is_campaign ? selectedProj.id : null,
+          cost_center_id: selectedProj?.is_campaign ? (selectedProj.cost_center_id ?? null) : selectedCampaignId,
           payment_method: paymentMethod,
           restriction_type: "unrestricted",
           notes: "Public Portal Instant Contribution",
@@ -420,10 +423,17 @@ export function PublicPortalView({
               <span className="px-3 py-1 rounded-full font-mono font-bold bg-white/10 text-sky-100 border border-white/15">
                 {portalData?.tenant.license_number}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                {t("governance.overall_score")}: {portalData?.tenant.governance_score}%
-              </span>
+              {portalData?.tenant.governance_score != null ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  {t("governance.overall_score")}: {portalData.tenant.governance_score}%
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-white/10 text-sky-100/80 border border-white/15">
+                  <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
+                  {locale === "ar" ? "تقييم الحوكمة: لم يُقيّم بعد" : "Governance: Not yet assessed"}
+                </span>
+              )}
             </div>
           </div>
 

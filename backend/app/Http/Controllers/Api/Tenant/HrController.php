@@ -7,6 +7,8 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendance;
 use App\Models\EmployeeCustody;
 use App\Models\EmployeeLeaveRequest;
+use App\Models\JournalEntry;
+use App\Services\AccountingPostingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -199,6 +201,86 @@ class HrController extends Controller
             'message' => 'Attendance logged successfully',
             'data' => $attendance,
         ]);
+    }
+
+    /**
+     * Post monthly payroll run to Accounting (Dr Salaries + Employer GOSI / Cr Accrued Salaries + Accrued GOSI).
+     * Prevents duplicate posting for the same month.
+     */
+    public function postPayrollRun(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $validated = $request->validate([
+            'month' => 'required|regex:/^\d{4}-\d{2}$/',
+            'cost_center_id' => 'nullable|exists:cost_centers,id',
+        ]);
+
+        $month = $validated['month'];
+
+        $alreadyPosted = JournalEntry::where('tenant_id', $tenantId)
+            ->where('source_module', 'salary')
+            ->where('description', 'like', "%{$month}%")
+            ->first();
+
+        if ($alreadyPosted) {
+            return response()->json([
+                'success' => false,
+                'message' => "تم ترحيل مسير رواتب شهر {$month} مسبقاً بالقيد رقم ({$alreadyPosted->entry_number}).",
+            ], 422);
+        }
+
+        $employees = Employee::where('tenant_id', $tenantId)
+            ->where('status', 'active')
+            ->get();
+
+        if ($employees->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يوجد موظفون نشطون لترحيل مسير الرواتب.',
+            ], 422);
+        }
+
+        $grossSalaries = 0.0;
+        $employeeGosi = 0.0;
+        $employerGosi = 0.0;
+
+        foreach ($employees as $emp) {
+            $basic = (float) $emp->basic_salary;
+            $housing = (float) $emp->housing_allowance;
+            $transport = (float) $emp->transport_allowance;
+            $gosiBase = $basic + $housing;
+            $empDed = (float) $emp->gosi_deduction > 0 ? (float) $emp->gosi_deduction : round($gosiBase * 0.0975, 2);
+            $erShare = round($gosiBase * 0.1175, 2);
+
+            $grossSalaries += ($basic + $housing + $transport);
+            $employeeGosi += $empDed;
+            $employerGosi += $erShare;
+        }
+
+        $entry = AccountingPostingService::postPayrollRun(
+            $tenantId,
+            $month,
+            $grossSalaries,
+            $employeeGosi,
+            $employerGosi,
+            $validated['cost_center_id'] ?? null,
+            $request->user()->id
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم اعتماد وترحيل مسير رواتب شهر {$month} بالقيد المحاسبي ({$entry?->entry_number}).",
+            'data' => [
+                'month' => $month,
+                'employees_count' => $employees->count(),
+                'gross_salaries' => round($grossSalaries, 2),
+                'employee_gosi' => round($employeeGosi, 2),
+                'employer_gosi' => round($employerGosi, 2),
+                'net_salaries' => round($grossSalaries - $employeeGosi, 2),
+                'journal_entry_number' => $entry?->entry_number,
+                'journal_entry' => $entry,
+            ],
+        ], 201);
     }
 
     /**

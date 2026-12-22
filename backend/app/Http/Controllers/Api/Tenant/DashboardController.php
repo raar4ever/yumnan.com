@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Tenant;
 
 use App\Http\Controllers\Controller;
+use App\Models\AidDisbursement;
 use App\Models\AidRequest;
 use App\Models\Beneficiary;
 use App\Models\CostCenter;
@@ -30,7 +31,10 @@ class DashboardController extends Controller
 
         $totalAidDisbursed = (float) PaymentVoucher::where('tenant_id', $tenantId)
             ->whereIn('status', ['approved', 'paid'])
-            ->sum('amount');
+            ->sum('amount')
+            + (float) AidDisbursement::where('tenant_id', $tenantId)
+                ->where('status', 'disbursed')
+                ->sum('amount');
 
         $totalAllocatedBudget = (float) CostCenter::where('tenant_id', $tenantId)
             ->where('is_active', true)

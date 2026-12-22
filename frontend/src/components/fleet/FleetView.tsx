@@ -395,10 +395,12 @@ export function FleetView() {
         });
       }
       setIsVehicleModalOpen(false);
+      showToast(t("common.saved_successfully") || "تم حفظ المركبة بنجاح", "success");
       await fetchFleetData();
     } catch (err: unknown) {
       console.error("Failed to save vehicle", err);
-      showToast(t("common.save_failed") || "تعذّر حفظ المركبة", "error");
+      const msg = err instanceof Error && err.message ? err.message : (t("common.save_failed") || "تعذّر حفظ المركبة");
+      showToast(msg, "error");
     } finally {
       setSubmitting(false);
     }

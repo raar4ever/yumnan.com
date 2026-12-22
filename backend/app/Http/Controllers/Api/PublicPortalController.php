@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\AidRequest;
 use App\Models\AwqafAsset;
 use App\Models\Beneficiary;
+use App\Models\Campaign;
 use App\Models\CostCenter;
 use App\Models\Donor;
 use App\Models\NcnpComplianceTracker;
 use App\Models\ReceiptVoucher;
 use App\Models\Tenant;
 use App\Models\TransparencyDisclosure;
+use App\Services\AccountingPostingService;
 use App\Services\PaymentGatewayService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -41,22 +43,49 @@ class PublicPortalController extends Controller
             ->orderBy('year', 'desc')
             ->get();
 
-        $projects = CostCenter::where('tenant_id', $tenant->id)
-            ->orderBy('id', 'asc')
+        $campaigns = Campaign::with('costCenter:id,center_code,center_name')
+            ->where('tenant_id', $tenant->id)
+            ->where('is_published_on_portal', true)
+            ->where('status', 'active')
+            ->orderByDesc('id')
             ->get()
-            ->map(function ($cc) {
+            ->map(function (Campaign $c) {
                 return [
-                    'id' => $cc->id,
-                    'code' => $cc->center_code,
-                    'name' => $cc->center_name,
-                    'allocated_budget' => (float) $cc->allocated_budget,
-                    'spent_amount' => (float) ($cc->spent_amount ?? 0),
-                    'target_remaining' => max(0, (float) $cc->allocated_budget - (float) ($cc->spent_amount ?? 0)),
-                    'completion_percentage' => $cc->allocated_budget > 0 
-                        ? round((($cc->spent_amount ?? 0) / $cc->allocated_budget) * 100, 1) 
-                        : 0,
+                    'id' => $c->id,
+                    'code' => $c->code,
+                    'name' => $c->title,
+                    'description' => $c->description,
+                    'allocated_budget' => (float) $c->goal_amount,
+                    'spent_amount' => (float) $c->raised_amount,
+                    'target_remaining' => (float) $c->remaining_amount,
+                    'completion_percentage' => (float) $c->completion_percentage,
+                    'cost_center_id' => $c->cost_center_id,
+                    'is_campaign' => true,
+                    'start_date' => $c->start_date?->toDateString(),
+                    'end_date' => $c->end_date?->toDateString(),
                 ];
             });
+
+        $projects = $campaigns->isNotEmpty()
+            ? $campaigns
+            : CostCenter::where('tenant_id', $tenant->id)
+                ->where('allocated_budget', '>', 0)
+                ->orderBy('id', 'asc')
+                ->get()
+                ->map(function ($cc) {
+                    return [
+                        'id' => $cc->id,
+                        'code' => $cc->center_code,
+                        'name' => $cc->center_name,
+                        'allocated_budget' => (float) $cc->allocated_budget,
+                        'spent_amount' => (float) ($cc->spent_amount ?? 0),
+                        'target_remaining' => max(0, (float) $cc->allocated_budget - (float) ($cc->spent_amount ?? 0)),
+                        'completion_percentage' => $cc->allocated_budget > 0
+                            ? round((($cc->spent_amount ?? 0) / $cc->allocated_budget) * 100, 1)
+                            : 0,
+                        'is_campaign' => false,
+                    ];
+                });
 
         $awqaf = AwqafAsset::where('tenant_id', $tenant->id)
             ->orderBy('id', 'asc')
@@ -66,7 +95,8 @@ class PublicPortalController extends Controller
         $compliantCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)
             ->where('status', 'fully_compliant')
             ->count();
-        $governanceScore = $complianceCount > 0 ? round(($compliantCount / $complianceCount) * 100) : 94;
+        // Zero fake numbers: null when unassessed (NEVER default to 94%)
+        $governanceScore = $complianceCount > 0 ? round(($compliantCount / $complianceCount) * 100) : null;
 
         return response()->json([
             'success' => true,
@@ -79,8 +109,10 @@ class PublicPortalController extends Controller
                     'tax_number' => $tenant->tax_number,
                     'national_address' => $tenant->national_address,
                     'governance_score' => $governanceScore,
+                    'governance_evaluated_count' => $complianceCount,
                 ],
                 'disclosures' => $disclosures,
+                'campaigns' => $campaigns,
                 'projects' => $projects,
                 'awqaf' => $awqaf,
             ],
@@ -99,6 +131,7 @@ class PublicPortalController extends Controller
             'donor_email' => 'nullable|email|max:255',
             'amount' => 'required|numeric|min:10',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
+            'campaign_id' => 'nullable|exists:campaigns,id',
             'payment_method' => 'required|in:mada,apple_pay,credit_card,bank_transfer',
             'restriction_type' => 'nullable|in:unrestricted,temporarily_restricted,permanently_restricted',
             'notes' => 'nullable|string|max:500',
@@ -133,6 +166,11 @@ class PublicPortalController extends Controller
             : $validated['payment_method'];
         $txRefNote = ' [Method: ' . $validated['payment_method'] . ' | Ref: ' . $paymentResult['transaction_reference'] . ' | ' . $paymentResult['provider'] . ']';
 
+        $campaign = !empty($validated['campaign_id'])
+            ? Campaign::where('tenant_id', $validated['tenant_id'])->find($validated['campaign_id'])
+            : null;
+        $costCenterId = $validated['cost_center_id'] ?? $campaign?->cost_center_id;
+
         $voucher = ReceiptVoucher::create([
             'tenant_id' => $validated['tenant_id'],
             'voucher_number' => $voucherNumber,
@@ -141,11 +179,21 @@ class PublicPortalController extends Controller
             'donor_name' => $validated['donor_name'],
             'donor_phone' => $validated['donor_phone'],
             'payment_method' => $dbPaymentMethod,
-            'cost_center_id' => $validated['cost_center_id'] ?? null,
-            'restriction_type' => $validated['restriction_type'] ?? 'unrestricted',
-            'notes' => ($validated['notes'] ?? 'Public Portal Online Contribution') . $giftNote . $txRefNote,
+            'transfer_reference' => $paymentResult['transaction_reference'] ?? null,
+            'cost_center_id' => $costCenterId,
+            'campaign_id' => $campaign?->id,
+            'restriction_type' => $campaign?->restriction_type ?? ($validated['restriction_type'] ?? 'unrestricted'),
+            'notes' => ($validated['notes'] ?? 'تبرع عبر البوابة العامة') . $giftNote . $txRefNote,
             'status' => 'confirmed',
         ]);
+
+        if ($campaign) {
+            $campaign->raised_amount = round((float) $campaign->raised_amount + (float) $validated['amount'], 2);
+            $campaign->save();
+        }
+
+        // Auto-post balanced double-entry Journal Entry
+        AccountingPostingService::postDonationReceipt($voucher, null);
 
         // Find project name if cost center provided
         $projectName = 'تبرع عام لصالح برامج الجمعية';
@@ -338,24 +386,47 @@ class PublicPortalController extends Controller
 
         $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((string) (AidRequest::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
 
+        // Map free-text assistance_type to valid aid_type enum
+        $rawType = mb_strtolower($validated['assistance_type']);
+        $aidType = 'financial_cash';
+        if (str_contains($rawType, 'إيجار') || str_contains($rawType, 'سكن') || str_contains($rawType, 'rent')) {
+            $aidType = 'rent_relief';
+        } elseif (str_contains($rawType, 'علاج') || str_contains($rawType, 'طب') || str_contains($rawType, 'medic')) {
+            $aidType = 'medical_support';
+        } elseif (str_contains($rawType, 'تعليم') || str_contains($rawType, 'دراس') || str_contains($rawType, 'edu')) {
+            $aidType = 'educational';
+        } elseif (str_contains($rawType, 'سلة') || str_contains($rawType, 'غذاء') || str_contains($rawType, 'food')) {
+            $aidType = 'food_basket';
+        } elseif (str_contains($rawType, 'طارئ') || str_contains($rawType, 'عاجل') || str_contains($rawType, 'emerg')) {
+            $aidType = 'emergency';
+        }
+
+        // Compute objective need score (0-100) from poverty gap and household deficit
+        $deficit = max(0, (float) $validated['monthly_expenses'] - (float) $validated['monthly_income']);
+        $gapRatio = $familyPovertyLine > 0 ? min(1, $gap / $familyPovertyLine) : 0;
+        $needScore = (int) min(100, max(10, round(($gapRatio * 65) + min(25, ($deficit / 200)) + ($validated['family_members_count'] >= 5 ? 10 : 0))));
+
         $aidRequest = AidRequest::create([
             'tenant_id' => $validated['tenant_id'],
             'beneficiary_id' => $beneficiary->id,
             'request_number' => $requestNumber,
-            'request_date' => Carbon::now()->toDateString(),
-            'assistance_type' => $validated['assistance_type'],
+            'aid_type' => $aidType,
             'requested_amount' => $validated['requested_amount'],
             'recommended_amount' => 0.00,
-            'status' => 'pending_research',
-            'notes' => $validated['notes'] ?? 'Public portal remote application',
+            'need_score' => $needScore,
+            'installments_count' => 1,
+            'disbursed_amount' => 0.00,
+            'status' => 'committee_review',
+            'research_report' => 'طلب وارد عبر البوابة العامة — نوع المساعدة: ' . $validated['assistance_type'] . (!empty($validated['notes']) ? ' | ملاحظات: ' . $validated['notes'] : ''),
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Assistance application submitted successfully.',
+            'message' => 'تم استلام طلب المساعدة وإحالته إلى لجنة المساعدات بنجاح.',
             'data' => [
                 'request_number' => $requestNumber,
                 'file_number' => $beneficiary->file_number,
+                'need_score' => $needScore,
                 'status' => $aidRequest->status,
             ],
         ], 201);

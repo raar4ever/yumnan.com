@@ -338,10 +338,15 @@ class AccountingController extends Controller
             $donor->save();
         }
 
+        // Auto-post balanced double-entry Journal Entry
+        $journalEntry = \App\Services\AccountingPostingService::postDonationReceipt($voucher, $request->user()->id);
+
         return response()->json([
             'success' => true,
-            'message' => 'Receipt voucher issued successfully.',
-            'data' => $voucher->load('costCenter'),
+            'message' => $journalEntry
+                ? "تم إصدار سند القبض ({$voucher->voucher_number}) وترحيل القيد ({$journalEntry->entry_number}) بنجاح."
+                : 'Receipt voucher issued successfully.',
+            'data' => $voucher->fresh(['costCenter', 'journalEntry:id,entry_number']),
         ], 201);
     }
 

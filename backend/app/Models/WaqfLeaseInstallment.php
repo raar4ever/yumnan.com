@@ -19,6 +19,7 @@ class WaqfLeaseInstallment extends Model
         'paid_at',
         'payment_method',
         'receipt_voucher_number',
+        'journal_entry_id',
         'status',
         'notes',
     ];
@@ -38,5 +39,10 @@ class WaqfLeaseInstallment extends Model
     public function lease()
     {
         return $this->belongsTo(WaqfLease::class, 'waqf_lease_id');
+    }
+
+    public function journalEntry()
+    {
+        return $this->belongsTo(JournalEntry::class);
     }
 }

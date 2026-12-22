@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -169,6 +170,7 @@ function createInitialTxForm(firstItem?: InventoryItem): TransactionFormState {
 
 export function InventoryView() {
   const { t, locale } = useLanguage();
+  const { showToast } = useToast();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
@@ -296,15 +298,18 @@ export function InventoryView() {
     e.preventDefault();
     try {
       setSubmittingTx(true);
-      await apiRequest("/tenant/inventory/transactions", {
+      const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/inventory/transactions", {
         method: "POST",
         body: JSON.stringify(txForm),
       });
       setIsTxModalOpen(false);
       setTxForm(createInitialTxForm(data?.items[0]));
+      showToast(res?.message || tr("تم تسجيل حركة المستودع بنجاح", "Transaction recorded"), "success");
       await fetchData();
     } catch (err: unknown) {
       console.error("Failed to record transaction:", err);
+      const msg = err instanceof Error && err.message ? err.message : tr("تعذّر تسجيل حركة المستودع", "Failed to record transaction");
+      showToast(msg, "error");
     } finally {
       setSubmittingTx(false);
     }
