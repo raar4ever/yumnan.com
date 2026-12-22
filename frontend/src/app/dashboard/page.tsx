@@ -13,6 +13,7 @@ import { VisitsAnalyticsView } from "../../components/admin/VisitsAnalyticsView"
 import { ExecutiveOverviewView } from "../../components/admin/ExecutiveOverviewView";
 import { LeadsManagementView } from "../../components/admin/LeadsManagementView";
 import { BillingAndCouponsView } from "../../components/admin/BillingAndCouponsView";
+import { ContractsAndReceiptsView } from "../../components/admin/ContractsAndReceiptsView";
 import { BroadcastsView } from "../../components/admin/BroadcastsView";
 import { SupportAndAuditView } from "../../components/admin/SupportAndAuditView";
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
@@ -113,6 +114,7 @@ export default function DashboardPage() {
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         isInspecting={isInspecting}
+        inspectedTenant={inspectedTenant}
         onExitInspect={handleExitInspect}
         activeRole={activeRole}
       />
@@ -173,6 +175,8 @@ export default function DashboardPage() {
               <VisitsAnalyticsView />
             ) : currentTab === "admin-leads" ? (
               <LeadsManagementView />
+            ) : currentTab === "admin-contracts" ? (
+              <ContractsAndReceiptsView />
             ) : currentTab === "admin-billing" ? (
               <BillingAndCouponsView />
             ) : currentTab === "admin-broadcasts" ? (
@@ -200,7 +204,11 @@ export default function DashboardPage() {
               {currentTab === "settings" && <SettingsView />}
               {currentTab === "public-portal" && (
                 <PublicPortalView
-                  slugOrId={tenant?.domain_subdomain || String(tenant?.id || 1)}
+                  slugOrId={
+                    (isInspecting && inspectedTenant?.domain_subdomain) ||
+                    tenant?.domain_subdomain ||
+                    String((isInspecting && inspectedTenant?.id) || tenant?.id || 1)
+                  }
                   onBackToDashboard={() => setCurrentTab("dashboard")}
                 />
               )}

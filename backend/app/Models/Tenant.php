@@ -16,10 +16,13 @@ class Tenant extends Model
         'domain_subdomain',
         'national_address',
         'tax_number',
+        'plan_id',
+        'agreed_amount_sar',
         'subscription_status',
         'subscription_start_at',
         'subscription_end_at',
         'is_activated',
+        'is_demo',
         'activated_by',
         'notes',
     ];
@@ -30,7 +33,19 @@ class Tenant extends Model
             'subscription_start_at' => 'date',
             'subscription_end_at' => 'date',
             'is_activated' => 'boolean',
+            'is_demo' => 'boolean',
+            'agreed_amount_sar' => 'float',
         ];
+    }
+
+    public function plan()
+    {
+        return $this->belongsTo(SubscriptionPlan::class, 'plan_id');
+    }
+
+    public function contracts()
+    {
+        return $this->hasMany(SaasContract::class)->orderByDesc('created_at');
     }
 
     public function users()
@@ -98,11 +113,12 @@ class Tenant extends Model
             return 0;
         }
 
-        $endDate = Carbon::parse($this->subscription_end_at);
-        if ($endDate->isPast()) {
+        $endDate = Carbon::parse($this->subscription_end_at)->startOfDay();
+        $today = Carbon::today();
+        if ($endDate->lt($today)) {
             return 0;
         }
 
-        return (int) now()->diffInDays($endDate);
+        return (int) $today->diffInDays($endDate);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
 use App\Models\PlatformSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -186,6 +187,7 @@ class PlatformSettingsController extends Controller
         $setting->save();
 
         PlatformSetting::applyMailConfig();
+        AdminAuditLog::record('platform_settings_updated', 'تحديث إعدادات المنصة المركزية (الهوية / SMTP / SEO / الأمان)', 'settings', $setting->id);
 
         return response()->json([
             'success' => true,

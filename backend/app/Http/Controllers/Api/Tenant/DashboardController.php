@@ -47,9 +47,41 @@ class DashboardController extends Controller
             ->whereIn('status', ['submitted', 'under_study', 'committee_review'])
             ->count();
 
-        // 3. Governance Metrics from DB
-        $governanceAverage = (float) NcnpComplianceTracker::where('tenant_id', $tenantId)
-            ->avg('achieved_score');
+        // 3. Governance Metrics from DB (Real per-dimension averages — null/0 when unassessed)
+        $complianceRows = NcnpComplianceTracker::where('tenant_id', $tenantId)->get();
+        $governanceEvaluatedCount = $complianceRows->count();
+        $governanceAverage = $governanceEvaluatedCount > 0 ? (float) $complianceRows->avg('achieved_score') : 0.0;
+
+        $dimAvg = function (array $keys) use ($complianceRows): ?float {
+            $filtered = $complianceRows->filter(fn ($r) => in_array($r->dimension, $keys, true));
+            return $filtered->isNotEmpty() ? round((float) $filtered->avg('achieved_score'), 1) : null;
+        };
+
+        $governanceDimensions = [
+            'compliance' => $dimAvg(['compliance', 'adherence', 'compliance_adherence']),
+            'transparency' => $dimAvg(['transparency', 'disclosure', 'transparency_disclosure']),
+            'financial' => $dimAvg(['financial', 'financial_safety', 'financial_integrity']),
+        ];
+
+        // Real 6-month cashflow series from ReceiptVoucher & PaymentVoucher
+        $monthlySeries = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $mStart = \Carbon\Carbon::now()->subMonths($i)->startOfMonth()->toDateString();
+            $mEnd = \Carbon\Carbon::now()->subMonths($i)->endOfMonth()->toDateString();
+            $mDon = (float) ReceiptVoucher::where('tenant_id', $tenantId)
+                ->where('status', 'confirmed')
+                ->whereBetween('voucher_date', [$mStart, $mEnd])
+                ->sum('amount');
+            $mAid = (float) PaymentVoucher::where('tenant_id', $tenantId)
+                ->whereIn('status', ['approved', 'paid'])
+                ->whereBetween('voucher_date', [$mStart, $mEnd])
+                ->sum('amount');
+            $monthlySeries[] = [
+                'month' => \Carbon\Carbon::now()->subMonths($i)->format('Y-m'),
+                'donations' => $mDon,
+                'aid' => $mAid,
+            ];
+        }
 
         $nextMeeting = GovernanceMeeting::where('tenant_id', $tenantId)
             ->whereIn('status', ['scheduled', 'in_progress'])
@@ -122,8 +154,11 @@ class DashboardController extends Controller
                     'total_allocated_budget' => $totalAllocatedBudget,
                     'beneficiaries_count' => $beneficiariesCount,
                     'pending_aid_requests_count' => $pendingAidRequestsCount,
-                    'governance_compliance_score' => round($governanceAverage ?: 0, 1),
+                    'governance_compliance_score' => round($governanceAverage, 1),
+                    'governance_evaluated_count' => $governanceEvaluatedCount,
+                    'governance_dimensions' => $governanceDimensions,
                 ],
+                'monthly_series' => $monthlySeries,
                 'next_meeting' => $nextMeeting ? [
                     'id' => $nextMeeting->id,
                     'meeting_title' => $nextMeeting->meeting_title,

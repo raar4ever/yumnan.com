@@ -9,6 +9,8 @@ use App\Models\OnboardingLead;
 use App\Models\PlatformBroadcast;
 use App\Models\PlatformPageView;
 use App\Models\PlatformSetting;
+use App\Models\SaasContract;
+use App\Models\SaasPaymentReceipt;
 use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\SupportTicket;
@@ -69,26 +71,43 @@ class SaasAdminController extends Controller
     }
 
     /**
-     * 1. Executive SaaS Overview (MRR, ARR, Conversion, Churn, Growth Charts)
+     * 1. Executive SaaS Overview (4 Traceable Financial KPIs — Zero Fake Numbers, Excludes Demo Tenants)
      */
     public function executiveOverview(): JsonResponse
     {
-        $tenants = Tenant::all();
-        $totalTenants = $tenants->count();
-        $activeTenants = $tenants->filter(fn ($t) => $t->isSubscriptionActive())->count();
-        $suspendedTenants = $tenants->where('subscription_status', 'suspended')->count();
-        $expiringSoon = $tenants->filter(fn ($t) => $t->isSubscriptionActive() && $t->days_remaining <= 30)->values();
+        $allTenants = Tenant::all();
+        $realTenants = $allTenants->where('is_demo', false);
+        $demoTenantsCount = $allTenants->where('is_demo', true)->count();
 
-        $paidInvoicesTotal = (float) SubscriptionInvoice::where('status', 'paid')->sum('total_sar');
-        $monthlyRevenue = (float) SubscriptionInvoice::where('status', 'paid')
-            ->where('paid_at', '>=', now()->subDays(30))
-            ->sum('total_sar');
+        $totalTenants = $realTenants->count();
+        $activeTenants = $realTenants->filter(fn ($t) => $t->isSubscriptionActive())->count();
+        $suspendedTenants = $realTenants->where('subscription_status', 'suspended')->count();
+        $expiringSoon = $realTenants->filter(fn ($t) => $t->isSubscriptionActive() && $t->days_remaining <= 30)->values();
 
-        // Estimate MRR from active annual/monthly plans or paid invoices
-        $defaultAnnualPlan = SubscriptionPlan::where('billing_cycle', 'annual')->first();
-        $avgMonthlyPerTenant = $defaultAnnualPlan ? ($defaultAnnualPlan->price_sar / 12) : 800;
-        $mrr = $monthlyRevenue > 0 ? $monthlyRevenue : round($activeTenants * $avgMonthlyPerTenant, 2);
-        $arr = round($mrr * 12, 2);
+        $realTenantIds = $realTenants->pluck('id');
+
+        // 1) Active Contracts Value (real non-demo tenants only)
+        $activeContracts = SaasContract::whereIn('tenant_id', $realTenantIds)
+            ->whereIn('status', ['active', 'signed'])
+            ->get();
+        $activeContractsValue = round((float) $activeContracts->sum('total_amount_sar'), 2);
+
+        // 2) Contracted MRR Equivalent from actual agreed amounts on active contracts (ZERO hardcoded 800 fallback!)
+        $contractedMrr = round((float) $activeContracts->sum(function (SaasContract $c) {
+            return $c->duration_months > 0 ? ($c->agreed_amount_sar / $c->duration_months) : 0;
+        }), 2);
+        $contractedArr = round($contractedMrr * 12, 2);
+
+        // 3) Invoiced & Unpaid (Receivables) from real invoices
+        $invoicedUnpaid = round((float) SubscriptionInvoice::whereIn('tenant_id', $realTenantIds)
+            ->whereIn('status', ['pending', 'overdue'])
+            ->sum('total_sar'), 2);
+
+        // 4) Actually Collected via Payment Receipts (net of reversals)
+        $receipts = SaasPaymentReceipt::whereIn('tenant_id', $realTenantIds)->get();
+        $collectedReceiptsTotal = round((float) $receipts->sum(
+            fn ($r) => $r->receipt_type === 'reversal' ? -$r->amount_sar : $r->amount_sar
+        ), 2);
 
         $totalLeads = OnboardingLead::count();
         $newLeads = OnboardingLead::where('status', 'new')->count();
@@ -98,18 +117,19 @@ class SaasAdminController extends Controller
         $openTickets = SupportTicket::whereIn('status', ['open', 'in_progress'])->count();
         $views30d = PlatformPageView::where('created_at', '>=', now()->subDays(30))->count();
 
-        // 6-month growth series
+        // 6-month growth series (real non-demo tenants + real leads + real receipts)
         $growthSeries = [];
         for ($i = 5; $i >= 0; $i--) {
             $monthStart = Carbon::now()->subMonths($i)->startOfMonth();
             $monthEnd = Carbon::now()->subMonths($i)->endOfMonth();
+            $monthReceipts = SaasPaymentReceipt::whereIn('tenant_id', $realTenantIds)
+                ->whereBetween('payment_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->get();
             $growthSeries[] = [
                 'month' => $monthStart->format('Y-m'),
-                'tenants' => Tenant::where('created_at', '<=', $monthEnd)->count(),
+                'tenants' => Tenant::where('is_demo', false)->where('created_at', '<=', $monthEnd)->count(),
                 'leads' => OnboardingLead::whereBetween('created_at', [$monthStart, $monthEnd])->count(),
-                'revenue' => (float) SubscriptionInvoice::where('status', 'paid')
-                    ->whereBetween('paid_at', [$monthStart, $monthEnd])
-                    ->sum('total_sar'),
+                'revenue' => round((float) $monthReceipts->sum(fn ($r) => $r->receipt_type === 'reversal' ? -$r->amount_sar : $r->amount_sar), 2),
             ];
         }
 
@@ -117,12 +137,16 @@ class SaasAdminController extends Controller
             'success' => true,
             'data' => [
                 'kpis' => [
-                    'mrr_sar' => $mrr,
-                    'arr_sar' => $arr,
-                    'paid_invoices_total' => $paidInvoicesTotal,
+                    'active_contracts_value_sar' => $activeContractsValue,
+                    'active_contracts_count' => $activeContracts->count(),
+                    'contracted_mrr_sar' => $contractedMrr,
+                    'contracted_arr_sar' => $contractedArr,
+                    'invoiced_unpaid_sar' => $invoicedUnpaid,
+                    'collected_receipts_sar' => $collectedReceiptsTotal,
                     'total_tenants' => $totalTenants,
                     'active_tenants' => $activeTenants,
                     'suspended_tenants' => $suspendedTenants,
+                    'demo_tenants_count' => $demoTenantsCount,
                     'total_leads' => $totalLeads,
                     'new_leads' => $newLeads,
                     'conversion_rate' => $conversionRate,

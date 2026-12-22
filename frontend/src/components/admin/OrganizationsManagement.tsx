@@ -20,17 +20,35 @@ import {
   Clock,
   ExternalLink,
   History,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
 } from "lucide-react";
 
+export interface PlanOption {
+  id: number;
+  name: string;
+  code: string;
+  price_sar: number;
+  billing_cycle: string;
+}
+
 export interface TenantData {
   id: number;
   ngo_name: string;
   license_number: string;
   domain_subdomain: string | null;
+  national_address?: string | null;
+  tax_number?: string | null;
+  plan_id?: number | null;
+  plan_name?: string | null;
+  agreed_amount_sar?: number | null;
+  is_demo?: boolean;
+  admin_name?: string | null;
+  admin_email?: string | null;
+  admin_phone?: string | null;
   subscription_status: "active" | "suspended" | "pending" | "expired";
   is_activated: boolean;
   subscription_start_at: string | null;
@@ -58,6 +76,7 @@ interface OrganizationsManagementProps {
 interface ApiResponse<T> {
   success: boolean;
   data: T;
+  plans?: PlanOption[];
   message?: string;
 }
 
@@ -71,6 +90,11 @@ interface CreateTenantForm {
   domain_subdomain: string;
   national_address: string;
   tax_number: string;
+  plan_id: string;
+  agreed_amount_sar: string;
+  payment_schedule: "single" | "installments";
+  installments_count: number;
+  is_demo: boolean;
   admin_name: string;
   admin_email: string;
   admin_phone: string;
@@ -79,8 +103,23 @@ interface CreateTenantForm {
   notes: string;
 }
 
+interface EditTenantForm {
+  ngo_name: string;
+  license_number: string;
+  domain_subdomain: string;
+  national_address: string;
+  tax_number: string;
+  plan_id: string;
+  agreed_amount_sar: string;
+  is_demo: boolean;
+  admin_name: string;
+  admin_email: string;
+  admin_phone: string;
+  notes: string;
+}
+
 type StatusFilter = "all" | "active" | "pending" | "suspended";
-type DrawerKind = "create" | "activate" | "suspend" | "logs" | null;
+type DrawerKind = "create" | "edit" | "activate" | "suspend" | "logs" | null;
 type BadgeTone = NonNullable<BadgeProps["tone"]>;
 
 const EMPTY_CREATE_FORM: CreateTenantForm = {
@@ -89,11 +128,31 @@ const EMPTY_CREATE_FORM: CreateTenantForm = {
   domain_subdomain: "",
   national_address: "",
   tax_number: "",
+  plan_id: "",
+  agreed_amount_sar: "",
+  payment_schedule: "single",
+  installments_count: 1,
+  is_demo: false,
   admin_name: "",
   admin_email: "",
   admin_phone: "",
   admin_password: "",
   period_months: 12,
+  notes: "",
+};
+
+const EMPTY_EDIT_FORM: EditTenantForm = {
+  ngo_name: "",
+  license_number: "",
+  domain_subdomain: "",
+  national_address: "",
+  tax_number: "",
+  plan_id: "",
+  agreed_amount_sar: "",
+  is_demo: false,
+  admin_name: "",
+  admin_email: "",
+  admin_phone: "",
   notes: "",
 };
 
@@ -111,17 +170,23 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
   const tr = (ar: string, en: string) => (isAr ? ar : en);
 
   const [tenants, setTenants] = useState<TenantData[]>([]);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<StatusFilter>("all");
 
   const [drawer, setDrawer] = useState<DrawerKind>(null);
   const [createForm, setCreateForm] = useState<CreateTenantForm>(EMPTY_CREATE_FORM);
+  const [editForm, setEditForm] = useState<EditTenantForm>(EMPTY_EDIT_FORM);
   const [selectedTenant, setSelectedTenant] = useState<TenantData | null>(null);
   const [logs, setLogs] = useState<SubscriptionLog[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
 
   const [periodMonths, setPeriodMonths] = useState<number>(12);
+  const [activatePlanId, setActivatePlanId] = useState<string>("");
+  const [activateAmount, setActivateAmount] = useState<string>("");
+  const [activateSchedule, setActivateSchedule] = useState<"single" | "installments">("single");
+  const [activateInstallments, setActivateInstallments] = useState<number>(1);
   const [activationNotes, setActivationNotes] = useState<string>("");
   const [suspendReason, setSuspendReason] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
@@ -132,6 +197,9 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
       const res = await apiRequest<ApiResponse<TenantData[]>>("/admin/tenants");
       if (res.success && Array.isArray(res.data)) {
         setTenants(res.data);
+      }
+      if (Array.isArray(res.plans)) {
+        setPlans(res.plans);
       }
     } catch (err: unknown) {
       console.error("Failed to fetch tenants", err);
@@ -147,6 +215,9 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         const res = await apiRequest<ApiResponse<TenantData[]>>("/admin/tenants");
         if (active && res.success && Array.isArray(res.data)) {
           setTenants(res.data);
+        }
+        if (active && Array.isArray(res.plans)) {
+          setPlans(res.plans);
         }
       } catch (err: unknown) {
         console.error("Failed to fetch tenants", err);
@@ -169,9 +240,32 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     setDrawer("create");
   };
 
+  const handleOpenEdit = (tenant: TenantData) => {
+    setSelectedTenant(tenant);
+    setEditForm({
+      ngo_name: tenant.ngo_name || "",
+      license_number: tenant.license_number || "",
+      domain_subdomain: tenant.domain_subdomain || "",
+      national_address: tenant.national_address || "",
+      tax_number: tenant.tax_number || "",
+      plan_id: tenant.plan_id ? String(tenant.plan_id) : "",
+      agreed_amount_sar: tenant.agreed_amount_sar != null ? String(tenant.agreed_amount_sar) : "",
+      is_demo: Boolean(tenant.is_demo),
+      admin_name: tenant.admin_name || "",
+      admin_email: tenant.admin_email || "",
+      admin_phone: tenant.admin_phone || "",
+      notes: "",
+    });
+    setDrawer("edit");
+  };
+
   const handleOpenActivate = (tenant: TenantData) => {
     setSelectedTenant(tenant);
     setPeriodMonths(12);
+    setActivatePlanId(tenant.plan_id ? String(tenant.plan_id) : "");
+    setActivateAmount(tenant.agreed_amount_sar != null ? String(tenant.agreed_amount_sar) : "");
+    setActivateSchedule("single");
+    setActivateInstallments(1);
     setActivationNotes("");
     setDrawer("activate");
   };
@@ -209,15 +303,43 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         method: "POST",
         body: JSON.stringify({
           period_months: periodMonths,
+          plan_id: activatePlanId ? Number(activatePlanId) : null,
+          agreed_amount_sar: activateAmount !== "" ? Number(activateAmount) : null,
+          payment_schedule: activateSchedule,
+          installments_count: activateSchedule === "installments" ? activateInstallments : 1,
           notes: activationNotes,
         }),
       });
       closeDrawer();
-      showToast(tr("تم تفعيل الاشتراك بنجاح", "Subscription activated"), "success");
+      showToast(tr("تم تفعيل الاشتراك وإصدار العقد والفاتورة بنجاح", "Subscription activated with contract and invoice"), "success");
       await fetchTenants();
     } catch (err: unknown) {
       console.error("Failed to activate", err);
       showToast(getErrorMessage(err, tr("تعذر تفعيل الاشتراك", "Activation failed")), "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTenant) return;
+
+    setSubmitting(true);
+    try {
+      await apiRequest<ApiResponse<unknown>>(`/admin/tenants/${selectedTenant.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          ...editForm,
+          plan_id: editForm.plan_id ? Number(editForm.plan_id) : null,
+          agreed_amount_sar: editForm.agreed_amount_sar !== "" ? Number(editForm.agreed_amount_sar) : null,
+        }),
+      });
+      closeDrawer();
+      showToast(tr("تم تحديث بيانات الجمعية وتسجيل العملية", "Organization updated and logged"), "success");
+      await fetchTenants();
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, tr("تعذر تحديث بيانات الجمعية", "Update failed")), "error");
     } finally {
       setSubmitting(false);
     }
@@ -252,12 +374,17 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     try {
       await apiRequest<ApiResponse<unknown>>("/admin/tenants", {
         method: "POST",
-        body: JSON.stringify(createForm),
+        body: JSON.stringify({
+          ...createForm,
+          plan_id: createForm.plan_id ? Number(createForm.plan_id) : null,
+          agreed_amount_sar: createForm.agreed_amount_sar !== "" ? Number(createForm.agreed_amount_sar) : null,
+          installments_count: createForm.payment_schedule === "installments" ? createForm.installments_count : 1,
+        }),
       });
       closeDrawer();
       setCreateForm(EMPTY_CREATE_FORM);
       showToast(
-        tr("تم تسجيل الجمعية وتفعيل اشتراكها بنجاح", "Organization created and activated successfully"),
+        tr("تم تسجيل الجمعية وتفعيل اشتراكها وإصدار العقد والفاتورة", "Organization created with contract and invoice"),
         "success"
       );
       await fetchTenants();
@@ -327,7 +454,12 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
       case "create":
         return {
           title: tr("تسجيل جمعية جديدة", "Register organization"),
-          description: tr("إنشاء حساب الجهة وتفعيل الاشتراك مباشرة", "Create organization account and activate subscription"),
+          description: tr("إنشاء حساب الجهة وتفعيل الاشتراك مع عقد وفاتورة تلقائية", "Create organization with automatic contract and invoice"),
+        };
+      case "edit":
+        return {
+          title: tr("تعديل بيانات الجمعية", "Edit organization"),
+          description: selectedTenant?.ngo_name,
         };
       case "activate":
         return {
@@ -355,6 +487,18 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         <div className="flex gap-2">
           <Button type="submit" form="org-create-form" variant="accent" disabled={submitting} className="flex-1">
             {submitting ? t("common.loading") : tr("إنشاء وتفعيل", "Create & activate")}
+          </Button>
+          <Button variant="secondary" onClick={closeDrawer}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      );
+    }
+    if (drawer === "edit") {
+      return (
+        <div className="flex gap-2">
+          <Button type="submit" form="org-edit-form" variant="accent" disabled={submitting} className="flex-1">
+            {submitting ? t("common.loading") : tr("حفظ التعديلات", "Save changes")}
           </Button>
           <Button variant="secondary" onClick={closeDrawer}>
             {t("common.cancel")}
@@ -554,6 +698,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 <tr className="bg-surface-muted text-ink-muted text-xs font-semibold border-b border-line">
                   <th className="py-3 px-4 text-start">{t("admin.ngo_name")}</th>
                   <th className="py-3 px-4 text-start">{t("admin.license_no")}</th>
+                  <th className="py-3 px-4 text-start">{tr("الباقة / المبلغ المتفق", "Plan / Agreed")}</th>
                   <th className="py-3 px-4 text-start">{t("subscription.status_label")}</th>
                   <th className="py-3 px-4 text-start">{t("subscription.start_date")}</th>
                   <th className="py-3 px-4 text-start">{t("subscription.end_date")}</th>
@@ -574,7 +719,14 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                             <Building2 className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-ink leading-tight truncate">{item.ngo_name}</p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-bold text-ink leading-tight truncate">{item.ngo_name}</p>
+                              {item.is_demo && (
+                                <Badge tone="warning" className="text-[10px] shrink-0">
+                                  {tr("نموذجية / اختبار", "Demo / Test")}
+                                </Badge>
+                              )}
+                            </div>
                             <p dir="ltr" className="text-2xs text-ink-muted font-mono mt-0.5 text-start">
                               {item.domain_subdomain || "—"}
                             </p>
@@ -584,6 +736,15 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
                       <td className="py-3.5 px-4 font-mono font-semibold text-ink-soft text-xs">
                         {item.license_number}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <p className="text-xs font-semibold text-ink">{item.plan_name || tr("اتفاق مخصص", "Custom")}</p>
+                        <p className="text-2xs font-mono text-ink-muted mt-0.5">
+                          {item.agreed_amount_sar != null
+                            ? `${Number(item.agreed_amount_sar).toLocaleString()} ${tr("ر.س", "SAR")}`
+                            : tr("غير محدد", "Not set")}
+                        </p>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -616,6 +777,11 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
 
                           <RowActionMenu
                             actions={[
+                              {
+                                label: tr("تعديل البيانات", "Edit details"),
+                                icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
+                                onClick: () => handleOpenEdit(item),
+                              },
                               {
                                 label: t("admin.inspect_ngo"),
                                 icon: <ExternalLink className="w-3.5 h-3.5 text-info" />,
@@ -654,7 +820,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         title={drawerMeta.title}
         description={drawerMeta.description}
         footer={drawerFooter}
-        className={drawer === "create" ? "max-w-lg" : undefined}
+        className={drawer === "create" || drawer === "edit" ? "max-w-lg" : undefined}
       >
         {drawer === "create" && (
           <form id="org-create-form" onSubmit={handleCreateTenant} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -743,6 +909,43 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               />
             </Field>
 
+            <Field label={tr("الباقة المرجعية", "Reference plan")}>
+              <select
+                value={createForm.plan_id}
+                onChange={(e) => {
+                  const pid = e.target.value;
+                  const found = plans.find((p) => String(p.id) === pid);
+                  setCreateForm({
+                    ...createForm,
+                    plan_id: pid,
+                    agreed_amount_sar: found ? String(found.price_sar) : createForm.agreed_amount_sar,
+                  });
+                }}
+                className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              >
+                <option value="">{tr("اتفاق مخصص (بدون باقة محددة)", "Custom agreement")}</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({Number(p.price_sar).toLocaleString()} {tr("ر.س", "SAR")})
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label={tr("المبلغ المتفق عليه (ر.س)", "Agreed amount (SAR)")} required>
+              <Input
+                type="number"
+                name="agreed_amount_sar"
+                min={0}
+                step="0.01"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={createForm.agreed_amount_sar}
+                onChange={(e) => setCreateForm({ ...createForm, agreed_amount_sar: e.target.value })}
+              />
+            </Field>
+
             <Field label={tr("مدة الاشتراك (أشهر)", "Period (months)")}>
               <Input
                 type="number"
@@ -755,6 +958,36 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               />
             </Field>
 
+            <Field label={tr("آلية السداد في العقد", "Payment schedule")}>
+              <select
+                value={createForm.payment_schedule}
+                onChange={(e) =>
+                  setCreateForm({
+                    ...createForm,
+                    payment_schedule: e.target.value as "single" | "installments",
+                    installments_count: e.target.value === "installments" ? 2 : 1,
+                  })
+                }
+                className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              >
+                <option value="single">{tr("دفعة واحدة", "Single payment")}</option>
+                <option value="installments">{tr("دفعات مجدولة", "Scheduled installments")}</option>
+              </select>
+            </Field>
+
+            {createForm.payment_schedule === "installments" && (
+              <Field label={tr("عدد الدفعات", "Installments count")}>
+                <Input
+                  type="number"
+                  min={2}
+                  max={12}
+                  className="font-mono"
+                  value={createForm.installments_count}
+                  onChange={(e) => setCreateForm({ ...createForm, installments_count: Number(e.target.value) })}
+                />
+              </Field>
+            )}
+
             <Field label={tr("الرقم الضريبي", "Tax number")}>
               <Input
                 type="text"
@@ -765,11 +998,134 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 onChange={(e) => setCreateForm({ ...createForm, tax_number: e.target.value })}
               />
             </Field>
+
+            <label className="sm:col-span-2 flex items-center gap-2.5 p-3 rounded-control bg-surface-muted border border-line cursor-pointer">
+              <input
+                type="checkbox"
+                checked={createForm.is_demo}
+                onChange={(e) => setCreateForm({ ...createForm, is_demo: e.target.checked })}
+                className="w-4 h-4 accent-brand rounded"
+              />
+              <span className="text-xs font-semibold text-ink">
+                {tr("وسم كجمعية نموذجية أو اختبارية (تُستبعد من مؤشرات الإيراد الحقيقية)", "Mark as demo/test (excluded from real revenue KPIs)")}
+              </span>
+            </label>
+          </form>
+        )}
+
+        {drawer === "edit" && selectedTenant && (
+          <form id="org-edit-form" onSubmit={handleEditSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={tr("اسم الجمعية أو الوقف", "Organization name")} required className="sm:col-span-2">
+              <Input
+                type="text"
+                required
+                value={editForm.ngo_name}
+                onChange={(e) => setEditForm({ ...editForm, ngo_name: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("رقم الترخيص (NCNP)", "License number")} required>
+              <Input
+                type="text"
+                dir="ltr"
+                required
+                className="font-mono text-start"
+                value={editForm.license_number}
+                onChange={(e) => setEditForm({ ...editForm, license_number: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("معرّف البوابة", "Portal slug")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editForm.domain_subdomain}
+                onChange={(e) => setEditForm({ ...editForm, domain_subdomain: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("اسم المدير التنفيذي", "Admin name")}>
+              <Input
+                type="text"
+                value={editForm.admin_name}
+                onChange={(e) => setEditForm({ ...editForm, admin_name: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("بريد المدير الإلكتروني", "Admin email")}>
+              <Input
+                type="email"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editForm.admin_email}
+                onChange={(e) => setEditForm({ ...editForm, admin_email: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("جوال المدير", "Admin phone")}>
+              <Input
+                type="tel"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editForm.admin_phone}
+                onChange={(e) => setEditForm({ ...editForm, admin_phone: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("الرقم الضريبي", "Tax number")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editForm.tax_number}
+                onChange={(e) => setEditForm({ ...editForm, tax_number: e.target.value })}
+              />
+            </Field>
+
+            <Field label={tr("الباقة المرجعية", "Reference plan")}>
+              <select
+                value={editForm.plan_id}
+                onChange={(e) => setEditForm({ ...editForm, plan_id: e.target.value })}
+                className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              >
+                <option value="">{tr("اتفاق مخصص", "Custom")}</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label={tr("المبلغ المتفق عليه (ر.س)", "Agreed amount (SAR)")}>
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editForm.agreed_amount_sar}
+                onChange={(e) => setEditForm({ ...editForm, agreed_amount_sar: e.target.value })}
+              />
+            </Field>
+
+            <label className="sm:col-span-2 flex items-center gap-2.5 p-3 rounded-control bg-surface-muted border border-line cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editForm.is_demo}
+                onChange={(e) => setEditForm({ ...editForm, is_demo: e.target.checked })}
+                className="w-4 h-4 accent-brand rounded"
+              />
+              <span className="text-xs font-semibold text-ink">
+                {tr("جمعية نموذجية أو اختبارية (مستبعدة من مؤشرات الإيراد الحقيقية)", "Demo/test organization (excluded from real KPIs)")}
+              </span>
+            </label>
           </form>
         )}
 
         {drawer === "activate" && selectedTenant && (
-          <form id="org-activate-form" onSubmit={handleActivateSubmit} className="space-y-5">
+          <form id="org-activate-form" onSubmit={handleActivateSubmit} className="space-y-4">
             <Field label={t("subscription.period_months")}>
               <div className="grid grid-cols-3 gap-2">
                 {PERIOD_OPTIONS.map((months) => (
@@ -785,6 +1141,69 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 ))}
               </div>
             </Field>
+
+            <Field label={tr("الباقة المرجعية", "Reference plan")}>
+              <select
+                value={activatePlanId}
+                onChange={(e) => {
+                  const pid = e.target.value;
+                  setActivatePlanId(pid);
+                  const found = plans.find((p) => String(p.id) === pid);
+                  if (found) setActivateAmount(String(found.price_sar));
+                }}
+                className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              >
+                <option value="">{tr("اتفاق مخصص", "Custom agreement")}</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({Number(p.price_sar).toLocaleString()} {tr("ر.س", "SAR")})
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label={tr("المبلغ المتفق عليه (ر.س)", "Agreed amount (SAR)")} required>
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={activateAmount}
+                onChange={(e) => setActivateAmount(e.target.value)}
+              />
+            </Field>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={tr("آلية السداد", "Payment schedule")}>
+                <select
+                  value={activateSchedule}
+                  onChange={(e) => {
+                    const v = e.target.value as "single" | "installments";
+                    setActivateSchedule(v);
+                    setActivateInstallments(v === "installments" ? 2 : 1);
+                  }}
+                  className="w-full h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                >
+                  <option value="single">{tr("دفعة واحدة", "Single payment")}</option>
+                  <option value="installments">{tr("دفعات مجدولة", "Installments")}</option>
+                </select>
+              </Field>
+
+              {activateSchedule === "installments" && (
+                <Field label={tr("عدد الدفعات", "Installments")}>
+                  <Input
+                    type="number"
+                    min={2}
+                    max={12}
+                    className="font-mono"
+                    value={activateInstallments}
+                    onChange={(e) => setActivateInstallments(Number(e.target.value))}
+                  />
+                </Field>
+              )}
+            </div>
 
             <Field label={t("subscription.activation_notes")}>
               <Textarea

@@ -197,13 +197,13 @@ class TenantProvisioningService
                 'is_active' => true,
             ]);
 
-            // 3. Default Standard Cost Centers
+            // 3. Default Standard Cost Centers (Zero initial budget — set by the organization itself)
             CostCenter::create([
                 'tenant_id' => $tenant->id,
                 'center_code' => 'CC-PRG-01',
                 'center_name' => 'برامج الرعاية والمساعدات الاجتماعية',
                 'category' => 'program',
-                'allocated_budget' => 500000.00,
+                'allocated_budget' => 0.00,
                 'is_active' => true,
             ]);
 
@@ -212,7 +212,7 @@ class TenantProvisioningService
                 'center_code' => 'CC-ADM-01',
                 'center_name' => 'المصاريف الإدارية والعمومية وتشغيل المقر',
                 'category' => 'administrative',
-                'allocated_budget' => 150000.00,
+                'allocated_budget' => 0.00,
                 'is_active' => true,
             ]);
 
@@ -221,7 +221,7 @@ class TenantProvisioningService
                 'center_code' => 'CC-FND-01',
                 'center_name' => 'تنمية الموارد المالية والحملات التسويقية',
                 'category' => 'department',
-                'allocated_budget' => 80000.00,
+                'allocated_budget' => 0.00,
                 'is_active' => true,
             ]);
 

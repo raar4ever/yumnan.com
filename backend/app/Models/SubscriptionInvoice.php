@@ -10,6 +10,8 @@ class SubscriptionInvoice extends Model
         'invoice_number',
         'tenant_id',
         'plan_id',
+        'contract_id',
+        'installment_id',
         'subtotal_sar',
         'discount_sar',
         'vat_sar',
@@ -18,6 +20,7 @@ class SubscriptionInvoice extends Model
         'payment_method',
         'status',
         'issued_at',
+        'due_date',
         'paid_at',
         'notes',
     ];

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
+use App\Models\SaasContract;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\TenantSubscriptionLog;
 use App\Models\User;
@@ -15,14 +18,16 @@ use Illuminate\Support\Facades\Hash;
 class TenantManagementController extends Controller
 {
     /**
-     * List all tenants and their activation statuses.
+     * List all tenants with plan, agreed amount, demo flag, and activation status.
      */
     public function index(): JsonResponse
     {
-        $tenants = Tenant::withCount('users')
+        $tenants = Tenant::with(['plan:id,name,code,price_sar', 'users' => fn ($q) => $q->where('user_type', 'admin')->limit(1)])
+            ->withCount('users')
             ->orderBy('id', 'desc')
             ->get()
             ->map(function ($tenant) {
+                $primaryAdmin = $tenant->users->first();
                 return [
                     'id' => $tenant->id,
                     'ngo_name' => $tenant->ngo_name,
@@ -30,6 +35,13 @@ class TenantManagementController extends Controller
                     'domain_subdomain' => $tenant->domain_subdomain,
                     'national_address' => $tenant->national_address,
                     'tax_number' => $tenant->tax_number,
+                    'plan_id' => $tenant->plan_id,
+                    'plan_name' => $tenant->plan?->name,
+                    'agreed_amount_sar' => $tenant->agreed_amount_sar !== null ? (float) $tenant->agreed_amount_sar : null,
+                    'is_demo' => (bool) $tenant->is_demo,
+                    'admin_name' => $primaryAdmin?->name,
+                    'admin_email' => $primaryAdmin?->email,
+                    'admin_phone' => $primaryAdmin?->phone,
                     'subscription_status' => $tenant->subscription_status,
                     'is_activated' => $tenant->is_activated,
                     'subscription_start_at' => $tenant->subscription_start_at ? $tenant->subscription_start_at->toDateString() : null,
@@ -43,6 +55,7 @@ class TenantManagementController extends Controller
         return response()->json([
             'success' => true,
             'data' => $tenants,
+            'plans' => SubscriptionPlan::where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'code', 'price_sar', 'billing_cycle']),
         ]);
     }
 
@@ -51,7 +64,7 @@ class TenantManagementController extends Controller
      */
     public function show($id): JsonResponse
     {
-        $tenant = Tenant::with(['users', 'subscriptionLogs.performer'])->findOrFail($id);
+        $tenant = Tenant::with(['plan', 'users', 'subscriptionLogs.performer', 'contracts'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -62,13 +75,17 @@ class TenantManagementController extends Controller
                 'domain_subdomain' => $tenant->domain_subdomain,
                 'national_address' => $tenant->national_address,
                 'tax_number' => $tenant->tax_number,
+                'plan_id' => $tenant->plan_id,
+                'plan_name' => $tenant->plan?->name,
+                'agreed_amount_sar' => $tenant->agreed_amount_sar,
+                'is_demo' => (bool) $tenant->is_demo,
                 'subscription_status' => $tenant->subscription_status,
                 'is_activated' => $tenant->is_activated,
                 'subscription_start_at' => $tenant->subscription_start_at ? $tenant->subscription_start_at->toDateString() : null,
                 'subscription_end_at' => $tenant->subscription_end_at ? $tenant->subscription_end_at->toDateString() : null,
                 'days_remaining' => $tenant->days_remaining,
                 'notes' => $tenant->notes,
-                'users' => $tenant->users->map(fn($u) => [
+                'users' => $tenant->users->map(fn ($u) => [
                     'id' => $u->id,
                     'name' => $u->name,
                     'email' => $u->email,
@@ -76,7 +93,7 @@ class TenantManagementController extends Controller
                     'user_type' => $u->user_type,
                     'is_active' => $u->is_active,
                 ]),
-                'logs' => $tenant->subscriptionLogs->map(fn($log) => [
+                'logs' => $tenant->subscriptionLogs->map(fn ($log) => [
                     'id' => $log->id,
                     'action' => $log->action,
                     'period_months' => $log->period_months,
@@ -91,7 +108,7 @@ class TenantManagementController extends Controller
     }
 
     /**
-     * Register a new organization / tenant.
+     * Register a new organization / tenant with plan, agreed amount, automatic contract & tax invoice.
      */
     public function store(Request $request): JsonResponse
     {
@@ -101,18 +118,29 @@ class TenantManagementController extends Controller
             'domain_subdomain' => 'nullable|string|max:100|unique:tenants,domain_subdomain',
             'national_address' => 'nullable|string',
             'tax_number' => 'nullable|string|max:50',
+            'plan_id' => 'nullable|exists:subscription_plans,id',
+            'agreed_amount_sar' => 'nullable|numeric|min:0',
+            'is_demo' => 'nullable|boolean',
+            'payment_schedule' => 'nullable|in:single,installments',
+            'installments_count' => 'nullable|integer|min:1|max:12',
             'admin_name' => 'required|string|max:255',
             'admin_email' => 'required|email|unique:users,email',
             'admin_phone' => 'required|string|max:25',
             'admin_password' => 'required|string|min:8',
-            'period_months' => 'nullable|integer|min:1',
+            'period_months' => 'nullable|integer|min:1|max:60',
             'notes' => 'nullable|string',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
-            $startDate = Carbon::now()->toDateString();
-            $periodMonths = $validated['period_months'] ?? 12;
-            $endDate = Carbon::now()->addMonths($periodMonths)->toDateString();
+            $startDate = Carbon::today()->toDateString();
+            $periodMonths = (int) ($validated['period_months'] ?? 12);
+            $endDate = Carbon::today()->addMonths($periodMonths)->toDateString();
+
+            $plan = !empty($validated['plan_id']) ? SubscriptionPlan::find($validated['plan_id']) : null;
+            $agreedAmount = isset($validated['agreed_amount_sar']) && $validated['agreed_amount_sar'] !== ''
+                ? (float) $validated['agreed_amount_sar']
+                : ($plan ? (float) $plan->price_sar : 0.0);
+            $isDemo = $request->boolean('is_demo', false);
 
             $tenant = Tenant::create([
                 'ngo_name' => $validated['ngo_name'],
@@ -120,10 +148,13 @@ class TenantManagementController extends Controller
                 'domain_subdomain' => $validated['domain_subdomain'] ?? null,
                 'national_address' => $validated['national_address'] ?? null,
                 'tax_number' => $validated['tax_number'] ?? null,
+                'plan_id' => $plan?->id,
+                'agreed_amount_sar' => $agreedAmount,
                 'subscription_status' => 'active',
                 'subscription_start_at' => $startDate,
                 'subscription_end_at' => $endDate,
                 'is_activated' => true,
+                'is_demo' => $isDemo,
                 'activated_by' => $request->user()->id,
                 'notes' => $validated['notes'] ?? null,
             ]);
@@ -145,22 +176,128 @@ class TenantManagementController extends Controller
                 'start_date' => $startDate,
                 'end_date' => $endDate,
                 'performed_by' => $request->user()->id,
-                'notes' => 'Organization created and subscription activated by admin.',
+                'notes' => "تفعيل عند التسجيل — المبلغ المتفق عليه: {$agreedAmount} ر.س",
             ]);
 
-            // Auto-provision standard NCNP Non-profit Chart of Accounts and Cost Centers
+            // Auto-generate numbered Contract + Installment Schedule + Linked Tax Invoice (for non-zero agreements)
+            $contract = null;
+            if ($agreedAmount > 0 && !$isDemo) {
+                $contract = ContractManagementController::createContractPackage(
+                    $tenant,
+                    $plan?->id,
+                    $agreedAmount,
+                    $periodMonths,
+                    $startDate,
+                    $endDate,
+                    $validated['payment_schedule'] ?? 'single',
+                    (int) ($validated['installments_count'] ?? 1),
+                    'new',
+                    null,
+                    'active',
+                    $request->user()->id,
+                    $validated['notes'] ?? 'عقد تلقائي عند تسجيل وتفعيل المنظمة'
+                );
+            }
+
+            // Auto-provision clean Chart of Accounts & zero-budget Cost Centers
             \App\Services\TenantProvisioningService::provisionStandardOrganization($tenant);
+
+            AdminAuditLog::record(
+                'tenant_created',
+                "إنشاء وتفعيل منظمة: {$tenant->ngo_name} ({$tenant->license_number}) لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($contract ? " — عقد {$contract->contract_number}" : ''),
+                'tenant',
+                $tenant->id
+            );
 
             return response()->json([
                 'success' => true,
-                'message' => 'Organization created and subscription activated successfully.',
+                'message' => 'تم تسجيل وتفعيل المنظمة وإصدار العقد والفاتورة بنجاح.',
                 'tenant_id' => $tenant->id,
+                'contract_number' => $contract?->contract_number,
             ], 201);
         });
     }
 
     /**
-     * Activate or extend tenant subscription timeframe.
+     * Edit organization details & primary admin info with full audit logging.
+     */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $tenant = Tenant::with(['users' => fn ($q) => $q->where('user_type', 'admin')->limit(1)])->findOrFail($id);
+        $primaryAdmin = $tenant->users->first();
+
+        $validated = $request->validate([
+            'ngo_name' => 'required|string|max:255',
+            'license_number' => 'required|string|max:100|unique:tenants,license_number,' . $tenant->id,
+            'domain_subdomain' => 'nullable|string|max:100|unique:tenants,domain_subdomain,' . $tenant->id,
+            'national_address' => 'nullable|string|max:500',
+            'tax_number' => 'nullable|string|max:50',
+            'plan_id' => 'nullable|exists:subscription_plans,id',
+            'agreed_amount_sar' => 'nullable|numeric|min:0',
+            'is_demo' => 'nullable|boolean',
+            'notes' => 'nullable|string|max:1000',
+            'admin_name' => 'nullable|string|max:255',
+            'admin_email' => 'nullable|email|unique:users,email,' . ($primaryAdmin?->id ?? 0),
+            'admin_phone' => 'nullable|string|max:25',
+        ]);
+
+        $before = [
+            'ngo_name' => $tenant->ngo_name,
+            'license_number' => $tenant->license_number,
+            'domain_subdomain' => $tenant->domain_subdomain,
+            'agreed_amount_sar' => $tenant->agreed_amount_sar,
+            'is_demo' => $tenant->is_demo,
+        ];
+
+        DB::transaction(function () use ($tenant, $primaryAdmin, $validated, $request, $before) {
+            $tenant->update([
+                'ngo_name' => $validated['ngo_name'],
+                'license_number' => $validated['license_number'],
+                'domain_subdomain' => $validated['domain_subdomain'] ?? $tenant->domain_subdomain,
+                'national_address' => $validated['national_address'] ?? $tenant->national_address,
+                'tax_number' => $validated['tax_number'] ?? $tenant->tax_number,
+                'plan_id' => array_key_exists('plan_id', $validated) ? $validated['plan_id'] : $tenant->plan_id,
+                'agreed_amount_sar' => array_key_exists('agreed_amount_sar', $validated) && $validated['agreed_amount_sar'] !== null
+                    ? (float) $validated['agreed_amount_sar']
+                    : $tenant->agreed_amount_sar,
+                'is_demo' => $request->has('is_demo') ? $request->boolean('is_demo') : $tenant->is_demo,
+                'notes' => $validated['notes'] ?? $tenant->notes,
+            ]);
+
+            if ($primaryAdmin) {
+                $adminUpdates = [];
+                if (!empty($validated['admin_name'])) $adminUpdates['name'] = $validated['admin_name'];
+                if (!empty($validated['admin_email'])) $adminUpdates['email'] = $validated['admin_email'];
+                if (!empty($validated['admin_phone'])) $adminUpdates['phone'] = $validated['admin_phone'];
+                if (!empty($adminUpdates)) {
+                    $primaryAdmin->update($adminUpdates);
+                }
+            }
+
+            $changes = [];
+            foreach ($before as $k => $oldVal) {
+                if ((string) $tenant->{$k} !== (string) $oldVal) {
+                    $changes[] = "{$k}: {$oldVal} → {$tenant->{$k}}";
+                }
+            }
+
+            AdminAuditLog::record(
+                'tenant_updated',
+                "تعديل بيانات المنظمة {$tenant->ngo_name}" . (count($changes) ? ' (' . implode(' | ', $changes) . ')' : ''),
+                'tenant',
+                $tenant->id
+            );
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث بيانات المنظمة بنجاح وتسجيل العملية في سجل الإدارة.',
+            'data' => $tenant->fresh(),
+        ]);
+    }
+
+    /**
+     * Activate or renew tenant subscription with Plan, Agreed Amount, Renewal Contract & Tax Invoice.
      */
     public function activateSubscription(Request $request, $id): JsonResponse
     {
@@ -168,47 +305,95 @@ class TenantManagementController extends Controller
             'period_months' => 'nullable|integer|min:1|max:60',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
+            'plan_id' => 'nullable|exists:subscription_plans,id',
+            'agreed_amount_sar' => 'nullable|numeric|min:0',
+            'payment_schedule' => 'nullable|in:single,installments',
+            'installments_count' => 'nullable|integer|min:1|max:12',
             'notes' => 'nullable|string',
         ]);
 
         $tenant = Tenant::findOrFail($id);
 
-        $startDate = $validated['start_date'] ?? Carbon::now()->toDateString();
+        $startDate = $validated['start_date'] ?? Carbon::today()->toDateString();
         if (isset($validated['end_date'])) {
             $endDate = $validated['end_date'];
-            $periodMonths = (int) Carbon::parse($startDate)->diffInMonths(Carbon::parse($endDate));
+            $periodMonths = max(1, (int) Carbon::parse($startDate)->diffInMonths(Carbon::parse($endDate)));
         } else {
-            $periodMonths = $validated['period_months'] ?? 12;
+            $periodMonths = (int) ($validated['period_months'] ?? 12);
             $endDate = Carbon::parse($startDate)->addMonths($periodMonths)->toDateString();
         }
 
-        $tenant->update([
-            'subscription_status' => 'active',
-            'subscription_start_at' => $startDate,
-            'subscription_end_at' => $endDate,
-            'is_activated' => true,
-            'activated_by' => $request->user()->id,
-            'notes' => $validated['notes'] ?? $tenant->notes,
-        ]);
+        $planId = $validated['plan_id'] ?? $tenant->plan_id;
+        $plan = $planId ? SubscriptionPlan::find($planId) : null;
+        $agreedAmount = isset($validated['agreed_amount_sar']) && $validated['agreed_amount_sar'] !== ''
+            ? (float) $validated['agreed_amount_sar']
+            : ($tenant->agreed_amount_sar !== null ? (float) $tenant->agreed_amount_sar : ($plan ? (float) $plan->price_sar : 0.0));
 
-        TenantSubscriptionLog::create([
-            'tenant_id' => $tenant->id,
-            'action' => $tenant->wasChanged('subscription_status') ? 'activated' : 'renewed',
-            'period_months' => $periodMonths,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'performed_by' => $request->user()->id,
-            'notes' => $validated['notes'] ?? 'Subscription timeframe activated/extended.',
-        ]);
+        $previousContract = SaasContract::where('tenant_id', $tenant->id)->orderByDesc('id')->first();
+
+        $contract = DB::transaction(function () use ($tenant, $validated, $startDate, $endDate, $periodMonths, $planId, $agreedAmount, $previousContract, $request) {
+            $wasActive = $tenant->subscription_status === 'active';
+
+            $tenant->update([
+                'plan_id' => $planId,
+                'agreed_amount_sar' => $agreedAmount,
+                'subscription_status' => 'active',
+                'subscription_start_at' => $startDate,
+                'subscription_end_at' => $endDate,
+                'is_activated' => true,
+                'activated_by' => $request->user()->id,
+                'notes' => $validated['notes'] ?? $tenant->notes,
+            ]);
+
+            TenantSubscriptionLog::create([
+                'tenant_id' => $tenant->id,
+                'action' => $wasActive ? 'renewed' : 'activated',
+                'period_months' => $periodMonths,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'performed_by' => $request->user()->id,
+                'notes' => ($validated['notes'] ?? 'تفعيل/تمديد الاشتراك') . " — المبلغ المتفق عليه: {$agreedAmount} ر.س",
+            ]);
+
+            $newContract = null;
+            if ($agreedAmount > 0 && !$tenant->is_demo) {
+                $newContract = ContractManagementController::createContractPackage(
+                    $tenant,
+                    $planId,
+                    $agreedAmount,
+                    $periodMonths,
+                    $startDate,
+                    $endDate,
+                    $validated['payment_schedule'] ?? 'single',
+                    (int) ($validated['installments_count'] ?? 1),
+                    $previousContract ? 'renewal' : 'new',
+                    $previousContract?->id,
+                    'active',
+                    $request->user()->id,
+                    $validated['notes'] ?? 'عقد تجديد/تفعيل اشتراك'
+                );
+            }
+
+            AdminAuditLog::record(
+                $wasActive ? 'subscription_renewed' : 'subscription_activated',
+                ($wasActive ? 'تمديد' : 'تفعيل') . " اشتراك {$tenant->ngo_name} لمدة {$periodMonths} شهراً بمبلغ {$agreedAmount} ر.س" . ($newContract ? " — عقد {$newContract->contract_number}" : ''),
+                'tenant',
+                $tenant->id
+            );
+
+            return $newContract;
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Subscription activated successfully.',
+            'message' => 'تم تفعيل/تمديد الاشتراك وإصدار العقد والفاتورة بنجاح.',
             'data' => [
                 'subscription_status' => $tenant->subscription_status,
                 'subscription_start_at' => $tenant->subscription_start_at->toDateString(),
                 'subscription_end_at' => $tenant->subscription_end_at->toDateString(),
                 'days_remaining' => $tenant->days_remaining,
+                'agreed_amount_sar' => $tenant->agreed_amount_sar,
+                'contract_number' => $contract?->contract_number,
             ],
         ]);
     }
@@ -234,15 +419,22 @@ class TenantManagementController extends Controller
             'tenant_id' => $tenant->id,
             'action' => 'suspended',
             'period_months' => null,
-            'start_date' => $tenant->subscription_start_at ? $tenant->subscription_start_at->toDateString() : Carbon::now()->toDateString(),
-            'end_date' => $tenant->subscription_end_at ? $tenant->subscription_end_at->toDateString() : Carbon::now()->toDateString(),
+            'start_date' => $tenant->subscription_start_at ? $tenant->subscription_start_at->toDateString() : Carbon::today()->toDateString(),
+            'end_date' => $tenant->subscription_end_at ? $tenant->subscription_end_at->toDateString() : Carbon::today()->toDateString(),
             'performed_by' => $request->user()->id,
             'notes' => $validated['reason'],
         ]);
 
+        AdminAuditLog::record(
+            'subscription_suspended',
+            "تجميد اشتراك المنظمة {$tenant->ngo_name} — السبب: {$validated['reason']}",
+            'tenant',
+            $tenant->id
+        );
+
         return response()->json([
             'success' => true,
-            'message' => 'Subscription suspended successfully.',
+            'message' => 'تم تجميد الاشتراك وتسجيل العملية في سجل الإدارة.',
         ]);
     }
 }

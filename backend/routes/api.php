@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AnalyticsController;
+use App\Http\Controllers\Api\Admin\ContractManagementController;
 use App\Http\Controllers\Api\Admin\PlatformSettingsController;
 use App\Http\Controllers\Api\Admin\SaasAdminController;
 use App\Http\Controllers\Api\Admin\TenantManagementController;
@@ -60,8 +61,16 @@ Route::prefix('v1')->group(function () {
             Route::get('/tenants', [TenantManagementController::class, 'index']);
             Route::post('/tenants', [TenantManagementController::class, 'store']);
             Route::get('/tenants/{id}', [TenantManagementController::class, 'show']);
+            Route::put('/tenants/{id}', [TenantManagementController::class, 'update']);
             Route::post('/tenants/{id}/activate-subscription', [TenantManagementController::class, 'activateSubscription']);
             Route::post('/tenants/{id}/suspend-subscription', [TenantManagementController::class, 'suspendSubscription']);
+
+            // Contracts, Installments & Payment Receipts (إدارة العقود وسندات الدفعات)
+            Route::get('/contracts', [ContractManagementController::class, 'index']);
+            Route::post('/contracts', [ContractManagementController::class, 'store']);
+            Route::put('/contracts/{id}/status', [ContractManagementController::class, 'updateStatus']);
+            Route::post('/receipts', [ContractManagementController::class, 'storeReceipt']);
+            Route::post('/receipts/{id}/reverse', [ContractManagementController::class, 'reverseReceipt']);
             Route::get('/platform-settings', [PlatformSettingsController::class, 'show']);
             Route::post('/platform-settings', [PlatformSettingsController::class, 'update']);
             Route::post('/platform-settings/test-email', [PlatformSettingsController::class, 'sendTestEmail']);

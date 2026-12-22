@@ -6,6 +6,7 @@ import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { Button } from "../ui/Button";
 import { Badge, type BadgeProps } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -35,12 +36,16 @@ type BadgeTone = NonNullable<BadgeProps["tone"]>;
 type LeadStatus = "new" | "contacted" | "proposal_sent" | "converted" | "rejected";
 
 interface ExecutiveKpis {
-  mrr_sar: number;
-  arr_sar: number;
-  paid_invoices_total: number;
+  active_contracts_value_sar: number;
+  active_contracts_count: number;
+  contracted_mrr_sar: number;
+  contracted_arr_sar: number;
+  invoiced_unpaid_sar: number;
+  collected_receipts_sar: number;
   total_tenants: number;
   active_tenants: number;
   suspended_tenants: number;
+  demo_tenants_count: number;
   total_leads: number;
   new_leads: number;
   conversion_rate: number;
@@ -135,20 +140,24 @@ export function ExecutiveOverviewView({
   }, [load]);
 
   const quickActions: QuickActionItem[] = [
+    { tab: "admin-contracts", label: tr("إدارة العقود وسندات القبض", "Contracts & Payment Receipts"), icon: Building2 },
     { tab: "admin-billing", label: tr("إصدار فاتورة أو كود خصم", "Issue invoice or coupon"), icon: TrendingUp },
-    { tab: "admin-broadcasts", label: tr("إرسال تعميم للجمعيات", "Send platform broadcast"), icon: Building2 },
     { tab: "admin-support", label: tr("تذاكر الدعم وسجل الإدارة", "Support & admin audit"), icon: LifeBuoy },
   ];
 
   const currency = tr("ر.س", "SAR");
+
+  if (loading && !data) {
+    return <DashboardSkeleton cards={4} rows={5} />;
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={tr("لوحة القيادة التنفيذية", "Executive Overview")}
         subtitle={tr(
-          "ملخص الإيرادات المتكررة ونمو الجمعيات وطلبات التفعيل.",
-          "Recurring revenue, organization growth, and activation pipeline."
+          "أرقام مالية حقيقية مرتبطة بالعقود والفواتير وسندات القبض (الجمعيات النموذجية والاختبارية مستبعدة).",
+          "Traceable financial metrics from real contracts, invoices, and receipts (demo/test excluded)."
         )}
         actions={
           <Button
@@ -163,48 +172,51 @@ export function ExecutiveOverviewView({
         }
       />
 
-      {/* Primary SaaS KPIs */}
+      {/* 4 Traceable Financial KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label={tr("الإيراد الشهري المتكرر", "Monthly Recurring Revenue")}
-          value={(data?.kpis.mrr_sar ?? 0).toLocaleString("en-US")}
+          label={tr("قيمة العقود السارية", "Active Contracts Value")}
+          value={(data?.kpis.active_contracts_value_sar ?? 0).toLocaleString("en-US")}
           unit={currency}
           subtext={tr(
-            `الإيراد السنوي: ${(data?.kpis.arr_sar ?? 0).toLocaleString("en-US")} ${currency}`,
-            `ARR: ${(data?.kpis.arr_sar ?? 0).toLocaleString("en-US")} ${currency}`
-          )}
-          icon={<TrendingUp className="w-4 h-4" />}
-          tone="emerald"
-        />
-        <KpiCard
-          label={tr("الجمعيات النشطة", "Active Organizations")}
-          value={`${data?.kpis.active_tenants ?? 0} / ${data?.kpis.total_tenants ?? 0}`}
-          subtext={tr(
-            `${data?.kpis.suspended_tenants ?? 0} موقوفة`,
-            `${data?.kpis.suspended_tenants ?? 0} suspended`
+            `${data?.kpis.active_contracts_count ?? 0} عقد سارٍ · ${data?.kpis.active_tenants ?? 0} عميل نشط`,
+            `${data?.kpis.active_contracts_count ?? 0} active contracts · ${data?.kpis.active_tenants ?? 0} active`
           )}
           icon={<Building2 className="w-4 h-4" />}
           tone="navy"
         />
         <KpiCard
-          label={tr("طلبات التفعيل", "Activation Requests")}
-          value={data?.kpis.total_leads ?? 0}
+          label={tr("الإيراد الشهري المتكرر المكافئ", "Contracted MRR")}
+          value={(data?.kpis.contracted_mrr_sar ?? 0).toLocaleString("en-US")}
+          unit={currency}
           subtext={tr(
-            `${data?.kpis.new_leads ?? 0} جديد · تحويل ${data?.kpis.conversion_rate ?? 0}%`,
-            `${data?.kpis.new_leads ?? 0} new · ${data?.kpis.conversion_rate ?? 0}% converted`
+            `السنوي المكافئ: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`,
+            `ARR: ${(data?.kpis.contracted_arr_sar ?? 0).toLocaleString("en-US")} ${currency}`
           )}
-          icon={<UserPlus className="w-4 h-4" />}
+          icon={<TrendingUp className="w-4 h-4" />}
           tone="sky"
         />
         <KpiCard
-          label={tr("زيارات المنصة (30 يوماً)", "Platform Visits (30d)")}
-          value={(data?.kpis.views_30d ?? 0).toLocaleString("en-US")}
+          label={tr("مفوتر غير محصّل (ذمم)", "Invoiced & Unpaid")}
+          value={(data?.kpis.invoiced_unpaid_sar ?? 0).toLocaleString("en-US")}
+          unit={currency}
           subtext={tr(
-            `${data?.kpis.open_tickets ?? 0} تذكرة مفتوحة`,
-            `${data?.kpis.open_tickets ?? 0} open tickets`
+            `${data?.kpis.demo_tenants_count ?? 0} جمعية اختبارية مستبعدة من الإيراد`,
+            `${data?.kpis.demo_tenants_count ?? 0} demo/test excluded`
+          )}
+          icon={<AlertTriangle className="w-4 h-4" />}
+          tone="amber"
+        />
+        <KpiCard
+          label={tr("المحصّل فعلياً بسندات قبض", "Collected via Receipts")}
+          value={(data?.kpis.collected_receipts_sar ?? 0).toLocaleString("en-US")}
+          unit={currency}
+          subtext={tr(
+            `${data?.kpis.total_leads ?? 0} طلب تفعيل · ${(data?.kpis.views_30d ?? 0).toLocaleString("en-US")} زيارة`,
+            `${data?.kpis.total_leads ?? 0} leads · ${(data?.kpis.views_30d ?? 0).toLocaleString("en-US")} visits`
           )}
           icon={<Eye className="w-4 h-4" />}
-          tone="amber"
+          tone="emerald"
         />
       </div>
 

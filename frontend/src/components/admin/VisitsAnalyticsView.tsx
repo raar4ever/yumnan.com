@@ -6,6 +6,7 @@ import { apiRequest } from "../../lib/api";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
+import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
@@ -179,6 +180,10 @@ export function VisitsAnalyticsView() {
 
   const hasDevicesOrBrowsers = (data?.devices?.length ?? 0) > 0 || (data?.browsers?.length ?? 0) > 0;
   const recentVisits = data?.recent_visits ?? [];
+
+  if (loading && !data) {
+    return <DashboardSkeleton cards={4} rows={5} />;
+  }
 
   return (
     <div className="space-y-6">

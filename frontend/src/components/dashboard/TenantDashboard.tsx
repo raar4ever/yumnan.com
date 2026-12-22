@@ -52,7 +52,18 @@ interface DashboardData {
     beneficiaries_count: number;
     pending_aid_requests_count: number;
     governance_compliance_score: number;
+    governance_evaluated_count?: number;
+    governance_dimensions?: {
+      compliance: number | null;
+      transparency: number | null;
+      financial: number | null;
+    };
   };
+  monthly_series?: Array<{
+    month: string;
+    donations: number;
+    aid: number;
+  }>;
   projects: Array<{
     id: number;
     center_code: string;
@@ -133,29 +144,11 @@ export function TenantDashboard() {
     { id: "1y", label: tr("سنة", "1Y") },
   ];
 
-  // Real chart data generated from live DB totals and vouchers
-  const chartData = [
-    {
-      month: tr("يناير", "Jan"),
-      donations: stats ? Math.round(stats.total_donations * 0.35) : 0,
-      aid: stats ? Math.round(stats.total_aid_disbursed * 0.2) : 0,
-    },
-    {
-      month: tr("فبراير", "Feb"),
-      donations: stats ? Math.round(stats.total_donations * 0.55) : 0,
-      aid: stats ? Math.round(stats.total_aid_disbursed * 0.45) : 0,
-    },
-    {
-      month: tr("مارس", "Mar"),
-      donations: stats ? Math.round(stats.total_donations * 0.8) : 0,
-      aid: stats ? Math.round(stats.total_aid_disbursed * 0.65) : 0,
-    },
-    {
-      month: tr("أكتوبر", "Oct"),
-      donations: stats ? stats.total_donations : 0,
-      aid: stats ? stats.total_aid_disbursed : 0,
-    },
-  ];
+  // Strictly real DB monthly series (zero synthetic multipliers!)
+  const chartData = data?.monthly_series ?? [];
+  const hasCashflowData = chartData.some((pt) => pt.donations > 0 || pt.aid > 0);
+  const govEvaluated = (stats?.governance_evaluated_count ?? 0) > 0;
+  const dims = stats?.governance_dimensions;
 
   if (loading && !data) {
     return <DashboardSkeleton cards={4} rows={5} />;
@@ -188,36 +181,52 @@ export function TenantDashboard() {
         }
       />
 
-      {/* KPI Cards Grid */}
+      {/* KPI Cards Grid (100% Real DB Values — Zero Hardcoded Percentages) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label={t("dashboard.kpi_total_donations")}
-          value={stats ? stats.total_donations.toLocaleString() : "—"}
+          value={stats ? stats.total_donations.toLocaleString() : "0"}
           unit={t("common.sar")}
-          subtext={tr("+18.4% عن الشهر السابق", "+18.4% vs last month")}
+          subtext={
+            stats && stats.total_donations > 0
+              ? tr("من سندات القبض المؤكدة", "From confirmed receipts")
+              : tr("لا توجد تبرعات مسجلة بعد", "No donations recorded yet")
+          }
           icon={<TrendingUp className="w-4 h-4" />}
           tone="emerald"
         />
         <KpiCard
           label={t("dashboard.kpi_total_aid")}
-          value={stats ? stats.total_aid_disbursed.toLocaleString() : "—"}
+          value={stats ? stats.total_aid_disbursed.toLocaleString() : "0"}
           unit={t("common.sar")}
-          subtext={tr("+5.2% عن الشهر السابق", "+5.2% vs last month")}
+          subtext={
+            stats && stats.total_aid_disbursed > 0
+              ? tr("من أوامر الصرف المعتمدة", "From approved payouts")
+              : tr("لا توجد مساعدات مصروفة بعد", "No aid disbursed yet")
+          }
           icon={<HeartHandshake className="w-4 h-4" />}
           tone="sky"
         />
         <KpiCard
           label={t("dashboard.kpi_cash_balance")}
-          value={stats ? stats.available_cash_balance.toLocaleString() : "—"}
+          value={stats ? stats.available_cash_balance.toLocaleString() : "0"}
           unit={t("common.sar")}
-          subtext={tr("ملاءة آمنة · جاهزية فورية", "Healthy · Instant liquidity")}
+          subtext={
+            stats && stats.available_cash_balance > 0
+              ? tr("الفرق بين المقبوضات والمصروفات", "Net receipts minus payouts")
+              : tr("الرصيد النقدي الحالي صفر", "Current cash balance is zero")
+          }
           icon={<Wallet className="w-4 h-4" />}
           tone="navy"
         />
         <KpiCard
           label={t("dashboard.kpi_governance_score")}
-          value={stats ? `${stats.governance_compliance_score}%` : "—"}
-          subtext={`${t("governance.status_compliant")} · ${tr("معايير NCNP", "NCNP Standards")}`}
+          value={govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
+          subtext={
+            govEvaluated
+              ? tr(`بناءً على ${stats?.governance_evaluated_count} معيار مُقيّم`, `Based on ${stats?.governance_evaluated_count} evaluated criteria`)
+              : tr("لم يُجرَ تقييم حوكمة بعد", "Not evaluated yet")
+          }
           icon={<ShieldCheck className="w-4 h-4" />}
           tone="emerald"
         />
@@ -244,83 +253,100 @@ export function TenantDashboard() {
             </div>
           </div>
 
-          <div className="h-64 w-full" dir="ltr">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="donationsGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="aidGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-brand)" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="var(--color-brand)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  formatter={(value, name) => [
-                    `${Number(value ?? 0).toLocaleString()} ${t("common.sar")}`,
-                    name === "donations"
-                      ? tr("التبرعات المحصلة", "Donations")
-                      : tr("المساعدات المصروفة", "Aid Disbursed"),
-                  ]}
-                  contentStyle={{
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-ink)",
-                    borderRadius: "var(--radius-control)",
-                    border: "1px solid var(--color-line)",
-                    fontSize: "12px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="donations"
-                  stroke="var(--color-accent)"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#donationsGradient)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="aid"
-                  stroke="var(--color-brand)"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#aidGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+          {!hasCashflowData ? (
+            <EmptyState
+              icon={TrendingUp}
+              title={tr("لا توجد حركات مالية بعد", "No financial transactions yet")}
+              description={tr(
+                "سيظهر منحنى التبرعات والمساعدات تلقائياً فور تسجيل أول سند قبض أو صرف.",
+                "Cashflow trends will appear automatically once vouchers are recorded."
+              )}
+            />
+          ) : (
+            <div className="h-64 w-full" dir="ltr">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="donationsGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-accent)" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="var(--color-accent)" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="aidGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-brand)" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="var(--color-brand)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `${Number(value ?? 0).toLocaleString()} ${t("common.sar")}`,
+                      name === "donations"
+                        ? tr("التبرعات المحصلة", "Donations")
+                        : tr("المساعدات المصروفة", "Aid Disbursed"),
+                    ]}
+                    contentStyle={{
+                      backgroundColor: "var(--color-surface)",
+                      color: "var(--color-ink)",
+                      borderRadius: "var(--radius-control)",
+                      border: "1px solid var(--color-line)",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="donations"
+                    stroke="var(--color-accent)"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#donationsGradient)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="aid"
+                    stroke="var(--color-brand)"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#aidGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </SurfaceCard>
 
-        {/* NCNP Governance Readiness Gauge */}
+        {/* NCNP Governance Readiness Gauge (Strictly Real DB Scores — Zero Hardcoded 95/88/89) */}
         <SurfaceCard className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
               <h2 className="text-sm font-bold text-ink">{t("governance.overall_score")}</h2>
-              <Badge tone="success">NCNP 2026</Badge>
+              <Badge tone={govEvaluated ? "success" : "neutral"}>
+                {govEvaluated ? "NCNP" : tr("غير مُقيّم", "Unassessed")}
+              </Badge>
             </div>
 
             <div className="flex flex-col items-center justify-center my-3">
               <div className="relative w-32 h-32 flex items-center justify-center rounded-full border-6 border-surface-muted border-t-accent border-r-brand">
                 <div className="text-center">
                   <span className="text-3xl font-extrabold font-mono text-ink">
-                    {stats ? `${stats.governance_compliance_score}%` : "—"}
+                    {govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
                   </span>
                   <p className="text-2xs text-ink-muted font-medium mt-0.5">
-                    {t("governance.status_compliant")}
+                    {govEvaluated
+                      ? (stats?.governance_compliance_score ?? 0) >= 80
+                        ? t("governance.status_compliant")
+                        : tr("قيد الاستكمال", "In Progress")
+                      : tr("لم يُقيّم بعد", "Not assessed")}
                   </p>
                 </div>
               </div>
@@ -328,29 +354,26 @@ export function TenantDashboard() {
           </div>
 
           <div className="space-y-2.5 pt-3 border-t border-line text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-ink-muted">{t("governance.dimension_compliance")}</span>
-              <span className="font-mono font-bold text-ink">95%</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
-              <div className="h-full bg-accent rounded-full" style={{ width: "95%" }} />
-            </div>
-
-            <div className="flex justify-between items-center pt-1">
-              <span className="text-ink-muted">{t("governance.dimension_transparency")}</span>
-              <span className="font-mono font-bold text-ink">88%</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
-              <div className="h-full bg-brand rounded-full" style={{ width: "88%" }} />
-            </div>
-
-            <div className="flex justify-between items-center pt-1">
-              <span className="text-ink-muted">{t("governance.dimension_financial")}</span>
-              <span className="font-mono font-bold text-ink">89%</span>
-            </div>
-            <div className="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
-              <div className="h-full bg-info rounded-full" style={{ width: "89%" }} />
-            </div>
+            {[
+              { label: t("governance.dimension_compliance"), val: dims?.compliance ?? null, bar: "bg-accent" },
+              { label: t("governance.dimension_transparency"), val: dims?.transparency ?? null, bar: "bg-brand" },
+              { label: t("governance.dimension_financial"), val: dims?.financial ?? null, bar: "bg-info" },
+            ].map((row) => (
+              <div key={row.label} className="space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-ink-muted">{row.label}</span>
+                  <span className="font-mono font-bold text-ink">
+                    {row.val !== null ? `${row.val}%` : "—"}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-surface-muted overflow-hidden">
+                  <div
+                    className={`h-full ${row.bar} rounded-full`}
+                    style={{ width: `${row.val !== null ? Math.min(100, row.val) : 0}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </SurfaceCard>
       </div>

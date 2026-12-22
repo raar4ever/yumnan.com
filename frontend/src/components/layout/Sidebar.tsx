@@ -28,6 +28,7 @@ import {
   CreditCard,
   Megaphone,
   LifeBuoy,
+  FileText,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -38,6 +39,7 @@ interface SidebarProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isInspecting?: boolean;
+  inspectedTenant?: { ngo_name: string; license_number: string } | null;
   onExitInspect?: () => void;
   activeRole?: string;
 }
@@ -50,11 +52,13 @@ export function Sidebar({
   isCollapsed = false,
   onToggleCollapse,
   isInspecting = false,
+  inspectedTenant = null,
   onExitInspect,
   activeRole = "admin",
 }: SidebarProps) {
   const { t, locale } = useLanguage();
   const { user, tenant } = useAuth();
+  const activeTenant = isInspecting && inspectedTenant ? inspectedTenant : tenant;
 
   const isSuperAdmin = user?.user_type === "super_admin";
 
@@ -71,6 +75,7 @@ export function Sidebar({
       titleKey: "nav.admin_group_tenants",
       items: [
         { id: "admin-organizations", labelKey: "nav.organizations", icon: Building2 },
+        { id: "admin-contracts", labelKey: "nav.admin_contracts", icon: FileText },
         { id: "admin-billing", labelKey: "nav.admin_billing", icon: CreditCard },
       ],
     },
@@ -195,11 +200,13 @@ export function Sidebar({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-zinc-900 truncate">
-                        {tenant?.ngo_name || "Yumnan NGO"}
+                        {activeTenant?.ngo_name || "—"}
                       </span>
                     </div>
                     <p className="text-2xs text-zinc-500 font-mono truncate">
-                      {`${t("admin.license_no")}: ${tenant?.license_number || "NCNP-1024"}`}
+                      {activeTenant?.license_number
+                        ? `${t("admin.license_no")}: ${activeTenant.license_number}`
+                        : "—"}
                     </p>
                   </div>
                 </>
