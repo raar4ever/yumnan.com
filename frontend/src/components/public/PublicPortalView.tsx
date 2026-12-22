@@ -25,7 +25,8 @@ import {
   Printer,
   X,
   Award,
-  Check
+  Check,
+  AlertTriangle
 } from "lucide-react";
 
 interface ProjectItem {
@@ -74,13 +75,19 @@ interface PortalData {
 export function PublicPortalView({
   onBackToDashboard,
   slugOrId = "1",
+  isDemo = false,
 }: {
   onBackToDashboard?: () => void;
   slugOrId?: string;
+  isDemo?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const { user } = useAuth();
   const [portalData, setPortalData] = useState<PortalData | null>(null);
+  const demoMode =
+    isDemo ||
+    slugOrId === "yumnan-demo" ||
+    portalData?.tenant.domain_subdomain === "yumnan-demo";
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"donate" | "apply" | "transparency">("donate");
 
@@ -127,7 +134,7 @@ export function PublicPortalView({
   const trackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (!portalData || !donorPhone || donorPhone.length < 9) return;
+    if (demoMode || !portalData || !donorPhone || donorPhone.length < 9) return;
 
     if (trackTimeoutRef.current) clearTimeout(trackTimeoutRef.current);
     trackTimeoutRef.current = setTimeout(() => {
@@ -182,6 +189,25 @@ export function PublicPortalView({
     e.preventDefault();
     if (!portalData || !donationAmount || parseFloat(donationAmount) <= 0) return;
 
+    if (demoMode) {
+      setDonationReceipt({
+        receipt_voucher: {
+          voucher_number: "DEMO-RV-2026-0001",
+          amount: parseFloat(donationAmount),
+          voucher_date: new Date().toISOString().slice(0, 10),
+        },
+        gift_card: isGift
+          ? {
+              recipient_name: recipientName || "مستلم تجريبي",
+              sender_name: donorName || "متبرع تجريبي",
+              occasion,
+              message: giftMessage || "معاينة بطاقة إهداء رقمية تجريبية",
+            }
+          : null,
+      });
+      return;
+    }
+
     try {
       setSubmittingDonation(true);
       const res = await apiRequest("/public/donations", {
@@ -219,6 +245,14 @@ export function PublicPortalView({
   const handleSubmitAidApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!portalData || !aidForm.full_name || !aidForm.national_id) return;
+
+    if (demoMode) {
+      setAidResult({
+        request_number: "DEMO-AID-2026-0001",
+        file_number: "DEMO-BEN-0001",
+      });
+      return;
+    }
 
     try {
       setSubmittingAid(true);
@@ -669,6 +703,17 @@ export function PublicPortalView({
                   </div>
                 </div>
 
+                {demoMode && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium">
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      {locale === "ar"
+                        ? "نموذج معاينة تجريبي: لن يُخصم أي مبلغ مالي ولن تُحفظ بياناتك في قاعدة البيانات."
+                        : "Demo preview form: no payment will be charged and no personal data is stored."}
+                    </span>
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={submittingDonation}
@@ -676,7 +721,13 @@ export function PublicPortalView({
                 >
                   <Heart className="w-4 h-4 fill-white" />
                   <span>
-                    {submittingDonation ? t("common.loading") : t("public_portal.confirm_donation")}
+                    {submittingDonation
+                      ? t("common.loading")
+                      : demoMode
+                      ? locale === "ar"
+                        ? "معاينة إتمام التبرع (تجريبي)"
+                        : "Preview Donation Receipt (Demo)"
+                      : t("public_portal.confirm_donation")}
                   </span>
                 </button>
               </form>
@@ -910,12 +961,29 @@ export function PublicPortalView({
                 />
               </div>
 
+              {demoMode && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    {locale === "ar"
+                      ? "نموذج معاينة تجريبي: لا تُدخل بياناتك الشخصية الحقيقية؛ هذا العرض مخصص لمعاينة مسار المستفيد فقط."
+                      : "Demo preview form: do not enter real personal information. Preview only."}
+                  </span>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={submittingAid}
                 className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
               >
-                {submittingAid ? t("common.loading") : t("public_portal.submit_app_btn")}
+                {submittingAid
+                  ? t("common.loading")
+                  : demoMode
+                  ? locale === "ar"
+                    ? "معاينة تقديم الطلب (تجريبي)"
+                    : "Preview Application Submission (Demo)"
+                  : t("public_portal.submit_app_btn")}
               </button>
             </form>
           )}

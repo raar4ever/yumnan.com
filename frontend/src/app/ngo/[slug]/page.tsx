@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { PublicPortalView } from "../../../components/public/PublicPortalView";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useAuth } from "../../../context/AuthContext";
-import { ArrowUpLeft, ArrowUpRight, Globe } from "lucide-react";
+import { AlertTriangle, ArrowUpLeft, ArrowUpRight, Globe } from "lucide-react";
 
 function PublicNgoContent() {
   const params = useParams();
@@ -17,6 +17,7 @@ function PublicNgoContent() {
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug || "1");
+  const isDemo = slug === "yumnan-demo" || slug.startsWith("demo");
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] flex flex-col overflow-x-clip">
@@ -75,11 +76,35 @@ function PublicNgoContent() {
         </div>
       </header>
 
+      {/* Demo Preview Compliance Banner (Only on yumnan-demo) */}
+      {isDemo && (
+        <div className="bg-amber-50 border-b border-amber-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+            <div className="flex items-start sm:items-center gap-2 text-xs text-amber-950 font-medium">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+              <span>
+                {isAr
+                  ? "بيئة معاينة تجريبية — هذه بوابة افتراضية لاستعراض واجهة الجمعيات على يُمْنان، ولا تمثّل تبرعاً أو طلباً حقيقياً."
+                  : "Demo Preview — Virtual showcase portal for Yumnan NGOs. No real payments or applications are processed here."}
+              </span>
+            </div>
+            <Link
+              href="/#pricing"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-900 hover:bg-amber-950 text-white text-[11px] font-bold transition-colors"
+            >
+              <span>{isAr ? "اشترك لجمعيتك" : "Get This for Your NGO"}</span>
+              <DiagArrow className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Main Portal Content */}
       <main className="flex-1 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
           <PublicPortalView
             slugOrId={slug}
+            isDemo={isDemo}
             onBackToDashboard={() => router.push("/dashboard")}
           />
         </div>
