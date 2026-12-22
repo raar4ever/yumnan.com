@@ -111,15 +111,23 @@ class PlatformSetting extends Model
                 default => null,
             };
 
+            $isLocalRelay = in_array($setting->mail_host, ['127.0.0.1', 'localhost'], true);
+            $hasDbPassword = !empty($setting->attributes['mail_password']);
+
             Config::set('mail.default', $setting->mail_mailer ?: 'smtp');
             Config::set('mail.mailers.smtp.host', $setting->mail_host);
             Config::set('mail.mailers.smtp.port', (int) ($setting->mail_port ?: 587));
             Config::set('mail.mailers.smtp.scheme', $scheme);
-            Config::set('mail.mailers.smtp.username', $setting->mail_username);
+            Config::set('mail.mailers.smtp.auto_tls', $setting->mail_encryption !== 'none' && !$isLocalRelay);
 
-            // Use DB password if saved, otherwise fall back to .env MAIL_PASSWORD
-            if (!empty($setting->attributes['mail_password'])) {
-                Config::set('mail.mailers.smtp.password', $setting->mail_password);
+            if ($isLocalRelay && !$hasDbPassword) {
+                Config::set('mail.mailers.smtp.username', null);
+                Config::set('mail.mailers.smtp.password', null);
+            } else {
+                Config::set('mail.mailers.smtp.username', $setting->mail_username);
+                if ($hasDbPassword) {
+                    Config::set('mail.mailers.smtp.password', $setting->mail_password);
+                }
             }
 
             Config::set('mail.from.address', $setting->mail_from_address ?: 'info@yumnan.com');

@@ -608,7 +608,7 @@ class SaasAdminController extends Controller
                     'smtp_host' => $setting->mail_host,
                     'last_smtp_test' => $lastSmtpLog ? [
                         'status' => $lastSmtpLog->action === 'smtp_test_succeeded' ? 'success' : 'failed',
-                        'description' => $lastSmtpLog->description,
+                        'summary' => $lastSmtpLog->summary,
                         'tested_at' => $lastSmtpLog->created_at?->toIso8601String(),
                     ] : null,
                     'gtm_id' => $setting->gtm_id ?: 'GTM-NWQ2BK6X',
