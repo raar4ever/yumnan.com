@@ -30,6 +30,14 @@ class SaasAdminController extends Controller
      */
     public function captureLead(Request $request): JsonResponse
     {
+        // Silent Honeypot anti-spam trap (real users leave this hidden field empty)
+        if ($request->filled('website')) {
+            return response()->json([
+                'success' => true,
+                'message' => 'تم استلام طلب التفعيل بنجاح. سيتواصل معك فريق يمنان خلال يوم عمل واحد.',
+            ], 201);
+        }
+
         $validated = $request->validate([
             'org_type' => 'nullable|in:association,waqf,foundation',
             'organization_name' => 'required|string|max:255',
@@ -37,6 +45,7 @@ class SaasAdminController extends Controller
             'contact_name' => 'required|string|max:150',
             'phone' => 'required|string|max:40',
             'email' => 'required|email|max:150',
+            'notes' => 'nullable|string|max:1000',
             'utm_source' => 'nullable|string|max:100',
         ]);
 
@@ -48,6 +57,7 @@ class SaasAdminController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'status' => 'new',
+            'notes' => $validated['notes'] ?? null,
             'utm_source' => $validated['utm_source'] ?? null,
         ]);
 
