@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { Users, CheckCircle2 } from "lucide-react";
 
 export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr: boolean }) {
@@ -75,12 +76,15 @@ export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr
             className="h-10 px-3 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-600"
           />
           <input
-            type="text"
+            type="tel"
             required
             dir="ltr"
-            placeholder={tr("رقم الجوال *", "Phone *")}
+            placeholder="05XXXXXXXX"
             value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            maxLength={10}
+            inputMode="numeric"
+            pattern="05[0-9]{8}"
+            onChange={(e) => setForm({ ...form, phone: sanitizeSaudiPhone(e.target.value) })}
             className="h-10 px-3 rounded-xl border border-zinc-200 text-xs font-mono text-zinc-900 focus:outline-none focus:border-emerald-600"
           />
           <input

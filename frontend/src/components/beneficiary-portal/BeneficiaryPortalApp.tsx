@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { QrCodeImage } from "../ui/QrCodeImage";
 import { BarcodeSvg } from "../ui/BarcodeSvg";
+import { CitySelect } from "../ui/CitySelect";
+import { PhoneInput } from "../ui/PhoneInput";
 import {
   AlertTriangle,
   Bell,
@@ -631,20 +633,19 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">رقم الجوال</label>
-                        <input
+                        <label className="block font-medium text-ink-soft mb-1">رقم الجوال (10 أرقام)</label>
+                        <PhoneInput
                           required
-                          dir="ltr"
                           value={regForm.phone}
-                          onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                          onChange={(val) => setRegForm({ ...regForm, phone: val })}
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                         />
                       </div>
                       <div>
                         <label className="block font-medium text-ink-soft mb-1">المدينة</label>
-                        <input
+                        <CitySelect
                           value={regForm.city}
-                          onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
+                          onChange={(val) => setRegForm({ ...regForm, city: val })}
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface"
                         />
                       </div>
@@ -840,12 +841,11 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       />
                     </div>
                     <div>
-                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال المسجل</label>
-                      <input
+                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال المسجل (10 أرقام)</label>
+                      <PhoneInput
                         required
-                        dir="ltr"
                         value={loginForm.phone}
-                        onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
+                        onChange={(val) => setLoginForm({ ...loginForm, phone: val })}
                         className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                       />
                     </div>
@@ -1429,19 +1429,18 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال الجديد</label>
-                      <input
-                        dir="ltr"
+                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال الجديد (10 أرقام)</label>
+                      <PhoneInput
                         value={profileReq.phone}
-                        onChange={(e) => setProfileReq({ ...profileReq, phone: e.target.value })}
+                        onChange={(val) => setProfileReq({ ...profileReq, phone: val })}
                         className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                       />
                     </div>
                     <div>
                       <label className="block font-medium text-ink-soft mb-1">المدينة</label>
-                      <input
+                      <CitySelect
                         value={profileReq.city}
-                        onChange={(e) => setProfileReq({ ...profileReq, city: e.target.value })}
+                        onChange={(val) => setProfileReq({ ...profileReq, city: val })}
                         className="w-full px-3 py-2 rounded-control border border-line bg-surface"
                       />
                     </div>

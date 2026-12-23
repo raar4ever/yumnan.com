@@ -14,6 +14,7 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { cn } from "../../lib/cn";
 import {
   Settings as SettingsIcon,
@@ -958,7 +959,11 @@ export function SettingsView() {
                 dir="ltr"
                 required
                 value={userForm.phone}
-                onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                maxLength={10}
+                inputMode="numeric"
+                pattern="05[0-9]{8}"
+                placeholder="05XXXXXXXX"
+                onChange={(e) => setUserForm({ ...userForm, phone: sanitizeSaudiPhone(e.target.value) })}
                 className="font-mono"
               />
             </Field>

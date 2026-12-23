@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
 import { Drawer } from "../ui/Drawer";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
@@ -402,7 +403,11 @@ export function OnboardingWizardDrawer({
                   type="text"
                   dir="ltr"
                   value={invite.phone}
-                  onChange={(e) => setInvite({ ...invite, phone: e.target.value })}
+                  maxLength={10}
+                  inputMode="numeric"
+                  pattern="05[0-9]{8}"
+                  placeholder="05XXXXXXXX"
+                  onChange={(e) => setInvite({ ...invite, phone: sanitizeSaudiPhone(e.target.value) })}
                   className="font-mono"
                 />
               </Field>

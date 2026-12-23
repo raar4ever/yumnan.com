@@ -5,6 +5,7 @@ import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
+import { PhoneInput } from "../ui/PhoneInput";
 import { Check, Copy, Download, ExternalLink, Printer, QrCode, Save } from "lucide-react";
 
 interface TenantPortalFields {
@@ -222,20 +223,18 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">هاتف التواصل</label>
-            <input
-              dir="ltr"
+            <label className="block font-medium text-ink-soft mb-1">هاتف التواصل (10 أرقام)</label>
+            <PhoneInput
               value={form.contact_phone}
-              onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
+              onChange={(val) => setForm({ ...form, contact_phone: val })}
               className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">واتساب التواصل</label>
-            <input
-              dir="ltr"
+            <label className="block font-medium text-ink-soft mb-1">واتساب التواصل (10 أرقام)</label>
+            <PhoneInput
               value={form.contact_whatsapp}
-              onChange={(e) => setForm({ ...form, contact_whatsapp: e.target.value })}
+              onChange={(val) => setForm({ ...form, contact_whatsapp: val })}
               className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
             />
           </div>

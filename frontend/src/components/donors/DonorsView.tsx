@@ -11,6 +11,8 @@ import { Badge, type BadgeProps } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { CitySelect } from "../ui/CitySelect";
+import { PhoneInput } from "../ui/PhoneInput";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { CampaignsAndDonationsTab } from "./CampaignsAndDonationsTab";
 import {
@@ -1702,7 +1704,9 @@ export function DonorsView() {
                 required
                 className="font-mono text-start"
                 value={leaseForm.tenant_phone}
-                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_phone: e.target.value })}
+                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_phone: e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "").slice(0, 10) })}
+                maxLength={10}
+                inputMode="numeric"
               />
             </Field>
             <Field label={t("donors.unit_name")} required>
@@ -1835,12 +1839,9 @@ export function DonorsView() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={t("donors.phone")}>
-              <Input
-                type="text"
-                dir="ltr"
-                className="font-mono text-start"
+              <PhoneInput
                 value={donorForm.phone}
-                onChange={(e) => setDonorForm({ ...donorForm, phone: e.target.value })}
+                onChange={(val) => setDonorForm({ ...donorForm, phone: val })}
               />
             </Field>
             <Field label={tr("البريد الإلكتروني", "Email")}>
@@ -1856,10 +1857,9 @@ export function DonorsView() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label={tr("المدينة", "City")}>
-              <Input
-                type="text"
+              <CitySelect
                 value={(donorForm as any).city || ""}
-                onChange={(e) => setDonorForm({ ...donorForm, ...({ city: e.target.value } as any) })}
+                onChange={(val) => setDonorForm({ ...donorForm, ...({ city: val } as any) })}
               />
             </Field>
             <Field label={tr("ملاحظات المتبرع", "Notes")}>
@@ -1936,7 +1936,9 @@ export function DonorsView() {
                 dir="ltr"
                 className="font-mono text-start"
                 value={(waqfForm as any).nazir_phone || ""}
-                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ nazir_phone: e.target.value } as any) })}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ nazir_phone: e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "").slice(0, 10) } as any) })}
+                maxLength={10}
+                inputMode="numeric"
               />
             </Field>
           </div>
@@ -2071,7 +2073,9 @@ export function DonorsView() {
                 dir="ltr"
                 className="font-mono text-start"
                 value={editDonorForm.phone}
-                onChange={(e) => setEditDonorForm({ ...editDonorForm, phone: e.target.value })}
+                onChange={(e) => setEditDonorForm({ ...editDonorForm, phone: e.target.value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "").slice(0, 10) })}
+                maxLength={10}
+                inputMode="numeric"
               />
             </Field>
             <Field label={tr("البريد الإلكتروني", "Email")}>

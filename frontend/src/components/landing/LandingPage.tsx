@@ -1774,7 +1774,9 @@ export function LandingPage() {
                       ref={phoneRef}
                       id="lead-phone"
                       type="tel"
-                      inputMode="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      pattern="05[0-9]{8}"
                       dir="ltr"
                       required
                       autoComplete="tel"
@@ -1782,7 +1784,16 @@ export function LandingPage() {
                       aria-invalid={Boolean(fieldErrors.phone)}
                       aria-describedby={fieldErrors.phone ? "err-phone" : "hint-phone"}
                       value={requestForm.phone}
-                      onChange={(e) => handleFieldChange("phone", e.target.value)}
+                      onChange={(e) =>
+                        handleFieldChange(
+                          "phone",
+                          e.target.value
+                            .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+                            .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+                            .replace(/\D/g, "")
+                            .slice(0, 10)
+                        )
+                      }
                       className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-base sm:text-sm font-mono text-start text-ink bg-white ${
                         fieldErrors.phone ? "border-danger" : "border-line-strong"
                       } ${focusRing}`}

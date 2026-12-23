@@ -32,15 +32,7 @@ class BeneficiaryPortalController extends Controller
 
     private function normalizePhone(string $phone): string
     {
-        $digits = preg_replace('/\D+/', '', $phone) ?? '';
-        if (str_starts_with($digits, '9660')) {
-            $digits = '966' . substr($digits, 4);
-        } elseif (str_starts_with($digits, '05') && strlen($digits) === 10) {
-            $digits = '966' . substr($digits, 1);
-        } elseif (str_starts_with($digits, '5') && strlen($digits) === 9) {
-            $digits = '966' . $digits;
-        }
-        return $digits;
+        return \App\Support\SaudiValidators::normalizeSaudiPhone($phone);
     }
 
     public static function maskNationalId(?string $value): string

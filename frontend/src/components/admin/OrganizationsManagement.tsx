@@ -13,6 +13,7 @@ import { Badge, type BadgeProps } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { Field, Input, Textarea } from "../ui/Field";
 import { RowActionMenu } from "../ui/RowActionMenu";
 import {
@@ -970,7 +971,11 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 required
                 className="font-mono text-start"
                 value={createForm.admin_phone}
-                onChange={(e) => setCreateForm({ ...createForm, admin_phone: e.target.value })}
+                maxLength={10}
+                inputMode="numeric"
+                pattern="05[0-9]{8}"
+                placeholder="05XXXXXXXX"
+                onChange={(e) => setCreateForm({ ...createForm, admin_phone: sanitizeSaudiPhone(e.target.value) })}
               />
             </Field>
 
@@ -1171,7 +1176,11 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                 dir="ltr"
                 className="font-mono text-start"
                 value={editForm.admin_phone}
-                onChange={(e) => setEditForm({ ...editForm, admin_phone: e.target.value })}
+                maxLength={10}
+                inputMode="numeric"
+                pattern="05[0-9]{8}"
+                placeholder="05XXXXXXXX"
+                onChange={(e) => setEditForm({ ...editForm, admin_phone: sanitizeSaudiPhone(e.target.value) })}
               />
             </Field>
 

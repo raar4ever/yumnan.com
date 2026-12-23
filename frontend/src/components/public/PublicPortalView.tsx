@@ -5,6 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
 import { PublicVolunteerCard } from "./PublicVolunteerCard";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import {
   Heart,
   FileCheck2,
@@ -1070,10 +1071,15 @@ export function PublicPortalView({
                     {t("public_portal.phone")}
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    dir="ltr"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="05[0-9]{8}"
+                    placeholder="05XXXXXXXX"
                     required
                     value={aidForm.phone}
-                    onChange={(e) => setAidForm({ ...aidForm, phone: e.target.value })}
+                    onChange={(e) => setAidForm({ ...aidForm, phone: sanitizeSaudiPhone(e.target.value) })}
                     className="w-full font-mono px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   />
                 </div>

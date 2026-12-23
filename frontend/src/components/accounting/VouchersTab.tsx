@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
+import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import {
@@ -633,7 +634,11 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                 type="text"
                 dir="ltr"
                 value={receiptForm.donor_phone}
-                onChange={(e) => setReceiptForm({ ...receiptForm, donor_phone: e.target.value })}
+                maxLength={10}
+                inputMode="numeric"
+                pattern="05[0-9]{8}"
+                placeholder="05XXXXXXXX"
+                onChange={(e) => setReceiptForm({ ...receiptForm, donor_phone: sanitizeSaudiPhone(e.target.value) })}
               />
             </Field>
             <Field label={`${tr("المبلغ", "Amount")} (${currency})`} required>

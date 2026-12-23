@@ -16,6 +16,8 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { BeneficiaryProfileDrawer } from "./BeneficiaryProfileDrawer";
 import { BeneficiaryPickupPanel } from "./BeneficiaryPickupPanel";
+import { CitySelect } from "../ui/CitySelect";
+import { PhoneInput } from "../ui/PhoneInput";
 import {
   Users,
   RefreshCw,
@@ -1240,23 +1242,19 @@ export function BeneficiariesView() {
               )}
             </Field>
             <Field label={t("beneficiaries.phone")} required>
-              <Input
-                type="text"
+              <PhoneInput
                 required
-                dir="ltr"
-                className="font-mono text-start"
                 value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                onChange={(val) => setFormData({ ...formData, phone: val })}
               />
             </Field>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={tr("المدينة", "City")}>
-              <Input
-                type="text"
+              <CitySelect
                 value={formData.city || ""}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                onChange={(val) => setFormData({ ...formData, city: val })}
               />
             </Field>
             <Field label={tr("نوع السكن", "Housing Type")}>
@@ -1400,14 +1398,31 @@ export function BeneficiariesView() {
               />
             </Field>
             <Field label={t("beneficiaries.phone")} required>
-              <Input
-                type="text"
+              <PhoneInput
                 required
-                dir="ltr"
-                className="font-mono text-start"
                 value={editFormData.phone}
-                onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
+                onChange={(val) => setEditFormData({ ...editFormData, phone: val })}
               />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={tr("المدينة", "City")}>
+              <CitySelect
+                value={(editFormData as any).city || ""}
+                onChange={(val) => setEditFormData({ ...editFormData, ...({ city: val } as any) })}
+              />
+            </Field>
+            <Field label={tr("نوع السكن", "Housing Type")}>
+              <Select
+                value={(editFormData as any).housing_type || "rented"}
+                onChange={(e) => setEditFormData({ ...editFormData, ...({ housing_type: e.target.value } as any) })}
+              >
+                <option value="rented">{tr("إيجار", "Rented")}</option>
+                <option value="owned">{tr("ملك", "Owned")}</option>
+                <option value="charity">{tr("سكن خيري", "Charity Housing")}</option>
+                <option value="other">{tr("أخرى", "Other")}</option>
+              </Select>
             </Field>
           </div>
 

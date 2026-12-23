@@ -23,6 +23,23 @@ use Illuminate\Support\Str;
 class PublicPortalController extends Controller
 {
     /**
+     * List Saudi cities from DB for dropdown selects across the entire platform.
+     */
+    public function cities(): JsonResponse
+    {
+        $cities = \Illuminate\Support\Facades\DB::table('saudi_cities')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name_ar')
+            ->get(['id', 'name_ar', 'name_en', 'region_ar']);
+
+        return response()->json([
+            'success' => true,
+            'data' => $cities,
+        ]);
+    }
+
+    /**
      * Get public profile and disclosures for an NGO.
      */
     public function getPublicProfile(string $slugOrId): JsonResponse

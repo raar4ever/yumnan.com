@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function () {
 
     // Public NGO Portal (Rate-Limited)
     Route::middleware('throttle:60,1')->group(function () {
+        Route::get('/public/cities', [PublicPortalController::class, 'cities']);
         Route::get('/public/platform-branding', [PlatformSettingsController::class, 'publicBranding']);
         Route::post('/public/analytics/track', [AnalyticsController::class, 'track']);
         Route::post('/public/leads', [SaasAdminController::class, 'captureLead']);
