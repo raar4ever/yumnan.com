@@ -8,7 +8,8 @@ import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
-import { Check, Copy, Download, ExternalLink, MessageCircle, Printer, QrCode, RefreshCw, Save, Send } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, RefreshCw, Save, Send } from "lucide-react";
+import { formatArabicDateTime } from "../../lib/formatDate";
 
 interface TenantPortalFields {
   id: number;
@@ -33,26 +34,25 @@ interface TenantPortalFields {
   beneficiary_registration_open?: boolean | null;
 }
 
-interface WhatsAppLogItem {
+interface EmailLogItem {
   id: number;
-  sender_number: string | null;
-  recipient_phone_masked: string;
+  recipient_email_masked: string;
+  subject: string;
   purpose: string;
-  message_summary: string;
-  status: "queued" | "sent" | "delivered" | "failed";
+  status: "sent" | "failed";
   error_message: string | null;
-  attempt_count: number;
-  sent_at: string | null;
-  delivered_at: string | null;
+  smtp_host: string | null;
+  encryption: string | null;
   created_at: string;
 }
 
-const WA_PURPOSE_LABELS: Record<string, string> = {
-  otp: "رمز تحقق (OTP)",
-  status_update: "تحديث حالة ملف",
-  entitlement_issued: "إصدار مستحق استلام",
-  pickup_confirmed: "تأكيد تسليم",
-  test: "رسالة اختبار",
+const EMAIL_PURPOSE_LABELS: Record<string, string> = {
+  beneficiary_otp: "رمز تحقق المستفيد (OTP)",
+  entitlement_issued: "إشعار مستحق استلام",
+  pickup_confirmed: "تأكيد تسليم مستحق",
+  invite: "دعوة موظف",
+  smtp_test: "رسالة اختبار",
+  donor_thank_you: "شكر متبرع",
   notification: "إشعار",
 };
 
@@ -86,68 +86,47 @@ export function BeneficiaryPortalSettingsCard({
     beneficiary_registration_open: tenant.beneficiary_registration_open !== false,
   });
   const [selectedCity, setSelectedCity] = useState("");
-  const [waLogs, setWaLogs] = useState<WhatsAppLogItem[]>([]);
-  const [loadingWaLogs, setLoadingWaLogs] = useState(false);
-  const [waTestPhone, setWaTestPhone] = useState("");
-  const [waBusy, setWaBusy] = useState(false);
-  const [waFeedback, setWaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [emailLogs, setEmailLogs] = useState<EmailLogItem[]>([]);
+  const [loadingEmailLogs, setLoadingEmailLogs] = useState(false);
+  const [testEmail, setTestEmail] = useState(tenant.contact_email || "");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailFeedback, setEmailFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const loadWaLogs = useCallback(async () => {
-    setLoadingWaLogs(true);
+  const loadEmailLogs = useCallback(async () => {
+    setLoadingEmailLogs(true);
     try {
-      const res = await apiRequest<{ data?: WhatsAppLogItem[] }>("/tenant/settings/whatsapp-logs");
-      if (Array.isArray(res?.data)) setWaLogs(res.data);
+      const res = await apiRequest<{ data?: EmailLogItem[] }>("/tenant/settings/email-logs");
+      if (Array.isArray(res?.data)) setEmailLogs(res.data);
     } catch {
       // ignore
     } finally {
-      setLoadingWaLogs(false);
+      setLoadingEmailLogs(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadWaLogs();
-  }, [loadWaLogs]);
+    void loadEmailLogs();
+  }, [loadEmailLogs]);
 
-  const handleSendWaTest = async () => {
-    if (!waTestPhone.trim()) return;
-    setWaBusy(true);
-    setWaFeedback(null);
+  const handleSendEmailTest = async () => {
+    if (!testEmail.trim()) return;
+    setEmailBusy(true);
+    setEmailFeedback(null);
     try {
-      const res = await apiRequest<{ message?: string }>("/tenant/settings/whatsapp-test", {
+      const res = await apiRequest<{ message?: string }>("/tenant/settings/email-test", {
         method: "POST",
-        body: JSON.stringify({ recipient_phone: waTestPhone.trim() }),
+        body: JSON.stringify({ recipient_email: testEmail.trim() }),
       });
-      setWaFeedback({ ok: true, text: res?.message || "تم إرسال رسالة الاختبار." });
-      await loadWaLogs();
+      setEmailFeedback({ ok: true, text: res?.message || "تم إرسال رسالة الاختبار بنجاح." });
+      await loadEmailLogs();
     } catch (err: unknown) {
-      setWaFeedback({
+      setEmailFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : "فشل إرسال رسالة الاختبار.",
+        text: err instanceof Error ? err.message : "فشل إرسال رسالة الاختبار عبر البريد الإلكتروني.",
       });
-      await loadWaLogs();
+      await loadEmailLogs();
     } finally {
-      setWaBusy(false);
-    }
-  };
-
-  const handleResendWaLog = async (logId: number) => {
-    setWaBusy(true);
-    setWaFeedback(null);
-    try {
-      const res = await apiRequest<{ message?: string }>(`/tenant/settings/whatsapp-logs/${logId}/resend`, {
-        method: "POST",
-        body: JSON.stringify({}),
-      });
-      setWaFeedback({ ok: true, text: res?.message || "تمت إعادة الإرسال." });
-      await loadWaLogs();
-    } catch (err: unknown) {
-      setWaFeedback({
-        ok: false,
-        text: err instanceof Error ? err.message : "تعذّرت إعادة الإرسال.",
-      });
-      await loadWaLogs();
-    } finally {
-      setWaBusy(false);
+      setEmailBusy(false);
     }
   };
 
@@ -401,70 +380,14 @@ export function BeneficiaryPortalSettingsCard({
           </div>
         </div>
 
-        {/* WhatsApp Gateway Configuration */}
-        <div className="p-4 rounded-card bg-surface-muted border border-line space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold text-ink">
-              <MessageCircle className="w-4 h-4 text-success" />
-              <span>إعدادات إرسال رموز التحقق والإشعارات عبر واتساب</span>
-            </div>
-            <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={form.whatsapp_enabled}
-                onChange={(e) => setForm({ ...form, whatsapp_enabled: e.target.checked })}
-                className="w-4 h-4 accent-brand"
-              />
-              <span>تفعيل الإرسال عبر واتساب</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block font-medium text-ink-soft mb-1">مزود الخدمة</label>
-              <select
-                value={form.whatsapp_provider}
-                onChange={(e) => setForm({ ...form, whatsapp_provider: e.target.value })}
-                className="w-full px-3 py-2 rounded-control border border-line bg-surface"
-              >
-                <option value="meta_cloud">WhatsApp Cloud API (Meta الرسمي)</option>
-                <option value="custom_webhook">بوابة HTTP مخصصة</option>
-              </select>
-            </div>
-            {form.whatsapp_provider === "meta_cloud" ? (
-              <div>
-                <label className="block font-medium text-ink-soft mb-1">Phone Number ID</label>
-                <input
-                  dir="ltr"
-                  value={form.whatsapp_phone_number_id}
-                  onChange={(e) => setForm({ ...form, whatsapp_phone_number_id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
-                />
-              </div>
-            ) : (
-              <div>
-                <label className="block font-medium text-ink-soft mb-1">رابط بوابة الإرسال (API URL)</label>
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={form.whatsapp_api_url}
-                  onChange={(e) => setForm({ ...form, whatsapp_api_url: e.target.value })}
-                  className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
-                />
-              </div>
-            )}
-            <div>
-              <label className="block font-medium text-ink-soft mb-1">
-                Access Token {tenant.whatsapp_access_token_set ? "(محفوظ — اتركه فارغاً للإبقاء)" : ""}
-              </label>
-              <input
-                type="password"
-                dir="ltr"
-                value={form.whatsapp_access_token}
-                onChange={(e) => setForm({ ...form, whatsapp_access_token: e.target.value })}
-                className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
-              />
-            </div>
+        {/* Email-Only OTP Notice */}
+        <div className="p-3.5 rounded-card bg-surface-muted border border-line flex items-start gap-2.5 text-xs">
+          <Mail className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-ink">قناة التحقق والإشعارات المعتمدة: البريد الإلكتروني فقط</p>
+            <p className="text-ink-muted mt-0.5">
+              تُرسل رموز التحقق (صلاحية 10 دقائق، مع حد إعادة إرسال كل 60 ثانية) وإشعارات المستفيدين عبر خادم البريد الإلكتروني المعتمد في المنصة دون إظهار الرمز على الشاشة.
+            </p>
           </div>
         </div>
 
@@ -483,98 +406,75 @@ export function BeneficiaryPortalSettingsCard({
         <div className="flex justify-end">
           <Button type="submit" variant="primary" size="sm" disabled={saving}>
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? "جاري الحفظ..." : "حفظ إعدادات بوابة المستفيدين وواتساب"}</span>
+            <span>{saving ? "جاري الحفظ..." : "حفظ إعدادات بوابة المستفيدين"}</span>
           </Button>
         </div>
       </form>
 
-      {/* WhatsApp Test & Delivery Status Log */}
+      {/* Email Test & Delivery Status Log */}
       <div className="pt-4 border-t border-line space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold text-ink">سجل إرسال وتسليم رسائل واتساب ({waLogs.length})</h4>
+          <h4 className="text-sm font-semibold text-ink">سجل حالة إرسال البريد الإلكتروني ({emailLogs.length})</h4>
           <div className="flex items-center gap-2">
             <input
+              type="email"
               dir="ltr"
-              value={waTestPhone}
-              onChange={(e) => setWaTestPhone(e.target.value.replace(/\D+/g, "").slice(0, 15))}
-              placeholder="9665XXXXXXXX"
-              className="w-36 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
+              value={testEmail}
+              onChange={(e) => setTestEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-48 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
             />
-            <Button type="button" variant="secondary" size="sm" disabled={waBusy || !waTestPhone} onClick={handleSendWaTest}>
+            <Button type="button" variant="secondary" size="sm" disabled={emailBusy || !testEmail.trim()} onClick={handleSendEmailTest}>
               <Send className="w-3.5 h-3.5" />
-              <span>اختبار إرسال</span>
+              <span>اختبار إرسال بريد</span>
             </Button>
-            <Button type="button" variant="secondary" size="icon" onClick={loadWaLogs} aria-label="تحديث السجل">
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingWaLogs ? "animate-spin" : ""}`} />
+            <Button type="button" variant="secondary" size="icon" onClick={loadEmailLogs} aria-label="تحديث السجل">
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingEmailLogs ? "animate-spin" : ""}`} />
             </Button>
           </div>
         </div>
 
-        {waFeedback && (
+        {emailFeedback && (
           <div
             className={`p-2.5 rounded-control border font-medium ${
-              waFeedback.ok
+              emailFeedback.ok
                 ? "bg-success-soft border-success/25 text-success"
                 : "bg-danger-soft border-danger/25 text-danger"
             }`}
           >
-            {waFeedback.text}
+            {emailFeedback.text}
           </div>
         )}
 
-        {waLogs.length === 0 ? (
-          <p className="text-ink-muted py-3">لا توجد محاولات إرسال واتساب مسجلة بعد.</p>
+        {emailLogs.length === 0 ? (
+          <p className="text-ink-muted py-3">لا توجد محاولات إرسال بريد إلكتروني مسجلة بعد.</p>
         ) : (
           <div className="overflow-x-auto border border-line rounded-control">
             <table className="w-full text-xs text-start">
               <thead>
                 <tr className="bg-surface-muted border-b border-line text-ink-muted">
-                  <th className="py-2 px-3 text-start">المستلم</th>
-                  <th className="py-2 px-3 text-start">المرسل</th>
+                  <th className="py-2 px-3 text-start">البريد المستلم</th>
                   <th className="py-2 px-3 text-start">الغرض</th>
                   <th className="py-2 px-3 text-start">الحالة</th>
-                  <th className="py-2 px-3 text-start">السبب / التفاصيل</th>
-                  <th className="py-2 px-3 text-end">إعادة إرسال</th>
+                  <th className="py-2 px-3 text-start">الموضوع / سبب الفشل</th>
+                  <th className="py-2 px-3 text-end">الوقت (الرياض)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {waLogs.map((row) => (
+                {emailLogs.map((row) => (
                   <tr key={row.id}>
-                    <td className="py-2 px-3 font-mono" dir="ltr">{row.recipient_phone_masked}</td>
-                    <td className="py-2 px-3 font-mono text-ink-muted" dir="ltr">{row.sender_number || "—"}</td>
-                    <td className="py-2 px-3 text-ink-soft">{WA_PURPOSE_LABELS[row.purpose] || row.purpose}</td>
+                    <td className="py-2 px-3 font-mono" dir="ltr">{row.recipient_email_masked}</td>
+                    <td className="py-2 px-3 text-ink-soft">{EMAIL_PURPOSE_LABELS[row.purpose] || row.purpose}</td>
                     <td className="py-2 px-3">
-                      <Badge
-                        tone={
-                          row.status === "delivered"
-                            ? "success"
-                            : row.status === "sent"
-                            ? "brand"
-                            : "danger"
-                        }
-                      >
-                        {row.status === "delivered"
-                          ? "تم التسليم"
-                          : row.status === "sent"
-                          ? "تم الإرسال"
-                          : "فشل الإرسال"}
+                      <Badge tone={row.status === "sent" ? "success" : "danger"}>
+                        {row.status === "sent" ? "تم الإرسال" : "فشل الإرسال"}
                       </Badge>
                     </td>
-                    <td className="py-2 px-3 text-ink-muted max-w-xs truncate" title={row.error_message || row.message_summary}>
-                      {row.error_message || row.message_summary}
+                    <td className="py-2 px-3 text-ink-muted max-w-xs truncate" title={row.error_message || row.subject}>
+                      {row.status === "failed" && row.error_message ? row.error_message : row.subject}
                     </td>
-                    <td className="py-2 px-3 text-end">
-                      {row.status === "failed" && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          disabled={waBusy}
-                          onClick={() => handleResendWaLog(row.id)}
-                        >
-                          إعادة إرسال ({row.attempt_count})
-                        </Button>
-                      )}
+                    <td className="py-2 px-3 text-end font-mono text-ink-muted whitespace-nowrap">
+                      {formatArabicDateTime(row.created_at)}
                     </td>
                   </tr>
                 ))}

@@ -20,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        date_default_timezone_set((string) config('app.timezone', 'Asia/Riyadh'));
+
         if (!$this->app->runningInConsole()) {
             PlatformSetting::applyMailConfig();
         }

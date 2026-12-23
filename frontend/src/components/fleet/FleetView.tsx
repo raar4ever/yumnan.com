@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDateTime } from "../../lib/formatDate";
+import { formatArabicDateTime, nowRiyadhDateTimeLocal, todayRiyadhIso } from "../../lib/formatDate";
 import { exportToCsv } from "../../lib/exportCsv";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -214,13 +214,13 @@ export function FleetView() {
     purpose: "",
     destination: "",
     odometer_start: 0,
-    start_time: new Date().toISOString().slice(0, 16),
+    start_time: nowRiyadhDateTimeLocal(),
     notes: "",
   });
 
   const [completeTripForm, setCompleteTripForm] = useState({
     odometer_end: 0,
-    end_time: new Date().toISOString().slice(0, 16),
+    end_time: nowRiyadhDateTimeLocal(),
     notes: "",
   });
 
@@ -232,7 +232,7 @@ export function FleetView() {
     invoice_number: "",
     cost: 0,
     odometer_at_maintenance: 0,
-    maintenance_date: new Date().toISOString().slice(0, 10),
+    maintenance_date: todayRiyadhIso(),
     notes: "",
   });
 
@@ -421,7 +421,7 @@ export function FleetView() {
       purpose: "",
       destination: "",
       odometer_start: selectedVeh ? selectedVeh.current_odometer : 0,
-      start_time: new Date().toISOString().slice(0, 16),
+      start_time: nowRiyadhDateTimeLocal(),
       notes: "",
     });
     setIsTripModalOpen(true);
@@ -464,7 +464,7 @@ export function FleetView() {
     setSelectedTripForComplete(trip);
     setCompleteTripForm({
       odometer_end: trip.odometer_start + 15,
-      end_time: new Date().toISOString().slice(0, 16),
+      end_time: nowRiyadhDateTimeLocal(),
       notes: "",
     });
   };
@@ -504,7 +504,7 @@ export function FleetView() {
       invoice_number: "",
       cost: 0,
       odometer_at_maintenance: selectedVeh ? selectedVeh.current_odometer : 0,
-      maintenance_date: new Date().toISOString().slice(0, 10),
+      maintenance_date: todayRiyadhIso(),
       notes: "",
     });
     setIsMaintenanceModalOpen(true);

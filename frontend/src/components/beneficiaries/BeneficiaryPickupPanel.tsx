@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -49,7 +50,7 @@ export function BeneficiaryPickupPanel({
     inventory_item_id: "",
     quantity: "1",
     amount: "",
-    pickup_date: new Date().toISOString().slice(0, 10),
+    pickup_date: todayRiyadhIso(),
     pickup_time_window: "9:00 ص - 2:00 م",
     pickup_location: "مقر الجمعية الرئيسي",
   });

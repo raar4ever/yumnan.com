@@ -1,4 +1,5 @@
 "use client";
+import { nowRiyadhMonth } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -27,7 +28,7 @@ interface PayrollRunRow {
 export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: string }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const [runs, setRuns] = useState<PayrollRunRow[]>([]);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(nowRiyadhMonth());
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [payModal, setPayModal] = useState<{

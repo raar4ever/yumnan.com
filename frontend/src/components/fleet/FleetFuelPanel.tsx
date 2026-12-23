@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -37,7 +38,7 @@ export function FleetFuelPanel({
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const [form, setForm] = useState({
     vehicle_id: vehicles[0]?.id ? String(vehicles[0].id) : "",
-    fill_date: new Date().toISOString().split("T")[0],
+    fill_date: todayRiyadhIso(),
     liters: "",
     cost: "",
     odometer_km: "",
@@ -69,7 +70,7 @@ export function FleetFuelPanel({
       });
       setForm({
         vehicle_id: form.vehicle_id,
-        fill_date: new Date().toISOString().split("T")[0],
+        fill_date: todayRiyadhIso(),
         liters: "",
         cost: "",
         odometer_km: "",

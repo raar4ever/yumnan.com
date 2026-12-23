@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -473,7 +474,7 @@ export function InventoryView() {
     return t("inventory.voucher_title_general");
   };
 
-  const todayIso = new Date().toISOString().split("T")[0];
+  const todayIso = todayRiyadhIso();
 
   return (
     <div className="space-y-6">

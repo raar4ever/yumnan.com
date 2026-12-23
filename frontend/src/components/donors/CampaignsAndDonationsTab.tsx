@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -43,7 +44,7 @@ export function CampaignsAndDonationsTab({
     title: "",
     description: "",
     goal_amount: "",
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: todayRiyadhIso(),
     end_date: "",
     cost_center_id: costCenters[0]?.id ? String(costCenters[0].id) : "",
     restriction_type: "temporarily_restricted",
@@ -80,7 +81,7 @@ export function CampaignsAndDonationsTab({
         title: "",
         description: "",
         goal_amount: "",
-        start_date: new Date().toISOString().slice(0, 10),
+        start_date: todayRiyadhIso(),
         end_date: "",
         cost_center_id: costCenters[0]?.id ? String(costCenters[0].id) : "",
         restriction_type: "temporarily_restricted",

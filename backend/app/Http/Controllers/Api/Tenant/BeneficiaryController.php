@@ -32,6 +32,7 @@ class BeneficiaryController extends Controller
     {
         $arr = $b->toArray();
         $arr['national_id'] = \App\Http\Controllers\Api\BeneficiaryPortalController::maskNationalId($b->national_id);
+        $arr['email'] = null;
         $arr['birth_date'] = null;
         $arr['attachments_json'] = null;
         $arr['applicant_signature'] = null;
@@ -117,6 +118,7 @@ class BeneficiaryController extends Controller
             'birth_date' => 'nullable|date|before_or_equal:today',
             'nationality' => 'nullable|string|max:80',
             'is_social_security_registered' => 'nullable|boolean',
+            'email' => 'required|email|max:180',
             'phone' => 'required|string|max:25',
             'secondary_phone' => 'nullable|string|max:25',
             'city' => 'nullable|string|max:100',
@@ -314,6 +316,7 @@ class BeneficiaryController extends Controller
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
+            'email' => 'nullable|email|max:180',
             'phone' => 'required|string|max:25',
             'city' => 'nullable|string|max:100',
             'housing_type' => 'nullable|in:owned,rented,charity,other',

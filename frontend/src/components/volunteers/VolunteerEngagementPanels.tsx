@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -62,14 +63,14 @@ export function VolunteerEngagementPanels({
     opportunity_id: "",
     volunteer_name: "",
     volunteer_phone: "",
-    attendance_date: new Date().toISOString().split("T")[0],
+    attendance_date: todayRiyadhIso(),
     hours_logged: "4",
     notes: "",
   });
   const [partForm, setPartForm] = useState({
     partner_name: "",
     partner_type: "nonprofit",
-    agreement_date: new Date().toISOString().split("T")[0],
+    agreement_date: todayRiyadhIso(),
     expiry_date: "",
     notes: "",
   });
@@ -110,7 +111,7 @@ export function VolunteerEngagementPanels({
         opportunity_id: "",
         volunteer_name: "",
         volunteer_phone: "",
-        attendance_date: new Date().toISOString().split("T")[0],
+        attendance_date: todayRiyadhIso(),
         hours_logged: "4",
         notes: "",
       });
@@ -139,7 +140,7 @@ export function VolunteerEngagementPanels({
       setPartForm({
         partner_name: "",
         partner_type: "nonprofit",
-        agreement_date: new Date().toISOString().split("T")[0],
+        agreement_date: todayRiyadhIso(),
         expiry_date: "",
         notes: "",
       });

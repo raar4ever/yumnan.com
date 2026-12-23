@@ -21,6 +21,7 @@ class Beneficiary extends Model
         'is_social_security_registered',
         'national_id',
         'phone',
+        'email',
         'secondary_phone',
         'city',
         'district',

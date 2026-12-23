@@ -1,4 +1,5 @@
 "use client";
+import { offsetRiyadhIso, todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
@@ -46,7 +47,7 @@ export function ComplianceCalendarPanel({
   const [form, setForm] = useState({
     title: "",
     category: "ncnp_report",
-    due_date: new Date().toISOString().slice(0, 10),
+    due_date: todayRiyadhIso(),
     owner_name: "",
     evidence_url: "",
     notes: "",
@@ -92,7 +93,7 @@ export function ComplianceCalendarPanel({
       setForm({
         title: "",
         category: "ncnp_report",
-        due_date: new Date().toISOString().slice(0, 10),
+        due_date: todayRiyadhIso(),
         owner_name: "",
         evidence_url: "",
         notes: "",
@@ -138,8 +139,8 @@ export function ComplianceCalendarPanel({
       </div>
 
       {(() => {
-        const today = new Date().toISOString().slice(0, 10);
-        const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+        const today = todayRiyadhIso();
+        const in30 = offsetRiyadhIso(30);
         const urgent = deadlines.filter((d) => d.status !== "completed" && d.due_date <= in30);
         if (urgent.length === 0) return null;
         return (
@@ -166,7 +167,7 @@ export function ComplianceCalendarPanel({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {deadlines.map((d) => {
             const cat = CATEGORY_LABELS[d.category] ?? CATEGORY_LABELS.other;
-            const isOverdue = d.status !== "completed" && d.due_date < new Date().toISOString().slice(0, 10);
+            const isOverdue = d.status !== "completed" && d.due_date < todayRiyadhIso();
             return (
               <div key={d.id} className="p-3.5 rounded-card border border-line bg-surface-muted/40 space-y-2">
                 <div className="flex items-start justify-between gap-2">

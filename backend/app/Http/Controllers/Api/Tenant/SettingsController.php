@@ -447,6 +447,65 @@ class SettingsController extends Controller
     }
 
     /**
+     * List email delivery logs (OTP, notifications, invites, tests) for the NGO.
+     */
+    public function listEmailLogs(Request $request): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        if (!\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+            return response()->json(['success' => true, 'data' => []]);
+        }
+
+        $logs = \Illuminate\Support\Facades\DB::table('email_delivery_logs')
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'id' => (int) $row->id,
+                    'recipient_email_masked' => \App\Services\EmailDeliveryService::maskEmail((string) $row->recipient_email),
+                    'subject' => $row->subject,
+                    'purpose' => $row->purpose,
+                    'status' => $row->status,
+                    'error_message' => $row->error_message,
+                    'smtp_host' => $row->smtp_host,
+                    'encryption' => $row->encryption,
+                    'created_at' => $row->created_at,
+                ];
+            });
+
+        return response()->json(['success' => true, 'data' => $logs]);
+    }
+
+    /**
+     * Send a test email from NGO settings and log its delivery status.
+     */
+    public function sendEmailTest(Request $request): JsonResponse
+    {
+        $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
+        $validated = $request->validate([
+            'recipient_email' => 'required|email|max:180',
+        ]);
+
+        $res = \App\Services\EmailDeliveryService::send(
+            $tenant->id,
+            $validated['recipient_email'],
+            "رسالة اختبار من {$tenant->ngo_name} — منصة يمنان",
+            "هذه رسالة اختبار من بوابة المستفيدين وإعدادات {$tenant->ngo_name} للتأكد من سلامة إرسال رموز التحقق والإشعارات عبر البريد الإلكتروني.\n\nالتوقيت (الرياض): " . now()->format('Y-m-d H:i:s'),
+            'smtp_test'
+        );
+
+        return response()->json([
+            'success' => $res['status'] === 'sent',
+            'message' => $res['status'] === 'sent'
+                ? "تم إرسال رسالة الاختبار بنجاح إلى {$res['recipient_email_masked']}."
+                : ($res['error_message'] ?: 'فشل إرسال رسالة الاختبار عبر البريد الإلكتروني.'),
+            'data' => $res,
+        ], $res['status'] === 'sent' ? 200 : 422);
+    }
+
+    /**
      * List WhatsApp delivery logs (sent, delivered, failed) for the NGO.
      */
     public function listWhatsAppLogs(Request $request): JsonResponse

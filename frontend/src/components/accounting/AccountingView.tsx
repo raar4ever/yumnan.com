@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -170,7 +171,7 @@ const COST_CENTER_EDIT_FORM_ID = "accounting-edit-cost-center-form";
 
 function createInitialEntryForm(): EntryFormState {
   return {
-    entry_date: new Date().toISOString().split("T")[0],
+    entry_date: todayRiyadhIso(),
     description: "",
     entry_type: "manual",
     lines: [

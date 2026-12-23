@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -218,7 +219,7 @@ function createInitialMemberForm(): MemberFormState {
     membership_type: "active",
     annual_fee: 500,
     fee_status: "paid",
-    join_date: new Date().toISOString().split("T")[0],
+    join_date: todayRiyadhIso(),
     phone: "+9665",
     email: "",
   };
@@ -229,7 +230,7 @@ function createInitialMeetingForm(): MeetingFormState {
     meeting_type: "board",
     meeting_title: "",
     meeting_number: "",
-    meeting_date: new Date().toISOString().split("T")[0],
+    meeting_date: todayRiyadhIso(),
     start_time: "18:00",
     location: "القاعة الرئيسية للمجلس وميدانياً وعبر Zoom",
     quorum_required: 51,

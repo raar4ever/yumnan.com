@@ -280,6 +280,14 @@ export function BeneficiaryProfileDrawer({
               <span className="text-ink-muted block">{tr("رقم الهوية", "National ID")}</span>
               <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{beneficiary.national_id}</bdi></span>
             </div>
+            {!readOnly && (
+              <div>
+                <span className="text-ink-muted block">{tr("البريد الإلكتروني", "Email")}</span>
+                <span className="font-mono font-semibold text-ink">
+                  {(beneficiary as any).email ? <bdi dir="ltr">{(beneficiary as any).email}</bdi> : tr("غير مسجل", "—")}
+                </span>
+              </div>
+            )}
             <div>
               <span className="text-ink-muted block">{tr("الجوال الأساسي", "Primary Phone")}</span>
               <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{beneficiary.phone}</bdi></span>

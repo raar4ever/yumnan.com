@@ -1,3 +1,5 @@
+import { todayRiyadhIso } from "./formatDate";
+
 /**
  * Professional CSV / Excel Exporter with UTF-8 BOM support for Arabic text
  */
@@ -18,7 +20,7 @@ export function exportToCsv(filename: string, headers: string[], rows: (string |
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.setAttribute("href", url);
-  link.setAttribute("download", `${filename}_${new Date().toISOString().slice(0, 10)}.csv`);
+  link.setAttribute("download", `${filename}_${todayRiyadhIso()}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

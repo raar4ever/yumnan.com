@@ -1,4 +1,5 @@
 "use client";
+import { offsetRiyadhIso, todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -68,8 +69,8 @@ function createInitialForm(): CreateOpportunityForm {
     title: "",
     target_volunteers: 15,
     allocated_hours: 30,
-    start_date: new Date().toISOString().split("T")[0],
-    end_date: new Date(Date.now() + 15 * 86400000).toISOString().split("T")[0],
+    start_date: todayRiyadhIso(),
+    end_date: offsetRiyadhIso(15),
     economic_value_per_hour: 35.0,
   };
 }

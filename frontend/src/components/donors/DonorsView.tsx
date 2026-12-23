@@ -1,4 +1,5 @@
 "use client";
+import { toRiyadhIsoDate } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -251,8 +252,8 @@ function createInitialLeaseForm(assetId = 1): LeaseFormState {
     unit_name: "",
     annual_rent: 60000,
     payment_frequency: "quarterly",
-    start_date: today.toISOString().split("T")[0],
-    end_date: nextYear.toISOString().split("T")[0],
+    start_date: toRiyadhIsoDate(today),
+    end_date: toRiyadhIsoDate(nextYear),
     notes: "",
   };
 }

@@ -257,14 +257,13 @@ class BeneficiaryPickupController extends Controller
 
         try {
             $tenantModel = \App\Models\Tenant::find($tenantId);
-            if ($tenantModel && !empty($beneficiary->phone)) {
-                \App\Services\WhatsAppService::send(
-                    $tenantModel,
-                    (string) $beneficiary->phone,
-                    "مرحباً {$beneficiary->full_name}، تم إصدار مستحق استلام جديد ({$ent->title}) من {$tenantModel->ngo_name}.\nكود الاستلام: {$pickupCode}\nالمكان: {$ent->pickup_location}",
-                    'entitlement_issued',
-                    $beneficiary->id,
-                    "إشعار إصدار مستحق استلام ({$pickupCode}): {$ent->title}"
+            if ($tenantModel && !empty($beneficiary->email)) {
+                \App\Services\EmailDeliveryService::send(
+                    $tenantId,
+                    (string) $beneficiary->email,
+                    "إشعار مستحق استلام جديد ({$pickupCode}) — {$tenantModel->ngo_name}",
+                    "مرحباً {$beneficiary->full_name}،\n\nتم إصدار مستحق استلام جديد ({$ent->title}) من {$tenantModel->ngo_name}.\nكود الاستلام: {$pickupCode}\nالمكان: {$ent->pickup_location}\n\nمنصة يمنان",
+                    'entitlement_issued'
                 );
             }
         } catch (\Throwable) {}
@@ -579,14 +578,13 @@ class BeneficiaryPickupController extends Controller
 
             try {
                 $tenantModel = \App\Models\Tenant::find($tenantId);
-                if ($tenantModel && !empty($beneficiary->phone)) {
-                    \App\Services\WhatsAppService::send(
-                        $tenantModel,
-                        (string) $beneficiary->phone,
-                        "مرحباً {$beneficiary->full_name}، تم تأكيد استلام مستحقك ({$ent->title}) بكود {$ent->pickup_code} من {$tenantModel->ngo_name}.",
-                        'pickup_confirmed',
-                        $beneficiary->id,
-                        "إشعار تأكيد تسليم مستحق ({$ent->pickup_code}): {$ent->title}"
+                if ($tenantModel && !empty($beneficiary->email)) {
+                    \App\Services\EmailDeliveryService::send(
+                        $tenantId,
+                        (string) $beneficiary->email,
+                        "تأكيد تسليم مستحق ({$ent->pickup_code}) — {$tenantModel->ngo_name}",
+                        "مرحباً {$beneficiary->full_name}،\n\nتم تأكيد استلام مستحقك ({$ent->title}) بكود {$ent->pickup_code} من {$tenantModel->ngo_name}.\n\nمنصة يمنان",
+                        'pickup_confirmed'
                     );
                 }
             } catch (\Throwable) {}

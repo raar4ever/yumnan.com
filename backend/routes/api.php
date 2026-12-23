@@ -285,10 +285,13 @@ Route::prefix('v1')->group(function () {
             // Institutional Settings & User Management (Admin Only for mutations; Employee read-only)
             Route::get('/settings', [SettingsController::class, 'getSettings'])
                 ->middleware(EnsureUserRole::class . ':employee,accountant,auditor');
+            Route::get('/settings/email-logs', [SettingsController::class, 'listEmailLogs'])
+                ->middleware(EnsureUserRole::class . ':admin');
             Route::get('/settings/whatsapp-logs', [SettingsController::class, 'listWhatsAppLogs'])
                 ->middleware(EnsureUserRole::class . ':admin');
             Route::middleware(EnsureUserRole::class . ':admin')->group(function () {
                 Route::post('/settings/profile', [SettingsController::class, 'updateProfile']);
+                Route::post('/settings/email-test', [SettingsController::class, 'sendEmailTest']);
                 Route::post('/settings/whatsapp-test', [SettingsController::class, 'sendWhatsAppTest']);
                 Route::post('/settings/whatsapp-logs/{id}/resend', [SettingsController::class, 'resendWhatsAppLog']);
                 Route::post('/settings/disclosures', [SettingsController::class, 'storeDisclosure']);

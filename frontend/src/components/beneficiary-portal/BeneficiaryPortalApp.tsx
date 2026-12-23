@@ -86,6 +86,7 @@ function fmtDate(val?: string | null): string {
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return val;
   return new Intl.DateTimeFormat("ar-SA", {
+    timeZone: "Asia/Riyadh",
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -128,20 +129,20 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpDeliveryInfo, setOtpDeliveryInfo] = useState<{
     status: string;
-    sender?: string;
+    recipient?: string;
     error?: string | null;
   } | null>(null);
-  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Forms
-  const [loginForm, setLoginForm] = useState({ national_id: "", phone: "" });
+  const [loginForm, setLoginForm] = useState({ national_id: "", email: "" });
   const [trackResult, setTrackResult] = useState<any | null>(null);
   const [regForm, setRegForm] = useState({
     full_name: "",
     national_id: "",
+    email: "",
     birth_date: "",
     nationality: "المملكة العربية السعودية",
     is_social_security_registered: false,
@@ -196,6 +197,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   );
 
   const todayGregorian = new Intl.DateTimeFormat("ar-SA", {
+    timeZone: "Asia/Riyadh",
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -203,6 +205,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   }).format(new Date());
 
   const todayHijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+    timeZone: "Asia/Riyadh",
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -316,10 +319,10 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     return () => window.clearInterval(t);
   }, [otpCooldown]);
 
-  const handleRequestOtp = async (purpose: "register" | "login" | "track", phone: string, nationalId?: string) => {
+  const handleRequestOtp = async (purpose: "register" | "login" | "track", email: string, nationalId?: string, phone?: string) => {
     resetMessages();
-    if (!phone.trim()) {
-      setErrorMsg("يرجى إدخال رقم الجوال أولاً.");
+    if (!email.trim()) {
+      setErrorMsg("يرجى إدخال البريد الإلكتروني أولاً.");
       return;
     }
     if (otpCooldown > 0) {
@@ -330,23 +333,27 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     try {
       const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/otp/request`, {
         method: "POST",
-        body: JSON.stringify({ phone: phone.trim(), national_id: nationalId?.trim() || null, purpose }),
+        body: JSON.stringify({
+          email: email.trim(),
+          phone: phone?.trim() || null,
+          national_id: nationalId?.trim() || null,
+          purpose,
+        }),
       });
       setOtpSent(true);
       setOtpCooldown(Number(res?.cooldown_seconds) || 60);
       setOtpDeliveryInfo({
         status: res?.delivery_status || "sent",
-        sender: res?.sender_number,
+        recipient: res?.recipient_email_masked,
         error: res?.delivery_error || null,
       });
-      setDevOtpHint(res?.dev_otp ? String(res.dev_otp) : null);
-      if (res?.delivery_status === "failed") {
-        setErrorMsg(res?.delivery_error || res?.message || "فشل إرسال الرمز عبر واتساب.");
-      } else {
-        setSuccessMsg(res?.message || "تم إرسال رمز التحقق عبر واتساب.");
-      }
+      setSuccessMsg(res?.message || "تم إرسال رمز التحقق إلى بريدك الإلكتروني (صالح لمدة 10 دقائق).");
     } catch (e: unknown) {
-      setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال رمز التحقق.");
+      setOtpDeliveryInfo({
+        status: "failed",
+        error: e instanceof Error ? e.message : "تعذّر إرسال رمز التحقق عبر البريد الإلكتروني.",
+      });
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال رمز التحقق عبر البريد الإلكتروني.");
     } finally {
       setBusy(false);
     }
@@ -376,6 +383,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
       const fd = new FormData();
       fd.append("full_name", regForm.full_name);
       fd.append("national_id", regForm.national_id);
+      fd.append("email", regForm.email.trim());
       if (regForm.birth_date) fd.append("birth_date", regForm.birth_date);
       if (regForm.nationality) fd.append("nationality", regForm.nationality);
       fd.append("is_social_security_registered", regForm.is_social_security_registered ? "1" : "0");
@@ -488,7 +496,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     setDashboard(null);
     setOtpSent(false);
     setOtpCode("");
-    setDevOtpHint(null);
+    setOtpDeliveryInfo(null);
   };
 
   const handleSubmitAid = async (e: React.FormEvent) => {
@@ -726,7 +734,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       setEntryMode(btn.id as any);
                       setOtpSent(false);
                       setOtpCode("");
-                      setDevOtpHint(null);
+                      setOtpDeliveryInfo(null);
                       setTrackResult(null);
                       resetMessages();
                     }}
@@ -742,15 +750,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                 );
               })}
             </div>
-
-            {devOtpHint && (
-              <div className="p-3 rounded-control bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
-                <span>رمز التحقق (بيئة الاختبار):</span>
-                <span className="font-mono font-semibold text-sm tracking-widest" dir="ltr">
-                  {devOtpHint}
-                </span>
-              </div>
-            )}
 
             {/* REGISTER FORM */}
             {entryMode === "register" && (
@@ -832,7 +831,34 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">البريد الإلكتروني (لرمز التحقق والإشعارات) *</label>
+                        <input
+                          type="email"
+                          required
+                          dir="ltr"
+                          value={regForm.email}
+                          onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">مسجل في الضمان الاجتماعي؟ *</label>
+                        <select
+                          value={regForm.is_social_security_registered ? "yes" : "no"}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, is_social_security_registered: e.target.value === "yes" })
+                          }
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          <option value="no">لا</option>
+                          <option value="yes">نعم</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-medium text-ink-soft mb-1">رقم الجوال الأساسي (10 أرقام) *</label>
                         <PhoneInput
@@ -849,19 +875,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           onChange={(val) => setRegForm({ ...regForm, secondary_phone: val })}
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                         />
-                      </div>
-                      <div>
-                        <label className="block font-medium text-ink-soft mb-1">مسجل في الضمان الاجتماعي؟ *</label>
-                        <select
-                          value={regForm.is_social_security_registered ? "yes" : "no"}
-                          onChange={(e) =>
-                            setRegForm({ ...regForm, is_social_security_registered: e.target.value === "yes" })
-                          }
-                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
-                        >
-                          <option value="no">لا</option>
-                          <option value="yes">نعم</option>
-                        </select>
                       </div>
                     </div>
 
@@ -1214,21 +1227,17 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       {otpDeliveryInfo && (
                         <div
                           className={`px-3 py-2 rounded-control border text-xs flex flex-wrap items-center justify-between gap-2 ${
-                            otpDeliveryInfo.status === "sent" || otpDeliveryInfo.status === "delivered"
+                            otpDeliveryInfo.status === "sent"
                               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                              : "bg-amber-50 border-amber-200 text-amber-900"
+                              : "bg-rose-50 border-rose-200 text-rose-900"
                           }`}
                         >
                           <span>
-                            حالة واتساب:{" "}
+                            حالة إرسال البريد الإلكتروني:{" "}
                             <strong>
-                              {otpDeliveryInfo.status === "delivered"
-                                ? "تم التسليم"
-                                : otpDeliveryInfo.status === "sent"
-                                ? "تم الإرسال"
-                                : "فشل الإرسال"}
+                              {otpDeliveryInfo.status === "sent" ? "تم الإرسال (صالح 10 دقائق)" : "فشل الإرسال"}
                             </strong>
-                            {otpDeliveryInfo.sender ? ` (المرسل: ${otpDeliveryInfo.sender})` : ""}
+                            {otpDeliveryInfo.recipient ? ` (${otpDeliveryInfo.recipient})` : ""}
                           </span>
                           {otpDeliveryInfo.error && <span className="text-[11px]">{otpDeliveryInfo.error}</span>}
                         </div>
@@ -1237,14 +1246,14 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         <button
                           type="button"
                           disabled={busy || otpCooldown > 0}
-                          onClick={() => handleRequestOtp("register", regForm.phone, regForm.national_id)}
+                          onClick={() => handleRequestOtp("register", regForm.email, regForm.national_id, regForm.phone)}
                           className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5 disabled:opacity-50"
                         >
                           {otpCooldown > 0
                             ? `إعادة الإرسال بعد ${otpCooldown} ث`
                             : otpSent
-                            ? "إعادة إرسال رمز واتساب"
-                            : "إرسال رمز التحقق عبر واتساب"}
+                            ? "إعادة إرسال رمز البريد الإلكتروني"
+                            : "إرسال رمز التحقق عبر البريد الإلكتروني"}
                         </button>
 
                       {otpSent && (
@@ -1286,14 +1295,14 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       : "دخول المستفيد"}
                   </h2>
                   <p className="text-xs text-ink-muted mt-0.5">
-                    التحقق عبر رقم الهوية ورمز الجوال (OTP)
+                    التحقق عبر رقم الهوية ورمز البريد الإلكتروني (صالح لمدة 10 دقائق)
                   </p>
                 </div>
 
                 <form onSubmit={entryMode === "track" ? handleTrack : handleLogin} className="space-y-3.5 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة</label>
+                      <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة *</label>
                       <input
                         required
                         dir="ltr"
@@ -1303,11 +1312,13 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       />
                     </div>
                     <div>
-                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال المسجل (10 أرقام)</label>
-                      <PhoneInput
+                      <label className="block font-medium text-ink-soft mb-1">البريد الإلكتروني المسجل *</label>
+                      <input
+                        type="email"
                         required
-                        value={loginForm.phone}
-                        onChange={(val) => setLoginForm({ ...loginForm, phone: val })}
+                        dir="ltr"
+                        value={loginForm.email}
+                        onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
                         className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                       />
                     </div>
@@ -1316,17 +1327,21 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || otpCooldown > 0}
                       onClick={() =>
                         handleRequestOtp(
                           entryMode === "track" ? "track" : "login",
-                          loginForm.phone,
+                          loginForm.email,
                           loginForm.national_id
                         )
                       }
-                      className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5"
+                      className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5 disabled:opacity-50"
                     >
-                      {otpSent ? "إعادة إرسال الرمز" : "إرسال رمز التحقق"}
+                      {otpCooldown > 0
+                        ? `إعادة الإرسال بعد ${otpCooldown} ث`
+                        : otpSent
+                        ? "إعادة إرسال رمز البريد"
+                        : "إرسال رمز التحقق عبر البريد"}
                     </button>
 
                     {otpSent && (

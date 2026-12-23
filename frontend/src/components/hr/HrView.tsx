@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDate } from "../../lib/formatDate";
+import { formatArabicDate, nowRiyadhMonth, toRiyadhIsoDate, todayRiyadhIso } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -256,13 +256,13 @@ const CUSTODY_RETURN_FORM_ID = "hr-return-custody-form";
 const LEAVE_CREATE_FORM_ID = "hr-create-leave-form";
 
 function getTodayIso(): string {
-  return new Date().toISOString().split("T")[0];
+  return todayRiyadhIso();
 }
 
 function getOffsetIso(daysAhead: number): string {
   const d = new Date();
   d.setDate(d.getDate() + daysAhead);
-  return d.toISOString().split("T")[0];
+  return toRiyadhIsoDate(d);
 }
 
 function createEmployeeCode(): string {
@@ -1122,7 +1122,7 @@ export function HrView() {
                   try {
                     setPostingPayroll(true);
                     setPayrollPostFeedback(null);
-                    const month = new Date().toISOString().slice(0, 7);
+                    const month = nowRiyadhMonth();
                     const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/hr/payroll/post", {
                       method: "POST",
                       body: JSON.stringify({ month }),

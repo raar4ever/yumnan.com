@@ -1,3 +1,60 @@
+export function toRiyadhIsoDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    calendar: "gregory",
+  }).format(date);
+}
+
+export function todayRiyadhIso(): string {
+  return toRiyadhIsoDate(new Date());
+}
+
+export function offsetRiyadhIso(days: number): string {
+  return toRiyadhIsoDate(new Date(Date.now() + days * 86400000));
+}
+
+export function nowRiyadhMonth(): string {
+  return todayRiyadhIso().slice(0, 7);
+}
+
+export function nowRiyadhDateTimeLocal(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    calendar: "gregory",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || "00";
+  const hr = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")}T${hr}:${get("minute")}`;
+}
+
+export function formatRiyadhHijri(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+export function formatRiyadhGregorian(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("ar-SA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    calendar: "gregory",
+  }).format(date);
+}
+
 export function formatArabicDate(raw?: string | null): string {
   if (!raw) return "—";
   const d = new Date(raw);

@@ -10,12 +10,27 @@ use App\Models\User;
 use App\Services\RolePermissionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BeneficiaryPortalTest extends TestCase
 {
     use DatabaseTransactions;
+
+    private function captureNextEmailOtp(callable $trigger): string
+    {
+        $capturedCode = '';
+        Event::listen(MessageSending::class, function (MessageSending $event) use (&$capturedCode) {
+            $body = (string) $event->message->getTextBody();
+            if (preg_match('/\b(\d{6})\b/', $body, $m)) {
+                $capturedCode = $m[1];
+            }
+        });
+        $trigger();
+        return $capturedCode;
+    }
 
     private function createNgoAndStaff(string $slugSuffix): array
     {
@@ -63,17 +78,24 @@ class BeneficiaryPortalTest extends TestCase
             ->assertJsonPath('data.ngo_name', $tenantA->ngo_name)
             ->assertJsonPath('data.beneficiary_registration_open', true);
 
-        // 2. Request OTP & register beneficiary strictly into Tenant A as pending_verification
-        $otpRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
-            'phone' => '0551112233',
-            'purpose' => 'register',
-        ])->assertOk();
-        $otpCode = $otpRes->json('dev_otp');
-        $this->assertNotEmpty($otpCode);
+        // 2. Request EMAIL OTP (never returns dev_otp!) & register beneficiary strictly into Tenant A
+        $otpCode = $this->captureNextEmailOtp(function () use ($slugA) {
+            $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
+                'email' => 'ben-test-a@yumnan.test',
+                'phone' => '0551112233',
+                'purpose' => 'register',
+            ])->assertOk()
+                ->assertJsonPath('delivery_channel', 'email')
+                ->assertJsonPath('delivery_status', 'sent')
+                ->assertJsonPath('expires_in_seconds', 600)
+                ->assertJsonMissingPath('dev_otp');
+        });
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $otpCode);
 
         $regRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
             'full_name' => 'مستفيد اختبار شامل',
             'national_id' => '1099887766',
+            'email' => 'ben-test-a@yumnan.test',
             'phone' => '0551112233',
             'otp_code' => $otpCode,
             'city' => 'الرياض',
@@ -86,6 +108,7 @@ class BeneficiaryPortalTest extends TestCase
 
         $benToken = $regRes->json('data.token');
         $beneficiary = Beneficiary::where('tenant_id', $tenantA->id)->where('national_id', '1099887766')->firstOrFail();
+        $this->assertSame('ben-test-a@yumnan.test', $beneficiary->email);
 
         // Confirm beneficiary does NOT exist in Tenant B
         $this->assertDatabaseMissing('beneficiaries', [
@@ -94,14 +117,18 @@ class BeneficiaryPortalTest extends TestCase
         ]);
 
         // 3. Prevent duplicate national_id registration in the same NGO
-        $otpDup = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
-            'phone' => '0551112233',
-            'purpose' => 'register',
-        ])->assertOk()->json('dev_otp');
+        $otpDup = $this->captureNextEmailOtp(function () use ($slugA) {
+            $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
+                'email' => 'ben-test-a@yumnan.test',
+                'phone' => '0551112233',
+                'purpose' => 'register',
+            ])->assertOk()->assertJsonMissingPath('dev_otp');
+        });
 
         $dupRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
             'full_name' => 'مستفيد مكرر',
             'national_id' => '1099887766',
+            'email' => 'ben-test-a@yumnan.test',
             'phone' => '0551112233',
             'otp_code' => $otpDup,
         ])->assertStatus(422)
@@ -342,14 +369,18 @@ class BeneficiaryPortalTest extends TestCase
         $slug = $tenant->domain_subdomain;
         Storage::fake('public');
 
-        $otp = $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
-            'phone' => '0559998877',
-            'purpose' => 'register',
-        ])->assertOk()->json('dev_otp');
+        $otp = $this->captureNextEmailOtp(function () use ($slug) {
+            $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
+                'email' => 'ext-ben@yumnan.test',
+                'phone' => '0559998877',
+                'purpose' => 'register',
+            ])->assertOk()->assertJsonMissingPath('dev_otp');
+        });
 
         $res = $this->post("/api/v1/public/ngo/{$slug}/beneficiary/register", [
             'full_name' => 'مستفيد التسجيل الموسع',
             'national_id' => '1088776655',
+            'email' => 'ext-ben@yumnan.test',
             'birth_date' => '1988-05-14',
             'nationality' => 'المملكة العربية السعودية',
             'is_social_security_registered' => '1',
@@ -464,83 +495,47 @@ class BeneficiaryPortalTest extends TestCase
             ->assertStatus(403);
     }
 
-    public function test_whatsapp_otp_delivery_logging_cooldown_and_settings(): void
+    public function test_email_only_otp_delivery_logging_cooldown_and_no_dev_otp(): void
     {
-        [$tenant, $admin] = $this->createNgoAndStaff('wa');
+        [$tenant, $admin] = $this->createNgoAndStaff('mail');
         $slug = $tenant->domain_subdomain;
 
-        // 1. Save sender number 966510018156 in NGO settings
-        $this->actingAs($admin)->postJson('/api/v1/tenant/settings/profile', [
-            'ngo_name' => $tenant->ngo_name,
-            'whatsapp_sender_number' => '966510018156',
-            'contact_whatsapp' => '966510018156',
-            'whatsapp_provider' => 'meta_cloud',
-            'whatsapp_enabled' => true,
-        ])->assertOk();
-
-        // 2. Request OTP when WhatsApp gateway token is not set -> honestly logs 'failed' with sender 966510018156
+        // 1. Request EMAIL OTP -> succeeds, NEVER returns dev_otp, valid 10 min (600s), cooldown 60s
         $otpRes = $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
-            'phone' => '0551234567',
+            'email' => 'beneficiary-otp@yumnan.test',
             'purpose' => 'register',
             'enforce_cooldown' => true,
         ])->assertOk()
-            ->assertJsonPath('delivery_channel', 'whatsapp')
-            ->assertJsonPath('sender_number', '966510018156')
-            ->assertJsonPath('delivery_status', 'failed')
-            ->assertJsonPath('cooldown_seconds', 60);
+            ->assertJsonPath('delivery_channel', 'email')
+            ->assertJsonPath('delivery_status', 'sent')
+            ->assertJsonPath('cooldown_seconds', 60)
+            ->assertJsonPath('expires_in_seconds', 600)
+            ->assertJsonMissingPath('dev_otp');
 
         $logId = $otpRes->json('delivery_log_id');
         $this->assertNotNull($logId);
 
-        // 3. Controlled resend cooldown blocks immediate duplicate OTP request with 429
+        // 2. Controlled resend cooldown blocks immediate duplicate OTP request with 429
         $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
-            'phone' => '0551234567',
+            'email' => 'beneficiary-otp@yumnan.test',
             'purpose' => 'register',
             'enforce_cooldown' => true,
         ])->assertStatus(429)
             ->assertJsonPath('error_code', 'OTP_COOLDOWN');
 
-        // 4. Configure Meta Cloud token + fake HTTP 200 -> resend succeeds & webhook updates status to 'delivered'
-        \Illuminate\Support\Facades\Http::fake([
-            'https://graph.facebook.com/*' => \Illuminate\Support\Facades\Http::response([
-                'messages' => [['id' => 'wamid.TEST123456']],
-            ], 200),
-        ]);
-
-        $this->actingAs($admin)->postJson('/api/v1/tenant/settings/profile', [
-            'ngo_name' => $tenant->ngo_name,
-            'whatsapp_sender_number' => '966510018156',
-            'whatsapp_provider' => 'meta_cloud',
-            'whatsapp_phone_number_id' => '1234567890',
-            'whatsapp_access_token' => 'test-meta-token',
-            'whatsapp_enabled' => true,
-        ])->assertOk();
-
-        $this->actingAs($admin)->postJson("/api/v1/tenant/settings/whatsapp-logs/{$logId}/resend")
-            ->assertOk()
-            ->assertJsonPath('data.status', 'sent')
-            ->assertJsonPath('data.provider_message_id', 'wamid.TEST123456');
-
-        // Simulate Meta webhook marking message delivered
-        $this->postJson('/api/v1/webhooks/whatsapp', [
-            'entry' => [[
-                'changes' => [[
-                    'value' => [
-                        'statuses' => [[
-                            'id' => 'wamid.TEST123456',
-                            'status' => 'delivered',
-                        ]],
-                    ],
-                ]],
-            ]],
-        ])->assertOk();
-
-        $logs = $this->actingAs($admin)->getJson('/api/v1/tenant/settings/whatsapp-logs')
+        // 3. NGO admin email delivery log endpoint lists the sent OTP entry
+        $logs = $this->actingAs($admin)->getJson('/api/v1/tenant/settings/email-logs')
             ->assertOk()
             ->json('data');
         $matched = collect($logs)->firstWhere('id', $logId);
         $this->assertNotNull($matched);
-        $this->assertSame('delivered', $matched['status']);
-        $this->assertSame('966510018156', $matched['sender_number']);
+        $this->assertSame('sent', $matched['status']);
+        $this->assertSame('beneficiary_otp', $matched['purpose']);
+
+        // 4. Test email endpoint from NGO settings logs success
+        $this->actingAs($admin)->postJson('/api/v1/tenant/settings/email-test', [
+            'recipient_email' => 'ngo-test@yumnan.test',
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'sent');
     }
 }

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDateTime } from "../../lib/formatDate";
+import { formatArabicDateTime, todayRiyadhIso } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -173,7 +173,7 @@ function createInitialDocForm(): DocFormState {
     document_type: "annual_report",
     year: new Date().getFullYear(),
     file_url: "/reports/document.pdf",
-    published_date: new Date().toISOString().split("T")[0],
+    published_date: todayRiyadhIso(),
     is_public: true,
     description: "",
   };

@@ -113,12 +113,12 @@ class BeneficiaryPortalController extends Controller
         return $plain;
     }
 
-    private function verifyOtpOrFail(Tenant $tenant, string $phone, string $purpose, string $otpCode): ?JsonResponse
+    private function verifyOtpOrFail(Tenant $tenant, string $email, string $purpose, string $otpCode): ?JsonResponse
     {
-        $normPhone = $this->normalizePhone($phone);
+        $normEmail = strtolower(trim($email));
         $otp = DB::table('beneficiary_otps')
             ->where('tenant_id', $tenant->id)
-            ->where('phone', $normPhone)
+            ->whereRaw('LOWER(email) = ?', [$normEmail])
             ->where('purpose', $purpose)
             ->whereNull('verified_at')
             ->orderByDesc('id')
@@ -215,7 +215,8 @@ class BeneficiaryPortalController extends Controller
     }
 
     /**
-     * 2. Request a rate-limited 6-digit phone OTP for registration, login, or status tracking.
+     * 2. Request a rate-limited 6-digit EMAIL OTP for registration, login, or status tracking.
+     *    Email-only delivery; OTP code is NEVER exposed in API response or on screen.
      */
     public function requestOtp(Request $request, string $slug): JsonResponse
     {
@@ -225,21 +226,20 @@ class BeneficiaryPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'phone' => 'required|string|min:8|max:25',
+            'email' => 'required|email|max:180',
+            'phone' => 'nullable|string|max:25',
             'national_id' => 'nullable|string|max:20',
             'purpose' => 'required|in:register,login,track',
         ]);
 
-        $normPhone = $this->normalizePhone($validated['phone']);
-        if (strlen($normPhone) < 9) {
-            return response()->json(['success' => false, 'message' => 'يرجى إدخال رقم جوال صحيح.'], 422);
-        }
+        $normEmail = strtolower(trim($validated['email']));
+        $normPhone = !empty($validated['phone']) ? $this->normalizePhone($validated['phone']) : '';
 
-        // Rate limit: max 5 OTP requests per 15 minutes per phone/IP
+        // Rate limit: max 5 OTP requests per 15 minutes per email/IP
         $recentCount = DB::table('beneficiary_otps')
             ->where('tenant_id', $tenant->id)
-            ->where(function ($q) use ($normPhone, $request) {
-                $q->where('phone', $normPhone)
+            ->where(function ($q) use ($normEmail, $request) {
+                $q->whereRaw('LOWER(email) = ?', [$normEmail])
                   ->orWhere('ip_address', $request->ip());
             })
             ->where('created_at', '>=', now()->subMinutes(15))
@@ -262,29 +262,29 @@ class BeneficiaryPortalController extends Controller
         if (in_array($validated['purpose'], ['login', 'track'], true)) {
             $exists = Beneficiary::where('tenant_id', $tenant->id)
                 ->when(!empty($validated['national_id']), fn ($q) => $q->where('national_id', trim($validated['national_id'])))
-                ->get(['id', 'phone'])
-                ->contains(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+                ->whereRaw('LOWER(email) = ?', [$normEmail])
+                ->exists();
 
             if (!$exists) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'لم يُعثر على ملف مستفيد مطابق لرقم الهوية والجوال لدى هذه الجهة.',
+                    'message' => 'لم يُعثر على ملف مستفيد مطابق لرقم الهوية والبريد الإلكتروني لدى هذه الجهة.',
                 ], 404);
             }
         }
 
-        // Controlled resend cooldown: 60 seconds between OTP requests for the same phone & purpose
+        // Controlled resend cooldown: 60 seconds between OTP requests for the same email & purpose
         $enforceCooldown = $request->boolean('enforce_cooldown', !app()->environment('testing'));
         if ($enforceCooldown) {
             $lastOtp = DB::table('beneficiary_otps')
                 ->where('tenant_id', $tenant->id)
-                ->where('phone', $normPhone)
+                ->whereRaw('LOWER(email) = ?', [$normEmail])
                 ->where('purpose', $validated['purpose'])
                 ->orderByDesc('id')
                 ->first();
             if ($lastOtp && $lastOtp->created_at) {
                 $elapsed = now()->diffInSeconds(\Carbon\Carbon::parse($lastOtp->created_at), true);
-                $cooldown = \App\Services\WhatsAppService::RESEND_COOLDOWN_SECONDS;
+                $cooldown = \App\Services\EmailDeliveryService::RESEND_COOLDOWN_SECONDS;
                 if ($elapsed < $cooldown) {
                     $retryAfter = max(1, (int) ($cooldown - $elapsed));
                     return response()->json([
@@ -302,6 +302,7 @@ class BeneficiaryPortalController extends Controller
         DB::table('beneficiary_otps')->insert([
             'tenant_id' => $tenant->id,
             'phone' => $normPhone,
+            'email' => $normEmail,
             'national_id' => !empty($validated['national_id']) ? trim($validated['national_id']) : null,
             'purpose' => $validated['purpose'],
             'code_hash' => Hash::make($code),
@@ -312,32 +313,50 @@ class BeneficiaryPortalController extends Controller
             'updated_at' => now(),
         ]);
 
-        // Send OTP via WhatsApp & log real delivery status (sent / failed)
-        $waResult = \App\Services\WhatsAppService::sendOtp($tenant, $validated['phone'], $code, $validated['purpose']);
+        $purposeLabel = match ($validated['purpose']) {
+            'register' => 'تسجيل ملف مستفيد جديد',
+            'track' => 'متابعة حالة الملف',
+            default => 'تسجيل الدخول لبوابة المستفيدين',
+        };
+        $emailBody = "السلام عليكم ورحمة الله وبركاته،\n\n"
+            . "رمز التحقق الخاص بك في {$tenant->ngo_name} ({$purposeLabel}) هو:\n\n"
+            . "{$code}\n\n"
+            . "الرمز صالح لمدة " . self::OTP_TTL_MINUTES . " دقائق فقط. يرجى عدم مشاركته مع أي شخص.\n\n"
+            . "منصة يمنان";
 
-        $isDemoOrLocal = (bool) ($tenant->is_demo ?? false) || app()->environment(['local', 'testing']);
+        $mailResult = \App\Services\EmailDeliveryService::send(
+            $tenant->id,
+            $normEmail,
+            "رمز التحقق ({$purposeLabel}) — {$tenant->ngo_name}",
+            $emailBody,
+            'beneficiary_otp'
+        );
 
-        $payload = [
-            'success' => true,
-            'message' => $waResult['status'] === 'sent'
-                ? "تم إرسال رمز التحقق عبر واتساب من الرقم {$waResult['sender_number']} (صالح لمدة 10 دقائق)."
-                : ($waResult['error_message'] ?: 'تعذّر إرسال رمز التحقق عبر واتساب حالياً.'),
-            'delivery_channel' => 'whatsapp',
-            'delivery_status' => $waResult['status'],
-            'sender_number' => $waResult['sender_number'],
-            'delivery_log_id' => $waResult['log_id'],
-            'delivery_error' => $waResult['error_message'],
-            'cooldown_seconds' => \App\Services\WhatsAppService::RESEND_COOLDOWN_SECONDS,
-            'expires_in_seconds' => self::OTP_TTL_MINUTES * 60,
-        ];
-
-        // Only expose dev_otp on explicitly demo/test tenants or local testing environments
-        if ($isDemoOrLocal) {
-            $payload['test_mode'] = true;
-            $payload['dev_otp'] = $code;
+        if ($mailResult['status'] !== 'sent') {
+            return response()->json([
+                'success' => false,
+                'message' => 'تعذّر إرسال رمز التحقق عبر البريد الإلكتروني حالياً. يرجى المحاولة لاحقاً أو مراجعة الجهة.',
+                'delivery_channel' => 'email',
+                'delivery_status' => 'failed',
+                'recipient_email_masked' => $mailResult['recipient_email_masked'],
+                'delivery_log_id' => $mailResult['log_id'],
+                'delivery_error' => $mailResult['error_message'],
+                'cooldown_seconds' => \App\Services\EmailDeliveryService::RESEND_COOLDOWN_SECONDS,
+            ], 422);
         }
 
-        return response()->json($payload);
+        // Security rule: NEVER expose dev_otp in API response or UI
+        return response()->json([
+            'success' => true,
+            'message' => "تم إرسال رمز التحقق إلى بريدك الإلكتروني ({$mailResult['recipient_email_masked']}) — صالح لمدة " . self::OTP_TTL_MINUTES . " دقائق.",
+            'delivery_channel' => 'email',
+            'delivery_status' => 'sent',
+            'recipient_email_masked' => $mailResult['recipient_email_masked'],
+            'delivery_log_id' => $mailResult['log_id'],
+            'delivery_error' => null,
+            'cooldown_seconds' => \App\Services\EmailDeliveryService::RESEND_COOLDOWN_SECONDS,
+            'expires_in_seconds' => self::OTP_TTL_MINUTES * 60,
+        ]);
     }
 
     /**
@@ -368,6 +387,7 @@ class BeneficiaryPortalController extends Controller
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|min:8|max:20',
+            'email' => 'required|email|max:180',
             'phone' => 'required|string|min:8|max:25',
             'secondary_phone' => 'nullable|string|max:25',
             'otp_code' => 'required|string|size:6',
@@ -409,7 +429,7 @@ class BeneficiaryPortalController extends Controller
             'dependents.*.birth_date' => 'nullable|date',
         ]);
 
-        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'register', $validated['otp_code'])) {
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['email'], 'register', $validated['otp_code'])) {
             return $err;
         }
 
@@ -501,6 +521,7 @@ class BeneficiaryPortalController extends Controller
             'nationality' => $validated['nationality'] ?? null,
             'is_social_security_registered' => filter_var($validated['is_social_security_registered'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'national_id' => $nationalId,
+            'email' => strtolower(trim($validated['email'])),
             'phone' => trim($validated['phone']),
             'secondary_phone' => !empty($validated['secondary_phone']) ? trim($validated['secondary_phone']) : null,
             'city' => $validated['city'] ?? null,
@@ -657,19 +678,19 @@ class BeneficiaryPortalController extends Controller
 
         $validated = $request->validate([
             'national_id' => 'required|string|max:20',
-            'phone' => 'required|string|max:25',
+            'email' => 'required|email|max:180',
             'otp_code' => 'required|string|size:6',
         ]);
 
-        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'login', $validated['otp_code'])) {
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['email'], 'login', $validated['otp_code'])) {
             return $err;
         }
 
-        $normPhone = $this->normalizePhone($validated['phone']);
+        $normEmail = strtolower(trim($validated['email']));
         $beneficiary = Beneficiary::where('tenant_id', $tenant->id)
             ->where('national_id', trim($validated['national_id']))
-            ->get()
-            ->first(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+            ->whereRaw('LOWER(email) = ?', [$normEmail])
+            ->first();
 
         if (!$beneficiary) {
             return response()->json([
@@ -704,19 +725,19 @@ class BeneficiaryPortalController extends Controller
 
         $validated = $request->validate([
             'national_id' => 'required|string|max:20',
-            'phone' => 'required|string|max:25',
+            'email' => 'required|email|max:180',
             'otp_code' => 'required|string|size:6',
         ]);
 
-        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'track', $validated['otp_code'])) {
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['email'], 'track', $validated['otp_code'])) {
             return $err;
         }
 
-        $normPhone = $this->normalizePhone($validated['phone']);
+        $normEmail = strtolower(trim($validated['email']));
         $beneficiary = Beneficiary::where('tenant_id', $tenant->id)
             ->where('national_id', trim($validated['national_id']))
-            ->get()
-            ->first(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+            ->whereRaw('LOWER(email) = ?', [$normEmail])
+            ->first();
 
         if (!$beneficiary) {
             return response()->json([
@@ -918,6 +939,7 @@ class BeneficiaryPortalController extends Controller
                 'profile' => [
                     'id' => $beneficiary->id,
                     'file_number' => $beneficiary->file_number,
+                    'email' => $beneficiary->email,
                     'card_code' => $cardCode,
                     'full_name' => $beneficiary->full_name,
                     'national_id_masked' => self::maskNationalId($beneficiary->national_id),
@@ -1106,6 +1128,7 @@ class BeneficiaryPortalController extends Controller
 
         $validated = $request->validate([
             'changes' => 'required|array|min:1',
+            'changes.email' => 'nullable|email|max:180',
             'changes.phone' => 'nullable|string|max:25',
             'changes.city' => 'nullable|string|max:120',
             'changes.housing_type' => 'nullable|string|max:80',

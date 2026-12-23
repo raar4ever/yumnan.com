@@ -22,6 +22,7 @@ import { PhoneInput } from "../ui/PhoneInput";
 import { LocationPinPicker } from "../ui/LocationPinPicker";
 import { SignaturePad } from "../ui/SignaturePad";
 import { COUNTRIES_AR } from "../../lib/countries";
+import { formatRiyadhGregorian, formatRiyadhHijri, todayRiyadhIso } from "../../lib/formatDate";
 import {
   Users,
   RefreshCw,
@@ -127,6 +128,7 @@ interface SarieExportData {
 interface BeneficiaryFormState {
   full_name: string;
   national_id: string;
+  email: string;
   birth_date?: string;
   nationality?: string;
   is_social_security_registered?: boolean;
@@ -188,6 +190,7 @@ const KNOWN_AID_TYPES = new Set([
 const INITIAL_CREATE_FORM: BeneficiaryFormState = {
   full_name: "",
   national_id: "",
+  email: "",
   birth_date: "",
   nationality: "المملكة العربية السعودية",
   is_social_security_registered: false,
@@ -223,7 +226,7 @@ const INITIAL_EDIT_FORM: EditBeneficiaryFormState = {
 };
 
 function todayIsoDate(): string {
-  return new Date().toISOString().split("T")[0];
+  return todayRiyadhIso();
 }
 
 export function BeneficiariesView() {
@@ -408,6 +411,7 @@ export function BeneficiariesView() {
     setEditFormData({
       full_name: b.full_name,
       national_id: b.national_id,
+      email: (b as any).email || "",
       phone: b.phone,
       city: (b as any).city || "",
       housing_type: (b as any).housing_type || "rented",
@@ -432,6 +436,7 @@ export function BeneficiariesView() {
       const fd = new FormData();
       fd.append("full_name", formData.full_name);
       fd.append("national_id", formData.national_id);
+      fd.append("email", formData.email.trim());
       if (formData.birth_date) fd.append("birth_date", formData.birth_date);
       if (formData.nationality) fd.append("nationality", formData.nationality);
       fd.append("is_social_security_registered", formData.is_social_security_registered ? "1" : "0");
@@ -1413,13 +1418,13 @@ export function BeneficiariesView() {
             <div>
               <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (هجري)", "Hijri Date")}</span>
               <span className="font-semibold text-ink">
-                {new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "short", day: "numeric" }).format(new Date())}
+                {formatRiyadhHijri()}
               </span>
             </div>
             <div>
               <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (ميلادي)", "Gregorian Date")}</span>
               <span className="font-semibold text-ink">
-                {new Intl.DateTimeFormat("ar-SA", { year: "numeric", month: "short", day: "numeric", calendar: "gregory" }).format(new Date())}
+                {formatRiyadhGregorian()}
               </span>
             </div>
           </div>
@@ -1495,7 +1500,17 @@ export function BeneficiariesView() {
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={tr("البريد الإلكتروني (لرمز التحقق)", "Email (for OTP)")} required>
+              <Input
+                type="email"
+                required
+                dir="ltr"
+                className="font-mono text-start"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              />
+            </Field>
             <Field label={tr("الجوال الأساسي (10 أرقام)", "Primary Phone")} required>
               <PhoneInput
                 required
@@ -1839,7 +1854,7 @@ export function BeneficiariesView() {
                 <Input
                   readOnly
                   className="bg-surface text-ink-muted"
-                  value={`${new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "short", day: "numeric" }).format(new Date())} — ${new Intl.DateTimeFormat("ar-SA", { year: "numeric", month: "short", day: "numeric", calendar: "gregory" }).format(new Date())}`}
+                  value={`${formatRiyadhHijri()} — ${formatRiyadhGregorian()}`}
                 />
               </Field>
             </div>
@@ -1888,7 +1903,7 @@ export function BeneficiariesView() {
             />
           </Field>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label={t("beneficiaries.national_id")} required>
               <Input
                 type="text"
@@ -1897,6 +1912,15 @@ export function BeneficiariesView() {
                 className="font-mono text-start"
                 value={editFormData.national_id}
                 onChange={(e) => setEditFormData({ ...editFormData, national_id: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("البريد الإلكتروني", "Email")}>
+              <Input
+                type="email"
+                dir="ltr"
+                className="font-mono text-start"
+                value={editFormData.email || ""}
+                onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
               />
             </Field>
             <Field label={t("beneficiaries.phone")} required>

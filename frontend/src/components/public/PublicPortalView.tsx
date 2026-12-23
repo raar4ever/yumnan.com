@@ -1,4 +1,5 @@
 "use client";
+import { todayRiyadhIso } from "../../lib/formatDate";
 
 import React, { useEffect, useState, useRef } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -288,7 +289,7 @@ export function PublicPortalView({
         receipt_voucher: {
           voucher_number: "DEMO-RV-2026-0001",
           amount: parseFloat(donationAmount),
-          voucher_date: new Date().toISOString().slice(0, 10),
+          voucher_date: todayRiyadhIso(),
         },
         gift_card: isGift
           ? {

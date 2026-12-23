@@ -1,4 +1,5 @@
 "use client";
+import { offsetRiyadhIso } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -147,7 +148,7 @@ const STATUS_TONES: Record<CorrespondenceStatus, NonNullable<BadgeProps["tone"]>
 };
 
 function getDateOffset(days: number): string {
-  return new Date(Date.now() + days * 86400000).toISOString().split("T")[0];
+  return offsetRiyadhIso(days);
 }
 
 function generateReferenceNumber(): string {

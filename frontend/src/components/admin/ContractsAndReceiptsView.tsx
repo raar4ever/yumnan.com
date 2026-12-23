@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDate } from "../../lib/formatDate";
+import { formatArabicDate, todayRiyadhIso } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -56,7 +56,7 @@ export function ContractsAndReceiptsView() {
     contract_type: "new",
     agreed_amount_sar: "",
     duration_months: "12",
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: todayRiyadhIso(),
     payment_schedule: "single",
     installments_count: "1",
     status: "draft",
@@ -66,7 +66,7 @@ export function ContractsAndReceiptsView() {
   const [receiptForm, setReceiptForm] = useState({
     installment_id: "",
     amount_sar: "",
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: todayRiyadhIso(),
     payment_method: "bank_transfer",
     reference_number: "",
     notes: "",
@@ -157,7 +157,7 @@ export function ContractsAndReceiptsView() {
       setReceiptForm({
         installment_id: "",
         amount_sar: "",
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: todayRiyadhIso(),
         payment_method: "bank_transfer",
         reference_number: "",
         notes: "",
