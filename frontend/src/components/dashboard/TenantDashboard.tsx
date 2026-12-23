@@ -174,6 +174,14 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         subtitle={t("dashboard.overview_subtitle")}
         actions={
           <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setWizardOpen(true)}
+            >
+              <CheckCircle2 className="w-4 h-4 text-brand" />
+              <span>{tr("معالج التهيئة", "Setup Wizard")}</span>
+            </Button>
             <Tabs
               items={timeRangeTabs}
               value={timeRange}

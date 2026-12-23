@@ -23,10 +23,12 @@ interface BankAccountRow {
 export function BankAccountsPanel({
   isAr,
   currency,
+  refreshKey = 0,
   onChanged,
 }: {
   isAr: boolean;
   currency: string;
+  refreshKey?: number;
   onChanged?: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
@@ -81,7 +83,7 @@ export function BankAccountsPanel({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

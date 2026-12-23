@@ -61,6 +61,7 @@ class PlatformSettingsController extends Controller
         }
         $spfRecord = null;
         $dkimRecord = null;
+        $dmarcRecord = null;
         try {
             $txtRecords = @dns_get_record($domain, DNS_TXT) ?: [];
             foreach ($txtRecords as $rec) {
@@ -73,6 +74,13 @@ class PlatformSettingsController extends Controller
             foreach ($dkimRecords as $rec) {
                 if (isset($rec['txt']) && str_contains($rec['txt'], 'v=DKIM1')) {
                     $dkimRecord = $rec['txt'];
+                    break;
+                }
+            }
+            $dmarcRecords = @dns_get_record('_dmarc.' . $domain, DNS_TXT) ?: [];
+            foreach ($dmarcRecords as $rec) {
+                if (isset($rec['txt']) && str_starts_with(strtolower($rec['txt']), 'v=dmarc1')) {
+                    $dmarcRecord = $rec['txt'];
                     break;
                 }
             }
@@ -89,6 +97,8 @@ class PlatformSettingsController extends Controller
                 'spf_valid' => !empty($spfRecord),
                 'spf_record' => $spfRecord,
                 'dkim_valid' => !empty($dkimRecord),
+                'dmarc_valid' => !empty($dmarcRecord),
+                'dmarc_record' => $dmarcRecord,
                 'encryption' => $setting->mail_encryption ?: 'none',
                 'host' => $setting->mail_host ?: config('mail.mailers.smtp.host'),
                 'port' => $setting->mail_port ?: config('mail.mailers.smtp.port'),

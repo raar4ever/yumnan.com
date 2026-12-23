@@ -241,6 +241,7 @@ export function AccountingView() {
   const [entryError, setEntryError] = useState<string | null>(null);
   const [fiscalLockDate, setFiscalLockDate] = useState<string>("");
   const [fiscalFeedback, setFiscalFeedback] = useState<string | null>(null);
+  const [bankRefreshKey, setBankRefreshKey] = useState(0);
   const [reverseModal, setReverseModal] = useState<{ id: number; entry_number: string; reason: string } | null>(null);
   const [reversing, setReversing] = useState(false);
   const [reverseError, setReverseError] = useState<string | null>(null);
@@ -357,6 +358,7 @@ export function AccountingView() {
         setFiscalLockDate((jeRes as any).fiscal_lock_date || "");
       }
       if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data);
+      setBankRefreshKey((k) => k + 1);
     } catch (err: unknown) {
       console.error("Failed to load accounting data", err);
     } finally {
@@ -748,7 +750,12 @@ export function AccountingView() {
       {/* TAB 1: Chart of Accounts Tree */}
       {activeTab === "coa" && (
         <div className="space-y-4">
-          <BankAccountsPanel isAr={isAr} currency={currency} onChanged={fetchAccountingData} />
+          <BankAccountsPanel
+            isAr={isAr}
+            currency={currency}
+            refreshKey={bankRefreshKey}
+            onChanged={fetchAccountingData}
+          />
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <Field label={t("common.search")} className="w-full sm:w-72">
               <div className="relative">
@@ -994,32 +1001,41 @@ export function AccountingView() {
                   {tr("حفظ الإقفال", "Save Lock")}
                 </button>
                 {fiscalLockDate ? (
-                  <>
-                    <Badge tone="warning">{tr(`مقفلة حتى ${fiscalLockDate}`, `Locked ≤ ${fiscalLockDate}`)}</Badge>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setFiscalFeedback(null);
-                        try {
-                          await apiRequest("/tenant/accounting/fiscal-lock", {
-                            method: "PUT",
-                            body: JSON.stringify({ fiscal_lock_date: null }),
-                          });
-                          setFiscalLockDate("");
-                          setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
-                          await fetchAccountingData();
-                        } catch {
-                          // ignore
-                        }
-                      }}
-                      className="text-2xs font-bold text-brand hover:underline cursor-pointer px-1"
-                    >
-                      {tr("إعادة فتح الفترة", "Reopen")}
-                    </button>
-                  </>
+                  <Badge tone="warning">{tr(`مقفلة حتى ${fiscalLockDate}`, `Locked ≤ ${fiscalLockDate}`)}</Badge>
                 ) : (
                   <Badge tone="success">{tr("الفترة مفتوحة", "Open")}</Badge>
                 )}
+                <button
+                  type="button"
+                  disabled={!fiscalLockDate}
+                  onClick={async () => {
+                    if (!fiscalLockDate) return;
+                    setFiscalFeedback(null);
+                    try {
+                      await apiRequest("/tenant/accounting/fiscal-lock", {
+                        method: "PUT",
+                        body: JSON.stringify({ fiscal_lock_date: null }),
+                      });
+                      setFiscalLockDate("");
+                      setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
+                      await fetchAccountingData();
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  title={
+                    fiscalLockDate
+                      ? tr("إعادة فتح الفترة المغلقة", "Reopen locked period")
+                      : tr("الفترة مفتوحة حالياً", "Period is currently open")
+                  }
+                  className={`px-2 py-0.5 rounded text-2xs font-bold border transition-colors ${
+                    fiscalLockDate
+                      ? "border-brand/40 text-brand hover:bg-brand/10 cursor-pointer"
+                      : "border-line text-ink-muted/60 cursor-not-allowed"
+                  }`}
+                >
+                  {tr("إعادة فتح الفترة", "Reopen Period")}
+                </button>
               </div>
               <Badge tone="neutral" className="font-mono tabular-nums w-fit">
                 {journalEntries.length} {tr("قيد", "entries")}
@@ -1028,8 +1044,22 @@ export function AccountingView() {
           </div>
 
           {fiscalFeedback && (
-            <div className="p-3 rounded-control bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
-              {fiscalFeedback}
+            <div
+              className={`p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-3 ${
+                fiscalFeedback.includes("تنبيه") || fiscalFeedback.toLowerCase().includes("warning")
+                  ? "bg-rose-50 border-rose-200 text-rose-900"
+                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
+              }`}
+            >
+              <span>{fiscalFeedback}</span>
+              <button
+                type="button"
+                onClick={() => setFiscalFeedback(null)}
+                className="text-current opacity-60 hover:opacity-100 font-bold px-1 cursor-pointer"
+                aria-label={tr("إغلاق", "Dismiss")}
+              >
+                ×
+              </button>
             </div>
           )}
 
@@ -1790,11 +1820,12 @@ export function AccountingView() {
                 setReversing(true);
                 setReverseError(null);
                 try {
-                  await apiRequest(`/tenant/journal-entries/${reverseModal.id}/reverse`, {
+                  const res = await apiRequest<{ message?: string }>(`/tenant/journal-entries/${reverseModal.id}/reverse`, {
                     method: "POST",
                     body: JSON.stringify({ reason: reverseModal.reason.trim() }),
                   });
                   setReverseModal(null);
+                  setFiscalFeedback(res?.message || tr("تم إصدار القيد العكسي وتحديث الأرصدة بنجاح.", "Reversing entry posted and balances updated."));
                   await fetchAccountingData();
                 } catch (err: unknown) {
                   setReverseError(err instanceof Error ? err.message : tr("تعذّر عكس القيد", "Reversal failed"));

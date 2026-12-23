@@ -185,6 +185,8 @@ export function PlatformSettingsView() {
     spf_valid: boolean;
     spf_record: string | null;
     dkim_valid: boolean;
+    dmarc_valid?: boolean;
+    dmarc_record?: string | null;
     encryption: string;
     host: string;
     port: number | string;
@@ -707,6 +709,12 @@ export function PlatformSettingsView() {
                   </span>
                   <span className={`px-2 py-0.5 rounded font-mono font-bold ${mailAuthStatus.dkim_valid ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-800"}`}>
                     DKIM: {mailAuthStatus.dkim_valid ? (isAr ? "موثّق ✓" : "Verified ✓") : (isAr ? "غير مضبوط" : "Missing")}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded font-mono font-bold ${mailAuthStatus.dmarc_valid ? "bg-emerald-100 text-emerald-900" : "bg-rose-100 text-rose-800"}`}
+                    title={mailAuthStatus.dmarc_record || undefined}
+                  >
+                    DMARC: {mailAuthStatus.dmarc_valid ? (isAr ? "موثّق ✓" : "Verified ✓") : (isAr ? "غير مضبوط" : "Missing")}
                   </span>
                   <span className="px-2 py-0.5 rounded font-mono font-bold bg-sky-100 text-sky-900">
                     SMTP: {mailAuthStatus.host}:{mailAuthStatus.port} ({mailAuthStatus.encryption})
