@@ -62,7 +62,12 @@ export function LocationPinPicker({ lat, lng, onChange }: LocationPinPickerProps
     }
   };
 
-  const embedUrl = `https://maps.google.com/maps?q=${activeLat},${activeLng}&z=16&output=embed`;
+  const delta = 0.0045;
+  const minLng = (activeLng - delta).toFixed(6);
+  const minLat = (activeLat - delta).toFixed(6);
+  const maxLng = (activeLng + delta).toFixed(6);
+  const maxLat = (activeLat + delta).toFixed(6);
+  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${minLng}%2C${minLat}%2C${maxLng}%2C${maxLat}&layer=mapnik&marker=${activeLat}%2C${activeLng}`;
   const externalUrl = `https://www.google.com/maps?q=${activeLat},${activeLng}`;
 
   return (
@@ -70,7 +75,7 @@ export function LocationPinPicker({ lat, lng, onChange }: LocationPinPickerProps
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-semibold text-ink">
           <MapPin className="w-4 h-4 text-brand shrink-0" />
-          <span>دبوس موقع السكن على خريطة Google (للجمعية والمندوب فقط)</span>
+          <span>دبوس موقع السكن على الخريطة (للجمعية والمندوب فقط)</span>
         </div>
         <button
           type="button"
@@ -89,15 +94,18 @@ export function LocationPinPicker({ lat, lng, onChange }: LocationPinPickerProps
         </p>
       )}
 
-      {/* Live Google Maps Embed Preview */}
-      <div className="w-full h-52 rounded-control overflow-hidden border border-line bg-surface">
+      {/* Live OpenStreetMap Tiles with Visible Pin Marker (works across all mobile & desktop browsers without API key) */}
+      <div className="relative w-full h-56 rounded-control overflow-hidden border border-line bg-slate-100">
         <iframe
-          title="موقع السكن على خريطة Google"
-          src={embedUrl}
+          key={`${activeLat},${activeLng}`}
+          title="موقع السكن على الخريطة"
+          src={osmEmbedUrl}
           className="w-full h-full border-0"
           loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
         />
+        <div className="pointer-events-none absolute bottom-2 start-2 px-2 py-0.5 rounded bg-white/95 border border-line text-[10px] font-mono text-ink shadow-xs" dir="ltr">
+          {activeLat.toFixed(6)}, {activeLng.toFixed(6)}
+        </div>
       </div>
 
       {/* Pin Fine-Tuning Controls */}

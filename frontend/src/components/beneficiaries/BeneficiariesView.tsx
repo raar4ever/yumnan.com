@@ -19,6 +19,9 @@ import { BeneficiaryProfileDrawer } from "./BeneficiaryProfileDrawer";
 import { BeneficiaryPickupPanel } from "./BeneficiaryPickupPanel";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
+import { LocationPinPicker } from "../ui/LocationPinPicker";
+import { SignaturePad } from "../ui/SignaturePad";
+import { COUNTRIES_AR } from "../../lib/countries";
 import {
   Users,
   RefreshCw,
@@ -122,14 +125,33 @@ interface SarieExportData {
 interface BeneficiaryFormState {
   full_name: string;
   national_id: string;
+  birth_date?: string;
+  nationality?: string;
+  is_social_security_registered?: boolean;
   phone: string;
+  secondary_phone?: string;
   city?: string;
+  district?: string;
+  street?: string;
+  building_number?: string;
+  nearby_landmark?: string;
+  location_lat?: number | null;
+  location_lng?: number | null;
   housing_type?: string;
+  housing_other_details?: string;
   marital_status: string;
+  sons_count?: number;
+  daughters_count?: number;
   family_members_count: number;
   monthly_income: number;
+  monthly_rent_amount?: number;
   monthly_expenses: number;
   social_status_category: string;
+  requested_aid_type?: string;
+  requested_aid_other_details?: string;
+  declaration_accepted?: boolean;
+  applicant_name?: string;
+  applicant_signature?: string;
 }
 
 interface EditBeneficiaryFormState extends BeneficiaryFormState {
@@ -164,14 +186,33 @@ const KNOWN_AID_TYPES = new Set([
 const INITIAL_CREATE_FORM: BeneficiaryFormState = {
   full_name: "",
   national_id: "",
+  birth_date: "",
+  nationality: "المملكة العربية السعودية",
+  is_social_security_registered: false,
   phone: "",
+  secondary_phone: "",
   city: "",
+  district: "",
+  street: "",
+  building_number: "",
+  nearby_landmark: "",
+  location_lat: null,
+  location_lng: null,
   housing_type: "rented",
+  housing_other_details: "",
   marital_status: "married",
-  family_members_count: 1,
+  sons_count: 0,
+  daughters_count: 0,
+  family_members_count: 2,
   monthly_income: 0,
+  monthly_rent_amount: 0,
   monthly_expenses: 0,
   social_status_category: "impoverished",
+  requested_aid_type: "food_basket",
+  requested_aid_other_details: "",
+  declaration_accepted: false,
+  applicant_name: "",
+  applicant_signature: "",
 };
 
 const INITIAL_EDIT_FORM: EditBeneficiaryFormState = {
@@ -1242,8 +1283,8 @@ export function BeneficiariesView() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         title={t("beneficiaries.add_beneficiary_title")}
-        description={tr("أدخل البيانات الأساسية والوضع الاجتماعي والمالي.", "Enter personal, social, and financial details.")}
-        className="max-w-lg"
+        description={tr("نموذج تسجيل مستفيد شامل (مطابق لنموذج بوابة المستفيدين).", "Comprehensive beneficiary registration form.")}
+        className="max-w-2xl"
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
@@ -1259,17 +1300,36 @@ export function BeneficiariesView() {
           </div>
         }
       >
-        <form id="add-beneficiary-form" onSubmit={handleCreateBeneficiary} className="space-y-4">
-          <Field label={t("beneficiaries.name")} required>
-            <Input
-              type="text"
-              required
-              value={formData.full_name}
-              onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-            />
-          </Field>
+        <form id="add-beneficiary-form" onSubmit={handleCreateBeneficiary} className="space-y-4 text-xs">
+          {/* Auto Application Info */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-control bg-surface-muted border border-line">
+            <div>
+              <span className="text-[11px] text-ink-muted block">{tr("رقم الطلب", "Application No.")}</span>
+              <span className="font-mono font-semibold text-brand">{tr("يُصدر تلقائياً", "Auto-generated")}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (هجري)", "Hijri Date")}</span>
+              <span className="font-semibold text-ink">
+                {new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "short", day: "numeric" }).format(new Date())}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (ميلادي)", "Gregorian Date")}</span>
+              <span className="font-semibold text-ink">
+                {new Intl.DateTimeFormat("ar-SA", { year: "numeric", month: "short", day: "numeric", calendar: "gregory" }).format(new Date())}
+              </span>
+            </div>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("beneficiaries.name")} required>
+              <Input
+                type="text"
+                required
+                value={formData.full_name}
+                onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+              />
+            </Field>
             <Field label={t("beneficiaries.national_id")} required>
               <Input
                 type="text"
@@ -1297,40 +1357,63 @@ export function BeneficiariesView() {
                 </p>
               )}
             </Field>
-            <Field label={t("beneficiaries.phone")} required>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={tr("تاريخ الميلاد", "Birth Date")}>
+              <Input
+                type="date"
+                className="font-mono"
+                value={formData.birth_date || ""}
+                onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("الجنسية", "Nationality")}>
+              <Select
+                value={formData.nationality || "المملكة العربية السعودية"}
+                onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
+              >
+                {COUNTRIES_AR.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={tr("مسجل في الضمان الاجتماعي؟", "Social Security?")}>
+              <Select
+                value={formData.is_social_security_registered ? "yes" : "no"}
+                onChange={(e) => setFormData({ ...formData, is_social_security_registered: e.target.value === "yes" })}
+              >
+                <option value="no">{tr("لا", "No")}</option>
+                <option value="yes">{tr("نعم", "Yes")}</option>
+              </Select>
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("الجوال الأساسي (10 أرقام)", "Primary Phone")} required>
               <PhoneInput
                 required
                 value={formData.phone}
                 onChange={(val) => setFormData({ ...formData, phone: val })}
               />
             </Field>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label={tr("المدينة", "City")}>
-              <CitySelect
-                value={formData.city || ""}
-                onChange={(val) => setFormData({ ...formData, city: val })}
+            <Field label={tr("جوال بديل (اختياري)", "Secondary Phone (Optional)")}>
+              <PhoneInput
+                value={formData.secondary_phone || ""}
+                onChange={(val) => setFormData({ ...formData, secondary_phone: val })}
               />
             </Field>
-            <Field label={tr("نوع السكن", "Housing Type")}>
-              <Select
-                value={formData.housing_type || "rented"}
-                onChange={(e) => setFormData({ ...formData, housing_type: e.target.value })}
-              >
-                <option value="rented">{tr("إيجار", "Rented")}</option>
-                <option value="owned">{tr("ملك", "Owned")}</option>
-                <option value="charity">{tr("سكن خيري", "Charity Housing")}</option>
-                <option value="other">{tr("أخرى", "Other")}</option>
-              </Select>
-            </Field>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Field label={t("beneficiaries.marital_status")}>
               <Select
                 value={formData.marital_status}
-                onChange={(e) => setFormData({ ...formData, marital_status: e.target.value })}
+                onChange={(e) => {
+                  const ms = e.target.value;
+                  const total = Math.max(1, 1 + (formData.sons_count || 0) + (formData.daughters_count || 0) + (ms === "married" ? 1 : 0));
+                  setFormData({ ...formData, marital_status: ms, family_members_count: total });
+                }}
               >
                 <option value="married">{t("beneficiaries.marital_married")}</option>
                 <option value="single">{t("beneficiaries.marital_single")}</option>
@@ -1338,24 +1421,96 @@ export function BeneficiariesView() {
                 <option value="divorced">{t("beneficiaries.marital_divorced")}</option>
               </Select>
             </Field>
-            <Field label={t("beneficiaries.family_count")} required>
+            <Field label={tr("عدد الأولاد", "Sons")}>
               <Input
                 type="number"
-                min={1}
-                required
+                min={0}
                 className="font-mono"
+                value={formData.sons_count ?? 0}
+                onChange={(e) => {
+                  const sons = Math.max(0, parseInt(e.target.value, 10) || 0);
+                  const total = Math.max(1, 1 + sons + (formData.daughters_count || 0) + (formData.marital_status === "married" ? 1 : 0));
+                  setFormData({ ...formData, sons_count: sons, family_members_count: total });
+                }}
+              />
+            </Field>
+            <Field label={tr("عدد البنات", "Daughters")}>
+              <Input
+                type="number"
+                min={0}
+                className="font-mono"
+                value={formData.daughters_count ?? 0}
+                onChange={(e) => {
+                  const daughters = Math.max(0, parseInt(e.target.value, 10) || 0);
+                  const total = Math.max(1, 1 + (formData.sons_count || 0) + daughters + (formData.marital_status === "married" ? 1 : 0));
+                  setFormData({ ...formData, daughters_count: daughters, family_members_count: total });
+                }}
+              />
+            </Field>
+            <Field label={tr("إجمالي الأسرة (تلقائي)", "Total Family")}>
+              <Input
+                readOnly
+                className="font-mono font-bold text-brand bg-surface-muted"
                 value={formData.family_members_count}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    family_members_count: parseInt(e.target.value, 10) || 1,
-                  })
-                }
               />
             </Field>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={tr("المدينة", "City")}>
+              <CitySelect
+                value={formData.city || ""}
+                onChange={(val) => setFormData({ ...formData, city: val })}
+              />
+            </Field>
+            <Field label={tr("الحي", "District")}>
+              <Input
+                value={formData.district || ""}
+                onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("الشارع", "Street")}>
+              <Input
+                value={formData.street || ""}
+                onChange={(e) => setFormData({ ...formData, street: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("رقم المبنى", "Building No.")}>
+              <Input
+                className="font-mono"
+                value={formData.building_number || ""}
+                onChange={(e) => setFormData({ ...formData, building_number: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("معلم قريب", "Nearby Landmark")}>
+              <Input
+                value={formData.nearby_landmark || ""}
+                onChange={(e) => setFormData({ ...formData, nearby_landmark: e.target.value })}
+              />
+            </Field>
+          </div>
+
+          <LocationPinPicker
+            lat={formData.location_lat ?? null}
+            lng={formData.location_lng ?? null}
+            onChange={(lat, lng) => setFormData((prev) => ({ ...prev, location_lat: lat, location_lng: lng }))}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={tr("نوع السكن", "Housing Type")}>
+              <Select
+                value={formData.housing_type || "rented"}
+                onChange={(e) => setFormData({ ...formData, housing_type: e.target.value })}
+              >
+                <option value="owned">{tr("ملك", "Owned")}</option>
+                <option value="rented">{tr("إيجار", "Rented")}</option>
+                <option value="with_relatives">{tr("عند أقارب", "With Relatives")}</option>
+                <option value="other">{tr("أخرى", "Other")}</option>
+              </Select>
+            </Field>
             <Field label={`${t("beneficiaries.monthly_income")} (${t("common.sar")})`} required>
               <Input
                 type="number"
@@ -1363,45 +1518,98 @@ export function BeneficiariesView() {
                 required
                 className="font-mono"
                 value={formData.monthly_income}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    monthly_income: parseFloat(e.target.value) || 0,
-                  })
-                }
+                onChange={(e) => setFormData({ ...formData, monthly_income: parseFloat(e.target.value) || 0 })}
               />
             </Field>
-            <Field label={`${t("beneficiaries.monthly_expenses")} (${t("common.sar")})`} required>
+            <Field label={`${tr("قيمة الإيجار الشهري", "Monthly Rent")} (${t("common.sar")})`}>
               <Input
                 type="number"
                 min={0}
-                required
                 className="font-mono"
-                value={formData.monthly_expenses}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    monthly_expenses: parseFloat(e.target.value) || 0,
-                  })
-                }
+                value={formData.monthly_rent_amount ?? 0}
+                onChange={(e) => {
+                  const rent = parseFloat(e.target.value) || 0;
+                  setFormData({ ...formData, monthly_rent_amount: rent, monthly_expenses: rent });
+                }}
               />
             </Field>
           </div>
 
-          <Field label={t("beneficiaries.category")}>
-            <Select
-              value={formData.social_status_category}
-              onChange={(e) =>
-                setFormData({ ...formData, social_status_category: e.target.value })
-              }
-            >
-              <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
-              <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
-              <option value="widows">{t("beneficiaries.cat_widows")}</option>
-              <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
-              <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
-            </Select>
-          </Field>
+          {formData.housing_type === "other" && (
+            <Field label={tr("توضيح نوع السكن", "Housing Details")} required>
+              <Input
+                required
+                value={formData.housing_other_details || ""}
+                onChange={(e) => setFormData({ ...formData, housing_other_details: e.target.value })}
+              />
+            </Field>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("نوع المساعدة المطلوبة", "Requested Aid Type")}>
+              <Select
+                value={formData.requested_aid_type || "food_basket"}
+                onChange={(e) => setFormData({ ...formData, requested_aid_type: e.target.value })}
+              >
+                <option value="food_basket">{tr("سلة غذائية", "Food Basket")}</option>
+                <option value="financial_cash">{tr("مساعدة مالية", "Financial Aid")}</option>
+                <option value="rent_relief">{tr("دعم إيجار وسكن", "Rent Relief")}</option>
+                <option value="medical_support">{tr("دعم علاجي", "Medical Support")}</option>
+                <option value="educational">{tr("دعم تعليمي", "Educational")}</option>
+                <option value="emergency">{tr("مساعدة طارئة", "Emergency")}</option>
+                <option value="other">{tr("أخرى", "Other")}</option>
+              </Select>
+            </Field>
+            <Field label={t("beneficiaries.category")}>
+              <Select
+                value={formData.social_status_category}
+                onChange={(e) => setFormData({ ...formData, social_status_category: e.target.value })}
+              >
+                <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
+                <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
+                <option value="widows">{t("beneficiaries.cat_widows")}</option>
+                <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
+                <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
+              </Select>
+            </Field>
+          </div>
+
+          {formData.requested_aid_type === "other" && (
+            <Field label={tr("توضيح المساعدة المطلوبة", "Requested Aid Details")} required>
+              <Input
+                required
+                value={formData.requested_aid_other_details || ""}
+                onChange={(e) => setFormData({ ...formData, requested_aid_other_details: e.target.value })}
+              />
+            </Field>
+          )}
+
+          <div className="p-3 rounded-control bg-surface-muted border border-line space-y-3">
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.declaration_accepted)}
+                onChange={(e) => setFormData({ ...formData, declaration_accepted: e.target.checked })}
+                className="mt-0.5 w-4 h-4 accent-brand shrink-0"
+              />
+              <span className="text-xs text-ink leading-relaxed">
+                {tr(
+                  "إقرار بصحة البيانات المرفقة والالتزام بإبلاغ الجهة بأي تغييرات وتحمل المسؤولية النظامية.",
+                  "Declaration of data accuracy and commitment to notify the organization of any changes."
+                )}
+              </span>
+            </label>
+            <Field label={tr("اسم مقدم الطلب", "Applicant Name")}>
+              <Input
+                value={formData.applicant_name || formData.full_name}
+                onChange={(e) => setFormData({ ...formData, applicant_name: e.target.value })}
+              />
+            </Field>
+            <SignaturePad
+              value={formData.applicant_signature || ""}
+              onChange={(sig) => setFormData((prev) => ({ ...prev, applicant_signature: sig }))}
+            />
+          </div>
         </form>
       </Drawer>
 

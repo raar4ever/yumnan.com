@@ -79,14 +79,33 @@ class BeneficiaryController extends Controller
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
+            'birth_date' => 'nullable|date|before_or_equal:today',
+            'nationality' => 'nullable|string|max:80',
+            'is_social_security_registered' => 'nullable|boolean',
             'phone' => 'required|string|max:25',
+            'secondary_phone' => 'nullable|string|max:25',
             'city' => 'nullable|string|max:100',
-            'housing_type' => 'nullable|in:owned,rented,charity,other',
+            'district' => 'nullable|string|max:120',
+            'street' => 'nullable|string|max:160',
+            'building_number' => 'nullable|string|max:40',
+            'nearby_landmark' => 'nullable|string|max:200',
+            'location_lat' => 'nullable|numeric|between:-90,90',
+            'location_lng' => 'nullable|numeric|between:-180,180',
+            'housing_type' => 'nullable|in:owned,rented,with_relatives,charity,other',
+            'housing_other_details' => 'nullable|string|max:255',
             'marital_status' => 'required|in:married,single,widowed,divorced',
+            'sons_count' => 'nullable|integer|min:0|max:25',
+            'daughters_count' => 'nullable|integer|min:0|max:25',
             'family_members_count' => 'required|integer|min:1',
             'monthly_income' => 'required|numeric|min:0',
-            'monthly_expenses' => 'required|numeric|min:0',
+            'monthly_expenses' => 'nullable|numeric|min:0',
+            'monthly_rent_amount' => 'nullable|numeric|min:0',
             'social_status_category' => 'required|in:orphans,widows,special_needs,impoverished,chronic_illness',
+            'requested_aid_type' => 'nullable|in:food_basket,financial_cash,rent_relief,medical_support,educational,emergency,other',
+            'requested_aid_other_details' => 'nullable|string|max:255',
+            'declaration_accepted' => 'nullable|boolean',
+            'applicant_name' => 'nullable|string|max:180',
+            'applicant_signature' => 'nullable|string|max:500000',
         ]);
 
         $duplicate = Beneficiary::where('tenant_id', $tenantId)
@@ -100,19 +119,110 @@ class BeneficiaryController extends Controller
             ], 422);
         }
 
-        $gap = max(0, $validated['monthly_expenses'] - $validated['monthly_income']);
-        $fileNumber = 'BEN-' . date('Y') . '-' . str_pad((Beneficiary::where('tenant_id', $tenantId)->count() + 1), 3, '0', STR_PAD_LEFT);
+        $sonsCount = (int) ($validated['sons_count'] ?? 0);
+        $daughtersCount = (int) ($validated['daughters_count'] ?? 0);
+        $computedFamily = 1 + $sonsCount + $daughtersCount + ($validated['marital_status'] === 'married' ? 1 : 0);
+        $familyCount = max((int) $validated['family_members_count'], $computedFamily);
+        $monthlyRent = (float) ($validated['monthly_rent_amount'] ?? 0);
+        $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? $monthlyRent);
+        $gap = max(0, $monthlyExpenses - (float) $validated['monthly_income']);
+
+        $bfSeq = Beneficiary::where('tenant_id', $tenantId)->count() + 1;
+        do {
+            $fileNumber = 'BEN-' . date('Y') . '-' . str_pad((string) $bfSeq, 4, '0', STR_PAD_LEFT);
+            $bfSeq++;
+        } while (Beneficiary::where('tenant_id', $tenantId)->where('file_number', $fileNumber)->exists());
+
+        $appSeq = Beneficiary::where('tenant_id', $tenantId)->whereNotNull('application_number')->count() + 1;
+        do {
+            $applicationNumber = 'APP-' . date('Y') . '-' . str_pad((string) $appSeq, 4, '0', STR_PAD_LEFT);
+            $appSeq++;
+        } while (Beneficiary::where('tenant_id', $tenantId)->where('application_number', $applicationNumber)->exists());
+
+        do {
+            $cardCode = 'YMN-CRD-' . strtoupper(Str::random(8));
+        } while (Beneficiary::where('card_code', $cardCode)->exists());
+
+        $now = now();
+        $hijriDate = $now->format('Y-m-d');
+        if (class_exists(\IntlDateFormatter::class)) {
+            $fmt = new \IntlDateFormatter(
+                'ar_SA@calendar=islamic-umalqura',
+                \IntlDateFormatter::LONG,
+                \IntlDateFormatter::NONE,
+                'Asia/Riyadh',
+                \IntlDateFormatter::TRADITIONAL
+            );
+            $f = $fmt->format($now);
+            if (is_string($f) && $f !== '') {
+                $hijriDate = $f;
+            }
+        }
+
+        $lat = isset($validated['location_lat']) ? round((float) $validated['location_lat'], 7) : null;
+        $lng = isset($validated['location_lng']) ? round((float) $validated['location_lng'], 7) : null;
+        $locationMapUrl = ($lat !== null && $lng !== null) ? "https://www.google.com/maps?q={$lat},{$lng}" : null;
+        $declarationAccepted = filter_var($validated['declaration_accepted'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $beneficiary = Beneficiary::create(array_merge($validated, [
             'tenant_id' => $tenantId,
             'file_number' => $fileNumber,
+            'application_number' => $applicationNumber,
+            'application_date_gregorian' => $now->toDateString(),
+            'application_date_hijri' => $hijriDate,
+            'is_social_security_registered' => filter_var($validated['is_social_security_registered'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'sons_count' => $sonsCount,
+            'daughters_count' => $daughtersCount,
+            'family_members_count' => $familyCount,
+            'monthly_expenses' => $monthlyExpenses,
+            'monthly_rent_amount' => $monthlyRent,
+            'location_lat' => $lat,
+            'location_lng' => $lng,
+            'location_map_url' => $locationMapUrl,
+            'declaration_accepted' => $declarationAccepted,
+            'declaration_accepted_at' => $declarationAccepted ? $now : null,
+            'applicant_name' => !empty($validated['applicant_name']) ? trim($validated['applicant_name']) : trim($validated['full_name']),
+            'received_at' => $now,
+            'card_code' => $cardCode,
             'poverty_line_gap' => $gap,
             'status' => 'active',
         ]));
 
+        if (!empty($validated['requested_aid_type'])) {
+            $aidMap = [
+                'food_basket' => 'food_basket',
+                'financial_cash' => 'financial_cash',
+                'rent_relief' => 'rent_relief',
+                'medical_support' => 'medical_support',
+                'educational' => 'educational',
+                'emergency' => 'emergency',
+                'other' => 'financial_cash',
+            ];
+            $mappedAid = $aidMap[$validated['requested_aid_type']] ?? 'food_basket';
+            $aidSeq = AidRequest::where('tenant_id', $tenantId)->count() + 1;
+            do {
+                $aidNo = 'AID-' . date('Y') . '-' . str_pad((string) $aidSeq, 4, '0', STR_PAD_LEFT);
+                $aidSeq++;
+            } while (AidRequest::where('tenant_id', $tenantId)->where('request_number', $aidNo)->exists());
+
+            AidRequest::create([
+                'tenant_id' => $tenantId,
+                'beneficiary_id' => $beneficiary->id,
+                'request_number' => $aidNo,
+                'aid_type' => $mappedAid,
+                'requested_amount' => $mappedAid === 'rent_relief' && $monthlyRent > 0 ? $monthlyRent : 0,
+                'recommended_amount' => 0,
+                'disbursed_amount' => 0,
+                'status' => 'committee_review',
+                'research_report' => $validated['requested_aid_type'] === 'other' && !empty($validated['requested_aid_other_details'])
+                    ? "طلب مساعدة (أخرى: {$validated['requested_aid_other_details']}) — طلب رقم {$applicationNumber}"
+                    : "طلب مساعدة مرتبط بتسجيل المستفيد رقم {$applicationNumber}",
+            ]);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'تم تسجيل ملف المستفيد بنجاح.',
+            'message' => "تم تسجيل ملف المستفيد ({$fileNumber}) وطلب رقم ({$applicationNumber}) بنجاح.",
             'data' => $beneficiary,
         ], 201);
     }

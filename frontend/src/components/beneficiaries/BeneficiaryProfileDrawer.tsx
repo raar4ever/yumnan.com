@@ -61,6 +61,8 @@ interface BeneficiarySummary {
   housing_other_details?: string | null;
   monthly_income?: number;
   monthly_rent_amount?: number;
+  requested_aid_type?: string | null;
+  requested_aid_other_details?: string | null;
   sons_count?: number;
   daughters_count?: number;
   family_members_count?: number;
@@ -209,6 +211,19 @@ export function BeneficiaryProfileDrawer({
     return h ? map[h] || h : tr("غير محدد", "Not specified");
   };
 
+  const aidTypeLabel = (a?: string | null) => {
+    const map: Record<string, string> = {
+      food_basket: tr("سلة غذائية", "Food Basket"),
+      financial_cash: tr("مساعدة مالية", "Financial Aid"),
+      rent_relief: tr("دعم إيجار وسكن", "Rent Relief"),
+      medical_support: tr("دعم علاجي", "Medical Support"),
+      educational: tr("دعم تعليمي", "Educational Support"),
+      emergency: tr("مساعدة طارئة", "Emergency Aid"),
+      other: tr("أخرى", "Other"),
+    };
+    return a ? map[a] || a : tr("غير محدد", "Not specified");
+  };
+
   const relLabel = (r: string) => {
     const map: Record<string, string> = {
       son: tr("ابن", "Son"),
@@ -264,30 +279,36 @@ export function BeneficiaryProfileDrawer({
               <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{beneficiary.national_id}</bdi></span>
             </div>
             <div>
-              <span className="text-ink-muted block">{tr("الجوال", "Phone")}</span>
+              <span className="text-ink-muted block">{tr("الجوال الأساسي", "Primary Phone")}</span>
+              <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{beneficiary.phone}</bdi></span>
+            </div>
+            <div>
+              <span className="text-ink-muted block">{tr("الجوال البديل", "Secondary Phone")}</span>
               <span className="font-mono font-semibold text-ink">
-                <bdi dir="ltr">{beneficiary.phone}</bdi>
-                {beneficiary.secondary_phone ? (
-                  <span className="text-ink-muted block text-[11px]"><bdi dir="ltr">{beneficiary.secondary_phone}</bdi></span>
-                ) : null}
+                {beneficiary.secondary_phone ? <bdi dir="ltr">{beneficiary.secondary_phone}</bdi> : tr("غير مسجل", "—")}
               </span>
             </div>
-            {beneficiary.nationality && (
-              <div>
-                <span className="text-ink-muted block">{tr("الجنسية", "Nationality")}</span>
-                <span className="font-semibold text-ink">{beneficiary.nationality}</span>
-              </div>
-            )}
-            {beneficiary.birth_date && (
-              <div>
-                <span className="text-ink-muted block">{tr("تاريخ الميلاد", "Birth Date")}</span>
-                <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{String(beneficiary.birth_date).slice(0, 10)}</bdi></span>
-              </div>
-            )}
+            <div>
+              <span className="text-ink-muted block">{tr("تاريخ الميلاد", "Birth Date")}</span>
+              <span className="font-mono font-semibold text-ink">
+                {beneficiary.birth_date ? <bdi dir="ltr">{String(beneficiary.birth_date).slice(0, 10)}</bdi> : tr("غير محدد", "—")}
+              </span>
+            </div>
+            <div>
+              <span className="text-ink-muted block">{tr("الجنسية", "Nationality")}</span>
+              <span className="font-semibold text-ink">{beneficiary.nationality || tr("غير محدد", "—")}</span>
+            </div>
             <div>
               <span className="text-ink-muted block">{tr("الضمان الاجتماعي", "Social Security")}</span>
               <span className="font-semibold text-ink">
                 {beneficiary.is_social_security_registered ? tr("نعم — مسجل", "Yes") : tr("لا", "No")}
+              </span>
+            </div>
+            <div>
+              <span className="text-ink-muted block">{tr("نوع المساعدة المطلوبة", "Requested Aid")}</span>
+              <span className="font-semibold text-ink">
+                {aidTypeLabel(beneficiary.requested_aid_type)}
+                {beneficiary.requested_aid_other_details ? ` (${beneficiary.requested_aid_other_details})` : ""}
               </span>
             </div>
             <div>
@@ -322,12 +343,21 @@ export function BeneficiaryProfileDrawer({
                 <bdi dir="ltr">{Number(beneficiary.monthly_income ?? 0).toLocaleString()}</bdi> / <bdi dir="ltr">{Number(beneficiary.monthly_rent_amount ?? 0).toLocaleString()}</bdi> {tr("ر.س", "SAR")}
               </span>
             </div>
-            {beneficiary.location_map_url && (
-              <div className="col-span-2 pt-1.5 border-t border-line flex items-center justify-between gap-2">
+
+            {/* Housing Coordinates & Google Maps Link (Always visible for NGO Staff & Distributor) */}
+            <div className="col-span-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
                 <span className="inline-flex items-center gap-1.5 text-ink-soft font-medium">
                   <MapPin className="w-3.5 h-3.5 text-brand" />
-                  <span>{tr("موقع السكن (للجمعية والمندوب فقط)", "Housing Location Pin (Staff & Distributor Only)")}</span>
+                  <span>{tr("إحداثيات وموقع السكن (للجمعية والمندوب)", "Housing Coordinates & Map (Staff & Distributor)")}</span>
                 </span>
+                <p className="font-mono text-[11px] text-ink-muted" dir="ltr">
+                  {beneficiary.location_lat != null && beneficiary.location_lng != null
+                    ? `${Number(beneficiary.location_lat).toFixed(6)}, ${Number(beneficiary.location_lng).toFixed(6)}`
+                    : tr("لم يُحدد موقع السكن على الخريطة بعد", "Location not pinned yet")}
+                </p>
+              </div>
+              {beneficiary.location_map_url && (
                 <a
                   href={beneficiary.location_map_url}
                   target="_blank"
@@ -337,21 +367,30 @@ export function BeneficiaryProfileDrawer({
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>{tr("فتح في خرائط Google", "Open in Google Maps")}</span>
                 </a>
+              )}
+            </div>
+
+            {/* Mandatory Declaration & Electronic Signature */}
+            <div className="col-span-2 pt-2 border-t border-line space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                <span>
+                  {tr("مقدم الطلب والإقرار", "Applicant & Declaration")}:{" "}
+                  <strong className="text-ink">{beneficiary.applicant_name || beneficiary.full_name}</strong>
+                </span>
+                <Badge tone={beneficiary.declaration_accepted ? "success" : "neutral"}>
+                  {beneficiary.declaration_accepted ? tr("تم الإقرار بصحة البيانات", "Declaration Accepted") : tr("لم يُقرّ بعد", "Not Declared")}
+                </Badge>
               </div>
-            )}
-            {beneficiary.applicant_signature && (
-              <div className="col-span-2 pt-2 border-t border-line space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                  <span>{tr("توقيع مقدم الطلب", "Applicant Signature")}: {beneficiary.applicant_name || beneficiary.full_name}</span>
-                  {beneficiary.declaration_accepted && <Badge tone="success">{tr("تم الإقرار", "Declared")}</Badge>}
-                </div>
+              {beneficiary.applicant_signature ? (
                 <img
                   src={beneficiary.applicant_signature}
                   alt="توقيع مقدم الطلب"
                   className="h-20 bg-white border border-line rounded-control p-1 object-contain"
                 />
-              </div>
-            )}
+              ) : (
+                <p className="text-[11px] text-ink-muted">{tr("لم يُرفق توقيع إلكتروني بعد.", "No electronic signature on file.")}</p>
+              )}
+            </div>
           </div>
 
           {/* Family Members (Dependents) */}
