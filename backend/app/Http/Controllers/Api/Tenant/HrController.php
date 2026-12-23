@@ -400,13 +400,23 @@ class HrController extends Controller
             $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
             $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
 
-            // Real absence deduction from attendance table for this month
+            // Real absence + approved unpaid leave deduction for this month
             $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
                 ->where('employee_id', $emp->id)
                 ->where('status', 'absent')
                 ->where('attendance_date', 'like', $month . '%')
                 ->count();
-            $absDed = $absentDays > 0 ? round(($totalMonthly / 30) * $absentDays, 2) : 0.0;
+            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'approved')
+                ->where('leave_type', 'unpaid')
+                ->where(function ($q) use ($month) {
+                    $q->where('start_date', 'like', $month . '%')
+                      ->orWhere('end_date', 'like', $month . '%');
+                })
+                ->sum('days_count');
+            $totalDeductDays = $absentDays + $unpaidLeaveDays;
+            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
 
             $gross += $totalMonthly;
             $empGosi += $eDed;

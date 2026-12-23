@@ -5,14 +5,14 @@ namespace App\Http\Middleware;
 use App\Services\RolePermissionService;
 use Closure;
 use Illuminate\Http\Request;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserRole
 {
     /**
-     * Enforce role-based access control on tenant API routes using the editable
-     * per-tenant permission matrix (tenant_role_permissions) with strict server-side checks.
-     * Super admins and tenant admins are always permitted.
+     * Enforce multi-tenant RBAC powered by spatie/laravel-permission (teams mode = tenant_id).
+     * Supports live operational Role Preview via X-Preview-Role for Admins / Super Admins.
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
@@ -26,51 +26,34 @@ class EnsureUserRole
             ], 401);
         }
 
-        // Platform super admins and organization admins have full operational access,
-        // UNLESS they explicitly activate an operational Role Preview via X-Preview-Role header.
+        $tenantId = (int) ($user->tenant_id ?? 0);
+        if ($tenantId > 0) {
+            app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
+        }
+
         $previewRole = strtolower(trim((string) $request->header('X-Preview-Role', '')));
         $validPreviewRoles = ['accountant', 'auditor', 'researcher', 'board_member', 'hr_manager', 'fleet_officer', 'employee'];
 
+        // Super admins & org admins have full access UNLESS testing a specific role via X-Preview-Role
         if ($user->isSuperAdmin() || $user->user_type === 'admin') {
             if ($previewRole === '' || $previewRole === 'admin' || !in_array($previewRole, $validPreviewRoles, true)) {
                 return $next($request);
             }
-            // Enforce the previewed role's live DB permissions!
+
             $module = RolePermissionService::resolveModuleFromPath($request->path());
             $action = RolePermissionService::resolveAction($request->method(), $request->path());
-            if ($module !== null) {
-                $clone = clone $user;
-                $clone->user_type = $previewRole;
-                // Temporarily bypass super_admin short-circuit inside RolePermissionService::can
+            if ($module !== null && !RolePermissionService::can($user, $module, $action, $previewRole)) {
                 $roleLabel = RolePermissionService::ROLES[$previewRole] ?? $previewRole;
-                $col = 'can_' . $action;
-                $tenantId = (int) ($user->tenant_id ?? 0);
-                $allowed = null;
-                if ($tenantId > 0 && \Illuminate\Support\Facades\Schema::hasTable('tenant_role_permissions')) {
-                    $row = \Illuminate\Support\Facades\DB::table('tenant_role_permissions')
-                        ->where('tenant_id', $tenantId)
-                        ->where('role', $previewRole)
-                        ->where('module', $module)
-                        ->first();
-                    if ($row && property_exists($row, $col)) {
-                        $allowed = (bool) $row->{$col};
-                    }
-                }
-                if ($allowed === null) {
-                    $defaults = RolePermissionService::defaultsForRole($previewRole);
-                    $allowed = (bool) ($defaults[$module][$col] ?? false);
-                }
-                if (!$allowed) {
-                    return response()->json([
-                        'success' => false,
-                        'error_code' => 'FORBIDDEN_INSUFFICIENT_PERMISSION',
-                        'message' => "معاينة دور ({$roleLabel}): ليس لديك صلاحية تنفيذ هذا الإجراء وفق مصفوفة صلاحيات الدور.",
-                        'module' => $module,
-                        'action' => $action,
-                        'current_role' => $previewRole,
-                    ], 403);
-                }
+                return response()->json([
+                    'success' => false,
+                    'error_code' => 'FORBIDDEN_INSUFFICIENT_PERMISSION',
+                    'message' => "معاينة دور ({$roleLabel}): ليس لديك صلاحية تنفيذ هذا الإجراء وفق مصفوفة الصلاحيات (Spatie RBAC).",
+                    'module' => $module,
+                    'action' => $action,
+                    'current_role' => $previewRole,
+                ], 403);
             }
+
             return $next($request);
         }
 

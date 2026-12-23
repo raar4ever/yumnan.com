@@ -189,6 +189,10 @@ class SettingsController extends Controller
             'invited_at' => $sendInvite ? now() : null,
         ]);
 
+        try {
+            \App\Services\RolePermissionService::syncUserRole($user);
+        } catch (\Throwable) {}
+
         $inviteSent = false;
         $inviteError = null;
         if ($sendInvite) {
@@ -338,38 +342,21 @@ class SettingsController extends Controller
             'permissions.*.can_approve' => 'required|boolean',
         ]);
 
-        foreach ($validated['permissions'] as $row) {
-            \Illuminate\Support\Facades\DB::table('tenant_role_permissions')->updateOrInsert(
-                [
-                    'tenant_id' => $tenantId,
-                    'role' => $row['role'],
-                    'module' => $row['module'],
-                ],
-                [
-                    'can_view' => (bool) $row['can_view'],
-                    'can_create' => (bool) $row['can_create'],
-                    'can_edit' => (bool) $row['can_edit'],
-                    'can_delete' => (bool) $row['can_delete'],
-                    'can_approve' => (bool) $row['can_approve'],
-                    'updated_at' => now(),
-                    'created_at' => now(),
-                ]
-            );
-        }
+        \App\Services\RolePermissionService::saveTenantPermissions($tenantId, $validated['permissions']);
 
         try {
             \App\Models\ActivityLog::record(
                 $tenantId,
                 'auth',
                 'update',
-                'تحديث مصفوفة الصلاحيات المخصصة للأدوار على الخادم بواسطة ' . $request->user()->name,
+                'تحديث مصفوفة الصلاحيات المخصصة للأدوار (Spatie Permission) بواسطة ' . $request->user()->name,
                 ['updated_rows' => count($validated['permissions'])]
             );
         } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
-            'message' => 'تم حفظ مصفوفة الصلاحيات وتفعيلها فوراً على الخادم.',
+            'message' => 'تم حفظ مصفوفة الصلاحيات في Spatie Permission وتفعيلها فوراً على الخادم.',
             'data' => \App\Services\RolePermissionService::matrixForTenant($tenantId),
         ]);
     }

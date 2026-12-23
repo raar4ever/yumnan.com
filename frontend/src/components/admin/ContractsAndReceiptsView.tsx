@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -404,11 +405,15 @@ export function ContractsAndReceiptsView() {
                             </div>
                             <div className="text-[11px] text-ink-muted">{c.plan?.name || (isAr ? "اتفاق مخصص" : "Custom")}</div>
                           </td>
-                          <td className="py-3 px-2 font-mono text-[11px] text-ink-soft" dir="ltr">
-                            <div>{c.start_date} → {c.end_date}</div>
+                          <td className="py-3 px-2 font-mono text-[11px] text-ink-soft">
+                            <div>
+                              {formatArabicDate(c.start_date)} ← {formatArabicDate(c.end_date)}
+                            </div>
                             {c.next_installment?.due_date && (
                               <div className="text-[10px] text-amber-700 font-sans mt-0.5">
-                                {isAr ? `الدفعة القادمة: ${c.next_installment.due_date}` : `Next due: ${c.next_installment.due_date}`}
+                                {isAr
+                                  ? `الدفعة القادمة: ${formatArabicDate(c.next_installment.due_date)}`
+                                  : `Next due: ${String(c.next_installment.due_date).slice(0, 10)}`}
                               </div>
                             )}
                           </td>
@@ -484,7 +489,7 @@ export function ContractsAndReceiptsView() {
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                                 {installments.map((inst: any) => {
-                                  const dueStr = String(inst.due_date || "").slice(0, 10);
+                                  const dueStr = isAr ? formatArabicDate(inst.due_date) : String(inst.due_date || "").slice(0, 10);
                                   const rem = Math.max(0, Number(inst.amount_sar) - Number(inst.paid_amount_sar || 0));
                                   return (
                                     <div key={inst.id} className="p-2.5 rounded-xl bg-white border border-line text-[11px] space-y-1">

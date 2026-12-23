@@ -108,7 +108,7 @@ class RbacEnforcementTest extends TestCase
             ],
         ])->assertOk();
 
-        // 5. Server immediately enforces the updated matrix: Accountant is now 403 on creating accounts!
+        // 5. Server immediately enforces the updated Spatie matrix: Accountant is now 403 on creating accounts!
         $this->app['auth']->forgetGuards();
         $this->withToken($accToken)->postJson('/api/v1/tenant/chart-of-accounts', [
             'account_code' => '5997',
@@ -116,5 +116,21 @@ class RbacEnforcementTest extends TestCase
             'account_type' => 'expense',
             'level' => 3,
         ])->assertStatus(403);
+
+        // 6. Verify Spatie Permission models directly + X-Preview-Role: auditor returns 403 for Admin previewing Auditor
+        $this->app['auth']->forgetGuards();
+        $this->withToken($adminToken)
+            ->withHeader('X-Preview-Role', 'auditor')
+            ->postJson('/api/v1/tenant/chart-of-accounts', [
+                'account_code' => '5996',
+                'account_name' => 'اختبار معاينة المدقق',
+                'account_type' => 'expense',
+                'level' => 3,
+            ])->assertStatus(403);
+
+        app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId($tenant->id);
+        $this->assertTrue($auditor->fresh()->hasRole('auditor'));
+        $this->assertTrue($auditor->fresh()->hasPermissionTo('accounting.view', 'web'));
+        $this->assertFalse($auditor->fresh()->hasPermissionTo('accounting.create', 'web'));
     }
 }

@@ -5,9 +5,16 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionService
 {
+    public const GUARD = 'web';
+
+    public const ACTIONS = ['view', 'create', 'edit', 'delete', 'approve'];
+
     public const MODULES = [
         'accounting' => 'المالية والمحاسبة',
         'beneficiaries' => 'المستفيدون والمساعدات',
@@ -31,6 +38,11 @@ class RolePermissionService
         'fleet_officer' => 'مسؤول الأسطول والمستودع',
         'employee' => 'موظف تشغيلي',
     ];
+
+    public static function permissionName(string $module, string $action): string
+    {
+        return "{$module}.{$action}";
+    }
 
     public static function defaultsForRole(string $role): array
     {
@@ -111,38 +123,197 @@ class RolePermissionService
         return $map;
     }
 
-    public static function matrixForTenant(int $tenantId): array
+    /**
+     * Ensure all 50 canonical Spatie permissions exist globally and all default roles exist for this tenant.
+     */
+    public static function ensureTenantSpatieSetup(int $tenantId): void
     {
-        $overrides = [];
-        if (Schema::hasTable('tenant_role_permissions')) {
-            $rows = DB::table('tenant_role_permissions')
-                ->where('tenant_id', $tenantId)
-                ->get();
-            foreach ($rows as $row) {
-                $overrides[$row->role][$row->module] = [
-                    'can_view' => (bool) $row->can_view,
-                    'can_create' => (bool) $row->can_create,
-                    'can_edit' => (bool) $row->can_edit,
-                    'can_delete' => (bool) $row->can_delete,
-                    'can_approve' => (bool) $row->can_approve,
-                ];
+        if ($tenantId <= 0 || !Schema::hasTable('permissions') || !Schema::hasTable('roles')) {
+            return;
+        }
+
+        $existingPerms = Permission::where('guard_name', self::GUARD)->pluck('name')->flip();
+        $createdAnyPerm = false;
+        foreach (array_keys(self::MODULES) as $mod) {
+            foreach (self::ACTIONS as $act) {
+                $name = self::permissionName($mod, $act);
+                if (!isset($existingPerms[$name])) {
+                    Permission::findOrCreate($name, self::GUARD);
+                    $createdAnyPerm = true;
+                }
             }
         }
+
+        $registrar = app(PermissionRegistrar::class);
+        $registrar->setPermissionsTeamId($tenantId);
+
+        $existingRoles = Role::where('tenant_id', $tenantId)
+            ->where('guard_name', self::GUARD)
+            ->pluck('name')
+            ->flip();
+
+        $createdAnyRole = false;
+        foreach (array_keys(self::ROLES) as $roleName) {
+            if (!isset($existingRoles[$roleName])) {
+                $role = Role::create([
+                    'tenant_id' => $tenantId,
+                    'name' => $roleName,
+                    'guard_name' => self::GUARD,
+                ]);
+                $defaults = self::defaultsForRole($roleName);
+                $permNames = [];
+                foreach ($defaults as $mod => $flags) {
+                    foreach (self::ACTIONS as $act) {
+                        if (!empty($flags['can_' . $act])) {
+                            $permNames[] = self::permissionName($mod, $act);
+                        }
+                    }
+                }
+                $role->syncPermissions($permNames);
+                $createdAnyRole = true;
+            }
+        }
+
+        if ($createdAnyPerm || $createdAnyRole) {
+            $registrar->forgetCachedPermissions();
+        }
+    }
+
+    /**
+     * Assign/sync a user's Spatie role within their tenant team.
+     */
+    public static function syncUserRole(User $user): void
+    {
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+        $tenantId = (int) ($user->tenant_id ?? 0);
+        if ($tenantId <= 0 || !Schema::hasTable('roles')) {
+            return;
+        }
+
+        self::ensureTenantSpatieSetup($tenantId);
+        $roleName = array_key_exists((string) $user->user_type, self::ROLES)
+            ? (string) $user->user_type
+            : 'employee';
+
+        app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
+        $role = Role::where('tenant_id', $tenantId)
+            ->where('name', $roleName)
+            ->where('guard_name', self::GUARD)
+            ->first();
+
+        if ($role) {
+            $user->syncRoles([$role]);
+        }
+    }
+
+    /**
+     * Save updated permissions for one or more roles directly into Spatie roles & permissions
+     * (and mirror into tenant_role_permissions for audit history).
+     */
+    public static function saveTenantPermissions(int $tenantId, array $rows): void
+    {
+        self::ensureTenantSpatieSetup($tenantId);
+        $registrar = app(PermissionRegistrar::class);
+        $registrar->setPermissionsTeamId($tenantId);
+
+        $byRole = [];
+        foreach ($rows as $row) {
+            $r = (string) $row['role'];
+            $m = (string) $row['module'];
+            if ($r === 'admin') {
+                continue;
+            }
+            $byRole[$r][$m] = [
+                'can_view' => (bool) $row['can_view'],
+                'can_create' => (bool) $row['can_create'],
+                'can_edit' => (bool) $row['can_edit'],
+                'can_delete' => (bool) $row['can_delete'],
+                'can_approve' => (bool) $row['can_approve'],
+            ];
+
+            if (Schema::hasTable('tenant_role_permissions')) {
+                DB::table('tenant_role_permissions')->updateOrInsert(
+                    ['tenant_id' => $tenantId, 'role' => $r, 'module' => $m],
+                    array_merge($byRole[$r][$m], ['updated_at' => now(), 'created_at' => now()])
+                );
+            }
+        }
+
+        foreach ($byRole as $roleName => $modUpdates) {
+            $role = Role::where('tenant_id', $tenantId)
+                ->where('name', $roleName)
+                ->where('guard_name', self::GUARD)
+                ->first();
+            if (!$role) {
+                continue;
+            }
+
+            $currentPerms = $role->permissions()->pluck('name')->flip()->all();
+            foreach ($modUpdates as $mod => $flags) {
+                foreach (self::ACTIONS as $act) {
+                    $pName = self::permissionName($mod, $act);
+                    if (!empty($flags['can_' . $act])) {
+                        $currentPerms[$pName] = true;
+                    } else {
+                        unset($currentPerms[$pName]);
+                    }
+                }
+            }
+            $role->syncPermissions(array_keys($currentPerms));
+        }
+
+        $registrar->forgetCachedPermissions();
+    }
+
+    /**
+     * Build the full editable permission matrix directly from Spatie roles & permissions.
+     */
+    public static function matrixForTenant(int $tenantId): array
+    {
+        self::ensureTenantSpatieSetup($tenantId);
+        app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
+
+        $spatieRoles = Schema::hasTable('roles')
+            ? Role::with('permissions')
+                ->where('tenant_id', $tenantId)
+                ->where('guard_name', self::GUARD)
+                ->get()
+                ->keyBy('name')
+            : collect();
 
         $matrix = [];
         foreach (self::ROLES as $roleKey => $roleLabel) {
             $defaults = self::defaultsForRole($roleKey);
+            $roleModel = $spatieRoles->get($roleKey);
+            $grantedSet = $roleModel
+                ? $roleModel->permissions->pluck('name')->flip()->all()
+                : null;
+
             $mods = [];
             foreach (self::MODULES as $modKey => $modLabel) {
-                $perms = $roleKey === 'admin'
-                    ? $defaults[$modKey]
-                    : ($overrides[$roleKey][$modKey] ?? $defaults[$modKey]);
+                if ($roleKey === 'admin') {
+                    $perms = $defaults[$modKey];
+                } elseif ($grantedSet !== null) {
+                    $perms = [
+                        'can_view' => isset($grantedSet[self::permissionName($modKey, 'view')]),
+                        'can_create' => isset($grantedSet[self::permissionName($modKey, 'create')]),
+                        'can_edit' => isset($grantedSet[self::permissionName($modKey, 'edit')]),
+                        'can_delete' => isset($grantedSet[self::permissionName($modKey, 'delete')]),
+                        'can_approve' => isset($grantedSet[self::permissionName($modKey, 'approve')]),
+                    ];
+                } else {
+                    $perms = $defaults[$modKey];
+                }
                 $mods[$modKey] = array_merge(['label' => $modLabel], $perms);
             }
+
             $matrix[] = [
                 'role' => $roleKey,
                 'label' => $roleLabel,
                 'locked' => $roleKey === 'admin',
+                'engine' => 'spatie/laravel-permission',
                 'modules' => $mods,
             ];
         }
@@ -216,28 +387,42 @@ class RolePermissionService
         return 'create';
     }
 
-    public static function can(User $user, string $module, string $action): bool
+    /**
+     * Evaluate permission via Spatie Permission (multi-tenant teams mode).
+     * Supports both real user Spatie roles/direct permissions AND live role preview override.
+     */
+    public static function can(User $user, string $module, string $action, ?string $previewRole = null): bool
     {
-        if ($user->isSuperAdmin() || $user->user_type === 'admin') {
+        $tenantId = (int) ($user->tenant_id ?? 0);
+        $permName = self::permissionName($module, $action);
+
+        if ($previewRole === null && ($user->isSuperAdmin() || $user->user_type === 'admin')) {
             return true;
         }
 
-        $role = $user->user_type ?: 'employee';
-        $tenantId = (int) ($user->tenant_id ?? 0);
-        $col = 'can_' . $action;
+        if ($tenantId > 0 && Schema::hasTable('roles')) {
+            self::ensureTenantSpatieSetup($tenantId);
+            app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
 
-        if ($tenantId > 0 && Schema::hasTable('tenant_role_permissions')) {
-            $row = DB::table('tenant_role_permissions')
-                ->where('tenant_id', $tenantId)
-                ->where('role', $role)
-                ->where('module', $module)
-                ->first();
-            if ($row && property_exists($row, $col)) {
-                return (bool) $row->{$col};
+            if ($previewRole !== null) {
+                $role = Role::where('tenant_id', $tenantId)
+                    ->where('name', $previewRole)
+                    ->where('guard_name', self::GUARD)
+                    ->first();
+                return $role ? $role->hasPermissionTo($permName, self::GUARD) : false;
             }
+
+            // Ensure user has their Spatie role synced if not yet assigned
+            if ($user->roles()->where('roles.tenant_id', $tenantId)->count() === 0) {
+                self::syncUserRole($user);
+                $user->unsetRelation('roles')->unsetRelation('permissions');
+            }
+
+            return $user->hasPermissionTo($permName, self::GUARD);
         }
 
+        $role = $previewRole ?: ($user->user_type ?: 'employee');
         $defaults = self::defaultsForRole($role);
-        return (bool) ($defaults[$module][$col] ?? false);
+        return (bool) ($defaults[$module]['can_' . $action] ?? false);
     }
 }

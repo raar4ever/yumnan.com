@@ -219,24 +219,27 @@ export function Header({
         </div>
       </div>
 
-      {/* End: Minimal World-Class Action Bar (⌘K Search, Notifications, Account Menu) */}
+      {/* End: Minimal World-Class Action Bar (Role Preview, ⌘K Search, Notifications, Account Menu) */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Active Role Preview Pill */}
-        {activeRole !== "admin" && isTenantContext && (
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-2xs font-bold">
-            <Shield className="w-3.5 h-3.5 text-amber-700" />
-            <span>
-              {locale === "ar" ? "معاينة دور:" : "Role:"}{" "}
-              {roles.find((r) => r.id === activeRole)?.[locale === "ar" ? "labelAr" : "labelEn"] || activeRole}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleRoleSwitch("admin")}
-              className="ms-1 text-amber-800 hover:text-amber-950 font-black cursor-pointer"
-              title={locale === "ar" ? "العودة لدور المدير" : "Exit role preview"}
+        {/* Direct 1-click Role Preview Switcher (Spatie RBAC Server-Enforced) */}
+        {(user?.user_type === "admin" || (isSuperAdmin && isTenantContext)) && onSelectRole && (
+          <div className="hidden md:flex items-center gap-1.5">
+            <select
+              aria-label={locale === "ar" ? "معاينة دور" : "Preview role"}
+              value={activeRole}
+              onChange={(e) => handleRoleSwitch(e.target.value)}
+              className={`h-8 px-2.5 rounded-xl border text-xs font-semibold cursor-pointer focus:outline-none ${
+                activeRole !== "admin"
+                  ? "bg-amber-50 border-amber-300 text-amber-900"
+                  : "bg-white border-zinc-200/80 text-zinc-700 hover:bg-zinc-50"
+              }`}
             >
-              ×
-            </button>
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {locale === "ar" ? `دور: ${r.labelAr}` : `Role: ${r.labelEn}`}
+                </option>
+              ))}
+            </select>
           </div>
         )}
         {/* ⌘K Command Palette Trigger */}
