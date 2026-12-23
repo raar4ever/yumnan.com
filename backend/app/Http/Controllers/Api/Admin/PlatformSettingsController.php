@@ -53,6 +53,10 @@ class PlatformSettingsController extends Controller
                 ->orderByDesc('id')
                 ->limit(25)
                 ->get()
+                ->map(function ($row) {
+                    $row->created_at = \App\Support\RiyadhTime::toIso($row->created_at);
+                    return $row;
+                })
             : collect();
 
         $domain = 'yumnan.com';

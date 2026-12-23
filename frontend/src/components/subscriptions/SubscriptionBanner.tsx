@@ -3,6 +3,7 @@
 import React from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
+import { toRiyadhIsoDate } from "../../lib/formatDate";
 import { Clock, AlertTriangle, AlertCircle, } from "lucide-react";
 
 export function SubscriptionBanner() {
@@ -14,7 +15,7 @@ export function SubscriptionBanner() {
   }
 
   const { subscription_status, days_remaining, subscription_end_at, is_activated } = tenant;
-  const cleanEndDate = subscription_end_at ? subscription_end_at.split("T")[0] : "";
+  const cleanEndDate = subscription_end_at ? toRiyadhIsoDate(subscription_end_at) : "";
 
   // If healthy and active with > 30 days remaining, keep dashboard clean
   if (subscription_status === "active" && is_activated && days_remaining > 30) {

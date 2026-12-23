@@ -1,5 +1,5 @@
 "use client";
-import { toRiyadhIsoDate } from "../../lib/formatDate";
+import { formatArabicDate, toRiyadhIsoDate } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -1353,7 +1353,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
                             </span>
                             {cart.last_reminded_at && (
                               <span className="block text-2xs text-ink-muted font-mono">
-                                {new Date(cart.last_reminded_at).toLocaleDateString()}
+                                {formatArabicDate(cart.last_reminded_at)}
                               </span>
                             )}
                           </td>

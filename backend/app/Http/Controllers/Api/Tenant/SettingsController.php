@@ -471,7 +471,7 @@ class SettingsController extends Controller
                     'error_message' => $row->error_message,
                     'smtp_host' => $row->smtp_host,
                     'encryption' => $row->encryption,
-                    'created_at' => $row->created_at,
+                    'created_at' => \App\Support\RiyadhTime::toIso($row->created_at),
                 ];
             });
 

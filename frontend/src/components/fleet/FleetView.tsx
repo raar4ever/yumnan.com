@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDateTime, nowRiyadhDateTimeLocal, todayRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDateTime, formatRiyadhGregorian, nowRiyadhDateTimeLocal, todayRiyadhIso } from "../../lib/formatDate";
 import { exportToCsv } from "../../lib/exportCsv";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -1735,7 +1735,7 @@ export function FleetView() {
                   : `سند صيانة رسمي رقم: #MAINT-${String(selectedRecordForPrint.maintenance?.id).padStart(4, "0")}`}
               </h3>
               <p className="text-xs text-ink-muted mt-0.5">
-                تاريخ الإصدار: {new Date().toLocaleDateString("ar-SA")}
+                تاريخ الإصدار: {formatRiyadhGregorian()}
               </p>
             </div>
 

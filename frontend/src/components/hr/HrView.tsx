@@ -1393,7 +1393,7 @@ export function HrView() {
                           {Number(custody.estimated_value).toLocaleString()} {currency}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono text-xs text-ink-muted tabular-nums">
-                          {custody.handed_over_at ? custody.handed_over_at.split("T")[0] : "—"}
+                          {custody.handed_over_at ? toRiyadhIsoDate(custody.handed_over_at) : "—"}
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           {getCustodyStatusBadge(custody.status)}
@@ -2631,7 +2631,7 @@ export function HrView() {
                   <span className="text-2xs text-ink-muted font-medium block">تاريخ المباشرة</span>
                   <span className="font-mono text-ink block mt-0.5 tabular-nums">
                     {selectedEmpForSalaryLetter.hire_date
-                      ? selectedEmpForSalaryLetter.hire_date.split("T")[0]
+                      ? toRiyadhIsoDate(selectedEmpForSalaryLetter.hire_date)
                       : selectedEmpForSalaryLetter.join_date || "—"}
                   </span>
                 </div>
@@ -2854,7 +2854,7 @@ export function HrView() {
                       </td>
                       <td className="px-3 py-2.5 text-center text-ink-soft">
                         {selectedCustodyForVoucher.handed_over_at
-                          ? selectedCustodyForVoucher.handed_over_at.split("T")[0]
+                          ? toRiyadhIsoDate(selectedCustodyForVoucher.handed_over_at)
                           : "—"}
                       </td>
                     </tr>

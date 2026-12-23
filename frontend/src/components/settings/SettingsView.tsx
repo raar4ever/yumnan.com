@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDateTime, todayRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDateTime, todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -14,6 +14,7 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
+import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { maskPhone } from "../../lib/masking";
 import { cn } from "../../lib/cn";
@@ -34,7 +35,7 @@ import {
   Mail,
 } from "lucide-react";
 
-type SettingsTab = "profile" | "transparency" | "users";
+type SettingsTab = "profile" | "email-logs" | "transparency" | "users";
 
 type DocumentType =
   | "annual_report"
@@ -386,6 +387,11 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
   const tabs: TabItem<SettingsTab>[] = [
     { id: "profile", label: t("settings.tab_profile"), icon: Building2 },
     {
+      id: "email-logs",
+      label: isAr ? "سجل تسليم البريد" : "Email Delivery Log",
+      icon: Mail,
+    },
+    {
       id: "transparency",
       label: t("settings.tab_transparency"),
       icon: ShieldCheck,
@@ -569,7 +575,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   </div>
                   <div className="text-lg font-bold text-ink font-mono tabular-nums">
                     {data?.subscription_summary.end_date
-                      ? String(data.subscription_summary.end_date).slice(0, 10)
+                      ? toRiyadhIsoDate(data.subscription_summary.end_date)
                       : "—"}
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-success font-semibold pt-1">
@@ -644,6 +650,11 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab 1b: Dedicated Email Delivery Log */}
+      {activeTab === "email-logs" && (
+        <EmailDeliveryLogPanel defaultTestEmail={(data?.tenant as any)?.contact_email || ""} />
       )}
 
       {/* Tab 2: Transparency & Disclosures */}

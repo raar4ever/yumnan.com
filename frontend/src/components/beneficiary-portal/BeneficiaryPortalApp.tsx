@@ -9,6 +9,11 @@ import { LocationPinPicker } from "../ui/LocationPinPicker";
 import { SignaturePad } from "../ui/SignaturePad";
 import { COUNTRIES_AR } from "../../lib/countries";
 import {
+  formatRiyadhDateTime,
+  formatRiyadhGregorian,
+  formatRiyadhHijri,
+} from "../../lib/formatDate";
+import {
   AlertTriangle,
   Bell,
   Building2,
@@ -82,31 +87,11 @@ const AID_STATUS_LABELS: Record<string, string> = {
 };
 
 function fmtDate(val?: string | null): string {
-  if (!val) return "—";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return val;
-  return new Intl.DateTimeFormat("ar-SA", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    calendar: "gregory",
-  }).format(d);
+  return val ? formatRiyadhGregorian(val, "short") : "—";
 }
 
 function fmtDateTime(val?: string | null): string {
-  if (!val) return "—";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return val;
-  return new Intl.DateTimeFormat("ar-SA", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    calendar: "gregory",
-  }).format(d);
+  return formatRiyadhDateTime(val, "ar-SA");
 }
 
 export function BeneficiaryPortalApp({ slug }: { slug: string }) {
@@ -196,20 +181,8 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     regDependents.length + 1
   );
 
-  const todayGregorian = new Intl.DateTimeFormat("ar-SA", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    calendar: "gregory",
-  }).format(new Date());
-
-  const todayHijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
+  const todayGregorian = formatRiyadhGregorian(new Date(), "long");
+  const todayHijri = formatRiyadhHijri(new Date(), "long");
 
   // Dashboard inner forms
   const [aidForm, setAidForm] = useState({

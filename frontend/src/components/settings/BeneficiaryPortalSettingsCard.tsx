@@ -356,15 +356,15 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">واتساب التواصل والإرسال</label>
+            <label className="block font-medium text-ink-soft mb-1">رقم واتساب للتواصل (اختياري)</label>
             <input
               dir="ltr"
-              value={form.whatsapp_sender_number}
+              value={form.contact_whatsapp}
               onChange={(e) => {
                 const digits = e.target.value.replace(/\D+/g, "").slice(0, 15);
-                setForm({ ...form, whatsapp_sender_number: digits, contact_whatsapp: digits });
+                setForm({ ...form, contact_whatsapp: digits });
               }}
-              placeholder="966510018156"
+              placeholder="9665XXXXXXXX"
               className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
             />
           </div>

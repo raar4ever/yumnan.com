@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { formatArabicDate } from "../../lib/formatDate";
+import { formatRiyadhDateTime } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -492,12 +493,7 @@ export function VisitsAnalyticsView() {
                       {[v.browser, v.os].filter(Boolean).join(" / ") || "—"}
                     </td>
                     <td className="py-3 px-4 text-end text-xs font-mono text-ink-muted tabular-nums" dir="ltr">
-                      {new Date(v.created_at).toLocaleString(isAr ? "ar-SA" : "en-US", {
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatRiyadhDateTime(v.created_at, isAr ? "ar-SA" : "en-US")}
                     </td>
                   </tr>
                 ))}

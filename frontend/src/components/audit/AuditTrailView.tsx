@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
+import { formatRiyadhSqlDateTime } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -77,37 +78,8 @@ function getActionMeta(action: string): { label: string; csvLabel: string; tone:
 }
 
 function formatTimestamp(value: string): string {
-  try {
-    const dt = new Date(value);
-    if (!Number.isNaN(dt.getTime())) {
-      const formatted = new Intl.DateTimeFormat("sv-SE", {
-        timeZone: "Asia/Riyadh",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(dt);
-      return `${formatted} (الرياض)`;
-    }
-  } catch {
-    // fallback
-  }
   if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value.replace("T", " ").slice(0, 19);
-  return new Intl.DateTimeFormat("ar-SA", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    calendar: "gregory",
-  }).format(d);
+  return `${formatRiyadhSqlDateTime(value)} (الرياض)`;
 }
 
 export function AuditTrailView() {

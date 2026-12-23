@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatRiyadhDate, formatRiyadhDateTime } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -194,7 +195,7 @@ export function SupportAndAuditView() {
                     {(health as any).last_smtp_test.status === "success"
                       ? tr("آخر اختبار: ناجح", "Last test: OK")
                       : tr("آخر اختبار: فشل", "Last test: Failed")}{" "}
-                    · {new Date((health as any).last_smtp_test.tested_at).toLocaleDateString(isAr ? "ar-SA" : "en-US")}
+                    · {formatRiyadhDate((health as any).last_smtp_test.tested_at, isAr ? "ar-SA" : "en-US")}
                   </p>
                 )}
               </SurfaceCard>
@@ -227,7 +228,7 @@ export function SupportAndAuditView() {
                       <span className="text-xs text-ink-muted ms-2">{l.admin_name}</span>
                     </p>
                     <p dir="ltr" className="font-mono text-xs text-ink-muted">
-                      {l.ip_address} · {new Date(l.created_at).toLocaleString(isAr ? "ar-SA" : "en-US")}
+                      {l.ip_address} · {formatRiyadhDateTime(l.created_at, isAr ? "ar-SA" : "en-US")}
                     </p>
                   </div>
                 ))}

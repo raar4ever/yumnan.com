@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { apiRequest } from "../../lib/api";
+import { currentRiyadhYear } from "../../lib/formatDate";
 import { Drawer } from "../ui/Drawer";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { Button } from "../ui/Button";
@@ -39,8 +40,8 @@ export function OnboardingWizardDrawer({
   // Step 2: Bank Account
   const [bank, setBank] = useState({ account_name: "", bank_name: "", iban: "", opening_balance: "0" });
   // Step 3: Fiscal Year + COA Template + Cost Center
-  const [fiscalYearStart, setFiscalYearStart] = useState(`${new Date().getFullYear()}-01-01`);
-  const [fiscalYearEnd, setFiscalYearEnd] = useState(`${new Date().getFullYear()}-12-31`);
+  const [fiscalYearStart, setFiscalYearStart] = useState(`${currentRiyadhYear()}-01-01`);
+  const [fiscalYearEnd, setFiscalYearEnd] = useState(`${currentRiyadhYear()}-12-31`);
   const [fiscalLock, setFiscalLock] = useState("");
   const [ccForm, setCcForm] = useState({ center_code: "", center_name: "", category: "program", allocated_budget: "0" });
   // Step 4: Invite Accountant / Auditor

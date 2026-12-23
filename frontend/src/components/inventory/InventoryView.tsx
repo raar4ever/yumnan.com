@@ -1,5 +1,5 @@
 "use client";
-import { todayRiyadhIso } from "../../lib/formatDate";
+import { todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -900,7 +900,7 @@ export function InventoryView() {
                           </div>
                         </td>
                         <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                          {tx.created_at ? tx.created_at.split("T")[0] : "—"}
+                          {tx.created_at ? toRiyadhIsoDate(tx.created_at) : "—"}
                         </td>
                         <td className="py-3 px-4 text-center">
                           <Button
@@ -1620,7 +1620,7 @@ export function InventoryView() {
                 <span className="text-2xs text-ink-muted font-medium block">تاريخ الحركة</span>
                 <span className="font-mono text-ink-soft block mt-0.5 tabular-nums">
                   {selectedTxForVoucher.created_at
-                    ? selectedTxForVoucher.created_at.split("T")[0]
+                    ? toRiyadhIsoDate(selectedTxForVoucher.created_at)
                     : todayIso}
                 </span>
               </div>
