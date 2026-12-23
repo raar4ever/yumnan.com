@@ -99,35 +99,57 @@ export function Sidebar({
   const ngoSections = [
     {
       titleKey: "nav.dashboard",
+      titleAr: "الرئيسية",
+      titleEn: "Overview",
       items: [
         { id: "dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
       ],
     },
     {
       titleKey: "nav.accounting",
+      titleAr: "المالية وتنمية الموارد",
+      titleEn: "Finance & Fundraising",
       items: [
         { id: "accounting", labelKey: "nav.accounting", icon: Receipt },
-        { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
         { id: "donors", labelKey: "nav.donors", icon: Heart },
       ],
     },
     {
+      titleKey: "nav.beneficiaries",
+      titleAr: "البرامج والمستفيدون",
+      titleEn: "Programs & Beneficiaries",
+      items: [
+        { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
+        { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
+        { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
+      ],
+    },
+    {
       titleKey: "nav.governance",
+      titleAr: "الحوكمة والرقابة",
+      titleEn: "Governance & Audit",
       items: [
         { id: "governance", labelKey: "nav.governance", icon: ShieldCheck },
-        { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
         { id: "audit-trail", labelKey: "nav.audit_trail", icon: ShieldAlert },
       ],
     },
     {
-      titleKey: "nav.settings",
+      titleKey: "nav.correspondence",
+      titleAr: "العمليات المساندة",
+      titleEn: "Operations",
       items: [
         { id: "hr", labelKey: "nav.hr", icon: UserCog },
         { id: "inventory", labelKey: "nav.inventory", icon: Boxes },
         { id: "correspondence", labelKey: "nav.correspondence", icon: Mail },
         { id: "fleet", labelKey: "nav.fleet", icon: Car },
+      ],
+    },
+    {
+      titleKey: "nav.settings",
+      titleAr: "إعدادات الجمعية",
+      titleEn: "Organization Settings",
+      items: [
         { id: "settings", labelKey: "nav.settings", icon: Settings2 },
-        { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
       ],
     },
   ];
@@ -255,7 +277,11 @@ export function Sidebar({
           <div key={idx} className="space-y-1">
             {!isCollapsed ? (
               <p className="px-2.5 text-2xs font-semibold tracking-wider uppercase text-ink-muted">
-                {t(section.titleKey)}
+                {"titleAr" in section && "titleEn" in section
+                  ? locale === "ar"
+                    ? String(section.titleAr)
+                    : String(section.titleEn)
+                  : t(section.titleKey)}
               </p>
             ) : (
               idx > 0 && <div className="h-px bg-zinc-100 my-2 mx-1" />
