@@ -8,6 +8,12 @@ import { Badge } from "../ui/Badge";
 import { Camera, CheckCircle2, Package, QrCode, RefreshCw, Search, ShieldCheck, UserCheck } from "lucide-react";
 import { CameraCodeScanner } from "../ui/CameraCodeScanner";
 
+const ID_METHOD_LABELS: Record<string, string> = {
+  pickup_code: "كود مستحق",
+  beneficiary_card: "بطاقة مستفيد",
+  national_id: "هوية/إقامة",
+};
+
 interface BeneficiaryOption {
   id: number;
   file_number: string;
@@ -566,6 +572,7 @@ export function BeneficiaryPickupPanel({
                   <th className="py-2.5 px-3 text-start">المستفيد</th>
                   <th className="py-2.5 px-3 text-start">المستحق</th>
                   <th className="py-2.5 px-3 text-start">الحالة</th>
+                  <th className="py-2.5 px-3 text-start">طريقة التعريف</th>
                   <th className="py-2.5 px-3 text-start">المسلّم / القيد</th>
                   <th className="py-2.5 px-3 text-end">إجراء</th>
                 </tr>
@@ -585,13 +592,22 @@ export function BeneficiaryPickupPanel({
                         {e.status === "delivered" ? "تم التسليم" : "جاهز للاستلام"}
                       </Badge>
                     </td>
+                    <td className="py-2.5 px-3">
+                      {e.status === "delivered" ? (
+                        <Badge tone="brand">
+                          {ID_METHOD_LABELS[e.identification_method] || "كود مستحق"}
+                        </Badge>
+                      ) : (
+                        <span className="text-ink-muted">—</span>
+                      )}
+                    </td>
                     <td className="py-2.5 px-3 text-ink-muted">
                       {e.delivered_by_name || "—"}
                       {e.journal_entry?.entry_number ? ` (${e.journal_entry.entry_number})` : ""}
                     </td>
                     <td className="py-2.5 px-3 text-end">
                       {e.status === "ready" && (
-                        <Button variant="accent" size="sm" disabled={busy} onClick={() => handleConfirmPickup(e.pickup_code)}>
+                        <Button variant="accent" size="sm" disabled={busy} onClick={() => handleConfirmPickup(e.pickup_code, "pickup_code")}>
                           تأكيد التسليم
                         </Button>
                       )}

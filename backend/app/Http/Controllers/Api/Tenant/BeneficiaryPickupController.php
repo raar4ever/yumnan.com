@@ -542,6 +542,7 @@ class BeneficiaryPickupController extends Controller
                 'delivered_at' => now(),
                 'delivered_by_user_id' => $request->user()->id,
                 'delivered_by_name' => $request->user()->name,
+                'identification_method' => $idMethod,
                 'journal_entry_id' => $journalEntry?->id,
                 'voucher_number' => $voucherNumber ?? $ent->pickup_code,
                 'inventory_transaction_id' => $invTxId,

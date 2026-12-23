@@ -24,6 +24,7 @@ class BeneficiaryEntitlement extends Model
         'delivered_at',
         'delivered_by_user_id',
         'delivered_by_name',
+        'identification_method',
         'journal_entry_id',
         'voucher_number',
         'inventory_transaction_id',

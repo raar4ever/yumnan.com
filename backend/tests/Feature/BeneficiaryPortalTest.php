@@ -234,7 +234,15 @@ class BeneficiaryPortalTest extends TestCase
         $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/redeem', [
             'pickup_code' => $pickupCode2,
             'identification_method' => 'national_id',
-        ])->assertOk();
+        ])->assertOk()
+            ->assertJsonPath('data.entitlement.identification_method', 'national_id');
+
+        $entList = $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/entitlements')
+            ->assertOk()
+            ->json('data.entitlements');
+        $matchedRow = collect($entList)->firstWhere('pickup_code', $pickupCode2);
+        $this->assertNotNull($matchedRow);
+        $this->assertSame('national_id', $matchedRow['identification_method']);
 
         $auditLog = ActivityLog::where('tenant_id', $tenantA->id)
             ->where('module', 'beneficiaries')
