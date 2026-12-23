@@ -190,11 +190,14 @@ function createInitialUserForm(): UserFormState {
   };
 }
 
-export function SettingsView() {
+export function SettingsView({ initialTab = "profile" }: { initialTab?: SettingsTab } = {}) {
   const { locale, t } = useLanguage();
   const isAr = locale === "ar";
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [data, setData] = useState<SettingsResponse | null>(null);
   const [loading, setLoading] = useState(true);
 

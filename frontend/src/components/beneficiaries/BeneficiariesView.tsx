@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
+import { maskNationalId, maskPhone } from "../../lib/masking";
 import { cn } from "../../lib/cn";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -666,28 +667,28 @@ export function BeneficiariesView() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label={tr("إجمالي المستفيدين", "Total beneficiaries")}
-          value={beneficiaries.length}
+          value={loading && beneficiaries.length === 0 ? "—" : beneficiaries.length}
           subtext={tr("ملف مسجّل", "Registered files")}
           icon={<Users className="w-5 h-5" />}
           tone="navy"
         />
         <KpiCard
           label={tr("الملفات النشطة", "Active files")}
-          value={activeBeneficiariesCount}
+          value={loading && beneficiaries.length === 0 ? "—" : activeBeneficiariesCount}
           subtext={tr("نشط", "Active")}
           icon={<ShieldCheck className="w-5 h-5" />}
           tone="emerald"
         />
         <KpiCard
           label={tr("طلبات المساعدة", "Aid requests")}
-          value={aidRequests.length}
+          value={loading && aidRequests.length === 0 ? "—" : aidRequests.length}
           subtext={tr("إجمالي الطلبات", "All requests")}
           icon={<HeartHandshake className="w-5 h-5" />}
           tone="sky"
         />
         <KpiCard
           label={tr("بانتظار القرار", "Pending review")}
-          value={pendingAidCount}
+          value={loading && aidRequests.length === 0 ? "—" : pendingAidCount}
           subtext={tr("تحت الإجراء", "In review")}
           icon={<Clock className="w-5 h-5" />}
           tone="amber"
@@ -782,7 +783,62 @@ export function BeneficiariesView() {
             />
           ) : (
             <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* Mobile Card View (< md) */}
+              <div className="md:hidden divide-y divide-line">
+                {filteredBeneficiaries.map((b) => {
+                  const statusMeta = getBeneficiaryStatusMeta(b.status);
+                  return (
+                    <div key={b.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-ink">{b.full_name}</p>
+                          <p className="font-mono text-2xs text-ink-muted mt-0.5">
+                            {b.file_number}
+                          </p>
+                        </div>
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-ink-soft">
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.national_id")}</span>
+                          <bdi dir="ltr" className="font-mono tabular-nums">{maskNationalId(b.national_id)}</bdi>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.phone")}</span>
+                          <bdi dir="ltr" className="font-mono tabular-nums">{maskPhone(b.phone)}</bdi>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.family_count")}</span>
+                          <span className="font-mono font-semibold tabular-nums">{b.family_members_count}</span>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.poverty_gap")}</span>
+                          <span className="font-mono font-bold text-danger tabular-nums">
+                            <bdi dir="ltr">{Number(b.poverty_line_gap).toLocaleString()}</bdi> {t("common.sar")}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line/70">
+                        <Badge tone="brand">{getCategoryLabel(b.social_status_category)}</Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Button variant="ghost" size="sm" onClick={() => setProfileBeneficiaryId(b.id)}>
+                            <span>{tr("الملف", "File")}</span>
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={() => handleOpenEditModal(b)}>
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>{t("common.edit")}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-start text-sm border-collapse">
                   <thead>
                     <tr className="bg-surface-muted text-xs font-semibold text-ink-muted border-b border-line">
@@ -810,13 +866,10 @@ export function BeneficiariesView() {
                           </td>
                           <td className="px-4 py-3 font-semibold text-ink">{b.full_name}</td>
                           <td className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums">
-                            {b.national_id}
+                            <bdi dir="ltr">{maskNationalId(b.national_id)}</bdi>
                           </td>
-                          <td
-                            className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums"
-                            dir="ltr"
-                          >
-                            {b.phone}
+                          <td className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums">
+                            <bdi dir="ltr">{maskPhone(b.phone)}</bdi>
                           </td>
                           <td className="px-4 py-3">
                             <Badge tone="brand">
@@ -827,7 +880,7 @@ export function BeneficiariesView() {
                             {b.family_members_count}
                           </td>
                           <td className="px-4 py-3 text-end font-mono text-xs font-bold text-danger tabular-nums">
-                            {Number(b.poverty_line_gap).toLocaleString()} {t("common.sar")}
+                            <bdi dir="ltr">{Number(b.poverty_line_gap).toLocaleString()}</bdi> {t("common.sar")}
                           </td>
                           <td className="px-4 py-3 text-center">
                             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>

@@ -345,54 +345,92 @@ export function DistributionScannerView() {
             </h3>
           </div>
         </div>
-        {entitlements.length === 0 ? (
+        {loading && entitlements.length === 0 ? (
+          <div className="p-5 space-y-2.5 animate-pulse">
+            <div className="h-10 rounded-control bg-surface-muted" />
+            <div className="h-10 rounded-control bg-surface-muted" />
+            <div className="h-10 rounded-control bg-surface-muted" />
+          </div>
+        ) : entitlements.length === 0 ? (
           <p className="p-6 text-center text-xs text-ink-muted">لا توجد مستحقات صادرة بعد.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-start">
-              <thead>
-                <tr className="bg-surface-muted border-b border-line text-ink-muted font-medium">
-                  <th className="py-2.5 px-3 text-start">الكود</th>
-                  <th className="py-2.5 px-3 text-start">المستفيد</th>
-                  <th className="py-2.5 px-3 text-start">المستحق</th>
-                  <th className="py-2.5 px-3 text-start">الحالة</th>
-                  <th className="py-2.5 px-3 text-start">طريقة التعريف</th>
-                  <th className="py-2.5 px-3 text-start">المسلّم / القيد</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {entitlements.map((e) => (
-                  <tr key={e.id}>
-                    <td className="py-2.5 px-3 font-mono font-semibold text-brand" dir="ltr">
+          <>
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden divide-y divide-line">
+              {entitlements.map((e) => (
+                <div key={e.id} className="p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-brand" dir="ltr">
                       {e.pickup_code}
-                    </td>
-                    <td className="py-2.5 px-3 font-medium text-ink">
-                      {e.beneficiary?.full_name || "—"}
-                    </td>
-                    <td className="py-2.5 px-3 text-ink-soft">{e.title}</td>
-                    <td className="py-2.5 px-3">
-                      <Badge tone={e.status === "delivered" ? "success" : "warning"}>
-                        {e.status === "delivered" ? "تم التسليم" : "جاهز للاستلام"}
-                      </Badge>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {e.status === "delivered" ? (
-                        <Badge tone="brand">
-                          {ID_METHOD_LABELS[e.identification_method] || "كود مستحق"}
-                        </Badge>
-                      ) : (
-                        <span className="text-ink-muted">—</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-ink-muted">
+                    </span>
+                    <Badge tone={e.status === "delivered" ? "success" : "warning"}>
+                      {e.status === "delivered" ? "تم التسليم" : "جاهز للاستلام"}
+                    </Badge>
+                  </div>
+                  <p className="font-semibold text-ink">{e.beneficiary?.full_name || "—"}</p>
+                  <p className="text-ink-soft">{e.title}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-2xs text-ink-muted">
+                    <span>
                       {e.delivered_by_name || "—"}
                       {e.journal_entry?.entry_number ? ` (${e.journal_entry.entry_number})` : ""}
-                    </td>
+                    </span>
+                    {e.status === "delivered" && (
+                      <Badge tone="brand">
+                        {ID_METHOD_LABELS[e.identification_method] || "كود مستحق"}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs text-start">
+                <thead>
+                  <tr className="bg-surface-muted border-b border-line text-ink-muted font-medium">
+                    <th className="py-2.5 px-3 text-start">الكود</th>
+                    <th className="py-2.5 px-3 text-start">المستفيد</th>
+                    <th className="py-2.5 px-3 text-start">المستحق</th>
+                    <th className="py-2.5 px-3 text-start">الحالة</th>
+                    <th className="py-2.5 px-3 text-start">طريقة التعريف</th>
+                    <th className="py-2.5 px-3 text-start">المسلّم / القيد</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {entitlements.map((e) => (
+                    <tr key={e.id}>
+                      <td className="py-2.5 px-3 font-mono font-semibold text-brand" dir="ltr">
+                        {e.pickup_code}
+                      </td>
+                      <td className="py-2.5 px-3 font-medium text-ink">
+                        {e.beneficiary?.full_name || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-ink-soft">{e.title}</td>
+                      <td className="py-2.5 px-3">
+                        <Badge tone={e.status === "delivered" ? "success" : "warning"}>
+                          {e.status === "delivered" ? "تم التسليم" : "جاهز للاستلام"}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {e.status === "delivered" ? (
+                          <Badge tone="brand">
+                            {ID_METHOD_LABELS[e.identification_method] || "كود مستحق"}
+                          </Badge>
+                        ) : (
+                          <span className="text-ink-muted">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-ink-muted">
+                        {e.delivered_by_name || "—"}
+                        {e.journal_entry?.entry_number ? ` (${e.journal_entry.entry_number})` : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </SurfaceCard>
     </div>

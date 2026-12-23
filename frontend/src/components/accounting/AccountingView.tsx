@@ -218,13 +218,16 @@ function accountMatchesQuery(acc: AccountItem, query: string): boolean {
   return false;
 }
 
-export function AccountingView() {
+export function AccountingView({ initialTab = "coa" }: { initialTab?: AccountingTab } = {}) {
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
 
-  const [activeTab, setActiveTab] = useState<AccountingTab>("coa");
+  const [activeTab, setActiveTab] = useState<AccountingTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [costCenters, setCostCenters] = useState<CostCenterItem[]>([]);
   const [journalEntries, setJournalEntries] = useState<JournalEntryItem[]>([]);

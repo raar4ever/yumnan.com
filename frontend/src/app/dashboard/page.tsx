@@ -18,6 +18,7 @@ import { ContractsAndReceiptsView } from "../../components/admin/ContractsAndRec
 import { BroadcastsView } from "../../components/admin/BroadcastsView";
 import { SupportAndAuditView } from "../../components/admin/SupportAndAuditView";
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
+import { ApprovalsView } from "../../components/dashboard/ApprovalsView";
 import { AccountingView } from "../../components/accounting/AccountingView";
 import { BeneficiariesView } from "../../components/beneficiaries/BeneficiariesView";
 import { DistributionScannerView } from "../../components/beneficiaries/DistributionScannerView";
@@ -33,7 +34,7 @@ import { SettingsView } from "../../components/settings/SettingsView";
 import { PublicPortalView } from "../../components/public/PublicPortalView";
 import { CommandPalette } from "../../components/ui/CommandPalette";
 import { ForcePasswordChangeModal } from "../../components/auth/ForcePasswordChangeModal";
-import { RefreshCw, Building2, ArrowLeft } from "lucide-react";
+import { RefreshCw, Building2, ArrowLeft, Home, QrCode, Users, Bell, Menu } from "lucide-react";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -86,7 +87,7 @@ export default function DashboardPage() {
   const spatieAllowedTabs: string[] | null = (() => {
     if (!livePermissions) return null;
     const permSet = new Set(livePermissions);
-    const tabs = ["dashboard", "public-portal"];
+    const tabs = ["dashboard", "approvals", "public-portal"];
     const modToTab: Array<[string, string]> = [
       ["accounting", "accounting"],
       ["beneficiaries", "beneficiaries"],
@@ -102,6 +103,15 @@ export default function DashboardPage() {
     ];
     for (const [mod, tab] of modToTab) {
       if (permSet.has(`${mod}.view`)) tabs.push(tab);
+    }
+    if (permSet.has("donors.view")) {
+      tabs.push("awqaf");
+    }
+    if (permSet.has("accounting.view")) {
+      tabs.push("reports");
+    }
+    if (permSet.has("settings.view")) {
+      tabs.push("users-permissions");
     }
     if (permSet.has("accounting.view") || permSet.has("governance.view")) {
       tabs.push("audit-trail");
@@ -311,7 +321,7 @@ export default function DashboardPage() {
           activeRole={activeRole}
         />
 
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip">
+        <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip">
           {isInspecting && (
             <div className="mb-6 p-4 rounded-2xl bg-sky-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg border border-sky-800">
               <div className="flex items-center gap-3">
@@ -399,18 +409,22 @@ export default function DashboardPage() {
                   onNavigate={selectTab}
                 />
               )}
-              {currentTab === "accounting" && <AccountingView />}
+              {currentTab === "approvals" && <ApprovalsView onNavigate={selectTab} />}
+              {currentTab === "accounting" && <AccountingView initialTab="coa" />}
+              {currentTab === "reports" && <AccountingView initialTab="reports" />}
               {currentTab === "beneficiaries" && <BeneficiariesView />}
               {currentTab === "distribution" && <DistributionScannerView />}
               {currentTab === "governance" && <GovernanceView />}
-              {currentTab === "donors" && <DonorsView />}
+              {currentTab === "donors" && <DonorsView initialTab="donors" />}
+              {currentTab === "awqaf" && <DonorsView initialTab="awqaf" />}
               {currentTab === "volunteers" && <VolunteersView />}
               {currentTab === "hr" && <HrView />}
               {currentTab === "inventory" && <InventoryView />}
               {currentTab === "correspondence" && <CorrespondenceView />}
               {currentTab === "fleet" && <FleetView />}
               {currentTab === "audit-trail" && <AuditTrailView />}
-              {currentTab === "settings" && <SettingsView />}
+              {currentTab === "users-permissions" && <SettingsView initialTab="users" />}
+              {currentTab === "settings" && <SettingsView initialTab="profile" />}
               {currentTab === "public-portal" && (
                 <PublicPortalView
                   slugOrId={
@@ -424,6 +438,56 @@ export default function DashboardPage() {
             </>
           )}
         </main>
+
+        {/* Mobile Fixed Bottom Navigation Bar (NGO Workspace) */}
+        {(!isSuperAdmin || isInspecting) && (
+          <nav
+            aria-label="التنقل السفلي للجوال"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line shadow-[0_-2px_10px_rgba(15,23,42,0.06)] print:hidden"
+          >
+            <div className="px-1.5 py-1.5 grid grid-cols-5 gap-1">
+              {[
+                { id: "dashboard", label: "الرئيسية", icon: Home },
+                { id: "distribution", label: "التوزيع/المسح", icon: QrCode },
+                { id: "beneficiaries", label: "المستفيدون", icon: Users },
+                { id: "approvals", label: "الإشعارات", icon: Bell },
+                { id: "__more__", label: "المزيد", icon: Menu },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = item.id !== "__more__" && currentTab === item.id;
+                const isAllowed =
+                  item.id === "__more__" ||
+                  activeRole === "admin" ||
+                  !spatieAllowedTabs ||
+                  spatieAllowedTabs.includes(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={!isAllowed}
+                    onClick={() => {
+                      if (item.id === "__more__") {
+                        setMobileSidebarOpen(true);
+                      } else if (isAllowed) {
+                        selectTab(item.id);
+                      }
+                    }}
+                    className={`py-1.5 px-1 rounded-control text-[11px] font-medium flex flex-col items-center gap-0.5 transition-colors ${
+                      active
+                        ? "text-brand bg-brand/10 font-semibold"
+                        : isAllowed
+                        ? "text-ink-muted hover:bg-surface-muted"
+                        : "text-ink-muted/40 cursor-not-allowed"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="truncate max-w-full">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   );

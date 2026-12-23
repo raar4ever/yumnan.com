@@ -47,6 +47,14 @@ interface NotificationItem {
   is_read?: boolean;
 }
 
+const TAB_FALLBACK_LABELS: Record<string, { ar: string; en: string }> = {
+  approvals: { ar: "مهامي والموافقات", en: "Tasks & Approvals" },
+  distribution: { ar: "التوزيع والتسليم", en: "Distribution & Pickup" },
+  awqaf: { ar: "الأوقاف", en: "Endowments (Awqaf)" },
+  reports: { ar: "التقارير", en: "Reports" },
+  "users-permissions": { ar: "المستخدمون والصلاحيات", en: "Users & Permissions" },
+};
+
 const TAB_LABEL_MAP: Record<string, string> = {
   dashboard: "nav.dashboard",
   accounting: "nav.accounting",
@@ -220,34 +228,17 @@ export function Header({
           </span>
           <ChevronRight className={`hidden lg:inline w-3.5 h-3.5 text-line-strong shrink-0 ${locale === "ar" ? "rotate-180" : ""}`} />
           <span className="text-zinc-600 font-semibold truncate max-w-[150px] sm:max-w-[220px]">
-            {t(TAB_LABEL_MAP[currentTab] || (isSuperAdmin ? "nav.admin_overview" : "nav.dashboard"))}
+            {TAB_FALLBACK_LABELS[currentTab]
+              ? locale === "ar"
+                ? TAB_FALLBACK_LABELS[currentTab].ar
+                : TAB_FALLBACK_LABELS[currentTab].en
+              : t(TAB_LABEL_MAP[currentTab] || (isSuperAdmin ? "nav.admin_overview" : "nav.dashboard"))}
           </span>
         </div>
       </div>
 
-      {/* End: Minimal World-Class Action Bar (Role Preview, ⌘K Search, Notifications, Account Menu) */}
+      {/* End: Minimal Action Bar (⌘K Search, Notifications, Account Menu with Role Preview inside) */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Direct 1-click Role Preview Switcher (Spatie RBAC Server-Enforced) */}
-        {(user?.user_type === "admin" || (isSuperAdmin && isTenantContext)) && onSelectRole && (
-          <div className="hidden md:flex items-center gap-1.5">
-            <select
-              aria-label={locale === "ar" ? "معاينة دور" : "Preview role"}
-              value={activeRole}
-              onChange={(e) => handleRoleSwitch(e.target.value)}
-              className={`h-8 px-2.5 rounded-xl border text-xs font-semibold cursor-pointer focus:outline-none ${
-                activeRole !== "admin"
-                  ? "bg-amber-50 border-amber-300 text-amber-900"
-                  : "bg-white border-zinc-200/80 text-zinc-700 hover:bg-zinc-50"
-              }`}
-            >
-              {roles.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {locale === "ar" ? `دور: ${r.labelAr}` : `Role: ${r.labelEn}`}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
         {/* ⌘K Command Palette Trigger */}
         {onOpenCommandPalette && (
           <button

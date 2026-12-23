@@ -273,13 +273,16 @@ const INITIAL_WAQF_FORM: WaqfFormState = {
   waqf_condition_text: "",
 };
 
-export function DonorsView() {
+export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab } = {}) {
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
 
-  const [activeTab, setActiveTab] = useState<DonorsTab>("donors");
+  const [activeTab, setActiveTab] = useState<DonorsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [data, setData] = useState<DonorDataResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");

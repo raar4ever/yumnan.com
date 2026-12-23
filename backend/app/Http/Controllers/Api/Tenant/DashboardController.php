@@ -69,6 +69,28 @@ class DashboardController extends Controller
             ->whereIn('status', ['submitted', 'under_study', 'committee_review'])
             ->count();
 
+        $pendingVerificationsCount = Beneficiary::where('tenant_id', $tenantId)
+            ->where('status', 'pending_verification')
+            ->count();
+
+        $readyDeliveriesCount = \Illuminate\Support\Facades\Schema::hasTable('beneficiary_entitlements')
+            ? \App\Models\BeneficiaryEntitlement::where('tenant_id', $tenantId)->where('status', 'ready')->count()
+            : 0;
+
+        $pendingProfileRequestsCount = \Illuminate\Support\Facades\Schema::hasTable('beneficiary_profile_requests')
+            ? \App\Models\BeneficiaryProfileRequest::where('tenant_id', $tenantId)->where('status', 'pending')->count()
+            : 0;
+
+        $pendingLeavesCount = \Illuminate\Support\Facades\Schema::hasTable('employee_leave_requests')
+            ? \App\Models\EmployeeLeaveRequest::where('tenant_id', $tenantId)->where('status', 'pending')->count()
+            : 0;
+
+        $lowStockItemsCount = \Illuminate\Support\Facades\Schema::hasTable('inventory_items')
+            ? \App\Models\InventoryItem::where('tenant_id', $tenantId)->whereColumn('current_stock', '<=', 'reorder_level')->count()
+            : 0;
+
+        $pendingApprovalsCount = $pendingAidRequestsCount + $pendingVerificationsCount + $pendingProfileRequestsCount + $pendingLeavesCount;
+
         // 3. Governance Metrics from DB (Real per-dimension averages — null/0 when unassessed)
         $complianceRows = NcnpComplianceTracker::where('tenant_id', $tenantId)->get();
         $governanceEvaluatedCount = $complianceRows->count();
@@ -287,6 +309,12 @@ class DashboardController extends Controller
                     'total_allocated_budget' => $canViewFinancials ? $totalAllocatedBudget : 0,
                     'beneficiaries_count' => $beneficiariesCount,
                     'pending_aid_requests_count' => $pendingAidRequestsCount,
+                    'pending_verifications_count' => $pendingVerificationsCount,
+                    'pending_profile_requests_count' => $pendingProfileRequestsCount,
+                    'pending_leaves_count' => $pendingLeavesCount,
+                    'pending_approvals_count' => $pendingApprovalsCount,
+                    'ready_deliveries_count' => $readyDeliveriesCount,
+                    'low_stock_items_count' => $lowStockItemsCount,
                     'governance_compliance_score' => round($governanceAverage, 1),
                     'governance_evaluated_count' => $governanceEvaluatedCount,
                     'governance_dimensions' => $governanceDimensions,

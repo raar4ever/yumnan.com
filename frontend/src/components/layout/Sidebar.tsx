@@ -30,6 +30,9 @@ import {
   LifeBuoy,
   FileText,
   QrCode,
+  ClipboardCheck,
+  Landmark,
+  UsersRound,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -99,59 +102,63 @@ export function Sidebar({
 
   const ngoSections = [
     {
-      titleKey: "nav.dashboard",
-      titleAr: "الرئيسية",
+      titleKey: "nav.group_overview",
+      titleAr: "نظرة عامة",
       titleEn: "Overview",
       items: [
-        { id: "dashboard", labelKey: "nav.dashboard", icon: LayoutDashboard },
+        { id: "dashboard", labelKey: "nav.dashboard", labelAr: "لوحة المؤشرات", labelEn: "Dashboard", icon: LayoutDashboard },
+        { id: "approvals", labelKey: "nav.approvals", labelAr: "مهامي والموافقات", labelEn: "Tasks & Approvals", icon: ClipboardCheck },
       ],
     },
     {
-      titleKey: "nav.accounting",
+      titleKey: "nav.group_beneficiaries",
+      titleAr: "المستفيدون والخدمات",
+      titleEn: "Beneficiaries & Services",
+      items: [
+        { id: "beneficiaries", labelKey: "nav.beneficiaries", labelAr: "المستفيدون", labelEn: "Beneficiaries", icon: Users },
+        { id: "volunteers", labelKey: "nav.volunteers", labelAr: "البرامج والتطوع", labelEn: "Programs & Volunteering", icon: HandHeart },
+        { id: "distribution", labelKey: "nav.distribution", labelAr: "التوزيع والتسليم", labelEn: "Distribution & Pickup", icon: QrCode },
+        { id: "inventory", labelKey: "nav.inventory", labelAr: "المستودعات", labelEn: "Warehouses", icon: Boxes },
+      ],
+    },
+    {
+      titleKey: "nav.group_finance",
       titleAr: "المالية وتنمية الموارد",
       titleEn: "Finance & Fundraising",
       items: [
-        { id: "accounting", labelKey: "nav.accounting", icon: Receipt },
-        { id: "donors", labelKey: "nav.donors", icon: Heart },
+        { id: "accounting", labelKey: "nav.accounting", labelAr: "المالية", labelEn: "Finance", icon: Receipt },
+        { id: "donors", labelKey: "nav.donors", labelAr: "التبرعات", labelEn: "Donations", icon: Heart },
+        { id: "awqaf", labelKey: "nav.awqaf", labelAr: "الأوقاف", labelEn: "Endowments (Awqaf)", icon: Landmark },
       ],
     },
     {
-      titleKey: "nav.beneficiaries",
-      titleAr: "البرامج والمستفيدون",
-      titleEn: "Programs & Beneficiaries",
+      titleKey: "nav.group_governance",
+      titleAr: "الحوكمة والامتثال",
+      titleEn: "Governance & Compliance",
       items: [
-        { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
-        { id: "distribution", labelKey: "nav.distribution", labelAr: "التوزيع والتسليمات", labelEn: "Distribution & Pickup", icon: QrCode },
-        { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
-        { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
+        { id: "governance", labelKey: "nav.governance", labelAr: "الحوكمة", labelEn: "Governance", icon: ShieldCheck },
+        { id: "reports", labelKey: "nav.reports", labelAr: "التقارير", labelEn: "Reports", icon: BarChart3 },
+        { id: "public-portal", labelKey: "public_portal.nav_portal", labelAr: "بوابة الشفافية", labelEn: "Transparency Portal", icon: Globe },
       ],
     },
     {
-      titleKey: "nav.governance",
-      titleAr: "الحوكمة والرقابة",
-      titleEn: "Governance & Audit",
-      items: [
-        { id: "governance", labelKey: "nav.governance", icon: ShieldCheck },
-        { id: "audit-trail", labelKey: "nav.audit_trail", icon: ShieldAlert },
-      ],
-    },
-    {
-      titleKey: "nav.correspondence",
-      titleAr: "العمليات المساندة",
+      titleKey: "nav.group_operations",
+      titleAr: "العمليات",
       titleEn: "Operations",
       items: [
-        { id: "hr", labelKey: "nav.hr", icon: UserCog },
-        { id: "inventory", labelKey: "nav.inventory", icon: Boxes },
-        { id: "correspondence", labelKey: "nav.correspondence", icon: Mail },
-        { id: "fleet", labelKey: "nav.fleet", icon: Car },
+        { id: "hr", labelKey: "nav.hr", labelAr: "الموارد البشرية", labelEn: "Human Resources", icon: UserCog },
+        { id: "correspondence", labelKey: "nav.correspondence", labelAr: "الاتصالات والإشعارات", labelEn: "Communications", icon: Mail },
+        { id: "fleet", labelKey: "nav.fleet", labelAr: "الأسطول", labelEn: "Fleet", icon: Car },
       ],
     },
     {
-      titleKey: "nav.settings",
-      titleAr: "إعدادات الجمعية",
-      titleEn: "Organization Settings",
+      titleKey: "nav.group_org_admin",
+      titleAr: "إدارة الجمعية",
+      titleEn: "Organization Management",
       items: [
-        { id: "settings", labelKey: "nav.settings", icon: Settings2 },
+        { id: "users-permissions", labelKey: "nav.users_permissions", labelAr: "المستخدمون والصلاحيات", labelEn: "Users & Permissions", icon: UsersRound },
+        { id: "settings", labelKey: "nav.settings", labelAr: "ملف الجمعية والإعدادات", labelEn: "Profile & Settings", icon: Settings2 },
+        { id: "audit-trail", labelKey: "nav.audit_trail", labelAr: "سجل النشاط", labelEn: "Activity Log", icon: ShieldAlert },
       ],
     },
   ];
@@ -162,11 +169,11 @@ export function Sidebar({
       ? allowedTabs
       : activeRole === "admin"
       ? [
-          "dashboard", "accounting", "beneficiaries", "distribution", "governance", "donors",
-          "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
-          "settings", "public-portal",
+          "dashboard", "approvals", "accounting", "reports", "beneficiaries", "distribution",
+          "governance", "donors", "awqaf", "volunteers", "hr", "inventory", "correspondence",
+          "fleet", "audit-trail", "users-permissions", "settings", "public-portal",
         ]
-      : ["dashboard", "public-portal"];
+      : ["dashboard", "approvals", "public-portal"];
 
   const filteredNgoSections = ngoSections
     .map((sec) => ({

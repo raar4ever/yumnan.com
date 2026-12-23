@@ -24,6 +24,9 @@ import {
   CheckCircle2,
   FolderKanban,
   ReceiptText,
+  Package,
+  ClipboardCheck,
+  AlertTriangle,
 } from "lucide-react";
 import {
   AreaChart,
@@ -64,6 +67,9 @@ interface DashboardData {
     total_allocated_budget: number;
     beneficiaries_count: number;
     pending_aid_requests_count: number;
+    pending_approvals_count?: number;
+    ready_deliveries_count?: number;
+    low_stock_items_count?: number;
     governance_compliance_score: number;
     governance_evaluated_count?: number;
     governance_dimensions?: {
@@ -313,6 +319,60 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           </ul>
         </div>
       )}
+
+      {/* Operational Pulse Row (Real DB Operational KPIs — visible to all roles) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigate?.("distribution")}
+          className="text-start bg-surface hover:bg-surface-muted/60 transition-colors rounded-card border border-line p-4 flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div>
+            <p className="text-xs font-medium text-ink-muted">{tr("تسليمات جاهزة", "Ready deliveries")}</p>
+            <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
+              {stats?.ready_deliveries_count ?? 0}
+            </p>
+            <p className="text-2xs text-ink-muted mt-0.5">{tr("سلال ومستحقات بانتظار التسليم", "Ready baskets & pickups")}</p>
+          </div>
+          <div className="w-10 h-10 rounded-control bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
+            <Package className="w-5 h-5" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate?.("approvals")}
+          className="text-start bg-surface hover:bg-surface-muted/60 transition-colors rounded-card border border-line p-4 flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div>
+            <p className="text-xs font-medium text-ink-muted">{tr("موافقات معلقة", "Pending approvals")}</p>
+            <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
+              {stats?.pending_approvals_count ?? stats?.pending_aid_requests_count ?? 0}
+            </p>
+            <p className="text-2xs text-ink-muted mt-0.5">{tr("مساعدات وتحقق وإجازات", "Aid, verifications & leaves")}</p>
+          </div>
+          <div className="w-10 h-10 rounded-control bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
+            <ClipboardCheck className="w-5 h-5" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate?.("inventory")}
+          className="text-start bg-surface hover:bg-surface-muted/60 transition-colors rounded-card border border-line p-4 flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <div>
+            <p className="text-xs font-medium text-ink-muted">{tr("مخزون منخفض", "Low stock items")}</p>
+            <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
+              {stats?.low_stock_items_count ?? 0}
+            </p>
+            <p className="text-2xs text-ink-muted mt-0.5">{tr("أصناف بلغت حد إعادة الطلب", "Items at reorder threshold")}</p>
+          </div>
+          <div className="w-10 h-10 rounded-control bg-rose-50 border border-rose-200/80 text-rose-700 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+        </button>
+      </div>
 
       {/* KPI Cards Grid (100% Real DB Values — Zero Hardcoded Percentages) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
