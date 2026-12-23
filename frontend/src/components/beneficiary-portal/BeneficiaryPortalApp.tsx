@@ -498,14 +498,18 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
           </p>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted pt-1.5 border-t border-line/70">
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>{ngo.national_address || "المملكة العربية السعودية"}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{ngo.working_hours || "الأحد – الخميس، 8:00 ص – 4:00 م"}</span>
-            </span>
+            {ngo.national_address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span>{ngo.national_address}</span>
+              </span>
+            )}
+            {ngo.working_hours && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{ngo.working_hours}</span>
+              </span>
+            )}
             {ngo.contact_phone && (
               <a href={`tel:${ngo.contact_phone}`} className="inline-flex items-center gap-1 hover:text-brand">
                 <Phone className="w-3.5 h-3.5 shrink-0" />

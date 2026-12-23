@@ -6,6 +6,7 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { PhoneInput } from "../ui/PhoneInput";
+import { CitySelect } from "../ui/CitySelect";
 import { Check, Copy, Download, ExternalLink, Printer, QrCode, Save } from "lucide-react";
 
 interface TenantPortalFields {
@@ -38,6 +39,7 @@ export function BeneficiaryPortalSettingsCard({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState({
+    national_address: tenant.national_address || "",
     portal_bio: tenant.portal_bio || "",
     working_hours: tenant.working_hours || "",
     contact_phone: tenant.contact_phone || "",
@@ -45,6 +47,7 @@ export function BeneficiaryPortalSettingsCard({
     contact_whatsapp: tenant.contact_whatsapp || "",
     beneficiary_registration_open: tenant.beneficiary_registration_open !== false,
   });
+  const [selectedCity, setSelectedCity] = useState("");
 
   const handleCopy = async () => {
     try {
@@ -102,14 +105,18 @@ export function BeneficiaryPortalSettingsCard({
     setSaving(true);
     setFeedback(null);
     try {
+      const finalAddress =
+        selectedCity && form.national_address && !form.national_address.includes(selectedCity)
+          ? `${selectedCity} — ${form.national_address}`
+          : form.national_address || selectedCity || "";
       await apiRequest("/tenant/settings/profile", {
         method: "POST",
         body: JSON.stringify({
           ngo_name: tenant.ngo_name,
-          national_address: tenant.national_address || "",
           tax_number: tenant.tax_number || "",
           domain_subdomain: tenant.domain_subdomain || "",
           ...form,
+          national_address: finalAddress,
         }),
       });
       setFeedback({ ok: true, text: "تم حفظ إعدادات بوابة المستفيدين بنجاح." });
@@ -202,6 +209,31 @@ export function BeneficiaryPortalSettingsCard({
             className="w-4 h-4 accent-brand"
           />
         </label>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block font-medium text-ink-soft mb-1">المدينة</label>
+            <CitySelect
+              value={selectedCity}
+              onChange={(city) => {
+                setSelectedCity(city);
+                if (city && !form.national_address) {
+                  setForm((prev) => ({ ...prev, national_address: city }));
+                }
+              }}
+              className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block font-medium text-ink-soft mb-1">العنوان الوطني التفصيلي (المدينة، الحي، الشارع)</label>
+            <input
+              value={form.national_address}
+              onChange={(e) => setForm({ ...form, national_address: e.target.value })}
+              placeholder="مثال: الرياض — حي العليا، طريق الملك فهد"
+              className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+            />
+          </div>
+        </div>
 
         <div>
           <label className="block font-medium text-ink-soft mb-1">النبذة التعريفية للجهة في بوابة المستفيدين</label>
