@@ -60,10 +60,14 @@ class SettingsController extends Controller
         $totalSar = $latestContract ? (float) $latestContract->total_amount_sar : 0.0;
         $daysRemaining = $tenant->days_remaining;
 
+        $tenantArr = $tenant->toArray();
+        $tenantArr['whatsapp_access_token_set'] = !empty($tenant->whatsapp_access_token);
+        unset($tenantArr['whatsapp_access_token']);
+
         return response()->json([
             'success' => true,
             'data' => [
-                'tenant' => $tenant,
+                'tenant' => $tenantArr,
                 'users' => $users,
                 'disclosures' => $disclosures,
                 'permission_matrix' => [
@@ -114,11 +118,25 @@ class SettingsController extends Controller
             'contact_phone' => 'nullable|string|max:40',
             'contact_email' => 'nullable|email|max:150',
             'contact_whatsapp' => 'nullable|string|max:40',
+            'whatsapp_sender_number' => 'nullable|string|max:30',
+            'whatsapp_provider' => 'nullable|in:meta_cloud,custom_webhook',
+            'whatsapp_phone_number_id' => 'nullable|string|max:120',
+            'whatsapp_access_token' => 'nullable|string|max:1000',
+            'whatsapp_api_url' => 'nullable|url|max:500',
+            'whatsapp_enabled' => 'nullable|boolean',
             'beneficiary_registration_open' => 'nullable|boolean',
             'tax_number' => 'nullable|string|max:50',
             'domain_subdomain' => 'nullable|string|max:100|unique:tenants,domain_subdomain,' . $tenant->id,
             'notes' => 'nullable|string|max:1000',
         ]);
+
+        // Preserve existing WhatsApp access token if omitted or blank
+        if (array_key_exists('whatsapp_access_token', $validated) && trim((string) $validated['whatsapp_access_token']) === '') {
+            unset($validated['whatsapp_access_token']);
+        }
+        if (!empty($validated['whatsapp_sender_number']) && empty($validated['contact_whatsapp'])) {
+            $validated['contact_whatsapp'] = $validated['whatsapp_sender_number'];
+        }
 
         $tenant->update($validated);
 
@@ -426,5 +444,164 @@ class SettingsController extends Controller
             'engine' => 'spatie/laravel-permission',
             'permissions' => $permissions,
         ]);
+    }
+
+    /**
+     * List WhatsApp delivery logs (sent, delivered, failed) for the NGO.
+     */
+    public function listWhatsAppLogs(Request $request): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        if (!\Illuminate\Support\Facades\Schema::hasTable('whatsapp_delivery_logs')) {
+            return response()->json(['success' => true, 'data' => []]);
+        }
+
+        $logs = \Illuminate\Support\Facades\DB::table('whatsapp_delivery_logs')
+            ->where('tenant_id', $tenantId)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get()
+            ->map(function ($row) {
+                $phone = (string) $row->recipient_phone;
+                $masked = strlen($phone) > 6
+                    ? substr($phone, 0, 5) . str_repeat('*', max(3, strlen($phone) - 8)) . substr($phone, -3)
+                    : $phone;
+                return [
+                    'id' => $row->id,
+                    'sender_number' => $row->sender_number,
+                    'recipient_phone_masked' => $masked,
+                    'purpose' => $row->purpose,
+                    'message_summary' => $row->message_summary,
+                    'status' => $row->status,
+                    'provider_message_id' => $row->provider_message_id,
+                    'error_message' => $row->error_message,
+                    'attempt_count' => (int) $row->attempt_count,
+                    'sent_at' => $row->sent_at,
+                    'delivered_at' => $row->delivered_at,
+                    'created_at' => $row->created_at,
+                ];
+            });
+
+        return response()->json(['success' => true, 'data' => $logs]);
+    }
+
+    /**
+     * Send a test WhatsApp message to verify NGO sender number & gateway configuration.
+     */
+    public function sendWhatsAppTest(Request $request): JsonResponse
+    {
+        $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
+        $validated = $request->validate([
+            'recipient_phone' => 'required|string|min:9|max:25',
+        ]);
+
+        $res = \App\Services\WhatsAppService::send(
+            $tenant,
+            $validated['recipient_phone'],
+            "رسالة اختبار من منصة يمنان — {$tenant->ngo_name} (رقم الإرسال: " . ($tenant->whatsapp_sender_number ?: '966510018156') . ').',
+            'test',
+            null,
+            'اختبار إرسال رسالة واتساب من إعدادات الجمعية'
+        );
+
+        return response()->json([
+            'success' => $res['status'] === 'sent',
+            'message' => $res['status'] === 'sent'
+                ? "تم إرسال رسالة الاختبار عبر واتساب من {$res['sender_number']}."
+                : ($res['error_message'] ?: 'فشل إرسال رسالة الاختبار عبر واتساب.'),
+            'data' => $res,
+        ], $res['status'] === 'sent' ? 200 : 422);
+    }
+
+    /**
+     * Controlled resend for a failed WhatsApp delivery log (enforces 60-second cooldown).
+     */
+    public function resendWhatsAppLog(Request $request, int $id): JsonResponse
+    {
+        $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
+        $log = \Illuminate\Support\Facades\DB::table('whatsapp_delivery_logs')
+            ->where('tenant_id', $tenant->id)
+            ->where('id', $id)
+            ->first();
+
+        if (!$log) {
+            return response()->json(['success' => false, 'message' => 'سجل الإرسال غير موجود.'], 404);
+        }
+
+        if ($log->updated_at) {
+            $elapsed = now()->diffInSeconds(\Carbon\Carbon::parse($log->updated_at), true);
+            $cooldown = \App\Services\WhatsAppService::RESEND_COOLDOWN_SECONDS;
+            if ($elapsed < $cooldown && !app()->environment('testing')) {
+                $retry = max(1, (int) ($cooldown - $elapsed));
+                return response()->json([
+                    'success' => false,
+                    'retry_after_seconds' => $retry,
+                    'message' => "يرجى الانتظار {$retry} ثانية قبل إعادة المحاولة.",
+                ], 429);
+            }
+        }
+
+        $res = \App\Services\WhatsAppService::send(
+            $tenant,
+            (string) $log->recipient_phone,
+            (string) $log->message_summary,
+            (string) $log->purpose,
+            $log->beneficiary_id ? (int) $log->beneficiary_id : null,
+            (string) $log->message_summary,
+            (int) $log->id
+        );
+
+        return response()->json([
+            'success' => $res['status'] === 'sent',
+            'message' => $res['status'] === 'sent'
+                ? 'تمت إعادة الإرسال بنجاح عبر واتساب.'
+                : ($res['error_message'] ?: 'فشلت إعادة الإرسال عبر واتساب.'),
+            'data' => $res,
+        ], $res['status'] === 'sent' ? 200 : 422);
+    }
+
+    /**
+     * Meta WhatsApp Cloud API webhook (verification + real delivered/failed status updates).
+     */
+    public function whatsappWebhook(Request $request)
+    {
+        if ($request->isMethod('get')) {
+            $verifyToken = (string) env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'yumnan_wa_verify');
+            if ($request->query('hub_mode') === 'subscribe' && $request->query('hub_verify_token') === $verifyToken) {
+                return response((string) $request->query('hub_challenge'), 200);
+            }
+            return response('Forbidden', 403);
+        }
+
+        $entries = $request->input('entry', []);
+        if (is_array($entries) && \Illuminate\Support\Facades\Schema::hasTable('whatsapp_delivery_logs')) {
+            foreach ($entries as $entry) {
+                foreach (($entry['changes'] ?? []) as $change) {
+                    foreach (($change['value']['statuses'] ?? []) as $st) {
+                        $msgId = $st['id'] ?? null;
+                        $state = $st['status'] ?? null;
+                        if (!$msgId || !$state) {
+                            continue;
+                        }
+                        $update = ['updated_at' => now()];
+                        if ($state === 'delivered' || $state === 'read') {
+                            $update['status'] = 'delivered';
+                            $update['delivered_at'] = now();
+                        } elseif ($state === 'failed') {
+                            $update['status'] = 'failed';
+                            $update['error_message'] = $st['errors'][0]['title'] ?? 'فشل التسليم من مزود واتساب';
+                        } elseif ($state === 'sent') {
+                            $update['status'] = 'sent';
+                            $update['sent_at'] = now();
+                        }
+                        \Illuminate\Support\Facades\DB::table('whatsapp_delivery_logs')
+                            ->where('provider_message_id', $msgId)
+                            ->update($update);
+                    }
+                }
+            }
+        }
+
+        return response()->json(['success' => true]);
     }
 }

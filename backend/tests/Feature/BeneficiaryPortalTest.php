@@ -463,4 +463,84 @@ class BeneficiaryPortalTest extends TestCase
             ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
             ->assertStatus(403);
     }
+
+    public function test_whatsapp_otp_delivery_logging_cooldown_and_settings(): void
+    {
+        [$tenant, $admin] = $this->createNgoAndStaff('wa');
+        $slug = $tenant->domain_subdomain;
+
+        // 1. Save sender number 966510018156 in NGO settings
+        $this->actingAs($admin)->postJson('/api/v1/tenant/settings/profile', [
+            'ngo_name' => $tenant->ngo_name,
+            'whatsapp_sender_number' => '966510018156',
+            'contact_whatsapp' => '966510018156',
+            'whatsapp_provider' => 'meta_cloud',
+            'whatsapp_enabled' => true,
+        ])->assertOk();
+
+        // 2. Request OTP when WhatsApp gateway token is not set -> honestly logs 'failed' with sender 966510018156
+        $otpRes = $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
+            'phone' => '0551234567',
+            'purpose' => 'register',
+            'enforce_cooldown' => true,
+        ])->assertOk()
+            ->assertJsonPath('delivery_channel', 'whatsapp')
+            ->assertJsonPath('sender_number', '966510018156')
+            ->assertJsonPath('delivery_status', 'failed')
+            ->assertJsonPath('cooldown_seconds', 60);
+
+        $logId = $otpRes->json('delivery_log_id');
+        $this->assertNotNull($logId);
+
+        // 3. Controlled resend cooldown blocks immediate duplicate OTP request with 429
+        $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
+            'phone' => '0551234567',
+            'purpose' => 'register',
+            'enforce_cooldown' => true,
+        ])->assertStatus(429)
+            ->assertJsonPath('error_code', 'OTP_COOLDOWN');
+
+        // 4. Configure Meta Cloud token + fake HTTP 200 -> resend succeeds & webhook updates status to 'delivered'
+        \Illuminate\Support\Facades\Http::fake([
+            'https://graph.facebook.com/*' => \Illuminate\Support\Facades\Http::response([
+                'messages' => [['id' => 'wamid.TEST123456']],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)->postJson('/api/v1/tenant/settings/profile', [
+            'ngo_name' => $tenant->ngo_name,
+            'whatsapp_sender_number' => '966510018156',
+            'whatsapp_provider' => 'meta_cloud',
+            'whatsapp_phone_number_id' => '1234567890',
+            'whatsapp_access_token' => 'test-meta-token',
+            'whatsapp_enabled' => true,
+        ])->assertOk();
+
+        $this->actingAs($admin)->postJson("/api/v1/tenant/settings/whatsapp-logs/{$logId}/resend")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'sent')
+            ->assertJsonPath('data.provider_message_id', 'wamid.TEST123456');
+
+        // Simulate Meta webhook marking message delivered
+        $this->postJson('/api/v1/webhooks/whatsapp', [
+            'entry' => [[
+                'changes' => [[
+                    'value' => [
+                        'statuses' => [[
+                            'id' => 'wamid.TEST123456',
+                            'status' => 'delivered',
+                        ]],
+                    ],
+                ]],
+            ]],
+        ])->assertOk();
+
+        $logs = $this->actingAs($admin)->getJson('/api/v1/tenant/settings/whatsapp-logs')
+            ->assertOk()
+            ->json('data');
+        $matched = collect($logs)->firstWhere('id', $logId);
+        $this->assertNotNull($matched);
+        $this->assertSame('delivered', $matched['status']);
+        $this->assertSame('966510018156', $matched['sender_number']);
+    }
 }

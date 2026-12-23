@@ -125,6 +125,12 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   // Shared OTP state
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpDeliveryInfo, setOtpDeliveryInfo] = useState<{
+    status: string;
+    sender?: string;
+    error?: string | null;
+  } | null>(null);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -302,10 +308,22 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     setSuccessMsg(null);
   };
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [otpCooldown]);
+
   const handleRequestOtp = async (purpose: "register" | "login" | "track", phone: string, nationalId?: string) => {
     resetMessages();
     if (!phone.trim()) {
       setErrorMsg("يرجى إدخال رقم الجوال أولاً.");
+      return;
+    }
+    if (otpCooldown > 0) {
+      setErrorMsg(`يرجى الانتظار ${otpCooldown} ثانية قبل إعادة إرسال الرمز.`);
       return;
     }
     setBusy(true);
@@ -315,8 +333,18 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
         body: JSON.stringify({ phone: phone.trim(), national_id: nationalId?.trim() || null, purpose }),
       });
       setOtpSent(true);
+      setOtpCooldown(Number(res?.cooldown_seconds) || 60);
+      setOtpDeliveryInfo({
+        status: res?.delivery_status || "sent",
+        sender: res?.sender_number,
+        error: res?.delivery_error || null,
+      });
       setDevOtpHint(res?.dev_otp ? String(res.dev_otp) : null);
-      setSuccessMsg(res?.message || "تم إرسال رمز التحقق.");
+      if (res?.delivery_status === "failed") {
+        setErrorMsg(res?.delivery_error || res?.message || "فشل إرسال الرمز عبر واتساب.");
+      } else {
+        setSuccessMsg(res?.message || "تم إرسال رمز التحقق عبر واتساب.");
+      }
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال رمز التحقق.");
     } finally {
@@ -1182,15 +1210,42 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       />
                     </div>
 
-                    <div className="pt-2 border-t border-line flex flex-col sm:flex-row gap-2.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleRequestOtp("register", regForm.phone, regForm.national_id)}
-                        className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5"
-                      >
-                        {otpSent ? "إعادة إرسال رمز الجوال" : "إرسال رمز التحقق للجوال"}
-                      </button>
+                    <div className="pt-2 border-t border-line space-y-2.5">
+                      {otpDeliveryInfo && (
+                        <div
+                          className={`px-3 py-2 rounded-control border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                            otpDeliveryInfo.status === "sent" || otpDeliveryInfo.status === "delivered"
+                              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                              : "bg-amber-50 border-amber-200 text-amber-900"
+                          }`}
+                        >
+                          <span>
+                            حالة واتساب:{" "}
+                            <strong>
+                              {otpDeliveryInfo.status === "delivered"
+                                ? "تم التسليم"
+                                : otpDeliveryInfo.status === "sent"
+                                ? "تم الإرسال"
+                                : "فشل الإرسال"}
+                            </strong>
+                            {otpDeliveryInfo.sender ? ` (المرسل: ${otpDeliveryInfo.sender})` : ""}
+                          </span>
+                          {otpDeliveryInfo.error && <span className="text-[11px]">{otpDeliveryInfo.error}</span>}
+                        </div>
+                      )}
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <button
+                          type="button"
+                          disabled={busy || otpCooldown > 0}
+                          onClick={() => handleRequestOtp("register", regForm.phone, regForm.national_id)}
+                          className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5 disabled:opacity-50"
+                        >
+                          {otpCooldown > 0
+                            ? `إعادة الإرسال بعد ${otpCooldown} ث`
+                            : otpSent
+                            ? "إعادة إرسال رمز واتساب"
+                            : "إرسال رمز التحقق عبر واتساب"}
+                        </button>
 
                       {otpSent && (
                         <>
@@ -1212,6 +1267,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           </button>
                         </>
                       )}
+                      </div>
                     </div>
                   </form>
                 )}

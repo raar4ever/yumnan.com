@@ -256,6 +256,20 @@ class BeneficiaryPickupController extends Controller
         ]);
 
         try {
+            $tenantModel = \App\Models\Tenant::find($tenantId);
+            if ($tenantModel && !empty($beneficiary->phone)) {
+                \App\Services\WhatsAppService::send(
+                    $tenantModel,
+                    (string) $beneficiary->phone,
+                    "مرحباً {$beneficiary->full_name}، تم إصدار مستحق استلام جديد ({$ent->title}) من {$tenantModel->ngo_name}.\nكود الاستلام: {$pickupCode}\nالمكان: {$ent->pickup_location}",
+                    'entitlement_issued',
+                    $beneficiary->id,
+                    "إشعار إصدار مستحق استلام ({$pickupCode}): {$ent->title}"
+                );
+            }
+        } catch (\Throwable) {}
+
+        try {
             ActivityLog::record(
                 $tenantId,
                 'beneficiaries',
@@ -562,6 +576,20 @@ class BeneficiaryPickupController extends Controller
                 'actor_name' => $request->user()->name,
                 'is_read' => false,
             ]);
+
+            try {
+                $tenantModel = \App\Models\Tenant::find($tenantId);
+                if ($tenantModel && !empty($beneficiary->phone)) {
+                    \App\Services\WhatsAppService::send(
+                        $tenantModel,
+                        (string) $beneficiary->phone,
+                        "مرحباً {$beneficiary->full_name}، تم تأكيد استلام مستحقك ({$ent->title}) بكود {$ent->pickup_code} من {$tenantModel->ngo_name}.",
+                        'pickup_confirmed',
+                        $beneficiary->id,
+                        "إشعار تأكيد تسليم مستحق ({$ent->pickup_code}): {$ent->title}"
+                    );
+                }
+            } catch (\Throwable) {}
 
             try {
                 ActivityLog::record(

@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
+import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
-import { Check, Copy, Download, ExternalLink, Printer, QrCode, Save } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, MessageCircle, Printer, QrCode, RefreshCw, Save, Send } from "lucide-react";
 
 interface TenantPortalFields {
   id: number;
@@ -23,8 +24,37 @@ interface TenantPortalFields {
   contact_phone?: string | null;
   contact_email?: string | null;
   contact_whatsapp?: string | null;
+  whatsapp_sender_number?: string | null;
+  whatsapp_provider?: string | null;
+  whatsapp_phone_number_id?: string | null;
+  whatsapp_access_token_set?: boolean | null;
+  whatsapp_api_url?: string | null;
+  whatsapp_enabled?: boolean | null;
   beneficiary_registration_open?: boolean | null;
 }
+
+interface WhatsAppLogItem {
+  id: number;
+  sender_number: string | null;
+  recipient_phone_masked: string;
+  purpose: string;
+  message_summary: string;
+  status: "queued" | "sent" | "delivered" | "failed";
+  error_message: string | null;
+  attempt_count: number;
+  sent_at: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+const WA_PURPOSE_LABELS: Record<string, string> = {
+  otp: "رمز تحقق (OTP)",
+  status_update: "تحديث حالة ملف",
+  entitlement_issued: "إصدار مستحق استلام",
+  pickup_confirmed: "تأكيد تسليم",
+  test: "رسالة اختبار",
+  notification: "إشعار",
+};
 
 export function BeneficiaryPortalSettingsCard({
   tenant,
@@ -46,10 +76,80 @@ export function BeneficiaryPortalSettingsCard({
     working_hours: tenant.working_hours || "",
     contact_phone: tenant.contact_phone || "",
     contact_email: tenant.contact_email || "",
-    contact_whatsapp: tenant.contact_whatsapp || "",
+    contact_whatsapp: tenant.contact_whatsapp || tenant.whatsapp_sender_number || "966510018156",
+    whatsapp_sender_number: tenant.whatsapp_sender_number || tenant.contact_whatsapp || "966510018156",
+    whatsapp_provider: tenant.whatsapp_provider || "meta_cloud",
+    whatsapp_phone_number_id: tenant.whatsapp_phone_number_id || "",
+    whatsapp_access_token: "",
+    whatsapp_api_url: tenant.whatsapp_api_url || "",
+    whatsapp_enabled: Boolean(tenant.whatsapp_enabled),
     beneficiary_registration_open: tenant.beneficiary_registration_open !== false,
   });
   const [selectedCity, setSelectedCity] = useState("");
+  const [waLogs, setWaLogs] = useState<WhatsAppLogItem[]>([]);
+  const [loadingWaLogs, setLoadingWaLogs] = useState(false);
+  const [waTestPhone, setWaTestPhone] = useState("");
+  const [waBusy, setWaBusy] = useState(false);
+  const [waFeedback, setWaFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const loadWaLogs = useCallback(async () => {
+    setLoadingWaLogs(true);
+    try {
+      const res = await apiRequest<{ data?: WhatsAppLogItem[] }>("/tenant/settings/whatsapp-logs");
+      if (Array.isArray(res?.data)) setWaLogs(res.data);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingWaLogs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWaLogs();
+  }, [loadWaLogs]);
+
+  const handleSendWaTest = async () => {
+    if (!waTestPhone.trim()) return;
+    setWaBusy(true);
+    setWaFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string }>("/tenant/settings/whatsapp-test", {
+        method: "POST",
+        body: JSON.stringify({ recipient_phone: waTestPhone.trim() }),
+      });
+      setWaFeedback({ ok: true, text: res?.message || "تم إرسال رسالة الاختبار." });
+      await loadWaLogs();
+    } catch (err: unknown) {
+      setWaFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "فشل إرسال رسالة الاختبار.",
+      });
+      await loadWaLogs();
+    } finally {
+      setWaBusy(false);
+    }
+  };
+
+  const handleResendWaLog = async (logId: number) => {
+    setWaBusy(true);
+    setWaFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string }>(`/tenant/settings/whatsapp-logs/${logId}/resend`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setWaFeedback({ ok: true, text: res?.message || "تمت إعادة الإرسال." });
+      await loadWaLogs();
+    } catch (err: unknown) {
+      setWaFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : "تعذّرت إعادة الإرسال.",
+      });
+      await loadWaLogs();
+    } finally {
+      setWaBusy(false);
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -277,10 +377,15 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">واتساب التواصل (10 أرقام)</label>
-            <PhoneInput
-              value={form.contact_whatsapp}
-              onChange={(val) => setForm({ ...form, contact_whatsapp: val })}
+            <label className="block font-medium text-ink-soft mb-1">واتساب التواصل والإرسال</label>
+            <input
+              dir="ltr"
+              value={form.whatsapp_sender_number}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D+/g, "").slice(0, 15);
+                setForm({ ...form, whatsapp_sender_number: digits, contact_whatsapp: digits });
+              }}
+              placeholder="966510018156"
               className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
             />
           </div>
@@ -293,6 +398,73 @@ export function BeneficiaryPortalSettingsCard({
               onChange={(e) => setForm({ ...form, contact_email: e.target.value })}
               className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
             />
+          </div>
+        </div>
+
+        {/* WhatsApp Gateway Configuration */}
+        <div className="p-4 rounded-card bg-surface-muted border border-line space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-ink">
+              <MessageCircle className="w-4 h-4 text-success" />
+              <span>إعدادات إرسال رموز التحقق والإشعارات عبر واتساب</span>
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-medium text-ink">
+              <input
+                type="checkbox"
+                checked={form.whatsapp_enabled}
+                onChange={(e) => setForm({ ...form, whatsapp_enabled: e.target.checked })}
+                className="w-4 h-4 accent-brand"
+              />
+              <span>تفعيل الإرسال عبر واتساب</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-medium text-ink-soft mb-1">مزود الخدمة</label>
+              <select
+                value={form.whatsapp_provider}
+                onChange={(e) => setForm({ ...form, whatsapp_provider: e.target.value })}
+                className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+              >
+                <option value="meta_cloud">WhatsApp Cloud API (Meta الرسمي)</option>
+                <option value="custom_webhook">بوابة HTTP مخصصة</option>
+              </select>
+            </div>
+            {form.whatsapp_provider === "meta_cloud" ? (
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">Phone Number ID</label>
+                <input
+                  dir="ltr"
+                  value={form.whatsapp_phone_number_id}
+                  onChange={(e) => setForm({ ...form, whatsapp_phone_number_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">رابط بوابة الإرسال (API URL)</label>
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={form.whatsapp_api_url}
+                  onChange={(e) => setForm({ ...form, whatsapp_api_url: e.target.value })}
+                  className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                />
+              </div>
+            )}
+            <div>
+              <label className="block font-medium text-ink-soft mb-1">
+                Access Token {tenant.whatsapp_access_token_set ? "(محفوظ — اتركه فارغاً للإبقاء)" : ""}
+              </label>
+              <input
+                type="password"
+                dir="ltr"
+                value={form.whatsapp_access_token}
+                onChange={(e) => setForm({ ...form, whatsapp_access_token: e.target.value })}
+                className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+              />
+            </div>
           </div>
         </div>
 
@@ -311,10 +483,106 @@ export function BeneficiaryPortalSettingsCard({
         <div className="flex justify-end">
           <Button type="submit" variant="primary" size="sm" disabled={saving}>
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? "جاري الحفظ..." : "حفظ إعدادات بوابة المستفيدين"}</span>
+            <span>{saving ? "جاري الحفظ..." : "حفظ إعدادات بوابة المستفيدين وواتساب"}</span>
           </Button>
         </div>
       </form>
+
+      {/* WhatsApp Test & Delivery Status Log */}
+      <div className="pt-4 border-t border-line space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold text-ink">سجل إرسال وتسليم رسائل واتساب ({waLogs.length})</h4>
+          <div className="flex items-center gap-2">
+            <input
+              dir="ltr"
+              value={waTestPhone}
+              onChange={(e) => setWaTestPhone(e.target.value.replace(/\D+/g, "").slice(0, 15))}
+              placeholder="9665XXXXXXXX"
+              className="w-36 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
+            />
+            <Button type="button" variant="secondary" size="sm" disabled={waBusy || !waTestPhone} onClick={handleSendWaTest}>
+              <Send className="w-3.5 h-3.5" />
+              <span>اختبار إرسال</span>
+            </Button>
+            <Button type="button" variant="secondary" size="icon" onClick={loadWaLogs} aria-label="تحديث السجل">
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingWaLogs ? "animate-spin" : ""}`} />
+            </Button>
+          </div>
+        </div>
+
+        {waFeedback && (
+          <div
+            className={`p-2.5 rounded-control border font-medium ${
+              waFeedback.ok
+                ? "bg-success-soft border-success/25 text-success"
+                : "bg-danger-soft border-danger/25 text-danger"
+            }`}
+          >
+            {waFeedback.text}
+          </div>
+        )}
+
+        {waLogs.length === 0 ? (
+          <p className="text-ink-muted py-3">لا توجد محاولات إرسال واتساب مسجلة بعد.</p>
+        ) : (
+          <div className="overflow-x-auto border border-line rounded-control">
+            <table className="w-full text-xs text-start">
+              <thead>
+                <tr className="bg-surface-muted border-b border-line text-ink-muted">
+                  <th className="py-2 px-3 text-start">المستلم</th>
+                  <th className="py-2 px-3 text-start">المرسل</th>
+                  <th className="py-2 px-3 text-start">الغرض</th>
+                  <th className="py-2 px-3 text-start">الحالة</th>
+                  <th className="py-2 px-3 text-start">السبب / التفاصيل</th>
+                  <th className="py-2 px-3 text-end">إعادة إرسال</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {waLogs.map((row) => (
+                  <tr key={row.id}>
+                    <td className="py-2 px-3 font-mono" dir="ltr">{row.recipient_phone_masked}</td>
+                    <td className="py-2 px-3 font-mono text-ink-muted" dir="ltr">{row.sender_number || "—"}</td>
+                    <td className="py-2 px-3 text-ink-soft">{WA_PURPOSE_LABELS[row.purpose] || row.purpose}</td>
+                    <td className="py-2 px-3">
+                      <Badge
+                        tone={
+                          row.status === "delivered"
+                            ? "success"
+                            : row.status === "sent"
+                            ? "brand"
+                            : "danger"
+                        }
+                      >
+                        {row.status === "delivered"
+                          ? "تم التسليم"
+                          : row.status === "sent"
+                          ? "تم الإرسال"
+                          : "فشل الإرسال"}
+                      </Badge>
+                    </td>
+                    <td className="py-2 px-3 text-ink-muted max-w-xs truncate" title={row.error_message || row.message_summary}>
+                      {row.error_message || row.message_summary}
+                    </td>
+                    <td className="py-2 px-3 text-end">
+                      {row.status === "failed" && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={waBusy}
+                          onClick={() => handleResendWaLog(row.id)}
+                        >
+                          إعادة إرسال ({row.attempt_count})
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </SurfaceCard>
   );
 }

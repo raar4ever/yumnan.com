@@ -205,7 +205,8 @@ class BeneficiaryPortalController extends Controller
                 'working_hours' => $tenant->working_hours,
                 'contact_phone' => $contactPhone,
                 'contact_email' => $contactEmail,
-                'contact_whatsapp' => $tenant->contact_whatsapp,
+                'contact_whatsapp' => $tenant->contact_whatsapp ?: $tenant->whatsapp_sender_number,
+                'whatsapp_sender_number' => $tenant->whatsapp_sender_number ?: $tenant->contact_whatsapp,
                 'beneficiary_registration_open' => $tenant->beneficiary_registration_open !== false,
                 'portal_url' => "https://yumnan.com/ngo/{$shortSlug}/beneficiary",
                 'is_test_mode' => (bool) ($tenant->is_demo ?? false),
@@ -272,6 +273,30 @@ class BeneficiaryPortalController extends Controller
             }
         }
 
+        // Controlled resend cooldown: 60 seconds between OTP requests for the same phone & purpose
+        $enforceCooldown = $request->boolean('enforce_cooldown', !app()->environment('testing'));
+        if ($enforceCooldown) {
+            $lastOtp = DB::table('beneficiary_otps')
+                ->where('tenant_id', $tenant->id)
+                ->where('phone', $normPhone)
+                ->where('purpose', $validated['purpose'])
+                ->orderByDesc('id')
+                ->first();
+            if ($lastOtp && $lastOtp->created_at) {
+                $elapsed = now()->diffInSeconds(\Carbon\Carbon::parse($lastOtp->created_at), true);
+                $cooldown = \App\Services\WhatsAppService::RESEND_COOLDOWN_SECONDS;
+                if ($elapsed < $cooldown) {
+                    $retryAfter = max(1, (int) ($cooldown - $elapsed));
+                    return response()->json([
+                        'success' => false,
+                        'error_code' => 'OTP_COOLDOWN',
+                        'retry_after_seconds' => $retryAfter,
+                        'message' => "يرجى الانتظار {$retryAfter} ثانية قبل إعادة إرسال رمز التحقق.",
+                    ], 429);
+                }
+            }
+        }
+
         $code = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
 
         DB::table('beneficiary_otps')->insert([
@@ -287,11 +312,22 @@ class BeneficiaryPortalController extends Controller
             'updated_at' => now(),
         ]);
 
+        // Send OTP via WhatsApp & log real delivery status (sent / failed)
+        $waResult = \App\Services\WhatsAppService::sendOtp($tenant, $validated['phone'], $code, $validated['purpose']);
+
         $isDemoOrLocal = (bool) ($tenant->is_demo ?? false) || app()->environment(['local', 'testing']);
 
         $payload = [
             'success' => true,
-            'message' => 'تم إرسال رمز التحقق إلى رقم الجوال المسجل (صالح لمدة 10 دقائق).',
+            'message' => $waResult['status'] === 'sent'
+                ? "تم إرسال رمز التحقق عبر واتساب من الرقم {$waResult['sender_number']} (صالح لمدة 10 دقائق)."
+                : ($waResult['error_message'] ?: 'تعذّر إرسال رمز التحقق عبر واتساب حالياً.'),
+            'delivery_channel' => 'whatsapp',
+            'delivery_status' => $waResult['status'],
+            'sender_number' => $waResult['sender_number'],
+            'delivery_log_id' => $waResult['log_id'],
+            'delivery_error' => $waResult['error_message'],
+            'cooldown_seconds' => \App\Services\WhatsAppService::RESEND_COOLDOWN_SECONDS,
             'expires_in_seconds' => self::OTP_TTL_MINUTES * 60,
         ];
 
