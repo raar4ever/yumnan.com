@@ -751,6 +751,34 @@ export function SettingsView() {
                             {!u.must_change_password && (!u.invite_status || u.invite_status === "none") && (
                               <span className="text-2xs text-ink-muted">—</span>
                             )}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setUserFeedback(null);
+                                try {
+                                  const res = await apiRequest<{ message?: string; temporary_password?: string }>(
+                                    `/tenant/settings/users/${u.id}/resend-invite`,
+                                    { method: "POST", body: JSON.stringify({}) }
+                                  );
+                                  const extra = res?.temporary_password
+                                    ? ` | ${isAr ? "كلمة المرور المؤقتة:" : "Temp password:"} ${res.temporary_password}`
+                                    : "";
+                                  setUserFeedback({
+                                    ok: true,
+                                    text: (res?.message || (isAr ? "تم إرسال الدعوة" : "Invite sent")) + extra,
+                                  });
+                                  await fetchData();
+                                } catch (err: unknown) {
+                                  setUserFeedback({
+                                    ok: false,
+                                    text: err instanceof Error ? err.message : (isAr ? "تعذّر إرسال الدعوة" : "Failed"),
+                                  });
+                                }
+                              }}
+                              className="text-2xs font-bold text-brand hover:underline cursor-pointer"
+                            >
+                              {isAr ? "إرسال دعوة" : "Send invite"}
+                            </button>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">

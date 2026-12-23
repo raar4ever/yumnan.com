@@ -149,8 +149,8 @@ Route::prefix('v1')->group(function () {
             // Governance & General Assembly (Admin + Board Member + Auditor)
             Route::middleware(EnsureUserRole::class . ':board_member,auditor')->group(function () {
                 Route::get('/compliance-tracker', [GovernanceController::class, 'complianceTracker']);
-                Route::post('/compliance-tracker/{id}', [GovernanceController::class, 'updateStandard']);
                 Route::post('/compliance-tracker/seed-ncnp', [GovernanceController::class, 'seedNcnpStandards']);
+                Route::post('/compliance-tracker/{id}', [GovernanceController::class, 'updateStandard']);
                 Route::get('/governance/deadlines', [GovernanceController::class, 'listDeadlines']);
                 Route::post('/governance/deadlines', [GovernanceController::class, 'storeDeadline']);
                 Route::put('/governance/deadlines/{id}', [GovernanceController::class, 'updateDeadline']);
@@ -247,6 +247,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/settings/profile', [SettingsController::class, 'updateProfile']);
                 Route::post('/settings/disclosures', [SettingsController::class, 'storeDisclosure']);
                 Route::post('/settings/users', [SettingsController::class, 'storeUser']);
+                Route::post('/settings/users/{id}/resend-invite', [SettingsController::class, 'resendInvite']);
             });
         });
     });

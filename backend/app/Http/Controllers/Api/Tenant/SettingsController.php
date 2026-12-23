@@ -242,4 +242,76 @@ class SettingsController extends Controller
             'data' => $user,
         ], 201);
     }
+
+    /**
+     * Resend email invitation with a fresh temporary password and force password change on first login.
+     */
+    public function resendInvite(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $tenant = Tenant::find($tenantId);
+        $user = User::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $tempPassword = 'Ymn@' . \Illuminate\Support\Str::random(8);
+        $user->update([
+            'password' => Hash::make($tempPassword),
+            'must_change_password' => true,
+            'invited_at' => now(),
+        ]);
+
+        \App\Models\PlatformSetting::applyMailConfig();
+        $smtp = \App\Models\PlatformSetting::current();
+        $loginUrl = rtrim((string) env('FRONTEND_URL', 'https://yumnan.com'), '/') . '/login';
+        $ngoName = $tenant?->ngo_name ?? 'منصة يمنان';
+        $subject = "دعوة انضمام إلى {$ngoName} — منصة يمنان";
+        $body = "مرحباً {$user->name}،\n\nتمت دعوتك للانضمام إلى بوابة ({$ngoName}) على منصة يمنان.\n"
+            . "رابط الدخول: {$loginUrl}\n"
+            . "البريد الإلكتروني: {$user->email}\n"
+            . "كلمة المرور المؤقتة: {$tempPassword}\n\n"
+            . "سيُطلب منك تغيير كلمة المرور فور تسجيل الدخول الأول.";
+
+        $sent = false;
+        $err = null;
+        try {
+            \Illuminate\Support\Facades\Mail::raw($body, function ($m) use ($user, $subject) {
+                $m->to($user->email, $user->name)->subject($subject);
+            });
+            $sent = true;
+        } catch (\Throwable $e) {
+            $err = $e->getMessage();
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+            \Illuminate\Support\Facades\DB::table('email_delivery_logs')->insert([
+                'tenant_id' => $tenantId,
+                'recipient_email' => $user->email,
+                'subject' => $subject,
+                'purpose' => 'invite',
+                'status' => $sent ? 'sent' : 'failed',
+                'error_message' => $err,
+                'smtp_host' => $smtp->mail_host ?: config('mail.mailers.smtp.host'),
+                'encryption' => $smtp->mail_encryption ?: config('mail.mailers.smtp.encryption'),
+                'created_at' => now(),
+            ]);
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'auth',
+                'update',
+                "إعادة إرسال دعوة بريدية للمستخدم {$user->name} ({$user->email}) — الحالة: " . ($sent ? 'تم الإرسال' : 'فشل'),
+                ['user_id' => $user->id, 'invite_sent' => $sent]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => $sent
+                ? "تم إرسال الدعوة البريدية إلى {$user->email} بنجاح."
+                : "تم تحديث كلمة المرور المؤقتة وتعذّر إرسال البريد: {$err}",
+            'invite_sent' => $sent,
+            'temporary_password' => $tempPassword,
+        ]);
+    }
 }

@@ -799,9 +799,28 @@ export function GovernanceView() {
               icon={ShieldCheck}
               title={tr("لا توجد معايير امتثال مسجلة", "No compliance standards")}
               description={tr(
-                "ستظهر معايير الامتثال والشفافية والسلامة المالية هنا فور توفرها.",
-                "Compliance standards will appear here once configured."
+                "حمّل معايير الحوكمة المنشورة للمركز الوطني (6 معايير) للبدء بالتقييم وإرفاق الأدلة.",
+                "Load the 6 official NCNP governance standards to begin evaluation and evidence collection."
               )}
+              action={
+                <Button
+                  variant="accent"
+                  onClick={async () => {
+                    try {
+                      await apiRequest("/tenant/compliance-tracker/seed-ncnp", {
+                        method: "POST",
+                        body: JSON.stringify({}),
+                      });
+                      await fetchGovernanceData();
+                    } catch (err) {
+                      console.error("Seed NCNP failed", err);
+                    }
+                  }}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{tr("تحميل معايير المركز الوطني (NCNP)", "Load NCNP Standards")}</span>
+                </Button>
+              }
             />
           ) : (
             <SurfaceCard className="overflow-hidden space-y-4">

@@ -284,19 +284,45 @@ class AccountingController extends Controller
             'posted_by' => $request->user()->id,
         ]);
 
+        // Check if any credited leaf cash/bank account now has a negative balance
+        $negativeWarning = null;
+        foreach ($entry->lines as $line) {
+            $acc = $line->account;
+            if (
+                $acc &&
+                $acc->account_type === 'asset' &&
+                $acc->level >= 3 &&
+                (str_starts_with($acc->account_code, '1101') || str_starts_with($acc->account_code, '1102') || str_starts_with($acc->account_code, '1103'))
+            ) {
+                $bal = (float) \App\Models\JournalEntryLine::join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+                    ->where('journal_entries.tenant_id', $tenantId)
+                    ->where('journal_entries.status', 'posted')
+                    ->where('journal_entry_lines.account_id', $acc->id)
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as b')
+                    ->value('b');
+                if ($bal < -0.009) {
+                    $negativeWarning = "تنبيه مالي: رصيد الحساب البنكي ({$acc->account_code} — {$acc->account_name}) أصبح سالباً (" . number_format($bal, 2) . " ر.س)!";
+                    break;
+                }
+            }
+        }
+
         try {
             \App\Models\ActivityLog::record(
                 $tenantId,
                 'financial',
                 'approve',
-                "ترحيل القيد المحاسبي المعتمد ({$entry->entry_number}) إلى دفتر الأستاذ",
-                ['entry_id' => $entry->id]
+                "ترحيل القيد المحاسبي المعتمد ({$entry->entry_number}) إلى دفتر الأستاذ" . ($negativeWarning ? " — {$negativeWarning}" : ''),
+                ['entry_id' => $entry->id, 'negative_bank_warning' => $negativeWarning]
             );
         } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
-            'message' => "تم ترحيل القيد ({$entry->entry_number}) إلى دفتر الأستاذ بنجاح.",
+            'message' => $negativeWarning
+                ? "تم ترحيل القيد ({$entry->entry_number}) مع {$negativeWarning}"
+                : "تم ترحيل القيد ({$entry->entry_number}) إلى دفتر الأستاذ بنجاح.",
+            'negative_bank_warning' => $negativeWarning,
             'data' => $entry->fresh(),
         ]);
     }

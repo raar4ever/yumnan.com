@@ -999,13 +999,18 @@ export function AccountingView() {
                     <button
                       type="button"
                       onClick={async () => {
-                        setFiscalLockDate("");
                         setFiscalFeedback(null);
-                        await apiRequest("/tenant/accounting/fiscal-lock", {
-                          method: "PUT",
-                          body: JSON.stringify({ fiscal_lock_date: null }),
-                        });
-                        setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
+                        try {
+                          await apiRequest("/tenant/accounting/fiscal-lock", {
+                            method: "PUT",
+                            body: JSON.stringify({ fiscal_lock_date: null }),
+                          });
+                          setFiscalLockDate("");
+                          setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
+                          await fetchAccountingData();
+                        } catch {
+                          // ignore
+                        }
                       }}
                       className="text-2xs font-bold text-brand hover:underline cursor-pointer px-1"
                     >
@@ -1101,13 +1106,21 @@ export function AccountingView() {
                             variant="accent"
                             onClick={async () => {
                               try {
-                                await apiRequest(`/tenant/journal-entries/${je.id}/post`, {
-                                  method: "POST",
-                                  body: JSON.stringify({}),
-                                });
+                                const res = await apiRequest<{ message?: string; negative_bank_warning?: string | null }>(
+                                  `/tenant/journal-entries/${je.id}/post`,
+                                  {
+                                    method: "POST",
+                                    body: JSON.stringify({}),
+                                  }
+                                );
+                                if (res?.negative_bank_warning) {
+                                  setFiscalFeedback(res.negative_bank_warning);
+                                } else if (res?.message) {
+                                  setFiscalFeedback(res.message);
+                                }
                                 await fetchAccountingData();
-                              } catch (err) {
-                                console.error("Post failed", err);
+                              } catch (err: unknown) {
+                                setFiscalFeedback(err instanceof Error ? err.message : tr("تعذّر ترحيل القيد", "Post failed"));
                               }
                             }}
                           >
