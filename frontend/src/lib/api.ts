@@ -7,8 +7,9 @@ export async function apiRequest<T = any>(
   const token = typeof window !== "undefined" ? localStorage.getItem("yumnan_token") : null;
   const activeTenantId = typeof window !== "undefined" ? localStorage.getItem("yumnan_active_tenant_id") : null;
 
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     Accept: "application/json",
     ...(options.headers as Record<string, string>),
   };

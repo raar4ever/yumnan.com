@@ -266,6 +266,9 @@ export function PlatformSettingsView() {
           if (Array.isArray(res.email_delivery_logs)) {
             setEmailLogs(res.email_delivery_logs);
           }
+          if (res.mail_auth_status) {
+            setMailAuthStatus(res.mail_auth_status);
+          }
         }
       })
       .catch(() => {

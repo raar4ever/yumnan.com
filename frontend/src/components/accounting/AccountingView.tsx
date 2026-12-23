@@ -240,6 +240,7 @@ export function AccountingView() {
   const [entryForm, setEntryForm] = useState<EntryFormState>(createInitialEntryForm);
   const [entryError, setEntryError] = useState<string | null>(null);
   const [fiscalLockDate, setFiscalLockDate] = useState<string>("");
+  const [savedFiscalLockDate, setSavedFiscalLockDate] = useState<string>("");
   const [fiscalFeedback, setFiscalFeedback] = useState<string | null>(null);
   const [bankRefreshKey, setBankRefreshKey] = useState(0);
   const [reverseModal, setReverseModal] = useState<{ id: number; entry_number: string; reason: string } | null>(null);
@@ -355,7 +356,9 @@ export function AccountingView() {
       if (ccRes.success) setCostCenters(ccRes.data);
       if (jeRes.success) {
         setJournalEntries(jeRes.data);
-        setFiscalLockDate((jeRes as any).fiscal_lock_date || "");
+        const locked = (jeRes as any).fiscal_lock_date || "";
+        setSavedFiscalLockDate(locked);
+        setFiscalLockDate(locked);
       }
       if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data);
       setBankRefreshKey((k) => k + 1);
@@ -381,7 +384,9 @@ export function AccountingView() {
         if (ccRes.success) setCostCenters(ccRes.data);
         if (jeRes.success) {
         setJournalEntries(jeRes.data);
-        setFiscalLockDate((jeRes as any).fiscal_lock_date || "");
+        const locked = (jeRes as any).fiscal_lock_date || "";
+        setSavedFiscalLockDate(locked);
+        setFiscalLockDate(locked);
       }
         if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data);
       } catch (err: unknown) {
@@ -712,6 +717,101 @@ export function AccountingView() {
         }
       />
 
+      {/* Global Fiscal Period Close / Reopen Control Bar (visible on all accounting tabs) */}
+      <SurfaceCard className="py-3 px-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Lock className="w-4 h-4 text-brand shrink-0" />
+            <span className="font-bold text-ink">{tr("إقفال الفترة المالية:", "Fiscal Period Lock:")}</span>
+            {savedFiscalLockDate ? (
+              <Badge tone="warning">{tr(`مقفلة حتى ${savedFiscalLockDate}`, `Locked ≤ ${savedFiscalLockDate}`)}</Badge>
+            ) : (
+              <Badge tone="success">{tr("الفترة مفتوحة", "Period Open")}</Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label={tr("تاريخ إقفال الفترة المالية", "Fiscal lock date")}
+              value={fiscalLockDate}
+              onChange={(e) => setFiscalLockDate(e.target.value || "")}
+              className="px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-ink focus:outline-none focus:border-brand"
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!fiscalLockDate}
+              onClick={async () => {
+                if (!fiscalLockDate) return;
+                setFiscalFeedback(null);
+                try {
+                  const res = await apiRequest<{ message?: string }>("/tenant/accounting/fiscal-lock", {
+                    method: "PUT",
+                    body: JSON.stringify({ fiscal_lock_date: fiscalLockDate }),
+                  });
+                  setSavedFiscalLockDate(fiscalLockDate);
+                  setFiscalFeedback(
+                    res?.message ||
+                      tr(`تم إقفال الفترة المالية حتى ${fiscalLockDate} بنجاح.`, `Fiscal period locked through ${fiscalLockDate}.`)
+                  );
+                  await fetchAccountingData();
+                } catch (err: unknown) {
+                  setFiscalFeedback(err instanceof Error ? err.message : tr("تعذّر إقفال الفترة", "Failed to lock period"));
+                }
+              }}
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>{tr("إقفال الفترة", "Close Period")}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!savedFiscalLockDate}
+              onClick={async () => {
+                if (!savedFiscalLockDate) return;
+                setFiscalFeedback(null);
+                try {
+                  const res = await apiRequest<{ message?: string }>("/tenant/accounting/fiscal-lock", {
+                    method: "PUT",
+                    body: JSON.stringify({ fiscal_lock_date: null }),
+                  });
+                  setSavedFiscalLockDate("");
+                  setFiscalLockDate("");
+                  setFiscalFeedback(
+                    res?.message || tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened successfully.")
+                  );
+                  await fetchAccountingData();
+                } catch (err: unknown) {
+                  setFiscalFeedback(err instanceof Error ? err.message : tr("تعذّرت إعادة فتح الفترة", "Failed to reopen period"));
+                }
+              }}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{tr("إعادة فتح الفترة", "Reopen Period")}</span>
+            </Button>
+          </div>
+        </div>
+        {fiscalFeedback && (
+          <div
+            className={`mt-3 p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-3 ${
+              fiscalFeedback.includes("تنبيه") || fiscalFeedback.toLowerCase().includes("warning")
+                ? "bg-rose-50 border-rose-200 text-rose-900"
+                : "bg-emerald-50 border-emerald-200 text-emerald-900"
+            }`}
+          >
+            <span>{fiscalFeedback}</span>
+            <button
+              type="button"
+              onClick={() => setFiscalFeedback(null)}
+              className="text-current opacity-60 hover:opacity-100 font-bold px-1 cursor-pointer"
+              aria-label={tr("إغلاق", "Dismiss")}
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </SurfaceCard>
+
       {/* Main Navigation Tabs */}
       <Tabs<AccountingTab>
         value={activeTab}
@@ -967,101 +1067,11 @@ export function AccountingView() {
               <p className="text-xs text-ink-muted mt-0.5">{t("accounting.balance_status")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-control bg-surface-muted border border-line text-xs">
-                <Lock className="w-3.5 h-3.5 text-brand" />
-                <span className="text-ink-muted font-semibold">{tr("إقفال الفترة حتى:", "Fiscal lock:")}</span>
-                <input
-                  type="date"
-                  value={fiscalLockDate}
-                  onChange={(e) => setFiscalLockDate(e.target.value || "")}
-                  className="bg-transparent font-mono text-xs text-ink focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setFiscalFeedback(null);
-                    try {
-                      const res = await apiRequest<{ message?: string }>("/tenant/accounting/fiscal-lock", {
-                        method: "PUT",
-                        body: JSON.stringify({ fiscal_lock_date: fiscalLockDate || null }),
-                      });
-                      setFiscalFeedback(
-                        res?.message ||
-                          (fiscalLockDate
-                            ? tr(`تم إقفال الفترة المالية حتى ${fiscalLockDate}`, `Fiscal period locked through ${fiscalLockDate}`)
-                            : tr("تمت إعادة فتح الفترة المالية", "Fiscal period reopened"))
-                      );
-                      await fetchAccountingData();
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  className="px-2 py-0.5 rounded bg-brand text-white text-2xs font-bold hover:opacity-90 cursor-pointer"
-                >
-                  {tr("حفظ الإقفال", "Save Lock")}
-                </button>
-                {fiscalLockDate ? (
-                  <Badge tone="warning">{tr(`مقفلة حتى ${fiscalLockDate}`, `Locked ≤ ${fiscalLockDate}`)}</Badge>
-                ) : (
-                  <Badge tone="success">{tr("الفترة مفتوحة", "Open")}</Badge>
-                )}
-                <button
-                  type="button"
-                  disabled={!fiscalLockDate}
-                  onClick={async () => {
-                    if (!fiscalLockDate) return;
-                    setFiscalFeedback(null);
-                    try {
-                      await apiRequest("/tenant/accounting/fiscal-lock", {
-                        method: "PUT",
-                        body: JSON.stringify({ fiscal_lock_date: null }),
-                      });
-                      setFiscalLockDate("");
-                      setFiscalFeedback(tr("تمت إعادة فتح الفترة المالية بنجاح.", "Fiscal period reopened."));
-                      await fetchAccountingData();
-                    } catch {
-                      // ignore
-                    }
-                  }}
-                  title={
-                    fiscalLockDate
-                      ? tr("إعادة فتح الفترة المغلقة", "Reopen locked period")
-                      : tr("الفترة مفتوحة حالياً", "Period is currently open")
-                  }
-                  className={`px-2 py-0.5 rounded text-2xs font-bold border transition-colors ${
-                    fiscalLockDate
-                      ? "border-brand/40 text-brand hover:bg-brand/10 cursor-pointer"
-                      : "border-line text-ink-muted/60 cursor-not-allowed"
-                  }`}
-                >
-                  {tr("إعادة فتح الفترة", "Reopen Period")}
-                </button>
-              </div>
               <Badge tone="neutral" className="font-mono tabular-nums w-fit">
                 {journalEntries.length} {tr("قيد", "entries")}
               </Badge>
             </div>
           </div>
-
-          {fiscalFeedback && (
-            <div
-              className={`p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-3 ${
-                fiscalFeedback.includes("تنبيه") || fiscalFeedback.toLowerCase().includes("warning")
-                  ? "bg-rose-50 border-rose-200 text-rose-900"
-                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
-              }`}
-            >
-              <span>{fiscalFeedback}</span>
-              <button
-                type="button"
-                onClick={() => setFiscalFeedback(null)}
-                className="text-current opacity-60 hover:opacity-100 font-bold px-1 cursor-pointer"
-                aria-label={tr("إغلاق", "Dismiss")}
-              >
-                ×
-              </button>
-            </div>
-          )}
 
           {loading ? (
             <div className="py-12 text-center">
