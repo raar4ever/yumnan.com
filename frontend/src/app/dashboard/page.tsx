@@ -63,6 +63,28 @@ export default function DashboardPage() {
     employee: "موظف تشغيلي",
   };
 
+  const ALLOWED_TABS_BY_ROLE: Record<string, string[]> = {
+    admin: [
+      "dashboard", "accounting", "beneficiaries", "governance", "donors",
+      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
+      "settings", "public-portal",
+    ],
+    employee: [
+      "dashboard", "accounting", "donors", "volunteers", "hr",
+      "inventory", "correspondence", "fleet", "audit-trail", "settings",
+    ],
+    accountant: ["dashboard", "accounting", "donors", "inventory", "hr", "audit-trail", "settings"],
+    auditor: [
+      "dashboard", "accounting", "beneficiaries", "governance", "donors",
+      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail", "settings",
+    ],
+    researcher: ["dashboard", "beneficiaries", "volunteers", "correspondence", "public-portal"],
+    social_worker: ["dashboard", "beneficiaries", "public-portal"],
+    fleet_officer: ["dashboard", "fleet", "inventory"],
+    hr_manager: ["dashboard", "hr", "volunteers", "correspondence"],
+    board_member: ["dashboard", "governance", "correspondence", "audit-trail"],
+  };
+
   const handleSelectRole = (nextRole: string) => {
     setActiveRole(nextRole);
     // If switching to a restricted role while viewing a financial/restricted tab, return to dashboard
@@ -74,6 +96,9 @@ export default function DashboardPage() {
   };
   const activeRole = roleOverride ?? defaultRole;
   const currentTab = tabOverride ?? defaultTab;
+  const isTabAllowedForRole =
+    activeRole === "admin" ||
+    (ALLOWED_TABS_BY_ROLE[activeRole] ?? ["dashboard"]).includes(currentTab);
 
   // Restore inspected tenant context across page reloads (for Super Admin preview)
   useEffect(() => {
@@ -302,6 +327,23 @@ export default function DashboardPage() {
             ) : (
               <ExecutiveOverviewView onNavigateTab={selectTab} />
             )
+          ) : !isTabAllowedForRole ? (
+            <div className="max-w-lg mx-auto my-12 p-8 rounded-2xl bg-surface border border-rose-200 shadow-card text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-mono font-black text-base flex items-center justify-center mx-auto">
+                403
+              </div>
+              <h2 className="text-lg font-bold text-ink">وصول غير مصرح به</h2>
+              <p className="text-sm text-ink-muted leading-relaxed">
+                دورك الحالي ({ROLE_LABELS_AR[activeRole] || activeRole}) لا يملك صلاحية الوصول إلى هذا القسم وفق مصفوفة الصلاحيات المفروضة على الخادم (Spatie RBAC).
+              </p>
+              <button
+                type="button"
+                onClick={() => selectTab("dashboard")}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <span>العودة إلى لوحة القيادة</span>
+              </button>
+            </div>
           ) : (
             <>
               {currentTab === "dashboard" && <TenantDashboard onNavigate={selectTab} />}
