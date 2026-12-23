@@ -1422,16 +1422,18 @@ export function BeneficiariesView() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label={tr("تاريخ الميلاد", "Birth Date")}>
+            <Field label={tr("تاريخ الميلاد", "Birth Date")} required>
               <Input
                 type="date"
+                required
                 className="font-mono"
                 value={formData.birth_date || ""}
                 onChange={(e) => setFormData({ ...formData, birth_date: e.target.value })}
               />
             </Field>
-            <Field label={tr("الجنسية", "Nationality")}>
+            <Field label={tr("الجنسية", "Nationality")} required>
               <Select
+                required
                 value={formData.nationality || "المملكة العربية السعودية"}
                 onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
               >
@@ -1440,8 +1442,9 @@ export function BeneficiariesView() {
                 ))}
               </Select>
             </Field>
-            <Field label={tr("مسجل في الضمان الاجتماعي؟", "Social Security?")}>
+            <Field label={tr("مسجل في الضمان الاجتماعي؟", "Social Security?")} required>
               <Select
+                required
                 value={formData.is_social_security_registered ? "yes" : "no"}
                 onChange={(e) => setFormData({ ...formData, is_social_security_registered: e.target.value === "yes" })}
               >
@@ -1519,20 +1522,23 @@ export function BeneficiariesView() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label={tr("المدينة", "City")}>
+            <Field label={tr("المدينة", "City")} required>
               <CitySelect
+                required
                 value={formData.city || ""}
                 onChange={(val) => setFormData({ ...formData, city: val })}
               />
             </Field>
-            <Field label={tr("الحي", "District")}>
+            <Field label={tr("الحي", "District")} required>
               <Input
+                required
                 value={formData.district || ""}
                 onChange={(e) => setFormData({ ...formData, district: e.target.value })}
               />
             </Field>
-            <Field label={tr("الشارع", "Street")}>
+            <Field label={tr("الشارع", "Street")} required>
               <Input
+                required
                 value={formData.street || ""}
                 onChange={(e) => setFormData({ ...formData, street: e.target.value })}
               />
@@ -1562,8 +1568,9 @@ export function BeneficiariesView() {
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label={tr("نوع السكن", "Housing Type")}>
+            <Field label={tr("نوع السكن", "Housing Type")} required>
               <Select
+                required
                 value={formData.housing_type || "rented"}
                 onChange={(e) => setFormData({ ...formData, housing_type: e.target.value })}
               >
@@ -1608,8 +1615,9 @@ export function BeneficiariesView() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label={tr("نوع المساعدة المطلوبة", "Requested Aid Type")}>
+            <Field label={tr("نوع المساعدة المطلوبة", "Requested Aid Type")} required>
               <Select
+                required
                 value={formData.requested_aid_type || "food_basket"}
                 onChange={(e) => setFormData({ ...formData, requested_aid_type: e.target.value })}
               >
@@ -1650,9 +1658,10 @@ export function BeneficiariesView() {
             <p className="font-semibold text-ink">{tr("المستندات المصنفة (PDF / JPG / PNG)", "Categorized Documents")}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-medium text-ink-soft mb-1">{tr("صورة الهوية الوطنية / الإقامة", "National ID / Iqama")}</label>
+                <label className="block font-medium text-ink-soft mb-1">{tr("صورة الهوية الوطنية / الإقامة *", "National ID / Iqama *")}</label>
                 <input
                   type="file"
+                  required
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
                   onChange={(e) => setCreateDocs((prev) => ({ ...prev, national_id: e.target.files?.[0] || null }))}
                   className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
@@ -1660,10 +1669,11 @@ export function BeneficiariesView() {
               </div>
               <div>
                 <label className="block font-medium text-ink-soft mb-1">
-                  {tr("عقد الإيجار", "Lease Contract")} {formData.housing_type === "rented" ? "*" : ""}
+                  {tr("عقد الإيجار", "Lease Contract")} {formData.housing_type === "rented" ? "*" : tr("(اختياري)", "(Optional)")}
                 </label>
                 <input
                   type="file"
+                  required={formData.housing_type === "rented"}
                   accept=".pdf,.jpg,.jpeg,.png,.webp"
                   onChange={(e) => setCreateDocs((prev) => ({ ...prev, lease_contract: e.target.files?.[0] || null }))}
                   className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"

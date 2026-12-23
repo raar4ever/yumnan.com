@@ -418,10 +418,28 @@ class BeneficiaryPortalTest extends TestCase
         ]);
         RolePermissionService::syncUserRole($distributor);
 
-        $this->actingAs($distributor)
+        $lookupPayload = $this->actingAs($distributor)
             ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
             ->assertOk()
-            ->assertJsonPath('data.beneficiary.location_map_url', 'https://www.google.com/maps?q=24.6911,46.6853');
+            ->assertJsonPath('data.beneficiary.location_map_url', 'https://www.google.com/maps?q=24.6911,46.6853')
+            ->assertJsonPath('data.beneficiary.national_id_masked', '10******55')
+            ->json('data.beneficiary');
+        $this->assertArrayNotHasKey('national_id', $lookupPayload);
+        $this->assertArrayNotHasKey('birth_date', $lookupPayload);
+        $this->assertArrayNotHasKey('attachments_json', $lookupPayload);
+        $this->assertArrayNotHasKey('applicant_signature', $lookupPayload);
+
+        // Real distributor reading beneficiaries list & timeline MUST NOT see raw national_id, birth_date, docs, or signature
+        $distTimeline = $this->actingAs($distributor)
+            ->getJson("/api/v1/tenant/beneficiaries/{$ben->id}/timeline")
+            ->assertOk()
+            ->json('data.beneficiary');
+        $this->assertSame('10******55', $distTimeline['national_id']);
+        $this->assertNull($distTimeline['birth_date']);
+        $this->assertNull($distTimeline['attachments_json']);
+        $this->assertNull($distTimeline['applicant_signature']);
+        $this->assertSame('https://www.google.com/maps?q=24.6911,46.6853', $distTimeline['location_map_url']);
+        $this->assertStringNotContainsString('1088776655', json_encode($distTimeline));
 
         $accountant = User::create([
             'tenant_id' => $tenant->id,

@@ -15,6 +15,30 @@ use Illuminate\Support\Str;
 
 class BeneficiaryController extends Controller
 {
+    private function isDistributorContext(Request $request): bool
+    {
+        $user = $request->user();
+        if (!$user) {
+            return false;
+        }
+        $previewRole = strtolower(trim((string) $request->header('X-Preview-Role', '')));
+        if (($user->isSuperAdmin() || $user->user_type === 'admin') && $previewRole !== '') {
+            return $previewRole === 'distributor';
+        }
+        return $user->user_type === 'distributor';
+    }
+
+    private function sanitizeForDistributor(Beneficiary $b): array
+    {
+        $arr = $b->toArray();
+        $arr['national_id'] = \App\Http\Controllers\Api\BeneficiaryPortalController::maskNationalId($b->national_id);
+        $arr['birth_date'] = null;
+        $arr['attachments_json'] = null;
+        $arr['applicant_signature'] = null;
+        $arr['iban'] = null;
+        return $arr;
+    }
+
     /**
      * List all beneficiaries with their family metrics.
      */
@@ -27,9 +51,13 @@ class BeneficiaryController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
+        $payload = $this->isDistributorContext($request)
+            ? $beneficiaries->map(fn (Beneficiary $b) => $this->sanitizeForDistributor($b))->values()
+            : $beneficiaries;
+
         return response()->json([
             'success' => true,
-            'data' => $beneficiaries,
+            'data' => $payload,
         ]);
     }
 
@@ -767,10 +795,14 @@ class BeneficiaryController extends Controller
 
         usort($events, fn ($a, $b) => strcmp((string) $b['date'], (string) $a['date']));
 
+        $benPayload = $this->isDistributorContext($request)
+            ? $this->sanitizeForDistributor($beneficiary)
+            : $beneficiary;
+
         return response()->json([
             'success' => true,
             'data' => [
-                'beneficiary' => $beneficiary,
+                'beneficiary' => $benPayload,
                 'events' => $events,
             ],
         ]);

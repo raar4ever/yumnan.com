@@ -959,9 +959,10 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         </select>
                       </div>
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">الدخل الشهري (ر.س)</label>
+                        <label className="block font-medium text-ink-soft mb-1">الدخل الشهري (ر.س) *</label>
                         <input
                           type="number"
+                          required
                           min={0}
                           value={regForm.monthly_income}
                           onChange={(e) => setRegForm({ ...regForm, monthly_income: Number(e.target.value) || 0 })}
