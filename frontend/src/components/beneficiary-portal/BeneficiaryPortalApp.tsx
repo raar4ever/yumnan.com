@@ -5,6 +5,9 @@ import { QrCodeImage } from "../ui/QrCodeImage";
 import { BarcodeSvg } from "../ui/BarcodeSvg";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
+import { LocationPinPicker } from "../ui/LocationPinPicker";
+import { SignaturePad } from "../ui/SignaturePad";
+import { COUNTRIES_AR } from "../../lib/countries";
 import {
   AlertTriangle,
   Bell,
@@ -133,20 +136,71 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   const [regForm, setRegForm] = useState({
     full_name: "",
     national_id: "",
+    birth_date: "",
+    nationality: "المملكة العربية السعودية",
+    is_social_security_registered: false,
     phone: "",
+    secondary_phone: "",
     city: "",
+    district: "",
+    street: "",
+    building_number: "",
+    nearby_landmark: "",
+    location_lat: null as number | null,
+    location_lng: null as number | null,
     housing_type: "rented",
+    housing_other_details: "",
     marital_status: "married",
-    family_members_count: 1,
+    sons_count: 0,
+    daughters_count: 0,
     monthly_income: 0,
+    monthly_rent_amount: 0,
     monthly_expenses: 0,
     social_status_category: "impoverished",
+    requested_aid_type: "food_basket",
+    requested_aid_other_details: "",
     iban: "",
     bank_name: "",
+    declaration_accepted: false,
+    applicant_name: "",
+    applicant_signature: "",
+  });
+  const [regDocs, setRegDocs] = useState<{
+    national_id: File | null;
+    lease_contract: File | null;
+    medical_report: File | null;
+    other: File | null;
+  }>({
+    national_id: null,
+    lease_contract: null,
+    medical_report: null,
+    other: null,
   });
   const [regDependents, setRegDependents] = useState<
     Array<{ full_name: string; relationship: string; national_id: string }>
   >([]);
+
+  const computedFamilyTotal = Math.max(
+    1,
+    1 +
+      (Number(regForm.sons_count) || 0) +
+      (Number(regForm.daughters_count) || 0) +
+      (regForm.marital_status === "married" ? 1 : 0),
+    regDependents.length + 1
+  );
+
+  const todayGregorian = new Intl.DateTimeFormat("ar-SA", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    calendar: "gregory",
+  }).format(new Date());
+
+  const todayHijri = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(new Date());
 
   // Dashboard inner forms
   const [aidForm, setAidForm] = useState({
@@ -273,16 +327,75 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     resetMessages();
+    if (!regForm.declaration_accepted) {
+      setErrorMsg("يرجى الموافقة على الإقرار الإلزامي بصحة البيانات قبل إرسال الطلب.");
+      return;
+    }
+    if (!regDocs.national_id) {
+      setErrorMsg("يرجى إرفاق صورة الهوية الوطنية أو الإقامة (مستند إلزامي).");
+      return;
+    }
+    if (regForm.housing_type === "rented" && !regDocs.lease_contract) {
+      setErrorMsg("يرجى إرفاق عقد الإيجار عند اختيار نوع السكن «إيجار».");
+      return;
+    }
+    if (!regForm.applicant_signature) {
+      setErrorMsg("يرجى التوقيع الإلكتروني في خانة التوقيع قبل تأكيد التسجيل.");
+      return;
+    }
     setBusy(true);
     try {
+      const fd = new FormData();
+      fd.append("full_name", regForm.full_name);
+      fd.append("national_id", regForm.national_id);
+      if (regForm.birth_date) fd.append("birth_date", regForm.birth_date);
+      if (regForm.nationality) fd.append("nationality", regForm.nationality);
+      fd.append("is_social_security_registered", regForm.is_social_security_registered ? "1" : "0");
+      fd.append("phone", regForm.phone);
+      if (regForm.secondary_phone.trim()) fd.append("secondary_phone", regForm.secondary_phone.trim());
+      if (regForm.city) fd.append("city", regForm.city);
+      if (regForm.district.trim()) fd.append("district", regForm.district.trim());
+      if (regForm.street.trim()) fd.append("street", regForm.street.trim());
+      if (regForm.building_number.trim()) fd.append("building_number", regForm.building_number.trim());
+      if (regForm.nearby_landmark.trim()) fd.append("nearby_landmark", regForm.nearby_landmark.trim());
+      if (regForm.location_lat !== null && regForm.location_lng !== null) {
+        fd.append("location_lat", String(regForm.location_lat));
+        fd.append("location_lng", String(regForm.location_lng));
+      }
+      fd.append("housing_type", regForm.housing_type);
+      if (regForm.housing_type === "other" && regForm.housing_other_details.trim()) {
+        fd.append("housing_other_details", regForm.housing_other_details.trim());
+      }
+      fd.append("marital_status", regForm.marital_status);
+      fd.append("sons_count", String(Number(regForm.sons_count) || 0));
+      fd.append("daughters_count", String(Number(regForm.daughters_count) || 0));
+      fd.append("family_members_count", String(computedFamilyTotal));
+      fd.append("monthly_income", String(Number(regForm.monthly_income) || 0));
+      fd.append("monthly_rent_amount", String(Number(regForm.monthly_rent_amount) || 0));
+      fd.append("monthly_expenses", String(Number(regForm.monthly_expenses) || Number(regForm.monthly_rent_amount) || 0));
+      fd.append("social_status_category", regForm.social_status_category);
+      fd.append("requested_aid_type", regForm.requested_aid_type);
+      if (regForm.requested_aid_type === "other" && regForm.requested_aid_other_details.trim()) {
+        fd.append("requested_aid_other_details", regForm.requested_aid_other_details.trim());
+      }
+      if (regForm.iban.trim()) fd.append("iban", regForm.iban.trim());
+      if (regForm.bank_name.trim()) fd.append("bank_name", regForm.bank_name.trim());
+      fd.append("declaration_accepted", "1");
+      fd.append("applicant_name", regForm.applicant_name.trim() || regForm.full_name.trim());
+      fd.append("applicant_signature", regForm.applicant_signature);
+      fd.append("otp_code", otpCode.trim());
+      const validDeps = regDependents.filter((d) => d.full_name.trim() !== "");
+      if (validDeps.length > 0) {
+        fd.append("dependents", JSON.stringify(validDeps));
+      }
+      if (regDocs.national_id) fd.append("doc_national_id", regDocs.national_id);
+      if (regDocs.lease_contract) fd.append("doc_lease_contract", regDocs.lease_contract);
+      if (regDocs.medical_report) fd.append("doc_medical_report", regDocs.medical_report);
+      if (regDocs.other) fd.append("doc_other", regDocs.other);
+
       const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/register`, {
         method: "POST",
-        body: JSON.stringify({
-          ...regForm,
-          family_members_count: Math.max(regForm.family_members_count, regDependents.length + 1),
-          dependents: regDependents.filter((d) => d.full_name.trim() !== ""),
-          otp_code: otpCode.trim(),
-        }),
+        body: fd,
       });
       if (res?.data?.token) {
         localStorage.setItem(tokenKey, res.data.token);
@@ -626,10 +739,27 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     التسجيل للمستفيدين الجدد مغلق حالياً من قِبل الجهة.
                   </div>
                 ) : (
-                  <form onSubmit={handleRegister} className="space-y-3.5 text-xs">
+                  <form onSubmit={handleRegister} className="space-y-4 text-xs">
+                    {/* 1. Automatic Application Metadata (Number + Hijri & Gregorian Dates) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-control bg-surface-muted border border-line">
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">رقم الطلب</span>
+                        <span className="font-mono font-semibold text-brand">يُصدر تلقائياً عند الإرسال</span>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">تاريخ التقديم (هجري)</span>
+                        <span className="font-semibold text-ink">{todayHijri}</span>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">تاريخ التقديم (ميلادي)</span>
+                        <span className="font-semibold text-ink">{todayGregorian}</span>
+                      </div>
+                    </div>
+
+                    {/* 2. Personal Info: Name, ID, Birth Date, Nationality, Social Security, Phones */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">الاسم الكامل</label>
+                        <label className="block font-medium text-ink-soft mb-1">الاسم الكامل *</label>
                         <input
                           required
                           value={regForm.full_name}
@@ -638,7 +768,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة</label>
+                        <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة *</label>
                         <input
                           required
                           dir="ltr"
@@ -647,11 +777,36 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                         />
                       </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">تاريخ الميلاد *</label>
+                        <input
+                          type="date"
+                          required
+                          value={regForm.birth_date}
+                          onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">الجنسية *</label>
+                        <select
+                          required
+                          value={regForm.nationality}
+                          onChange={(e) => setRegForm({ ...regForm, nationality: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          {COUNTRIES_AR.map((country) => (
+                            <option key={country} value={country}>
+                              {country}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">رقم الجوال (10 أرقام)</label>
+                        <label className="block font-medium text-ink-soft mb-1">رقم الجوال الأساسي (10 أرقام) *</label>
                         <PhoneInput
                           required
                           value={regForm.phone}
@@ -660,26 +815,30 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">المدينة</label>
-                        <CitySelect
-                          value={regForm.city}
-                          onChange={(val) => setRegForm({ ...regForm, city: val })}
-                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        <label className="block font-medium text-ink-soft mb-1">جوال ثانٍ (اختياري)</label>
+                        <PhoneInput
+                          value={regForm.secondary_phone}
+                          onChange={(val) => setRegForm({ ...regForm, secondary_phone: val })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">عدد أفراد الأسرة</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={regForm.family_members_count}
-                          onChange={(e) => setRegForm({ ...regForm, family_members_count: Number(e.target.value) || 1 })}
-                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
-                        />
+                        <label className="block font-medium text-ink-soft mb-1">مسجل في الضمان الاجتماعي؟ *</label>
+                        <select
+                          value={regForm.is_social_security_registered ? "yes" : "no"}
+                          onChange={(e) =>
+                            setRegForm({ ...regForm, is_social_security_registered: e.target.value === "yes" })
+                          }
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          <option value="no">لا</option>
+                          <option value="yes">نعم</option>
+                        </select>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* 3. Family Counts (Sons & Daughters separate + Auto Total) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
                         <label className="block font-medium text-ink-soft mb-1">الحالة الاجتماعية</label>
                         <select
@@ -694,6 +853,112 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         </select>
                       </div>
                       <div>
+                        <label className="block font-medium text-ink-soft mb-1">عدد الأولاد</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={25}
+                          value={regForm.sons_count}
+                          onChange={(e) => setRegForm({ ...regForm, sons_count: Math.max(0, Number(e.target.value) || 0) })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">عدد البنات</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={25}
+                          value={regForm.daughters_count}
+                          onChange={(e) => setRegForm({ ...regForm, daughters_count: Math.max(0, Number(e.target.value) || 0) })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">إجمالي أفراد الأسرة (تلقائي)</label>
+                        <input
+                          readOnly
+                          value={computedFamilyTotal}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface-muted font-mono font-bold text-brand"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 4. Full Address: City, District, Street, Building, Nearby Landmark */}
+                    <div className="p-3.5 rounded-control bg-surface-muted/60 border border-line space-y-3">
+                      <p className="font-semibold text-ink">العنوان الكامل</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">المدينة *</label>
+                          <CitySelect
+                            required
+                            value={regForm.city}
+                            onChange={(val) => setRegForm({ ...regForm, city: val })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">الحي *</label>
+                          <input
+                            required
+                            value={regForm.district}
+                            onChange={(e) => setRegForm({ ...regForm, district: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">الشارع *</label>
+                          <input
+                            required
+                            value={regForm.street}
+                            onChange={(e) => setRegForm({ ...regForm, street: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">رقم المبنى</label>
+                          <input
+                            value={regForm.building_number}
+                            onChange={(e) => setRegForm({ ...regForm, building_number: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">معلم قريب</label>
+                          <input
+                            value={regForm.nearby_landmark}
+                            onChange={(e) => setRegForm({ ...regForm, nearby_landmark: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 5. Google Maps Housing Location Pin Picker */}
+                    <LocationPinPicker
+                      lat={regForm.location_lat}
+                      lng={regForm.location_lng}
+                      onChange={(lat, lng) => setRegForm((prev) => ({ ...prev, location_lat: lat, location_lng: lng }))}
+                    />
+
+                    {/* 6. Housing Type, Monthly Income, Rent Amount & Requested Aid Type */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">نوع السكن *</label>
+                        <select
+                          value={regForm.housing_type}
+                          onChange={(e) => setRegForm({ ...regForm, housing_type: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          <option value="owned">ملك</option>
+                          <option value="rented">إيجار</option>
+                          <option value="with_relatives">عند أقارب</option>
+                          <option value="other">أخرى</option>
+                        </select>
+                      </div>
+                      <div>
                         <label className="block font-medium text-ink-soft mb-1">الدخل الشهري (ر.س)</label>
                         <input
                           type="number"
@@ -704,14 +969,103 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-ink-soft mb-1">المصروف الشهري (ر.س)</label>
+                        <label className="block font-medium text-ink-soft mb-1">قيمة الإيجار الشهري (ر.س)</label>
                         <input
                           type="number"
                           min={0}
-                          value={regForm.monthly_expenses}
-                          onChange={(e) => setRegForm({ ...regForm, monthly_expenses: Number(e.target.value) || 0 })}
+                          value={regForm.monthly_rent_amount}
+                          onChange={(e) => setRegForm({ ...regForm, monthly_rent_amount: Number(e.target.value) || 0 })}
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
                         />
+                      </div>
+                    </div>
+
+                    {regForm.housing_type === "other" && (
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">توضيح نوع السكن *</label>
+                        <input
+                          required
+                          value={regForm.housing_other_details}
+                          onChange={(e) => setRegForm({ ...regForm, housing_other_details: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">نوع المساعدة المطلوبة *</label>
+                        <select
+                          value={regForm.requested_aid_type}
+                          onChange={(e) => setRegForm({ ...regForm, requested_aid_type: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          <option value="food_basket">سلة غذائية</option>
+                          <option value="financial_cash">مساعدة مالية</option>
+                          <option value="rent_relief">دعم إيجار وسكن</option>
+                          <option value="medical_support">دعم علاجي</option>
+                          <option value="educational">دعم تعليمي</option>
+                          <option value="emergency">مساعدة طارئة</option>
+                          <option value="other">أخرى</option>
+                        </select>
+                      </div>
+                      {regForm.requested_aid_type === "other" && (
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">توضيح المساعدة المطلوبة *</label>
+                          <input
+                            required
+                            value={regForm.requested_aid_other_details}
+                            onChange={(e) => setRegForm({ ...regForm, requested_aid_other_details: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 7. Categorized Registration Documents */}
+                    <div className="p-3.5 rounded-control bg-surface-muted/60 border border-line space-y-3">
+                      <p className="font-semibold text-ink">المستندات المصنفة (PDF / JPG / PNG)</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">صورة الهوية الوطنية / الإقامة *</label>
+                          <input
+                            type="file"
+                            required
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                            onChange={(e) => setRegDocs((prev) => ({ ...prev, national_id: e.target.files?.[0] || null }))}
+                            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">
+                            عقد الإيجار {regForm.housing_type === "rented" ? "*" : "(اختياري)"}
+                          </label>
+                          <input
+                            type="file"
+                            required={regForm.housing_type === "rented"}
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                            onChange={(e) => setRegDocs((prev) => ({ ...prev, lease_contract: e.target.files?.[0] || null }))}
+                            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">تقرير طبي (اختياري)</label>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                            onChange={(e) => setRegDocs((prev) => ({ ...prev, medical_report: e.target.files?.[0] || null }))}
+                            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">مستندات أخرى (اختياري)</label>
+                          <input
+                            type="file"
+                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                            onChange={(e) => setRegDocs((prev) => ({ ...prev, other: e.target.files?.[0] || null }))}
+                            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -719,17 +1073,13 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     <div className="p-3 rounded-control bg-surface-muted border border-line space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-ink">
-                          أفراد الأسرة / التابعون ({regDependents.length})
+                          تفاصيل أفراد الأسرة / التابعين ({regDependents.length})
                         </span>
                         <button
                           type="button"
                           onClick={() => {
                             const next = [...regDependents, { full_name: "", relationship: "son", national_id: "" }];
                             setRegDependents(next);
-                            setRegForm((prev) => ({
-                              ...prev,
-                              family_members_count: Math.max(prev.family_members_count, next.length + 1),
-                            }));
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-surface border border-line text-brand font-semibold hover:bg-line/40"
                         >
@@ -780,10 +1130,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                             onClick={() => {
                               const next = regDependents.filter((_, i) => i !== idx);
                               setRegDependents(next);
-                              setRegForm((prev) => ({
-                                ...prev,
-                                family_members_count: Math.max(1, next.length + 1),
-                              }));
                             }}
                             className="sm:col-span-1 p-1.5 text-danger hover:bg-danger-soft rounded-control flex justify-center"
                             aria-label="حذف"
@@ -792,6 +1138,47 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           </button>
                         </div>
                       ))}
+                    </div>
+
+                    {/* 8. Mandatory Declaration + Applicant Name + Electronic Signature + Auto Reception Date */}
+                    <div className="p-3.5 rounded-control bg-surface-muted/60 border border-line space-y-3">
+                      <label className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={regForm.declaration_accepted}
+                          onChange={(e) => setRegForm({ ...regForm, declaration_accepted: e.target.checked })}
+                          className="mt-0.5 w-4 h-4 accent-brand shrink-0"
+                        />
+                        <span className="text-xs text-ink leading-relaxed font-medium">
+                          أقرّ أنا مقدم الطلب بصحة ودقة جميع البيانات والمستندات المرفقة، وأتعهد بإبلاغ {ngo.ngo_name} فوراً بأي تغيير يطرأ على وضعي الاجتماعي أو المالي أو السكني، وأتحمل كامل المسؤولية النظامية في حال ثبوت خلاف ذلك. *
+                        </span>
+                      </label>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">اسم مقدم الطلب *</label>
+                          <input
+                            required
+                            value={regForm.applicant_name || regForm.full_name}
+                            onChange={(e) => setRegForm({ ...regForm, applicant_name: e.target.value })}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-ink-soft mb-1">تاريخ الاستلام (تلقائي)</label>
+                          <input
+                            readOnly
+                            value={`${todayHijri} — ${todayGregorian}`}
+                            className="w-full px-3 py-2 rounded-control border border-line bg-surface-muted text-ink-muted"
+                          />
+                        </div>
+                      </div>
+
+                      <SignaturePad
+                        value={regForm.applicant_signature}
+                        onChange={(dataUrl) => setRegForm((prev) => ({ ...prev, applicant_signature: dataUrl }))}
+                      />
                     </div>
 
                     <div className="pt-2 border-t border-line flex flex-col sm:flex-row gap-2.5">

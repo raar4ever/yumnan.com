@@ -321,20 +321,51 @@ class BeneficiaryPortalController extends Controller
             ], 403);
         }
 
+        // Decode dependents if submitted via multipart/form-data as a JSON string
+        if ($request->has('dependents') && is_string($request->input('dependents'))) {
+            $decodedDeps = json_decode((string) $request->input('dependents'), true);
+            if (is_array($decodedDeps)) {
+                $request->merge(['dependents' => $decodedDeps]);
+            }
+        }
+
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|min:8|max:20',
             'phone' => 'required|string|min:8|max:25',
+            'secondary_phone' => 'nullable|string|max:25',
             'otp_code' => 'required|string|size:6',
+            'birth_date' => 'nullable|date|before_or_equal:today',
+            'nationality' => 'nullable|string|max:80',
+            'is_social_security_registered' => 'nullable|boolean',
             'city' => 'nullable|string|max:120',
+            'district' => 'nullable|string|max:120',
+            'street' => 'nullable|string|max:160',
+            'building_number' => 'nullable|string|max:40',
+            'nearby_landmark' => 'nullable|string|max:200',
+            'location_lat' => 'nullable|numeric|between:-90,90',
+            'location_lng' => 'nullable|numeric|between:-180,180',
             'housing_type' => 'nullable|string|max:80',
+            'housing_other_details' => 'nullable|string|max:255',
             'marital_status' => 'nullable|in:married,single,widowed,divorced',
+            'sons_count' => 'nullable|integer|min:0|max:25',
+            'daughters_count' => 'nullable|integer|min:0|max:25',
             'family_members_count' => 'nullable|integer|min:1|max:30',
             'monthly_income' => 'nullable|numeric|min:0',
             'monthly_expenses' => 'nullable|numeric|min:0',
+            'monthly_rent_amount' => 'nullable|numeric|min:0',
             'social_status_category' => 'nullable|in:orphans,widows,special_needs,impoverished,chronic_illness',
+            'requested_aid_type' => 'nullable|in:food_basket,financial_cash,rent_relief,medical_support,educational,emergency,other',
+            'requested_aid_other_details' => 'nullable|string|max:255',
             'iban' => 'nullable|string|max:34',
             'bank_name' => 'nullable|string|max:100',
+            'declaration_accepted' => 'nullable|boolean',
+            'applicant_name' => 'nullable|string|max:180',
+            'applicant_signature' => 'nullable|string|max:500000',
+            'doc_national_id' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_lease_contract' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_medical_report' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_other' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
             'dependents' => 'nullable|array|max:20',
             'dependents.*.full_name' => 'required_with:dependents|string|max:150',
             'dependents.*.relationship' => 'required_with:dependents|string|max:80',
@@ -360,9 +391,14 @@ class BeneficiaryPortalController extends Controller
         }
 
         $dependentsInput = is_array($validated['dependents'] ?? null) ? $validated['dependents'] : [];
-        $familyCount = max((int) ($validated['family_members_count'] ?? 1), count($dependentsInput) + 1);
+        $sonsCount = (int) ($validated['sons_count'] ?? 0);
+        $daughtersCount = (int) ($validated['daughters_count'] ?? 0);
+        $maritalStatus = $validated['marital_status'] ?? 'married';
+        $computedFamily = 1 + $sonsCount + $daughtersCount + ($maritalStatus === 'married' ? 1 : 0);
+        $familyCount = max((int) ($validated['family_members_count'] ?? 1), $computedFamily, count($dependentsInput) + 1);
         $monthlyIncome = (float) ($validated['monthly_income'] ?? 0);
-        $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? 0);
+        $monthlyRent = (float) ($validated['monthly_rent_amount'] ?? 0);
+        $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? $monthlyRent);
         $povertyLine = 4000 + (max(0, $familyCount - 1) * 1000);
         $gap = max(0, $povertyLine - $monthlyIncome);
 
@@ -372,29 +408,133 @@ class BeneficiaryPortalController extends Controller
             $bfSeq++;
         } while (Beneficiary::where('tenant_id', $tenant->id)->where('file_number', $fileNumber)->exists());
 
+        $appSeq = Beneficiary::where('tenant_id', $tenant->id)->whereNotNull('application_number')->count() + 1;
+        do {
+            $applicationNumber = 'APP-' . date('Y') . '-' . str_pad((string) $appSeq, 4, '0', STR_PAD_LEFT);
+            $appSeq++;
+        } while (Beneficiary::where('tenant_id', $tenant->id)->where('application_number', $applicationNumber)->exists());
+
         do {
             $cardCode = 'YMN-CRD-' . strtoupper(Str::random(8));
         } while (Beneficiary::where('card_code', $cardCode)->exists());
 
+        $now = now();
+        $hijriDate = $this->formatHijriDate($now);
+
+        $lat = isset($validated['location_lat']) ? round((float) $validated['location_lat'], 7) : null;
+        $lng = isset($validated['location_lng']) ? round((float) $validated['location_lng'], 7) : null;
+        $locationMapUrl = ($lat !== null && $lng !== null)
+            ? "https://www.google.com/maps?q={$lat},{$lng}"
+            : null;
+
+        // Categorized registration documents (stored in attachments_json for NGO review)
+        $attachments = [];
+        $docCategories = [
+            'doc_national_id' => ['category' => 'national_id', 'label' => 'صورة الهوية الوطنية / الإقامة'],
+            'doc_lease_contract' => ['category' => 'lease_contract', 'label' => 'عقد الإيجار'],
+            'doc_medical_report' => ['category' => 'medical_report', 'label' => 'تقرير طبي'],
+            'doc_other' => ['category' => 'other', 'label' => 'مستند إضافي'],
+        ];
+        foreach ($docCategories as $fieldKey => $meta) {
+            if ($request->hasFile($fieldKey)) {
+                $uploaded = $request->file($fieldKey);
+                $storedPath = $uploaded->store("tenants/{$tenant->id}/beneficiaries/registration", 'public');
+                $attachments[] = [
+                    'id' => (string) Str::uuid(),
+                    'category' => $meta['category'],
+                    'label' => $meta['label'],
+                    'file_name' => $uploaded->getClientOriginalName(),
+                    'url' => '/storage/' . $storedPath,
+                    'uploaded_at' => $now->toIso8601String(),
+                    'uploaded_by' => trim($validated['full_name']),
+                    'review_status' => 'pending',
+                ];
+            }
+        }
+
+        $declarationAccepted = filter_var($validated['declaration_accepted'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
         $beneficiary = Beneficiary::create([
             'tenant_id' => $tenant->id,
             'file_number' => $fileNumber,
+            'application_number' => $applicationNumber,
+            'application_date_gregorian' => $now->toDateString(),
+            'application_date_hijri' => $hijriDate,
             'full_name' => trim($validated['full_name']),
+            'birth_date' => $validated['birth_date'] ?? null,
+            'nationality' => $validated['nationality'] ?? null,
+            'is_social_security_registered' => filter_var($validated['is_social_security_registered'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'national_id' => $nationalId,
             'phone' => trim($validated['phone']),
+            'secondary_phone' => !empty($validated['secondary_phone']) ? trim($validated['secondary_phone']) : null,
             'city' => $validated['city'] ?? null,
+            'district' => $validated['district'] ?? null,
+            'street' => $validated['street'] ?? null,
+            'building_number' => $validated['building_number'] ?? null,
+            'nearby_landmark' => $validated['nearby_landmark'] ?? null,
+            'location_lat' => $lat,
+            'location_lng' => $lng,
+            'location_map_url' => $locationMapUrl,
             'housing_type' => $validated['housing_type'] ?? null,
+            'housing_other_details' => $validated['housing_other_details'] ?? null,
             'iban' => !empty($validated['iban']) ? strtoupper(trim($validated['iban'])) : null,
             'bank_name' => $validated['bank_name'] ?? null,
-            'marital_status' => $validated['marital_status'] ?? 'married',
+            'marital_status' => $maritalStatus,
             'family_members_count' => $familyCount,
+            'sons_count' => $sonsCount,
+            'daughters_count' => $daughtersCount,
             'monthly_income' => $monthlyIncome,
             'monthly_expenses' => $monthlyExpenses,
+            'monthly_rent_amount' => $monthlyRent,
             'poverty_line_gap' => $gap,
             'social_status_category' => $validated['social_status_category'] ?? 'impoverished',
+            'requested_aid_type' => $validated['requested_aid_type'] ?? null,
+            'requested_aid_other_details' => $validated['requested_aid_other_details'] ?? null,
             'status' => 'pending_verification',
+            'declaration_accepted' => $declarationAccepted,
+            'declaration_accepted_at' => $declarationAccepted ? $now : null,
+            'applicant_name' => !empty($validated['applicant_name']) ? trim($validated['applicant_name']) : trim($validated['full_name']),
+            'applicant_signature' => $validated['applicant_signature'] ?? null,
+            'received_at' => $now,
             'card_code' => $cardCode,
+            'attachments_json' => count($attachments) > 0 ? $attachments : null,
         ]);
+
+        // Auto-create linked AidRequest if requested_aid_type was selected during registration
+        $linkedAidNumber = null;
+        if (!empty($validated['requested_aid_type'])) {
+            $aidMap = [
+                'food_basket' => 'food_basket',
+                'financial_cash' => 'financial_cash',
+                'rent_relief' => 'rent_relief',
+                'medical_support' => 'medical_support',
+                'educational' => 'educational',
+                'emergency' => 'emergency',
+                'other' => 'financial_cash',
+            ];
+            $mappedAidType = $aidMap[$validated['requested_aid_type']] ?? 'food_basket';
+            $aidSeq = AidRequest::where('tenant_id', $tenant->id)->count() + 1;
+            do {
+                $linkedAidNumber = 'AID-' . date('Y') . '-' . str_pad((string) $aidSeq, 4, '0', STR_PAD_LEFT);
+                $aidSeq++;
+            } while (AidRequest::where('tenant_id', $tenant->id)->where('request_number', $linkedAidNumber)->exists());
+
+            $aidNotes = $validated['requested_aid_type'] === 'other' && !empty($validated['requested_aid_other_details'])
+                ? "طلب مساعدة (أخرى: {$validated['requested_aid_other_details']}) — مرتبط بطلب التسجيل {$applicationNumber}"
+                : "طلب مساعدة مرتبط بطلب التسجيل رقم {$applicationNumber}";
+
+            AidRequest::create([
+                'tenant_id' => $tenant->id,
+                'beneficiary_id' => $beneficiary->id,
+                'request_number' => $linkedAidNumber,
+                'aid_type' => $mappedAidType,
+                'requested_amount' => $mappedAidType === 'rent_relief' && $monthlyRent > 0 ? $monthlyRent : 0,
+                'recommended_amount' => 0,
+                'disbursed_amount' => 0,
+                'status' => 'committee_review',
+                'research_report' => $aidNotes,
+            ]);
+        }
 
         foreach ($dependentsInput as $depRow) {
             if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
@@ -424,7 +564,7 @@ class BeneficiaryPortalController extends Controller
             'from_status' => null,
             'to_status' => 'pending_verification',
             'title' => 'تم تسجيل الملف وإحالته للتحقق',
-            'notes' => "تم استلام طلب تسجيلك لدى {$tenant->ngo_name} وحالة الملف الآن «قيد التحقق».",
+            'notes' => "تم استلام طلب تسجيلك رقم {$applicationNumber} لدى {$tenant->ngo_name} وحالة الملف الآن «قيد التحقق».",
             'actor_name' => 'بوابة المستفيدين',
             'is_read' => false,
         ]);
@@ -434,8 +574,14 @@ class BeneficiaryPortalController extends Controller
                 $tenant->id,
                 'beneficiaries',
                 'create',
-                "تسجيل مستفيد جديد عبر رابط/QR البوابة ({$fileNumber}): {$beneficiary->full_name} — قيد التحقق",
-                ['beneficiary_id' => $beneficiary->id, 'file_number' => $fileNumber, 'source' => 'beneficiary_portal']
+                "تسجيل مستفيد جديد عبر رابط/QR البوابة ({$fileNumber} / طلب {$applicationNumber}): {$beneficiary->full_name} — قيد التحقق",
+                [
+                    'beneficiary_id' => $beneficiary->id,
+                    'file_number' => $fileNumber,
+                    'application_number' => $applicationNumber,
+                    'linked_aid_request' => $linkedAidNumber,
+                    'source' => 'beneficiary_portal',
+                ]
             );
         } catch (\Throwable) {}
 
@@ -443,14 +589,37 @@ class BeneficiaryPortalController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'تم تسجيل ملفك بنجاح وهو الآن قيد التحقق لدى الجهة.',
+            'message' => "تم استلام طلبك رقم ({$beneficiary->application_number}) بنجاح وهو الآن قيد التحقق لدى الجهة.",
             'data' => [
                 'token' => $token,
                 'file_number' => $beneficiary->file_number,
+                'application_number' => $beneficiary->application_number,
+                'application_date_gregorian' => $beneficiary->application_date_gregorian?->toDateString(),
+                'application_date_hijri' => $beneficiary->application_date_hijri,
+                'received_at' => $beneficiary->received_at?->toIso8601String(),
+                'aid_request_number' => $linkedAidNumber,
                 'status' => $beneficiary->status,
                 'card_code' => $beneficiary->card_code,
             ],
         ], 201);
+    }
+
+    private function formatHijriDate(\Carbon\CarbonInterface $date): string
+    {
+        if (class_exists(\IntlDateFormatter::class)) {
+            $fmt = new \IntlDateFormatter(
+                'ar_SA@calendar=islamic-umalqura',
+                \IntlDateFormatter::LONG,
+                \IntlDateFormatter::NONE,
+                'Asia/Riyadh',
+                \IntlDateFormatter::TRADITIONAL
+            );
+            $formatted = $fmt->format($date);
+            if (is_string($formatted) && $formatted !== '') {
+                return $formatted;
+            }
+        }
+        return $date->format('Y-m-d');
     }
 
     /**

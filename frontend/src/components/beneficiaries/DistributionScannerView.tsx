@@ -10,6 +10,8 @@ import { CameraCodeScanner } from "../ui/CameraCodeScanner";
 import {
   Camera,
   CheckCircle2,
+  ExternalLink,
+  MapPin,
   Package,
   QrCode,
   RefreshCw,
@@ -246,6 +248,18 @@ export function DistributionScannerView() {
                   {lookupResult.data.beneficiary.national_id_masked}
                 </span>
               )}
+              {lookupResult.data.beneficiary?.location_map_url && (
+                <a
+                  href={lookupResult.data.beneficiary.location_map_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-brand font-semibold hover:underline"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>موقع السكن (Google)</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
             </div>
 
             <p className="text-ink-muted font-mono">
@@ -288,6 +302,18 @@ export function DistributionScannerView() {
                     ? ` — هوية: ${lookupResult.data.beneficiary.national_id_masked}`
                     : ""}
                 </p>
+                {lookupResult.data.beneficiary?.location_map_url && (
+                  <a
+                    href={lookupResult.data.beneficiary.location_map_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-brand font-semibold hover:underline mt-1"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>موقع السكن (Google)</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
               <Badge tone="brand">
                 {lookupResult.match_type === "national_id"

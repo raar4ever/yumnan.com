@@ -335,4 +335,74 @@ class BeneficiaryPortalTest extends TestCase
         );
         $this->assertNotNull($benDeliveryNotif);
     }
+
+    public function test_extended_beneficiary_registration_with_location_docs_signature_and_aid_link(): void
+    {
+        [$tenant, $admin] = $this->createNgoAndStaff('ext');
+        $slug = $tenant->domain_subdomain;
+        Storage::fake('public');
+
+        $otp = $this->postJson("/api/v1/public/ngo/{$slug}/beneficiary/otp/request", [
+            'phone' => '0559998877',
+            'purpose' => 'register',
+        ])->assertOk()->json('dev_otp');
+
+        $res = $this->post("/api/v1/public/ngo/{$slug}/beneficiary/register", [
+            'full_name' => 'مستفيد التسجيل الموسع',
+            'national_id' => '1088776655',
+            'birth_date' => '1988-05-14',
+            'nationality' => 'المملكة العربية السعودية',
+            'is_social_security_registered' => '1',
+            'phone' => '0559998877',
+            'secondary_phone' => '0551110099',
+            'city' => 'الرياض',
+            'district' => 'العليا',
+            'street' => 'طريق الملك فهد',
+            'building_number' => '4120',
+            'nearby_landmark' => 'بجوار جامع الملك خالد',
+            'location_lat' => '24.6911',
+            'location_lng' => '46.6853',
+            'housing_type' => 'rented',
+            'marital_status' => 'married',
+            'sons_count' => 2,
+            'daughters_count' => 3,
+            'monthly_income' => 2500,
+            'monthly_rent_amount' => 1800,
+            'requested_aid_type' => 'food_basket',
+            'declaration_accepted' => '1',
+            'applicant_name' => 'مستفيد التسجيل الموسع',
+            'applicant_signature' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            'otp_code' => $otp,
+            'doc_national_id' => UploadedFile::fake()->create('id.pdf', 100, 'application/pdf'),
+            'doc_lease_contract' => UploadedFile::fake()->create('lease.pdf', 100, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(201);
+
+        $appNo = $res->json('data.application_number');
+        $this->assertStringStartsWith('APP-', (string) $appNo);
+        $this->assertNotEmpty($res->json('data.application_date_gregorian'));
+        $this->assertNotEmpty($res->json('data.application_date_hijri'));
+        $this->assertStringStartsWith('AID-', (string) $res->json('data.aid_request_number'));
+
+        $ben = Beneficiary::where('tenant_id', $tenant->id)->where('national_id', '1088776655')->firstOrFail();
+        $this->assertTrue($ben->is_social_security_registered);
+        $this->assertSame(2, $ben->sons_count);
+        $this->assertSame(3, $ben->daughters_count);
+        // 1 (applicant) + 1 (spouse) + 2 sons + 3 daughters = 7
+        $this->assertSame(7, $ben->family_members_count);
+        $this->assertSame('https://www.google.com/maps?q=24.6911,46.6853', $ben->location_map_url);
+        $this->assertSame('0551110099', $ben->secondary_phone);
+        $this->assertEquals(1800.0, (float) $ben->monthly_rent_amount);
+        $this->assertTrue($ben->declaration_accepted);
+        $this->assertNotEmpty($ben->applicant_signature);
+        $this->assertNotNull($ben->received_at);
+        $this->assertCount(2, $ben->attachments_json ?? []);
+
+        // Linked aid request created automatically in committee queue
+        $this->assertDatabaseHas('aid_requests', [
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $ben->id,
+            'aid_type' => 'food_basket',
+            'status' => 'committee_review',
+        ]);
+    }
 }

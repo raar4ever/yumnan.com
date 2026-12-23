@@ -286,7 +286,7 @@ class BeneficiaryPickupController extends Controller
         }
 
         // 1. Direct pickup code lookup
-        $ent = BeneficiaryEntitlement::with(['beneficiary:id,file_number,full_name,national_id,phone,status,card_code', 'inventoryItem:id,item_name,unit_of_measure,current_stock'])
+        $ent = BeneficiaryEntitlement::with(['beneficiary:id,file_number,full_name,national_id,phone,status,card_code,location_map_url', 'inventoryItem:id,item_name,unit_of_measure,current_stock'])
             ->where('tenant_id', $tenantId)
             ->where('pickup_code', $code)
             ->first();
@@ -305,6 +305,7 @@ class BeneficiaryPickupController extends Controller
                         'national_id_masked' => BeneficiaryPortalController::maskNationalId($ent->beneficiary?->national_id),
                         'status' => $ent->beneficiary?->status,
                         'card_code' => $ent->beneficiary?->card_code,
+                        'location_map_url' => $ent->beneficiary?->location_map_url,
                     ],
                 ],
             ]);
@@ -357,6 +358,7 @@ class BeneficiaryPickupController extends Controller
                         'national_id_masked' => BeneficiaryPortalController::maskNationalId($ben->national_id),
                         'status' => $ben->status,
                         'card_code' => $ben->card_code,
+                        'location_map_url' => $ben->location_map_url,
                     ],
                     'ready_entitlements' => $ready,
                 ],

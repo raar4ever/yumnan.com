@@ -7,7 +7,7 @@ import { Drawer } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
-import { CheckCircle2, Clock, FileText, Paperclip, Upload, UserPlus, Users, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, FileText, MapPin, Paperclip, Upload, UserPlus, Users, XCircle } from "lucide-react";
 
 interface AttachmentItem {
   id?: string;
@@ -39,12 +39,35 @@ interface TimelineEvent {
 interface BeneficiarySummary {
   id: number;
   file_number: string;
+  application_number?: string | null;
+  application_date_gregorian?: string | null;
+  application_date_hijri?: string | null;
   full_name: string;
+  birth_date?: string | null;
+  nationality?: string | null;
+  is_social_security_registered?: boolean;
   national_id: string;
   phone: string;
+  secondary_phone?: string | null;
   city?: string | null;
+  district?: string | null;
+  street?: string | null;
+  building_number?: string | null;
+  nearby_landmark?: string | null;
+  location_lat?: number | null;
+  location_lng?: number | null;
+  location_map_url?: string | null;
   housing_type?: string | null;
+  housing_other_details?: string | null;
+  monthly_income?: number;
+  monthly_rent_amount?: number;
+  sons_count?: number;
+  daughters_count?: number;
   family_members_count?: number;
+  declaration_accepted?: boolean;
+  applicant_name?: string | null;
+  applicant_signature?: string | null;
+  received_at?: string | null;
   attachments_json?: AttachmentItem[] | null;
   dependents?: DependentItem[];
 }
@@ -179,6 +202,7 @@ export function BeneficiaryProfileDrawer({
     const map: Record<string, string> = {
       owned: tr("ملك", "Owned"),
       rented: tr("إيجار", "Rented"),
+      with_relatives: tr("عند أقارب", "With Relatives"),
       charity: tr("سكن خيري", "Charity Housing"),
       other: tr("أخرى", "Other"),
     };
@@ -221,22 +245,113 @@ export function BeneficiaryProfileDrawer({
           )}
 
           <div className="grid grid-cols-2 gap-3 p-3.5 rounded-card bg-surface-muted/50 border border-line text-xs">
+            {beneficiary.application_number && (
+              <div>
+                <span className="text-ink-muted block">{tr("رقم الطلب", "Application No.")}</span>
+                <span className="font-mono font-semibold text-brand">{beneficiary.application_number}</span>
+              </div>
+            )}
+            {(beneficiary.application_date_hijri || beneficiary.application_date_gregorian) && (
+              <div>
+                <span className="text-ink-muted block">{tr("تاريخ التقديم", "Submitted Date")}</span>
+                <span className="font-semibold text-ink">
+                  {beneficiary.application_date_hijri || beneficiary.application_date_gregorian}
+                </span>
+              </div>
+            )}
             <div>
               <span className="text-ink-muted block">{tr("رقم الهوية", "National ID")}</span>
-              <span className="font-mono font-semibold text-ink">{beneficiary.national_id}</span>
+              <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{beneficiary.national_id}</bdi></span>
             </div>
             <div>
               <span className="text-ink-muted block">{tr("الجوال", "Phone")}</span>
-              <span dir="ltr" className="font-mono font-semibold text-ink">{beneficiary.phone}</span>
+              <span className="font-mono font-semibold text-ink">
+                <bdi dir="ltr">{beneficiary.phone}</bdi>
+                {beneficiary.secondary_phone ? (
+                  <span className="text-ink-muted block text-[11px]"><bdi dir="ltr">{beneficiary.secondary_phone}</bdi></span>
+                ) : null}
+              </span>
+            </div>
+            {beneficiary.nationality && (
+              <div>
+                <span className="text-ink-muted block">{tr("الجنسية", "Nationality")}</span>
+                <span className="font-semibold text-ink">{beneficiary.nationality}</span>
+              </div>
+            )}
+            {beneficiary.birth_date && (
+              <div>
+                <span className="text-ink-muted block">{tr("تاريخ الميلاد", "Birth Date")}</span>
+                <span className="font-mono font-semibold text-ink"><bdi dir="ltr">{String(beneficiary.birth_date).slice(0, 10)}</bdi></span>
+              </div>
+            )}
+            <div>
+              <span className="text-ink-muted block">{tr("الضمان الاجتماعي", "Social Security")}</span>
+              <span className="font-semibold text-ink">
+                {beneficiary.is_social_security_registered ? tr("نعم — مسجل", "Yes") : tr("لا", "No")}
+              </span>
             </div>
             <div>
-              <span className="text-ink-muted block">{tr("المدينة", "City")}</span>
-              <span className="font-semibold text-ink">{beneficiary.city || tr("غير محدد", "—")}</span>
+              <span className="text-ink-muted block">{tr("الأسرة", "Family")}</span>
+              <span className="font-semibold text-ink">
+                {tr("الإجمالي", "Total")}: {beneficiary.family_members_count ?? 1}
+                {(beneficiary.sons_count || beneficiary.daughters_count) ? (
+                  <span className="text-ink-muted text-[11px] block">
+                    ({tr("أولاد", "Sons")}: {beneficiary.sons_count ?? 0} | {tr("بنات", "Daughters")}: {beneficiary.daughters_count ?? 0})
+                  </span>
+                ) : null}
+              </span>
+            </div>
+            <div className="col-span-2">
+              <span className="text-ink-muted block">{tr("العنوان التفصيلي", "Full Address")}</span>
+              <span className="font-semibold text-ink">
+                {[beneficiary.city, beneficiary.district, beneficiary.street, beneficiary.building_number ? `مبنى ${beneficiary.building_number}` : null, beneficiary.nearby_landmark]
+                  .filter(Boolean)
+                  .join(" — ") || tr("غير محدد", "—")}
+              </span>
             </div>
             <div>
               <span className="text-ink-muted block">{tr("نوع السكن", "Housing Type")}</span>
-              <span className="font-semibold text-ink">{housingLabel(beneficiary.housing_type)}</span>
+              <span className="font-semibold text-ink">
+                {housingLabel(beneficiary.housing_type)}
+                {beneficiary.housing_other_details ? ` (${beneficiary.housing_other_details})` : ""}
+              </span>
             </div>
+            <div>
+              <span className="text-ink-muted block">{tr("الدخل / الإيجار الشهري", "Income / Rent")}</span>
+              <span className="font-mono font-semibold text-ink">
+                <bdi dir="ltr">{Number(beneficiary.monthly_income ?? 0).toLocaleString()}</bdi> / <bdi dir="ltr">{Number(beneficiary.monthly_rent_amount ?? 0).toLocaleString()}</bdi> {tr("ر.س", "SAR")}
+              </span>
+            </div>
+            {beneficiary.location_map_url && (
+              <div className="col-span-2 pt-1.5 border-t border-line flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-ink-soft font-medium">
+                  <MapPin className="w-3.5 h-3.5 text-brand" />
+                  <span>{tr("موقع السكن (للجمعية والمندوب فقط)", "Housing Location Pin (Staff & Distributor Only)")}</span>
+                </span>
+                <a
+                  href={beneficiary.location_map_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-brand font-semibold hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{tr("فتح في خرائط Google", "Open in Google Maps")}</span>
+                </a>
+              </div>
+            )}
+            {beneficiary.applicant_signature && (
+              <div className="col-span-2 pt-2 border-t border-line space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                  <span>{tr("توقيع مقدم الطلب", "Applicant Signature")}: {beneficiary.applicant_name || beneficiary.full_name}</span>
+                  {beneficiary.declaration_accepted && <Badge tone="success">{tr("تم الإقرار", "Declared")}</Badge>}
+                </div>
+                <img
+                  src={beneficiary.applicant_signature}
+                  alt="توقيع مقدم الطلب"
+                  className="h-20 bg-white border border-line rounded-control p-1 object-contain"
+                />
+              </div>
+            )}
           </div>
 
           {/* Family Members (Dependents) */}
