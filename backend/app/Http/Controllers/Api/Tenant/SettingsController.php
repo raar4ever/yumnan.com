@@ -333,7 +333,7 @@ class SettingsController extends Controller
 
         $validated = $request->validate([
             'permissions' => 'required|array|min:1',
-            'permissions.*.role' => 'required|string|in:accountant,auditor,researcher,board_member,hr_manager,fleet_officer,employee',
+            'permissions.*.role' => 'required|string|max:60',
             'permissions.*.module' => 'required|string|in:accounting,beneficiaries,donors,hr,governance,inventory,volunteers,correspondence,fleet,settings',
             'permissions.*.can_view' => 'required|boolean',
             'permissions.*.can_create' => 'required|boolean',
@@ -358,6 +358,64 @@ class SettingsController extends Controller
             'success' => true,
             'message' => 'تم حفظ مصفوفة الصلاحيات في Spatie Permission وتفعيلها فوراً على الخادم.',
             'data' => \App\Services\RolePermissionService::matrixForTenant($tenantId),
+        ]);
+    }
+
+    /**
+     * Create a new custom Spatie role scoped to this tenant.
+     */
+    public function storeCustomRole(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $validated = $request->validate([
+            'role_name' => 'required|string|min:2|max:50|regex:/^[a-zA-Z0-9_\-]+$/',
+            'permissions' => 'nullable|array',
+            'permissions.*' => 'string|max:60',
+        ], [
+            'role_name.regex' => 'اسم الدور البرمجي يجب أن يحتوي على أحرف إنجليزية وأرقام أو شرطة سفلية فقط (مثال: zakat_officer).',
+        ]);
+
+        $role = \App\Services\RolePermissionService::createCustomRole(
+            $tenantId,
+            $validated['role_name'],
+            $validated['permissions'] ?? []
+        );
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'auth',
+                'create',
+                "إنشاء دور مخصص جديد ({$role->name}) في Spatie Permission بواسطة " . $request->user()->name,
+                ['role_name' => $role->name]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم إنشاء الدور المخصص ({$role->name}) بنجاح في Spatie Permission.",
+            'data' => \App\Services\RolePermissionService::matrixForTenant($tenantId),
+        ], 201);
+    }
+
+    /**
+     * Return live effective Spatie permissions for the authenticated user (or active X-Preview-Role).
+     */
+    public function myPermissions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $rawPreview = strtolower(trim((string) $request->header('X-Preview-Role', '')));
+        $previewRole = ($rawPreview !== '' && $rawPreview !== 'admin' && ($user->isSuperAdmin() || $user->user_type === 'admin'))
+            ? $rawPreview
+            : null;
+
+        $permissions = \App\Services\RolePermissionService::effectivePermissions($user, $previewRole);
+
+        return response()->json([
+            'success' => true,
+            'role' => $previewRole ?: $user->user_type,
+            'engine' => 'spatie/laravel-permission',
+            'permissions' => $permissions,
         ]);
     }
 }

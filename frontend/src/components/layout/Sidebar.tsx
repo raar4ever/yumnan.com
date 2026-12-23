@@ -42,6 +42,7 @@ interface SidebarProps {
   inspectedTenant?: { ngo_name: string; license_number: string } | null;
   onExitInspect?: () => void;
   activeRole?: string;
+  allowedTabs?: string[] | null;
 }
 
 export function Sidebar({
@@ -55,6 +56,7 @@ export function Sidebar({
   inspectedTenant = null,
   onExitInspect,
   activeRole = "admin",
+  allowedTabs = null,
 }: SidebarProps) {
   const { t, locale } = useLanguage();
   const { user, tenant } = useAuth();
@@ -130,30 +132,18 @@ export function Sidebar({
     },
   ];
 
-  // RBAC Permission Mapping (aligned with backend EnsureUserRole middleware)
-  const allowedTabsByRole: Record<string, string[]> = {
-    admin: [
-      "dashboard", "accounting", "beneficiaries", "governance", "donors",
-      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
-      "settings", "public-portal"
-    ],
-    employee: [
-      "dashboard", "accounting", "donors", "volunteers", "hr",
-      "inventory", "correspondence", "fleet", "audit-trail", "settings"
-    ],
-    accountant: ["dashboard", "accounting", "donors", "inventory", "hr", "audit-trail", "settings"],
-    auditor: [
-      "dashboard", "accounting", "beneficiaries", "governance", "donors",
-      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail", "settings"
-    ],
-    researcher: ["dashboard", "beneficiaries", "volunteers", "correspondence", "public-portal"],
-    social_worker: ["dashboard", "beneficiaries", "public-portal"],
-    fleet_officer: ["dashboard", "fleet", "inventory"],
-    hr_manager: ["dashboard", "hr", "volunteers", "correspondence"],
-    board_member: ["dashboard", "governance", "correspondence", "audit-trail"],
-  };
+  // 100% Dynamic Spatie Permission-driven navigation (falls back to dashboard only while loading)
+  const roleAllowed =
+    Array.isArray(allowedTabs) && allowedTabs.length > 0
+      ? allowedTabs
+      : activeRole === "admin"
+      ? [
+          "dashboard", "accounting", "beneficiaries", "governance", "donors",
+          "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
+          "settings", "public-portal",
+        ]
+      : ["dashboard", "public-portal"];
 
-  const roleAllowed = allowedTabsByRole[activeRole] || allowedTabsByRole.admin;
   const filteredNgoSections = ngoSections
     .map((sec) => ({
       ...sec,

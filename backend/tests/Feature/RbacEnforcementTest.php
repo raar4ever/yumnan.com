@@ -132,5 +132,21 @@ class RbacEnforcementTest extends TestCase
         $this->assertTrue($auditor->fresh()->hasRole('auditor'));
         $this->assertTrue($auditor->fresh()->hasPermissionTo('accounting.view', 'web'));
         $this->assertFalse($auditor->fresh()->hasPermissionTo('accounting.create', 'web'));
+
+        // 7. Create a custom Spatie role scoped to this tenant & verify live /tenant/my-permissions
+        $this->app['auth']->forgetGuards();
+        $this->withToken($adminToken)
+            ->withHeader('X-Preview-Role', '')
+            ->postJson('/api/v1/tenant/settings/roles', [
+                'role_name' => 'zakat_officer',
+                'permissions' => ['beneficiaries.view', 'beneficiaries.create'],
+            ])->assertStatus(201);
+
+        $this->withToken($adminToken)
+            ->withHeader('X-Preview-Role', 'researcher')
+            ->getJson('/api/v1/tenant/my-permissions')
+            ->assertOk()
+            ->assertJsonPath('engine', 'spatie/laravel-permission')
+            ->assertJsonMissing(['permissions' => ['donors.view']]);
     }
 }

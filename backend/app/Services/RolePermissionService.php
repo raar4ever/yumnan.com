@@ -209,7 +209,7 @@ class RolePermissionService
 
     /**
      * Save updated permissions for one or more roles directly into Spatie roles & permissions
-     * (and mirror into tenant_role_permissions for audit history).
+     * (100% pure Spatie single source of truth — zero legacy mirror table writes).
      */
     public static function saveTenantPermissions(int $tenantId, array $rows): void
     {
@@ -231,13 +231,6 @@ class RolePermissionService
                 'can_delete' => (bool) $row['can_delete'],
                 'can_approve' => (bool) $row['can_approve'],
             ];
-
-            if (Schema::hasTable('tenant_role_permissions')) {
-                DB::table('tenant_role_permissions')->updateOrInsert(
-                    ['tenant_id' => $tenantId, 'role' => $r, 'module' => $m],
-                    array_merge($byRole[$r][$m], ['updated_at' => now(), 'created_at' => now()])
-                );
-            }
         }
 
         foreach ($byRole as $roleName => $modUpdates) {
@@ -264,6 +257,73 @@ class RolePermissionService
         }
 
         $registrar->forgetCachedPermissions();
+    }
+
+    /**
+     * Create a new custom Spatie role scoped to this tenant.
+     */
+    public static function createCustomRole(int $tenantId, string $roleName, array $permissionNames = []): Role
+    {
+        self::ensureTenantSpatieSetup($tenantId);
+        $registrar = app(PermissionRegistrar::class);
+        $registrar->setPermissionsTeamId($tenantId);
+
+        $cleanName = strtolower(trim(preg_replace('/[^a-zA-Z0-9_\-]+/', '_', $roleName) ?: 'custom_role', '_'));
+        $role = Role::firstOrCreate([
+            'tenant_id' => $tenantId,
+            'name' => $cleanName,
+            'guard_name' => self::GUARD,
+        ]);
+
+        if (!empty($permissionNames)) {
+            $validPerms = Permission::where('guard_name', self::GUARD)
+                ->whereIn('name', $permissionNames)
+                ->pluck('name')
+                ->all();
+            $role->syncPermissions($validPerms);
+        }
+
+        $registrar->forgetCachedPermissions();
+        return $role->load('permissions');
+    }
+
+    /**
+     * Return live Spatie permission names for a user (or previewed role).
+     */
+    public static function effectivePermissions(User $user, ?string $previewRole = null): array
+    {
+        $tenantId = (int) ($user->tenant_id ?? 0);
+        if ($previewRole === null && ($user->isSuperAdmin() || $user->user_type === 'admin')) {
+            $all = [];
+            foreach (array_keys(self::MODULES) as $mod) {
+                foreach (self::ACTIONS as $act) {
+                    $all[] = self::permissionName($mod, $act);
+                }
+            }
+            return $all;
+        }
+
+        if ($tenantId > 0 && Schema::hasTable('roles')) {
+            self::ensureTenantSpatieSetup($tenantId);
+            app(PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
+
+            if ($previewRole !== null) {
+                $role = Role::where('tenant_id', $tenantId)
+                    ->where('name', $previewRole)
+                    ->where('guard_name', self::GUARD)
+                    ->first();
+                return $role ? $role->permissions()->pluck('name')->values()->all() : [];
+            }
+
+            if ($user->roles()->where('roles.tenant_id', $tenantId)->count() === 0) {
+                self::syncUserRole($user);
+                $user->unsetRelation('roles')->unsetRelation('permissions');
+            }
+
+            return $user->getAllPermissions()->pluck('name')->unique()->values()->all();
+        }
+
+        return [];
     }
 
     /**
@@ -312,6 +372,33 @@ class RolePermissionService
                 'role' => $roleKey,
                 'label' => $roleLabel,
                 'locked' => $roleKey === 'admin',
+                'engine' => 'spatie/laravel-permission',
+                'modules' => $mods,
+            ];
+        }
+
+        // Include any custom Spatie roles created by this tenant
+        foreach ($spatieRoles as $roleKey => $roleModel) {
+            if (array_key_exists($roleKey, self::ROLES)) {
+                continue;
+            }
+            $grantedSet = $roleModel->permissions->pluck('name')->flip()->all();
+            $mods = [];
+            foreach (self::MODULES as $modKey => $modLabel) {
+                $mods[$modKey] = [
+                    'label' => $modLabel,
+                    'can_view' => isset($grantedSet[self::permissionName($modKey, 'view')]),
+                    'can_create' => isset($grantedSet[self::permissionName($modKey, 'create')]),
+                    'can_edit' => isset($grantedSet[self::permissionName($modKey, 'edit')]),
+                    'can_delete' => isset($grantedSet[self::permissionName($modKey, 'delete')]),
+                    'can_approve' => isset($grantedSet[self::permissionName($modKey, 'approve')]),
+                ];
+            }
+            $matrix[] = [
+                'role' => $roleKey,
+                'label' => $roleKey,
+                'locked' => false,
+                'is_custom' => true,
                 'engine' => 'spatie/laravel-permission',
                 'modules' => $mods,
             ];

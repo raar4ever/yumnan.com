@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { apiRequest } from "../../lib/api";
 import { Header } from "../../components/layout/Header";
 import { Sidebar } from "../../components/layout/Sidebar";
 import { SubscriptionBanner } from "../../components/subscriptions/SubscriptionBanner";
@@ -63,42 +64,72 @@ export default function DashboardPage() {
     employee: "موظف تشغيلي",
   };
 
-  const ALLOWED_TABS_BY_ROLE: Record<string, string[]> = {
-    admin: [
-      "dashboard", "accounting", "beneficiaries", "governance", "donors",
-      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
-      "settings", "public-portal",
-    ],
-    employee: [
-      "dashboard", "accounting", "donors", "volunteers", "hr",
-      "inventory", "correspondence", "fleet", "audit-trail", "settings",
-    ],
-    accountant: ["dashboard", "accounting", "donors", "inventory", "hr", "audit-trail", "settings"],
-    auditor: [
-      "dashboard", "accounting", "beneficiaries", "governance", "donors",
-      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail", "settings",
-    ],
-    researcher: ["dashboard", "beneficiaries", "volunteers", "correspondence", "public-portal"],
-    social_worker: ["dashboard", "beneficiaries", "public-portal"],
-    fleet_officer: ["dashboard", "fleet", "inventory"],
-    hr_manager: ["dashboard", "hr", "volunteers", "correspondence"],
-    board_member: ["dashboard", "governance", "correspondence", "audit-trail"],
-  };
+  const [livePermissions, setLivePermissions] = useState<string[] | null>(null);
 
   const handleSelectRole = (nextRole: string) => {
     setActiveRole(nextRole);
-    // If switching to a restricted role while viewing a financial/restricted tab, return to dashboard
-    if (nextRole === "researcher" || nextRole === "social_worker") {
-      if (["accounting", "donors", "hr", "governance", "fleet", "inventory", "settings", "audit-trail"].includes(currentTab)) {
-        selectTab("dashboard");
-      }
-    }
   };
   const activeRole = roleOverride ?? defaultRole;
   const currentTab = tabOverride ?? defaultTab;
+
+  const spatieAllowedTabs: string[] | null = (() => {
+    if (!livePermissions) return null;
+    const permSet = new Set(livePermissions);
+    const tabs = ["dashboard", "public-portal"];
+    const modToTab: Array<[string, string]> = [
+      ["accounting", "accounting"],
+      ["beneficiaries", "beneficiaries"],
+      ["donors", "donors"],
+      ["hr", "hr"],
+      ["governance", "governance"],
+      ["inventory", "inventory"],
+      ["volunteers", "volunteers"],
+      ["correspondence", "correspondence"],
+      ["fleet", "fleet"],
+      ["settings", "settings"],
+    ];
+    for (const [mod, tab] of modToTab) {
+      if (permSet.has(`${mod}.view`)) tabs.push(tab);
+    }
+    if (permSet.has("accounting.view") || permSet.has("governance.view")) {
+      tabs.push("audit-trail");
+    }
+    return tabs;
+  })();
+
   const isTabAllowedForRole =
     activeRole === "admin" ||
-    (ALLOWED_TABS_BY_ROLE[activeRole] ?? ["dashboard"]).includes(currentTab);
+    (spatieAllowedTabs
+      ? spatieAllowedTabs.includes(currentTab)
+      : currentTab === "dashboard" || currentTab === "public-portal");
+
+  // Fetch live Spatie permissions whenever tenant context, activeRole, or saved matrix changes
+  useEffect(() => {
+    if (!user) return;
+    const inTenantMode = user.user_type !== "super_admin" || Boolean(inspectedTenant);
+    if (!inTenantMode) {
+      setLivePermissions(null);
+      return;
+    }
+    let active = true;
+    const loadPerms = () => {
+      apiRequest<{ success?: boolean; permissions?: string[] }>("/tenant/my-permissions")
+        .then((res) => {
+          if (active && Array.isArray(res?.permissions)) {
+            setLivePermissions(res.permissions);
+          }
+        })
+        .catch(() => {});
+    };
+    loadPerms();
+    window.addEventListener("yumnan:role-changed", loadPerms);
+    window.addEventListener("yumnan:permissions-updated", loadPerms);
+    return () => {
+      active = false;
+      window.removeEventListener("yumnan:role-changed", loadPerms);
+      window.removeEventListener("yumnan:permissions-updated", loadPerms);
+    };
+  }, [user, inspectedTenant, activeRole]);
 
   // Restore inspected tenant context across page reloads (for Super Admin preview)
   useEffect(() => {
@@ -243,6 +274,7 @@ export default function DashboardPage() {
         inspectedTenant={inspectedTenant}
         onExitInspect={handleExitInspect}
         activeRole={activeRole}
+        allowedTabs={spatieAllowedTabs}
       />
 
       <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip transition-all duration-300">

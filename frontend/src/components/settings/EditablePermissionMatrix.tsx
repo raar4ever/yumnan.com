@@ -5,7 +5,7 @@ import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
-import { Lock, Save } from "lucide-react";
+import { Lock, Plus, Save } from "lucide-react";
 
 export interface RolePermissionModule {
   label: string;
@@ -45,6 +45,8 @@ export function EditablePermissionMatrix({
     initialMatrix.find((r) => !r.locked)?.role || initialMatrix[0]?.role || "accountant"
   );
   const [saving, setSaving] = useState(false);
+  const [newRoleName, setNewRoleName] = useState("");
+  const [creatingRole, setCreatingRole] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -99,6 +101,9 @@ export function EditablePermissionMatrix({
       if (Array.isArray(res?.data)) {
         setMatrix(res.data);
       }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("yumnan:permissions-updated"));
+      }
       setFeedback({
         ok: true,
         text: res?.message || (isAr ? "تم حفظ مصفوفة الصلاحيات وتفعيلها على الخادم." : "Permissions saved and enforced on server."),
@@ -111,6 +116,40 @@ export function EditablePermissionMatrix({
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCreateCustomRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoleName.trim()) return;
+    setCreatingRole(true);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string; data?: RolePermissionEntry[] }>(
+        "/tenant/settings/roles",
+        {
+          method: "POST",
+          body: JSON.stringify({ role_name: newRoleName.trim() }),
+        }
+      );
+      if (Array.isArray(res?.data)) {
+        setMatrix(res.data);
+        const created = res.data[res.data.length - 1];
+        if (created) setSelectedRole(created.role);
+      }
+      setNewRoleName("");
+      setFeedback({
+        ok: true,
+        text: res?.message || (isAr ? "تم إنشاء الدور المخصص بنجاح." : "Custom role created."),
+      });
+      onSaved?.();
+    } catch (err: unknown) {
+      setFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : isAr ? "تعذّر إنشاء الدور." : "Failed to create role.",
+      });
+    } finally {
+      setCreatingRole(false);
     }
   };
 
@@ -137,26 +176,42 @@ export function EditablePermissionMatrix({
         )}
       </div>
 
-      {/* Role Selector Pills */}
-      <div className="px-4 py-3 border-b border-line flex flex-wrap items-center gap-2 bg-surface">
-        {matrix.map((r) => (
-          <button
-            key={r.role}
-            type="button"
-            onClick={() => {
-              setSelectedRole(r.role);
-              setFeedback(null);
-            }}
-            className={`px-3 py-1.5 rounded-control text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 border ${
-              selectedRole === r.role
-                ? "bg-brand text-white border-brand"
-                : "bg-surface-muted text-ink-soft border-line hover:border-brand/40"
-            }`}
-          >
-            {r.locked && <Lock className="w-3 h-3" />}
-            <span>{r.label}</span>
-          </button>
-        ))}
+      {/* Role Selector Pills + Add Custom Spatie Role */}
+      <div className="px-4 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2 bg-surface">
+        <div className="flex flex-wrap items-center gap-2">
+          {matrix.map((r) => (
+            <button
+              key={r.role}
+              type="button"
+              onClick={() => {
+                setSelectedRole(r.role);
+                setFeedback(null);
+              }}
+              className={`px-3 py-1.5 rounded-control text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                selectedRole === r.role
+                  ? "bg-brand text-white border-brand"
+                  : "bg-surface-muted text-ink-soft border-line hover:border-brand/40"
+              }`}
+            >
+              {r.locked && <Lock className="w-3 h-3" />}
+              <span>{r.label}</span>
+            </button>
+          ))}
+        </div>
+        <form onSubmit={handleCreateCustomRole} className="flex items-center gap-1.5">
+          <input
+            type="text"
+            dir="ltr"
+            value={newRoleName}
+            onChange={(e) => setNewRoleName(e.target.value)}
+            placeholder={isAr ? "دور مخصص (مثال: zakat_officer)" : "Custom role (e.g. zakat_officer)"}
+            className="h-8 px-2.5 rounded-control border border-line bg-surface-muted text-xs font-mono text-ink focus:outline-none focus:border-brand w-48"
+          />
+          <Button type="submit" size="sm" variant="secondary" disabled={creatingRole || !newRoleName.trim()}>
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isAr ? "إضافة دور" : "Add Role"}</span>
+          </Button>
+        </form>
       </div>
 
       {feedback && (

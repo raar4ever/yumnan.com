@@ -104,6 +104,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('tenant')->middleware(EnsureSubscriptionActive::class)->group(function () {
             // Shared across all authenticated tenant roles
             Route::get('/dashboard', [DashboardController::class, 'metrics']);
+            Route::get('/my-permissions', [SettingsController::class, 'myPermissions']);
             Route::get('/notifications', [AuditAndNotificationController::class, 'notifications']);
             Route::post('/notifications/mark-read', [AuditAndNotificationController::class, 'markNotificationRead']);
 
@@ -261,6 +262,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/settings/users', [SettingsController::class, 'storeUser']);
                 Route::post('/settings/users/{id}/resend-invite', [SettingsController::class, 'resendInvite']);
                 Route::put('/settings/permissions', [SettingsController::class, 'updatePermissions']);
+                Route::post('/settings/roles', [SettingsController::class, 'storeCustomRole']);
             });
         });
     });
