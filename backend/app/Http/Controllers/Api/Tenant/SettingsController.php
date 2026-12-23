@@ -68,6 +68,7 @@ class SettingsController extends Controller
                 'disclosures' => $disclosures,
                 'permission_matrix' => [
                     ['role' => 'admin', 'label' => 'مدير الجمعية', 'accounting' => 'كامل (إنشاء/اعتماد/ترحيل/إقفال)', 'beneficiaries' => 'كامل', 'hr' => 'كامل', 'governance' => 'كامل واعتماد', 'audit' => 'قراءة', 'settings' => 'كامل'],
+                    ['role' => 'distributor', 'label' => 'مسؤول التوزيع والتسليمات', 'accounting' => 'بدون صلاحية', 'beneficiaries' => 'قراءة ومسح الكاميرا وتأكيد التسليم فقط', 'hr' => 'بدون صلاحية', 'governance' => 'بدون صلاحية', 'audit' => 'بدون صلاحية', 'settings' => 'بدون صلاحية'],
                     ['role' => 'accountant', 'label' => 'محاسب مالي', 'accounting' => 'إنشاء وتعديل وترحيل السندات والقيود', 'beneficiaries' => 'صرف مالي', 'hr' => 'مسيرات الرواتب وحماية الأجور', 'governance' => 'قراءة التقارير المالية', 'audit' => 'قراءة', 'settings' => 'قراءة'],
                     ['role' => 'auditor', 'label' => 'مدقق داخلي / مالي', 'accounting' => 'قراءة فقط (القيود والميزان والتقارير)', 'beneficiaries' => 'قراءة فقط', 'hr' => 'قراءة فقط', 'governance' => 'قراءة وتقييم الأدلة', 'audit' => 'قراءة كاملة وتصدير', 'settings' => 'قراءة فقط'],
                     ['role' => 'researcher', 'label' => 'باحث اجتماعي', 'accounting' => 'بدون صلاحية', 'beneficiaries' => 'ملفات المستفيدين والبحث الاجتماعي', 'hr' => 'بدون صلاحية', 'governance' => 'بدون صلاحية', 'audit' => 'بدون صلاحية', 'settings' => 'بدون صلاحية'],
@@ -170,7 +171,7 @@ class SettingsController extends Controller
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|max:25',
             'national_id' => 'nullable|string|max:20',
-            'user_type' => 'required|in:admin,accountant,auditor,employee,researcher,board_member',
+            'user_type' => 'required|in:admin,distributor,accountant,auditor,employee,researcher,board_member,hr_manager,fleet_officer',
             'password' => 'nullable|string|min:8',
             'send_invite' => 'nullable|boolean',
             'must_change_password' => 'nullable|boolean',

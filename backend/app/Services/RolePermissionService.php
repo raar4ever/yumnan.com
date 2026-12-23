@@ -18,6 +18,7 @@ class RolePermissionService
     public const MODULES = [
         'accounting' => 'المالية والمحاسبة',
         'beneficiaries' => 'المستفيدون والمساعدات',
+        'distribution' => 'التوزيع وتسليم المستحقات',
         'donors' => 'المتبرعون والأوقاف',
         'hr' => 'الموارد البشرية والرواتب',
         'governance' => 'الحوكمة والمجالس',
@@ -30,6 +31,7 @@ class RolePermissionService
 
     public const ROLES = [
         'admin' => 'مدير الجمعية',
+        'distributor' => 'مسؤول التوزيع والتسليمات',
         'accountant' => 'محاسب مالي',
         'auditor' => 'مدقق داخلي / مالي',
         'researcher' => 'باحث اجتماعي',
@@ -64,6 +66,12 @@ class RolePermissionService
             return $map;
         }
 
+        if ($role === 'distributor') {
+            $map['distribution'] = $writeApprove;
+            $map['beneficiaries'] = $readOnly;
+            return $map;
+        }
+
         if ($role === 'accountant') {
             $map['accounting'] = $writeApprove;
             $map['donors'] = $writeNoApprove;
@@ -76,7 +84,7 @@ class RolePermissionService
 
         if ($role === 'auditor') {
             foreach (array_keys(self::MODULES) as $mod) {
-                $map[$mod] = $readOnly;
+                $map[$mod] = $mod === 'distribution' ? $none : $readOnly;
             }
             return $map;
         }
@@ -412,6 +420,9 @@ class RolePermissionService
         if (str_contains($p, 'chart-of-accounts') || str_contains($p, 'cost-centers') || str_contains($p, 'journal-entries') || str_contains($p, 'bank-accounts') || str_contains($p, 'vouchers') || str_contains($p, 'financial-statements') || str_contains($p, 'tenant/accounting')) {
             return 'accounting';
         }
+        if (str_contains($p, 'beneficiaries/lookup-code') || str_contains($p, 'beneficiaries/redeem')) {
+            return 'distribution';
+        }
         if (str_contains($p, 'beneficiaries') || str_contains($p, 'aid-requests') || str_contains($p, 'aid-disbursements')) {
             return 'beneficiaries';
         }
@@ -462,6 +473,7 @@ class RolePermissionService
             || str_ends_with($p, '/sign')
             || str_ends_with($p, '/pay')
             || str_ends_with($p, '/disburse')
+            || str_ends_with($p, '/redeem')
             || str_contains($p, 'fiscal-lock')
         ) {
             return 'approve';

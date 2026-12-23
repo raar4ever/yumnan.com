@@ -20,6 +20,7 @@ import { SupportAndAuditView } from "../../components/admin/SupportAndAuditView"
 import { TenantDashboard } from "../../components/dashboard/TenantDashboard";
 import { AccountingView } from "../../components/accounting/AccountingView";
 import { BeneficiariesView } from "../../components/beneficiaries/BeneficiariesView";
+import { DistributionScannerView } from "../../components/beneficiaries/DistributionScannerView";
 import { GovernanceView } from "../../components/governance/GovernanceView";
 import { DonorsView } from "../../components/donors/DonorsView";
 import { VolunteersView } from "../../components/volunteers/VolunteersView";
@@ -51,9 +52,15 @@ export default function DashboardPage() {
   const [commandOpen, setCommandOpen] = useState(false);
 
   const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");
-  const defaultTab = user?.user_type === "super_admin" && !inspectedTenant ? "admin-overview" : "dashboard";
+  const defaultTab =
+    user?.user_type === "super_admin" && !inspectedTenant
+      ? "admin-overview"
+      : defaultRole === "distributor"
+      ? "distribution"
+      : "dashboard";
   const ROLE_LABELS_AR: Record<string, string> = {
     admin: "المدير التنفيذي (صلاحيات كاملة)",
+    distributor: "مسؤول التوزيع والتسليمات",
     accountant: "المحاسب المالي",
     auditor: "المدقق الداخلي / المالي (قراءة فقط)",
     researcher: "الباحث الاجتماعي (مستفيدون وتطوع ومراسلات فقط)",
@@ -83,6 +90,7 @@ export default function DashboardPage() {
     const modToTab: Array<[string, string]> = [
       ["accounting", "accounting"],
       ["beneficiaries", "beneficiaries"],
+      ["distribution", "distribution"],
       ["donors", "donors"],
       ["hr", "hr"],
       ["governance", "governance"],
@@ -393,6 +401,7 @@ export default function DashboardPage() {
               )}
               {currentTab === "accounting" && <AccountingView />}
               {currentTab === "beneficiaries" && <BeneficiariesView />}
+              {currentTab === "distribution" && <DistributionScannerView />}
               {currentTab === "governance" && <GovernanceView />}
               {currentTab === "donors" && <DonorsView />}
               {currentTab === "volunteers" && <VolunteersView />}

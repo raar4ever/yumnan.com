@@ -32,7 +32,7 @@ class EnsureUserRole
         }
 
         $previewRole = strtolower(trim((string) $request->header('X-Preview-Role', '')));
-        $validPreviewRoles = ['accountant', 'auditor', 'researcher', 'board_member', 'hr_manager', 'fleet_officer', 'employee'];
+        $validPreviewRoles = ['distributor', 'accountant', 'auditor', 'researcher', 'board_member', 'hr_manager', 'fleet_officer', 'employee'];
 
         // Super admins & org admins have full access UNLESS testing a specific role via X-Preview-Role
         if ($user->isSuperAdmin() || $user->user_type === 'admin') {

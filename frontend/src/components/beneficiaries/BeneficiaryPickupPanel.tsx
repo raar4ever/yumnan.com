@@ -31,6 +31,7 @@ export function BeneficiaryPickupPanel({
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [profileRequests, setProfileRequests] = useState<any[]>([]);
+  const [canDeliver, setCanDeliver] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -64,9 +65,10 @@ export function BeneficiaryPickupPanel({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [entRes, reqRes] = await Promise.all([
+      const [entRes, reqRes, permRes] = await Promise.all([
         apiRequest<{ success?: boolean; data?: { entitlements: any[]; inventory_items: any[] } }>("/tenant/beneficiaries/entitlements"),
         apiRequest<{ success?: boolean; data?: any[] }>("/tenant/beneficiaries/profile-requests"),
+        apiRequest<{ success?: boolean; permissions?: string[] }>("/tenant/my-permissions").catch(() => null),
       ]);
       if (entRes?.data) {
         setEntitlements(entRes.data.entitlements || []);
@@ -74,6 +76,9 @@ export function BeneficiaryPickupPanel({
       }
       if (reqRes?.data) {
         setProfileRequests(reqRes.data || []);
+      }
+      if (Array.isArray(permRes?.permissions)) {
+        setCanDeliver(permRes.permissions.includes("distribution.approve"));
       }
     } catch {
       // ignore
@@ -257,6 +262,12 @@ export function BeneficiaryPickupPanel({
           </Button>
         </div>
 
+        {!canDeliver ? (
+          <div className="p-3.5 rounded-control bg-surface-muted border border-line text-xs text-ink-muted">
+            صلاحية المسح بالكاميرا وتأكيد التسليم مقتصرة على دور <strong>مسؤول التوزيع والتسليمات</strong> فقط.
+          </div>
+        ) : (
+        <>
         <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-2.5">
           <input
             dir="ltr"
@@ -279,6 +290,8 @@ export function BeneficiaryPickupPanel({
 
         {cameraOpen && (
           <CameraCodeScanner onDetected={handleCameraDetected} onClose={() => setCameraOpen(false)} />
+        )}
+        </>
         )}
 
         {lookupResult?.match_type === "entitlement" && lookupResult.data?.entitlement && (
@@ -606,7 +619,7 @@ export function BeneficiaryPickupPanel({
                       {e.journal_entry?.entry_number ? ` (${e.journal_entry.entry_number})` : ""}
                     </td>
                     <td className="py-2.5 px-3 text-end">
-                      {e.status === "ready" && (
+                      {e.status === "ready" && canDeliver && (
                         <Button variant="accent" size="sm" disabled={busy} onClick={() => handleConfirmPickup(e.pickup_code, "pickup_code")}>
                           تأكيد التسليم
                         </Button>

@@ -165,8 +165,6 @@ Route::prefix('v1')->group(function () {
                 Route::post('/beneficiaries/{id}/dependents', [BeneficiaryPickupController::class, 'storeDependent']);
                 Route::get('/beneficiaries/entitlements', [BeneficiaryPickupController::class, 'listEntitlements']);
                 Route::post('/beneficiaries/entitlements', [BeneficiaryPickupController::class, 'issueEntitlement']);
-                Route::get('/beneficiaries/lookup-code', [BeneficiaryPickupController::class, 'lookupCode']);
-                Route::post('/beneficiaries/redeem', [BeneficiaryPickupController::class, 'confirmPickup']);
                 Route::get('/beneficiaries/profile-requests', [BeneficiaryPickupController::class, 'listProfileRequests']);
                 Route::post('/beneficiaries/profile-requests/{id}/review', [BeneficiaryPickupController::class, 'reviewProfileRequest']);
                 Route::post('/beneficiaries/{id}/documents/{docId}/review', [BeneficiaryPickupController::class, 'reviewDocument']);
@@ -176,6 +174,12 @@ Route::prefix('v1')->group(function () {
                 Route::post('/aid-disbursements/{id}/disburse', [BeneficiaryController::class, 'disburseInstallment']);
                 Route::post('/aid-requests/{id}/plan', [BeneficiaryController::class, 'replanDisbursements']);
                 Route::get('/aid-requests/export-sarie-payouts', [BeneficiaryController::class, 'exportSariePayouts']);
+            });
+
+            // Distribution & Pickup Scanning (Distributor role + Admin — strictly enforced via Spatie `distribution` module)
+            Route::middleware(EnsureUserRole::class . ':distributor')->group(function () {
+                Route::get('/beneficiaries/lookup-code', [BeneficiaryPickupController::class, 'lookupCode']);
+                Route::post('/beneficiaries/redeem', [BeneficiaryPickupController::class, 'confirmPickup']);
             });
 
             // Governance & General Assembly (Admin + Board Member + Auditor)

@@ -254,5 +254,63 @@ class BeneficiaryPortalTest extends TestCase
         $this->assertStringContainsString('10******66', (string) $auditLog->description);
         $this->assertStringNotContainsString('1099887766', (string) $auditLog->description);
         $this->assertStringNotContainsString('1099887766', json_encode($auditLog->toArray()));
+
+        // 7. RBAC enforcement: ONLY distributor role (and admin) can lookup/redeem; researcher/accountant/auditor/employee get 403
+        $ent3 = $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/entitlements', [
+            'beneficiary_id' => $beneficiary->id,
+            'entitlement_type' => 'in_kind_basket',
+            'title' => 'سلة اختبار صلاحية دور التوزيع',
+            'inventory_item_id' => $basket->id,
+            'quantity' => 1,
+            'pickup_location' => 'مستودع الفرع الرئيسي',
+        ])->assertStatus(201);
+        $pickupCode3 = $ent3->json('data.pickup_code');
+
+        foreach (['researcher', 'accountant', 'auditor', 'employee'] as $blockedRole) {
+            $blockedUser = User::create([
+                'tenant_id' => $tenantA->id,
+                'name' => "موظف {$blockedRole}",
+                'email' => "{$blockedRole}-" . rand(1000, 9999) . "@ben.test",
+                'password' => bcrypt('Secret123!'),
+                'user_type' => $blockedRole,
+                'is_active' => true,
+            ]);
+            RolePermissionService::syncUserRole($blockedUser);
+
+            $this->actingAs($blockedUser)
+                ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+                ->assertStatus(403);
+
+            $this->actingAs($blockedUser)
+                ->postJson('/api/v1/tenant/beneficiaries/redeem', [
+                    'pickup_code' => $pickupCode3,
+                    'identification_method' => 'national_id',
+                ])
+                ->assertStatus(403);
+        }
+
+        $distributor = User::create([
+            'tenant_id' => $tenantA->id,
+            'name' => 'موظف التوزيع الميداني',
+            'email' => 'distributor-' . rand(1000, 9999) . '@ben.test',
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'distributor',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($distributor);
+
+        $this->actingAs($distributor)
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+            ->assertOk()
+            ->assertJsonPath('match_type', 'national_id');
+
+        $this->actingAs($distributor)
+            ->postJson('/api/v1/tenant/beneficiaries/redeem', [
+                'pickup_code' => $pickupCode3,
+                'identification_method' => 'national_id',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.entitlement.delivered_by_name', 'موظف التوزيع الميداني')
+            ->assertJsonPath('data.entitlement.identification_method', 'national_id');
     }
 }

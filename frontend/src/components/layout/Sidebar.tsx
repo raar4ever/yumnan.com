@@ -29,6 +29,7 @@ import {
   Megaphone,
   LifeBuoy,
   FileText,
+  QrCode,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -120,6 +121,7 @@ export function Sidebar({
       titleEn: "Programs & Beneficiaries",
       items: [
         { id: "beneficiaries", labelKey: "nav.beneficiaries", icon: Users },
+        { id: "distribution", labelKey: "nav.distribution", labelAr: "التوزيع والتسليمات", labelEn: "Distribution & Pickup", icon: QrCode },
         { id: "volunteers", labelKey: "nav.volunteers", icon: HandHeart },
         { id: "public-portal", labelKey: "public_portal.nav_portal", icon: Globe },
       ],
@@ -160,7 +162,7 @@ export function Sidebar({
       ? allowedTabs
       : activeRole === "admin"
       ? [
-          "dashboard", "accounting", "beneficiaries", "governance", "donors",
+          "dashboard", "accounting", "beneficiaries", "distribution", "governance", "donors",
           "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail",
           "settings", "public-portal",
         ]
@@ -287,6 +289,12 @@ export function Sidebar({
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const isActive = currentTab === item.id;
+                const itemLabel =
+                  "labelAr" in item && "labelEn" in item
+                    ? locale === "ar"
+                      ? String(item.labelAr)
+                      : String(item.labelEn)
+                    : t(item.labelKey);
                 return (
                   <button
                     key={item.id}
@@ -294,7 +302,7 @@ export function Sidebar({
                       onSelectTab(item.id);
                       if (onCloseMobile) onCloseMobile();
                     }}
-                    title={isCollapsed ? t(item.labelKey) : undefined}
+                    title={isCollapsed ? itemLabel : undefined}
                     className={`w-full flex items-center rounded-lg text-sm font-medium transition-colors cursor-pointer relative group ${
                       isCollapsed
                         ? "justify-center p-2.5"
@@ -308,14 +316,14 @@ export function Sidebar({
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-ink-muted"}`} />
                     {!isCollapsed && (
                       <>
-                        <span className="flex-1 text-start truncate">{t(item.labelKey)}</span>
+                        <span className="flex-1 text-start truncate">{itemLabel}</span>
                       </>
                     )}
 
                     {/* Tooltip for collapsed state */}
                     {isCollapsed && (
                       <div className="absolute start-full ms-2 z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-brand text-brand-fg text-2xs font-medium whitespace-nowrap shadow-[var(--shadow-pop)] pointer-events-none">
-                        {t(item.labelKey)}
+                        {itemLabel}
                       </div>
                     )}
                   </button>

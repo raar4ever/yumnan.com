@@ -41,7 +41,7 @@ type DocumentType =
   | "board_formation"
   | "ncnp_license";
 
-type UserRole = "admin" | "accountant" | "auditor" | "employee" | "researcher" | "board_member";
+type UserRole = "admin" | "distributor" | "accountant" | "auditor" | "employee" | "researcher" | "board_member";
 
 interface TenantData {
   id: number;
@@ -157,6 +157,7 @@ const DOC_TYPE_TONES: Record<DocumentType, NonNullable<BadgeProps["tone"]>> = {
 
 const KNOWN_ROLES: ReadonlySet<string> = new Set<UserRole>([
   "admin",
+  "distributor",
   "accountant",
   "auditor",
   "employee",
@@ -976,6 +977,7 @@ export function SettingsView() {
                 }
               >
                 <option value="admin">{t("settings.role_admin")}</option>
+                <option value="distributor">{isAr ? "مسؤول التوزيع والتسليمات" : "Distribution Officer"}</option>
                 <option value="accountant">{isAr ? "محاسب مالي" : "Accountant"}</option>
                 <option value="auditor">{isAr ? "مدقق داخلي / مالي" : "Auditor (Read-only)"}</option>
                 <option value="employee">{t("settings.role_employee")}</option>

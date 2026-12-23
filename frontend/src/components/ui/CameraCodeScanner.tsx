@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 
 interface CameraCodeScannerProps {
@@ -8,96 +8,117 @@ interface CameraCodeScannerProps {
   onClose: () => void;
 }
 
-declare global {
-  interface Window {
-    BarcodeDetector?: new (options?: { formats?: string[] }) => {
-      detect: (source: ImageBitmapSource) => Promise<Array<{ rawValue?: string }>>;
-    };
-  }
-}
-
+/**
+ * Cross-platform mobile camera QR & 1D/2D Barcode scanner (iOS Safari, Android Chrome, Desktop)
+ * powered by html5-qrcode. Reads QR codes, Beneficiary Card barcodes (Code-39/128),
+ * Pickup Codes, and Saudi National ID / Iqama barcodes (PDF417 / Code-128).
+ */
 export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const rawId = useId();
+  const containerId = `yumnan-cam-${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const detectedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState("جاري تشغيل الكاميرا...");
+  const [status, setStatus] = useState("جاري تشغيل الكاميرا الخلفية...");
 
   useEffect(() => {
     let active = true;
-    let timerId: number | null = null;
+    let scannerInstance: { stop: () => Promise<void>; clear: () => void } | null = null;
 
-    const stopStream = () => {
-      if (timerId !== null) {
-        window.clearInterval(timerId);
-        timerId = null;
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-    };
-
-    async function start() {
-      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        setError("المتصفح لا يدعم الوصول للكاميرا. يمكنك استخدام قارئ الباركود الخارجي أو الإدخال اليدوي.");
+    async function startScanner() {
+      if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setError("المتصفح لا يدعم الوصول للكاميرا. استخدم قارئ الباركود الخارجي أو الإدخال اليدوي.");
         return;
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
+        const mod = await import("html5-qrcode");
+        if (!active) return;
+
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = mod;
+        const formatsToSupport = [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.PDF_417,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.AZTEC,
+        ];
+
+        const html5QrCode = new Html5Qrcode(containerId, {
+          formatsToSupport,
+          verbose: false,
         });
-        if (!active) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => undefined);
-        }
+        scannerInstance = html5QrCode;
 
-        if (!window.BarcodeDetector) {
-          setError(
-            "الكاميرا تعمل لكن هذا المتصفح لا يدعم قراءة الباركود المدمجة (BarcodeDetector). استخدم Chrome على الجوال أو قارئ الباركود الخارجي."
-          );
-          return;
-        }
-
-        const detector = new window.BarcodeDetector({
-          formats: ["qr_code", "code_128", "code_39", "pdf417", "ean_13", "ean_8"],
-        });
-        setStatus("وجّه الكاميرا نحو رمز QR أو باركود البطاقة أو الهوية/الإقامة");
-
-        timerId = window.setInterval(async () => {
-          if (!active || !videoRef.current || videoRef.current.readyState < 2) return;
-          try {
-            const barcodes = await detector.detect(videoRef.current);
-            const raw = barcodes.find((b) => b.rawValue && b.rawValue.trim() !== "")?.rawValue?.trim();
-            if (raw) {
-              stopStream();
-              onDetected(raw);
-            }
-          } catch {
-            // ignore transient frame errors
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          {
+            fps: 12,
+            qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+              const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+              const size = Math.max(180, Math.floor(minEdge * 0.78));
+              return { width: size, height: Math.floor(size * 0.72) };
+            },
+            aspectRatio: 1.333,
+          },
+          (decodedText: string) => {
+            const clean = decodedText.trim();
+            if (!clean || detectedRef.current) return;
+            detectedRef.current = true;
+            void html5QrCode
+              .stop()
+              .catch(() => undefined)
+              .finally(() => {
+                try {
+                  html5QrCode.clear();
+                } catch {
+                  // ignore
+                }
+                onDetected(clean);
+              });
+          },
+          () => {
+            // ignore per-frame miss
           }
-        }, 250);
+        );
+
+        if (active) {
+          setStatus("وجّه الكاميرا نحو رمز QR أو باركود البطاقة أو الهوية/الإقامة");
+        }
       } catch {
-        setError("تعذّر الوصول للكاميرا. تأكد من منح إذن الكاميرا في المتصفح أو استخدم الإدخال اليدوي.");
+        if (active) {
+          setError("تعذّر تشغيل الكاميرا. تأكد من منح إذن الكاميرا في المتصفح (عبر HTTPS) أو استخدم الإدخال اليدوي.");
+        }
       }
     }
 
-    void start();
+    void startScanner();
+
     return () => {
       active = false;
-      stopStream();
+      if (scannerInstance) {
+        const inst = scannerInstance;
+        scannerInstance = null;
+        void inst
+          .stop()
+          .catch(() => undefined)
+          .finally(() => {
+            try {
+              inst.clear();
+            } catch {
+              // ignore
+            }
+          });
+      }
     };
-  }, [onDetected]);
+  }, [containerId, onDetected]);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/70 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="مسح الكود بالكاميرا"
@@ -119,10 +140,10 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
         </div>
 
         <div className="p-4 space-y-3">
-          <div className="relative aspect-[4/3] w-full rounded-control overflow-hidden bg-slate-950 border border-line">
-            <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
-            <div className="pointer-events-none absolute inset-6 border-2 border-white/75 rounded-lg" />
-          </div>
+          <div
+            id={containerId}
+            className="w-full min-h-[260px] rounded-control overflow-hidden bg-slate-950 border border-line"
+          />
 
           {error ? (
             <div className="p-3 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs leading-relaxed">

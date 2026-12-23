@@ -125,6 +125,7 @@ export function Header({
 
   const roles = [
     { id: "admin", labelAr: "المدير التنفيذي", labelEn: "Executive Director", icon: ShieldCheck },
+    { id: "distributor", labelAr: "مسؤول التوزيع والتسليمات", labelEn: "Distribution Officer", icon: Package },
     { id: "accountant", labelAr: "المحاسب المالي", labelEn: "Accountant", icon: Wallet },
     { id: "auditor", labelAr: "المدقق الداخلي / المالي", labelEn: "Internal / Financial Auditor", icon: Shield },
     { id: "researcher", labelAr: "الباحث الاجتماعي", labelEn: "Social Researcher", icon: Users },
