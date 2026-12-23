@@ -1,0 +1,962 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use App\Models\AidDisbursement;
+use App\Models\AidRequest;
+use App\Models\Beneficiary;
+use App\Models\BeneficiaryEntitlement;
+use App\Models\BeneficiaryProfileRequest;
+use App\Models\BeneficiaryStatusLog;
+use App\Models\Tenant;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class BeneficiaryPortalController extends Controller
+{
+    private const OTP_TTL_MINUTES = 10;
+    private const OTP_MAX_ATTEMPTS = 5;
+    private const OTP_MAX_REQUESTS_15M = 5;
+
+    private function resolveTenant(string $slugOrId): ?Tenant
+    {
+        return Tenant::where('domain_subdomain', $slugOrId)
+            ->orWhere('id', is_numeric($slugOrId) ? (int) $slugOrId : -1)
+            ->first();
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+        if (str_starts_with($digits, '9660')) {
+            $digits = '966' . substr($digits, 4);
+        } elseif (str_starts_with($digits, '05') && strlen($digits) === 10) {
+            $digits = '966' . substr($digits, 1);
+        } elseif (str_starts_with($digits, '5') && strlen($digits) === 9) {
+            $digits = '966' . $digits;
+        }
+        return $digits;
+    }
+
+    public static function maskNationalId(?string $value): string
+    {
+        $v = trim((string) $value);
+        $len = strlen($v);
+        if ($len <= 4) {
+            return str_repeat('*', $len);
+        }
+        return substr($v, 0, 2) . str_repeat('*', max(2, $len - 4)) . substr($v, -2);
+    }
+
+    public static function maskIban(?string $value): string
+    {
+        $v = strtoupper(trim((string) $value));
+        if ($v === '') {
+            return '';
+        }
+        $len = strlen($v);
+        if ($len <= 6) {
+            return str_repeat('*', $len);
+        }
+        return substr($v, 0, 4) . str_repeat('*', max(4, $len - 8)) . substr($v, -4);
+    }
+
+    public static function ensureCardCode(Beneficiary $beneficiary): string
+    {
+        if (!empty($beneficiary->card_code)) {
+            return $beneficiary->card_code;
+        }
+        do {
+            $code = 'YMN-CRD-' . strtoupper(Str::random(8));
+        } while (Beneficiary::where('card_code', $code)->exists());
+        $beneficiary->card_code = $code;
+        $beneficiary->save();
+        return $code;
+    }
+
+    private function authenticateSession(Request $request, Tenant $tenant): ?Beneficiary
+    {
+        $rawToken = trim((string) $request->header('X-Beneficiary-Token', ''));
+        if ($rawToken === '') {
+            return null;
+        }
+
+        $hash = hash('sha256', $rawToken);
+        $session = DB::table('beneficiary_sessions')
+            ->where('tenant_id', $tenant->id)
+            ->where('token_hash', $hash)
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if (!$session) {
+            return null;
+        }
+
+        DB::table('beneficiary_sessions')
+            ->where('id', $session->id)
+            ->update(['last_used_at' => now()]);
+
+        return Beneficiary::where('tenant_id', $tenant->id)
+            ->where('id', $session->beneficiary_id)
+            ->first();
+    }
+
+    private function issueSession(Tenant $tenant, Beneficiary $beneficiary): string
+    {
+        $plain = Str::random(64);
+        DB::table('beneficiary_sessions')->insert([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'token_hash' => hash('sha256', $plain),
+            'expires_at' => now()->addDays(7),
+            'last_used_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        return $plain;
+    }
+
+    private function verifyOtpOrFail(Tenant $tenant, string $phone, string $purpose, string $otpCode): ?JsonResponse
+    {
+        $normPhone = $this->normalizePhone($phone);
+        $otp = DB::table('beneficiary_otps')
+            ->where('tenant_id', $tenant->id)
+            ->where('phone', $normPhone)
+            ->where('purpose', $purpose)
+            ->whereNull('verified_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$otp) {
+            return response()->json([
+                'success' => false,
+                'message' => 'يرجى طلب رمز تحقق جديد أولاً.',
+            ], 422);
+        }
+
+        if (now()->greaterThan($otp->expires_at)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'انتهت صلاحية رمز التحقق. يرجى طلب رمز جديد.',
+            ], 422);
+        }
+
+        if ((int) $otp->attempts >= self::OTP_MAX_ATTEMPTS) {
+            return response()->json([
+                'success' => false,
+                'message' => 'تم تجاوز الحد الأقصى لمحاولات التحقق. يرجى طلب رمز جديد بعد قليل.',
+            ], 429);
+        }
+
+        if (!Hash::check($otpCode, $otp->code_hash)) {
+            DB::table('beneficiary_otps')->where('id', $otp->id)->increment('attempts');
+            $remaining = max(0, self::OTP_MAX_ATTEMPTS - ((int) $otp->attempts + 1));
+            return response()->json([
+                'success' => false,
+                'message' => "رمز التحقق غير صحيح. المحاولات المتبقية: {$remaining}.",
+            ], 422);
+        }
+
+        DB::table('beneficiary_otps')->where('id', $otp->id)->update([
+            'verified_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return null;
+    }
+
+    /**
+     * 1. Public NGO identity & portal metadata for yumnan.com/ngo/{slug}/beneficiary
+     */
+    public function getNgoInfo(string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json([
+                'success' => false,
+                'message' => 'الجهة غير موجودة.',
+            ], 404);
+        }
+
+        $shortSlug = $tenant->domain_subdomain ?: (string) $tenant->id;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $tenant->id,
+                'slug' => $shortSlug,
+                'ngo_name' => $tenant->ngo_name,
+                'license_number' => $tenant->license_number,
+                'portal_bio' => $tenant->portal_bio,
+                'portal_logo_url' => $tenant->portal_logo_url,
+                'national_address' => $tenant->national_address,
+                'working_hours' => $tenant->working_hours,
+                'contact_phone' => $tenant->contact_phone,
+                'contact_email' => $tenant->contact_email,
+                'contact_whatsapp' => $tenant->contact_whatsapp,
+                'beneficiary_registration_open' => $tenant->beneficiary_registration_open !== false,
+                'portal_url' => "https://yumnan.com/ngo/{$shortSlug}/beneficiary",
+                'is_test_mode' => (bool) ($tenant->is_demo ?? false),
+            ],
+        ]);
+    }
+
+    /**
+     * 2. Request a rate-limited 6-digit phone OTP for registration, login, or status tracking.
+     */
+    public function requestOtp(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $validated = $request->validate([
+            'phone' => 'required|string|min:8|max:25',
+            'national_id' => 'nullable|string|max:20',
+            'purpose' => 'required|in:register,login,track',
+        ]);
+
+        $normPhone = $this->normalizePhone($validated['phone']);
+        if (strlen($normPhone) < 9) {
+            return response()->json(['success' => false, 'message' => 'يرجى إدخال رقم جوال صحيح.'], 422);
+        }
+
+        // Rate limit: max 5 OTP requests per 15 minutes per phone/IP
+        $recentCount = DB::table('beneficiary_otps')
+            ->where('tenant_id', $tenant->id)
+            ->where(function ($q) use ($normPhone, $request) {
+                $q->where('phone', $normPhone)
+                  ->orWhere('ip_address', $request->ip());
+            })
+            ->where('created_at', '>=', now()->subMinutes(15))
+            ->count();
+
+        if ($recentCount >= self::OTP_MAX_REQUESTS_15M) {
+            return response()->json([
+                'success' => false,
+                'message' => 'تم إرسال عدة رموز تحقق خلال فترة قصيرة. يرجى الانتظار 15 دقيقة والمحاولة مجدداً.',
+            ], 429);
+        }
+
+        if ($validated['purpose'] === 'register' && $tenant->beneficiary_registration_open === false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'التسجيل للمستفيدين الجدد مغلق حالياً من قِبل الجهة.',
+            ], 403);
+        }
+
+        if (in_array($validated['purpose'], ['login', 'track'], true)) {
+            $exists = Beneficiary::where('tenant_id', $tenant->id)
+                ->when(!empty($validated['national_id']), fn ($q) => $q->where('national_id', trim($validated['national_id'])))
+                ->get(['id', 'phone'])
+                ->contains(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+
+            if (!$exists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'لم يُعثر على ملف مستفيد مطابق لرقم الهوية والجوال لدى هذه الجهة.',
+                ], 404);
+            }
+        }
+
+        $code = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+
+        DB::table('beneficiary_otps')->insert([
+            'tenant_id' => $tenant->id,
+            'phone' => $normPhone,
+            'national_id' => !empty($validated['national_id']) ? trim($validated['national_id']) : null,
+            'purpose' => $validated['purpose'],
+            'code_hash' => Hash::make($code),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $isDemoOrLocal = (bool) ($tenant->is_demo ?? false) || app()->environment(['local', 'testing']);
+
+        $payload = [
+            'success' => true,
+            'message' => 'تم إرسال رمز التحقق إلى رقم الجوال المسجل (صالح لمدة 10 دقائق).',
+            'expires_in_seconds' => self::OTP_TTL_MINUTES * 60,
+        ];
+
+        // Only expose dev_otp on explicitly demo/test tenants or local testing environments
+        if ($isDemoOrLocal) {
+            $payload['test_mode'] = true;
+            $payload['dev_otp'] = $code;
+        }
+
+        return response()->json($payload);
+    }
+
+    /**
+     * 3. Register a new beneficiary strictly scoped to this NGO (status = pending_verification, duplicate national_id blocked).
+     */
+    public function register(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        if ($tenant->beneficiary_registration_open === false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'التسجيل للمستفيدين الجدد مغلق حالياً من قِبل الجهة.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'national_id' => 'required|string|min:8|max:20',
+            'phone' => 'required|string|min:8|max:25',
+            'otp_code' => 'required|string|size:6',
+            'city' => 'nullable|string|max:120',
+            'housing_type' => 'nullable|string|max:80',
+            'marital_status' => 'nullable|in:married,single,widowed,divorced',
+            'family_members_count' => 'nullable|integer|min:1|max:30',
+            'monthly_income' => 'nullable|numeric|min:0',
+            'monthly_expenses' => 'nullable|numeric|min:0',
+            'social_status_category' => 'nullable|in:orphans,widows,special_needs,impoverished,chronic_illness',
+            'iban' => 'nullable|string|max:34',
+            'bank_name' => 'nullable|string|max:100',
+        ]);
+
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'register', $validated['otp_code'])) {
+            return $err;
+        }
+
+        $nationalId = trim($validated['national_id']);
+        $duplicate = Beneficiary::where('tenant_id', $tenant->id)
+            ->where('national_id', $nationalId)
+            ->first();
+
+        if ($duplicate) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'DUPLICATE_NATIONAL_ID',
+                'message' => "رقم الهوية مسجل مسبقاً لدى {$tenant->ngo_name} (رقم الملف: {$duplicate->file_number}). يرجى استخدام خيار «دخول المستفيد» أو «متابعة حالة ملفي».",
+            ], 422);
+        }
+
+        $familyCount = (int) ($validated['family_members_count'] ?? 1);
+        $monthlyIncome = (float) ($validated['monthly_income'] ?? 0);
+        $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? 0);
+        $povertyLine = 4000 + (max(0, $familyCount - 1) * 1000);
+        $gap = max(0, $povertyLine - $monthlyIncome);
+
+        $bfSeq = Beneficiary::where('tenant_id', $tenant->id)->count() + 1;
+        do {
+            $fileNumber = 'BF-' . date('Y') . '-' . str_pad((string) $bfSeq, 4, '0', STR_PAD_LEFT);
+            $bfSeq++;
+        } while (Beneficiary::where('tenant_id', $tenant->id)->where('file_number', $fileNumber)->exists());
+
+        do {
+            $cardCode = 'YMN-CRD-' . strtoupper(Str::random(8));
+        } while (Beneficiary::where('card_code', $cardCode)->exists());
+
+        $beneficiary = Beneficiary::create([
+            'tenant_id' => $tenant->id,
+            'file_number' => $fileNumber,
+            'full_name' => trim($validated['full_name']),
+            'national_id' => $nationalId,
+            'phone' => trim($validated['phone']),
+            'city' => $validated['city'] ?? null,
+            'housing_type' => $validated['housing_type'] ?? null,
+            'iban' => !empty($validated['iban']) ? strtoupper(trim($validated['iban'])) : null,
+            'bank_name' => $validated['bank_name'] ?? null,
+            'marital_status' => $validated['marital_status'] ?? 'married',
+            'family_members_count' => $familyCount,
+            'monthly_income' => $monthlyIncome,
+            'monthly_expenses' => $monthlyExpenses,
+            'poverty_line_gap' => $gap,
+            'social_status_category' => $validated['social_status_category'] ?? 'impoverished',
+            'status' => 'pending_verification',
+            'card_code' => $cardCode,
+        ]);
+
+        BeneficiaryStatusLog::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'event_type' => 'registered',
+            'from_status' => null,
+            'to_status' => 'pending_verification',
+            'title' => 'تم تسجيل الملف وإحالته للتحقق',
+            'notes' => "تم استلام طلب تسجيلك لدى {$tenant->ngo_name} وحالة الملف الآن «قيد التحقق».",
+            'actor_name' => 'بوابة المستفيدين',
+            'is_read' => false,
+        ]);
+
+        try {
+            ActivityLog::record(
+                $tenant->id,
+                'beneficiaries',
+                'create',
+                "تسجيل مستفيد جديد عبر رابط/QR البوابة ({$fileNumber}): {$beneficiary->full_name} — قيد التحقق",
+                ['beneficiary_id' => $beneficiary->id, 'file_number' => $fileNumber, 'source' => 'beneficiary_portal']
+            );
+        } catch (\Throwable) {}
+
+        $token = $this->issueSession($tenant, $beneficiary);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تسجيل ملفك بنجاح وهو الآن قيد التحقق لدى الجهة.',
+            'data' => [
+                'token' => $token,
+                'file_number' => $beneficiary->file_number,
+                'status' => $beneficiary->status,
+                'card_code' => $beneficiary->card_code,
+            ],
+        ], 201);
+    }
+
+    /**
+     * 4. OTP-protected Beneficiary Login (strictly scoped to this NGO).
+     */
+    public function login(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $validated = $request->validate([
+            'national_id' => 'required|string|max:20',
+            'phone' => 'required|string|max:25',
+            'otp_code' => 'required|string|size:6',
+        ]);
+
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'login', $validated['otp_code'])) {
+            return $err;
+        }
+
+        $normPhone = $this->normalizePhone($validated['phone']);
+        $beneficiary = Beneficiary::where('tenant_id', $tenant->id)
+            ->where('national_id', trim($validated['national_id']))
+            ->get()
+            ->first(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+
+        if (!$beneficiary) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بيانات الدخول غير مطابقة لأي ملف لدى هذه الجهة.',
+            ], 404);
+        }
+
+        self::ensureCardCode($beneficiary);
+        $token = $this->issueSession($tenant, $beneficiary);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تسجيل الدخول بنجاح.',
+            'data' => [
+                'token' => $token,
+                'file_number' => $beneficiary->file_number,
+                'status' => $beneficiary->status,
+            ],
+        ]);
+    }
+
+    /**
+     * 5. Track beneficiary file status + rejection details + timeline via OTP.
+     */
+    public function trackStatus(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $validated = $request->validate([
+            'national_id' => 'required|string|max:20',
+            'phone' => 'required|string|max:25',
+            'otp_code' => 'required|string|size:6',
+        ]);
+
+        if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'track', $validated['otp_code'])) {
+            return $err;
+        }
+
+        $normPhone = $this->normalizePhone($validated['phone']);
+        $beneficiary = Beneficiary::where('tenant_id', $tenant->id)
+            ->where('national_id', trim($validated['national_id']))
+            ->get()
+            ->first(fn ($b) => $this->normalizePhone((string) $b->phone) === $normPhone);
+
+        if (!$beneficiary) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لم يُعثر على ملف مطابق لدى هذه الجهة.',
+            ], 404);
+        }
+
+        $timeline = BeneficiaryStatusLog::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'file_number' => $beneficiary->file_number,
+                'full_name' => $beneficiary->full_name,
+                'national_id_masked' => self::maskNationalId($beneficiary->national_id),
+                'status' => $beneficiary->status,
+                'rejection_reason' => $beneficiary->rejection_reason,
+                'rejected_at' => $beneficiary->rejected_at?->toIso8601String(),
+                'correction_instructions' => $beneficiary->correction_instructions,
+                'timeline' => $timeline,
+            ],
+        ]);
+    }
+
+    /**
+     * 6. Full authenticated Beneficiary Dashboard payload (strictly isolated to own record).
+     */
+    public function me(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $beneficiary = $this->authenticateSession($request, $tenant);
+        if (!$beneficiary) {
+            return response()->json(['success' => false, 'message' => 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً.'], 401);
+        }
+
+        $cardCode = self::ensureCardCode($beneficiary);
+
+        $relLabels = [
+            'son' => 'ابن',
+            'daughter' => 'ابنة',
+            'spouse' => 'زوج / زوجة',
+            'parent' => 'والد / والدة',
+            'other' => 'تابع',
+        ];
+        $dependents = $beneficiary->dependents()->orderBy('id')->get()->map(function ($d) use ($relLabels) {
+            return [
+                'id' => $d->id,
+                'full_name' => $d->dependent_name ?? $d->full_name ?? '—',
+                'relationship' => $relLabels[$d->relationship] ?? ($d->relationship ?? '—'),
+                'national_id_masked' => !empty($d->national_id) ? self::maskNationalId($d->national_id) : null,
+                'birth_date' => $d->birth_date ? $d->birth_date->toDateString() : null,
+                'has_disability' => (bool) ($d->has_disability ?? false),
+            ];
+        });
+
+        $aidRequests = AidRequest::with(['disbursements' => fn ($q) => $q->orderBy('installment_number')])
+            ->where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(function (AidRequest $r) {
+                $approved = (float) ($r->recommended_amount > 0 ? $r->recommended_amount : 0);
+                $disbursed = (float) $r->disbursed_amount;
+                return [
+                    'id' => $r->id,
+                    'request_number' => $r->request_number,
+                    'aid_type' => $r->aid_type,
+                    'status' => $r->status,
+                    'requested_amount' => (float) $r->requested_amount,
+                    'approved_amount' => $approved,
+                    'disbursed_amount' => $disbursed,
+                    'remaining_amount' => max(0, round($approved - $disbursed, 2)),
+                    'installments_count' => (int) $r->installments_count,
+                    'created_at' => $r->created_at?->toIso8601String(),
+                    'disbursements' => $r->disbursements->map(fn ($d) => [
+                        'id' => $d->id,
+                        'installment_number' => $d->installment_number,
+                        'amount' => (float) $d->amount,
+                        'scheduled_date' => $d->due_date?->toDateString(),
+                        'disbursed_at' => $d->disbursed_at?->toIso8601String(),
+                        'status' => $d->status,
+                        'voucher_number' => $d->reference_number,
+                    ]),
+                ];
+            });
+
+        $entitlements = BeneficiaryEntitlement::with(['inventoryItem:id,item_name,unit_of_measure'])
+            ->where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $readyEntitlements = $entitlements->where('status', 'ready')->values()->map(fn ($e) => [
+            'id' => $e->id,
+            'entitlement_type' => $e->entitlement_type,
+            'title' => $e->title,
+            'quantity' => (float) $e->quantity,
+            'unit' => $e->inventoryItem?->unit_of_measure,
+            'amount' => (float) $e->amount,
+            'pickup_code' => $e->pickup_code,
+            'pickup_date' => $e->pickup_date?->toDateString(),
+            'pickup_time_window' => $e->pickup_time_window,
+            'pickup_location' => $e->pickup_location,
+            'status' => $e->status,
+            'notes' => $e->notes,
+        ]);
+
+        // Receipts history: delivered entitlements + directly disbursed cash installments not duplicated in entitlements
+        $deliveredEntDisbIds = $entitlements->where('status', 'delivered')->pluck('aid_disbursement_id')->filter()->all();
+        $receiptsFromEnt = $entitlements->where('status', 'delivered')->map(fn ($e) => [
+            'id' => 'ent-' . $e->id,
+            'type' => $e->entitlement_type,
+            'title' => $e->title,
+            'quantity' => (float) $e->quantity,
+            'amount' => (float) $e->amount,
+            'pickup_code' => $e->pickup_code,
+            'delivered_at' => $e->delivered_at?->toIso8601String(),
+            'delivered_by' => $e->delivered_by_name,
+            'voucher_number' => $e->voucher_number,
+            'pickup_location' => $e->pickup_location,
+        ]);
+
+        $directDisbursements = AidDisbursement::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('status', 'disbursed')
+            ->when(!empty($deliveredEntDisbIds), fn ($q) => $q->whereNotIn('id', $deliveredEntDisbIds))
+            ->orderByDesc('disbursed_at')
+            ->get()
+            ->map(fn ($d) => [
+                'id' => 'disb-' . $d->id,
+                'type' => 'cash_disbursement',
+                'title' => "دفعة مساعدة نقدية #{$d->installment_number}",
+                'quantity' => 1,
+                'amount' => (float) $d->amount,
+                'pickup_code' => null,
+                'delivered_at' => ($d->disbursed_at ?? $d->updated_at)?->toIso8601String(),
+                'delivered_by' => 'الإدارة المالية',
+                'voucher_number' => $d->reference_number,
+                'pickup_location' => 'تحويل بنكي / صرف مباشر',
+            ]);
+
+        $receiptsHistory = $receiptsFromEnt->concat($directDisbursements)
+            ->sortByDesc('delivered_at')
+            ->values();
+
+        // Upcoming appointments: scheduled installments + ready pickups
+        $upcomingInstallments = AidDisbursement::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('status', 'scheduled')
+            ->orderBy('due_date')
+            ->get()
+            ->map(fn ($d) => [
+                'id' => 'sched-' . $d->id,
+                'kind' => 'cash_installment',
+                'title' => "دفعة مساعدة مجدولة #{$d->installment_number}",
+                'date' => $d->due_date?->toDateString(),
+                'time_window' => null,
+                'location' => 'تحويل بنكي / مقر الجمعية',
+                'amount' => (float) $d->amount,
+                'pickup_code' => null,
+            ]);
+
+        $upcomingPickups = $readyEntitlements->map(fn ($e) => [
+            'id' => 'pick-' . $e['id'],
+            'kind' => $e['entitlement_type'],
+            'title' => $e['title'],
+            'date' => $e['pickup_date'],
+            'time_window' => $e['pickup_time_window'],
+            'location' => $e['pickup_location'],
+            'amount' => $e['amount'],
+            'pickup_code' => $e['pickup_code'],
+        ]);
+
+        $upcomingAppointments = $upcomingPickups->concat($upcomingInstallments)->values();
+
+        $logs = BeneficiaryStatusLog::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        $profileRequests = BeneficiaryProfileRequest::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->orderByDesc('created_at')
+            ->limit(20)
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'profile' => [
+                    'id' => $beneficiary->id,
+                    'file_number' => $beneficiary->file_number,
+                    'card_code' => $cardCode,
+                    'full_name' => $beneficiary->full_name,
+                    'national_id_masked' => self::maskNationalId($beneficiary->national_id),
+                    'phone' => $beneficiary->phone,
+                    'city' => $beneficiary->city,
+                    'housing_type' => $beneficiary->housing_type,
+                    'iban_masked' => self::maskIban($beneficiary->iban),
+                    'bank_name' => $beneficiary->bank_name,
+                    'marital_status' => $beneficiary->marital_status,
+                    'family_members_count' => (int) $beneficiary->family_members_count,
+                    'monthly_income' => (float) $beneficiary->monthly_income,
+                    'monthly_expenses' => (float) $beneficiary->monthly_expenses,
+                    'social_status_category' => $beneficiary->social_status_category,
+                    'status' => $beneficiary->status,
+                    'rejection_reason' => $beneficiary->rejection_reason,
+                    'rejected_at' => $beneficiary->rejected_at?->toIso8601String(),
+                    'correction_instructions' => $beneficiary->correction_instructions,
+                    'created_at' => $beneficiary->created_at?->toIso8601String(),
+                ],
+                'dependents' => $dependents,
+                'aid_requests' => $aidRequests,
+                'ready_entitlements' => $readyEntitlements,
+                'receipts_history' => $receiptsHistory,
+                'upcoming_appointments' => $upcomingAppointments,
+                'timeline' => $logs,
+                'unread_notifications_count' => $logs->where('is_read', false)->count(),
+                'documents' => $beneficiary->attachments_json ?? [],
+                'profile_requests' => $profileRequests,
+            ],
+        ]);
+    }
+
+    /**
+     * 7. Submit a new aid request from inside the authenticated Beneficiary Dashboard.
+     */
+    public function submitAidRequest(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $beneficiary = $this->authenticateSession($request, $tenant);
+        if (!$beneficiary) {
+            return response()->json(['success' => false, 'message' => 'يرجى تسجيل الدخول أولاً.'], 401);
+        }
+
+        $validated = $request->validate([
+            'aid_type' => 'required|in:financial_cash,rent_relief,medical_support,educational,food_basket,emergency',
+            'requested_amount' => 'required|numeric|min:1',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $reqSeq = AidRequest::where('tenant_id', $tenant->id)->count() + 1;
+        do {
+            $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((string) $reqSeq, 4, '0', STR_PAD_LEFT);
+            $reqSeq++;
+        } while (AidRequest::where('tenant_id', $tenant->id)->where('request_number', $requestNumber)->exists());
+
+        $familyPovertyLine = 4000 + (max(0, ((int) $beneficiary->family_members_count) - 1) * 1000);
+        $gap = max(0, $familyPovertyLine - (float) $beneficiary->monthly_income);
+        $deficit = max(0, (float) $beneficiary->monthly_expenses - (float) $beneficiary->monthly_income);
+        $gapRatio = $familyPovertyLine > 0 ? min(1, $gap / $familyPovertyLine) : 0;
+        $needScore = (int) min(100, max(10, round(($gapRatio * 65) + min(25, ($deficit / 200)) + ($beneficiary->family_members_count >= 5 ? 10 : 0))));
+
+        $aidRequest = AidRequest::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'request_number' => $requestNumber,
+            'aid_type' => $validated['aid_type'],
+            'requested_amount' => (float) $validated['requested_amount'],
+            'recommended_amount' => 0.00,
+            'need_score' => $needScore,
+            'installments_count' => 1,
+            'disbursed_amount' => 0.00,
+            'status' => 'committee_review',
+            'research_report' => 'طلب من لوحة المستفيد' . (!empty($validated['notes']) ? ' — ' . $validated['notes'] : ''),
+        ]);
+
+        BeneficiaryStatusLog::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'event_type' => 'aid_requested',
+            'title' => "تقديم طلب مساعدة جديد ({$requestNumber})",
+            'notes' => "المبلغ المطلوب: {$validated['requested_amount']} ر.س — قيد دراسة اللجنة.",
+            'actor_name' => $beneficiary->full_name,
+            'is_read' => true,
+        ]);
+
+        try {
+            ActivityLog::record(
+                $tenant->id,
+                'beneficiaries',
+                'create',
+                "تقديم طلب مساعدة ({$requestNumber}) من لوحة المستفيد {$beneficiary->full_name} بمبلغ {$validated['requested_amount']} ر.س",
+                ['aid_request_id' => $aidRequest->id, 'beneficiary_id' => $beneficiary->id]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم تسجيل طلب المساعدة ({$requestNumber}) وإحالته للجنة بنجاح.",
+            'data' => $aidRequest,
+        ], 201);
+    }
+
+    /**
+     * 8. Upload supporting document from Beneficiary Dashboard.
+     */
+    public function uploadDocument(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $beneficiary = $this->authenticateSession($request, $tenant);
+        if (!$beneficiary) {
+            return response()->json(['success' => false, 'message' => 'يرجى تسجيل الدخول أولاً.'], 401);
+        }
+
+        $validated = $request->validate([
+            'document_label' => 'required|string|max:120',
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ]);
+
+        $path = $request->file('file')->store("beneficiary-docs/{$tenant->id}/{$beneficiary->id}", 'public');
+        $attachments = is_array($beneficiary->attachments_json) ? $beneficiary->attachments_json : [];
+        $item = [
+            'id' => Str::uuid()->toString(),
+            'label' => trim($validated['document_label']),
+            'file_name' => $request->file('file')->getClientOriginalName(),
+            'url' => '/storage/' . $path,
+            'uploaded_at' => now()->toIso8601String(),
+            'uploaded_by' => 'beneficiary',
+        ];
+        $attachments[] = $item;
+        $beneficiary->attachments_json = $attachments;
+        $beneficiary->save();
+
+        BeneficiaryStatusLog::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'event_type' => 'document_uploaded',
+            'title' => "رفع مستند: {$item['label']}",
+            'notes' => "تم إرفاق الملف ({$item['file_name']}) بنجاح.",
+            'actor_name' => $beneficiary->full_name,
+            'is_read' => true,
+        ]);
+
+        try {
+            ActivityLog::record(
+                $tenant->id,
+                'beneficiaries',
+                'update',
+                "رفع مستند ({$item['label']}) من قِبل المستفيد {$beneficiary->full_name}",
+                ['beneficiary_id' => $beneficiary->id, 'file_name' => $item['file_name']]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم رفع المستند وإرفاقه بملفك بنجاح.',
+            'data' => $item,
+        ], 201);
+    }
+
+    /**
+     * 9. Submit a profile update request (reviewed by NGO staff before applying).
+     */
+    public function submitProfileRequest(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+
+        $beneficiary = $this->authenticateSession($request, $tenant);
+        if (!$beneficiary) {
+            return response()->json(['success' => false, 'message' => 'يرجى تسجيل الدخول أولاً.'], 401);
+        }
+
+        $validated = $request->validate([
+            'changes' => 'required|array|min:1',
+            'changes.phone' => 'nullable|string|max:25',
+            'changes.city' => 'nullable|string|max:120',
+            'changes.housing_type' => 'nullable|string|max:80',
+            'changes.marital_status' => 'nullable|in:married,single,widowed,divorced',
+            'changes.family_members_count' => 'nullable|integer|min:1|max:30',
+            'changes.monthly_income' => 'nullable|numeric|min:0',
+            'changes.monthly_expenses' => 'nullable|numeric|min:0',
+            'changes.iban' => 'nullable|string|max:34',
+            'changes.bank_name' => 'nullable|string|max:100',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        $cleanChanges = array_filter($validated['changes'], fn ($v) => $v !== null && $v !== '');
+        if (empty($cleanChanges)) {
+            return response()->json(['success' => false, 'message' => 'يرجى إدخال حقل واحد على الأقل للتعديل.'], 422);
+        }
+
+        $req = BeneficiaryProfileRequest::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'requested_changes_json' => $cleanChanges,
+            'reason' => $validated['reason'] ?? null,
+            'status' => 'pending',
+        ]);
+
+        BeneficiaryStatusLog::create([
+            'tenant_id' => $tenant->id,
+            'beneficiary_id' => $beneficiary->id,
+            'event_type' => 'profile_update_requested',
+            'title' => 'طلب تعديل بيانات الملف',
+            'notes' => 'تم إرسال طلب التعديل وهو بانتظار مراجعة موظف الجمعية.',
+            'actor_name' => $beneficiary->full_name,
+            'is_read' => true,
+        ]);
+
+        try {
+            ActivityLog::record(
+                $tenant->id,
+                'beneficiaries',
+                'create',
+                "طلب تعديل بيانات من المستفيد {$beneficiary->full_name} (#{$beneficiary->file_number})",
+                ['profile_request_id' => $req->id, 'beneficiary_id' => $beneficiary->id]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم إرسال طلب تعديل البيانات لمراجعة موظف الجهة.',
+            'data' => $req,
+        ], 201);
+    }
+
+    public function markNotificationsRead(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        if (!$tenant) {
+            return response()->json(['success' => false, 'message' => 'الجهة غير موجودة.'], 404);
+        }
+        $beneficiary = $this->authenticateSession($request, $tenant);
+        if (!$beneficiary) {
+            return response()->json(['success' => false, 'message' => 'غير مصرح.'], 401);
+        }
+
+        BeneficiaryStatusLog::where('tenant_id', $tenant->id)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('is_read', false)
+            ->update(['is_read' => true]);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function logout(Request $request, string $slug): JsonResponse
+    {
+        $tenant = $this->resolveTenant($slug);
+        $rawToken = trim((string) $request->header('X-Beneficiary-Token', ''));
+        if ($tenant && $rawToken !== '') {
+            DB::table('beneficiary_sessions')
+                ->where('tenant_id', $tenant->id)
+                ->where('token_hash', hash('sha256', $rawToken))
+                ->delete();
+        }
+        return response()->json(['success' => true]);
+    }
+}

@@ -106,6 +106,13 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'ngo_name' => 'required|string|max:255',
             'national_address' => 'nullable|string|max:500',
+            'portal_bio' => 'nullable|string|max:1500',
+            'portal_logo_url' => 'nullable|string|max:500',
+            'working_hours' => 'nullable|string|max:255',
+            'contact_phone' => 'nullable|string|max:40',
+            'contact_email' => 'nullable|email|max:150',
+            'contact_whatsapp' => 'nullable|string|max:40',
+            'beneficiary_registration_open' => 'nullable|boolean',
             'tax_number' => 'nullable|string|max:50',
             'domain_subdomain' => 'nullable|string|max:100|unique:tenants,domain_subdomain,' . $tenant->id,
             'notes' => 'nullable|string|max:1000',

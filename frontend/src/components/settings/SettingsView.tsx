@@ -13,6 +13,7 @@ import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
+import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
 import { cn } from "../../lib/cn";
 import {
   Settings as SettingsIcon,
@@ -614,6 +615,12 @@ export function SettingsView() {
                   : "Active license regulated by the National Center for Non-Profit Sector.")}
             </p>
           </SurfaceCard>
+
+          {data?.tenant && (
+            <div className="lg:col-span-3">
+              <BeneficiaryPortalSettingsCard tenant={data.tenant} onSaved={fetchData} />
+            </div>
+          )}
         </div>
       )}
 

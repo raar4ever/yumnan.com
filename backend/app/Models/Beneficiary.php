@@ -26,6 +26,10 @@ class Beneficiary extends Model
         'poverty_line_gap',
         'social_status_category',
         'status',
+        'rejection_reason',
+        'rejected_at',
+        'correction_instructions',
+        'card_code',
         'attachments_json',
     ];
 
@@ -35,7 +39,23 @@ class Beneficiary extends Model
         'poverty_line_gap' => 'float',
         'family_members_count' => 'integer',
         'attachments_json' => 'array',
+        'rejected_at' => 'datetime',
     ];
+
+    public function entitlements()
+    {
+        return $this->hasMany(BeneficiaryEntitlement::class)->orderByDesc('created_at');
+    }
+
+    public function statusLogs()
+    {
+        return $this->hasMany(BeneficiaryStatusLog::class)->orderByDesc('created_at');
+    }
+
+    public function profileRequests()
+    {
+        return $this->hasMany(BeneficiaryProfileRequest::class)->orderByDesc('created_at');
+    }
 
     public function dependents()
     {

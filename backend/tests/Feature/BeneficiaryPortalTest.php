@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Beneficiary;
+use App\Models\InventoryItem;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\RolePermissionService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+class BeneficiaryPortalTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private function createNgoAndStaff(string $slugSuffix): array
+    {
+        $rand = rand(1000, 9999);
+        $tenant = Tenant::create([
+            'ngo_name' => "جمعية اختبار المستفيدين {$slugSuffix}",
+            'license_number' => "NCNP-BEN-{$rand}",
+            'domain_subdomain' => "ben-portal-{$slugSuffix}-{$rand}",
+            'national_address' => 'الرياض - حي العليا',
+            'portal_bio' => 'جمعية خيرية مرخصة لرعاية الأسر',
+            'working_hours' => 'الأحد - الخميس، 8 ص - 4 م',
+            'contact_phone' => '0112223344',
+            'beneficiary_registration_open' => true,
+            'subscription_status' => 'active',
+            'is_activated' => true,
+            'is_demo' => true,
+            'subscription_start_at' => now()->subDay(),
+            'subscription_end_at' => now()->addYear(),
+        ]);
+
+        RolePermissionService::ensureTenantSpatieSetup($tenant->id);
+
+        $admin = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'مدير الجمعية',
+            'email' => "admin-{$slugSuffix}-{$rand}@ben.test",
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'admin',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($admin);
+
+        return [$tenant, $admin];
+    }
+
+    public function test_beneficiary_portal_full_end_to_end_cycle(): void
+    {
+        [$tenantA, $adminA] = $this->createNgoAndStaff('a');
+        [$tenantB] = $this->createNgoAndStaff('b');
+        $slugA = $tenantA->domain_subdomain;
+
+        // 1. NGO public identity endpoint
+        $this->getJson("/api/v1/public/ngo/{$slugA}/beneficiary")
+            ->assertOk()
+            ->assertJsonPath('data.ngo_name', $tenantA->ngo_name)
+            ->assertJsonPath('data.beneficiary_registration_open', true);
+
+        // 2. Request OTP & register beneficiary strictly into Tenant A as pending_verification
+        $otpRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
+            'phone' => '0551112233',
+            'purpose' => 'register',
+        ])->assertOk();
+        $otpCode = $otpRes->json('dev_otp');
+        $this->assertNotEmpty($otpCode);
+
+        $regRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
+            'full_name' => 'مستفيد اختبار شامل',
+            'national_id' => '1099887766',
+            'phone' => '0551112233',
+            'otp_code' => $otpCode,
+            'city' => 'الرياض',
+            'family_members_count' => 4,
+            'monthly_income' => 2000,
+            'monthly_expenses' => 3500,
+            'iban' => 'SA4420000001234567891234',
+        ])->assertStatus(201)
+            ->assertJsonPath('data.status', 'pending_verification');
+
+        $benToken = $regRes->json('data.token');
+        $beneficiary = Beneficiary::where('tenant_id', $tenantA->id)->where('national_id', '1099887766')->firstOrFail();
+
+        // Confirm beneficiary does NOT exist in Tenant B
+        $this->assertDatabaseMissing('beneficiaries', [
+            'tenant_id' => $tenantB->id,
+            'national_id' => '1099887766',
+        ]);
+
+        // 3. Prevent duplicate national_id registration in the same NGO
+        $otpDup = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/otp/request", [
+            'phone' => '0551112233',
+            'purpose' => 'register',
+        ])->assertOk()->json('dev_otp');
+
+        $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
+            'full_name' => 'مستفيد مكرر',
+            'national_id' => '1099887766',
+            'phone' => '0551112233',
+            'otp_code' => $otpDup,
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'DUPLICATE_NATIONAL_ID');
+
+        // 4. Add family member + reject with reason then activate
+        $this->actingAs($adminA)->postJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/dependents", [
+            'full_name' => 'ابن المستفيد',
+            'relationship' => 'ابن',
+            'national_id' => '1122334455',
+        ])->assertStatus(201);
+
+        $this->actingAs($adminA)->putJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/status", [
+            'status' => 'rejected',
+            'rejection_reason' => 'صورة عقد الإيجار غير واضحة',
+            'correction_instructions' => 'يرجى إعادة رفع عقد إيجار ساري من منصة إيجار',
+        ])->assertOk();
+
+        // Check masked ID, masked IBAN, rejection reason & family member in /me
+        $meRes = $this->withHeader('X-Beneficiary-Token', $benToken)
+            ->getJson("/api/v1/public/ngo/{$slugA}/beneficiary/me")
+            ->assertOk()
+            ->assertJsonPath('data.profile.status', 'rejected')
+            ->assertJsonPath('data.profile.national_id_masked', '10******66')
+            ->assertJsonPath('data.profile.iban_masked', 'SA44****************1234')
+            ->assertJsonPath('data.profile.rejection_reason', 'صورة عقد الإيجار غير واضحة')
+            ->assertJsonCount(1, 'data.dependents');
+
+        // Confirm token is rejected on Tenant B (strict tenant isolation)
+        $this->withHeader('X-Beneficiary-Token', $benToken)
+            ->getJson("/api/v1/public/ngo/{$tenantB->domain_subdomain}/beneficiary/me")
+            ->assertStatus(401);
+
+        // 5. Activate beneficiary, seed inventory basket, issue unique pickup code, redeem ONCE, block duplicate
+        $this->actingAs($adminA)->putJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/status", [
+            'status' => 'active',
+        ])->assertOk();
+
+        $basket = InventoryItem::create([
+            'tenant_id' => $tenantA->id,
+            'item_code' => 'BSK-TEST-01',
+            'item_name' => 'سلة غذائية رمضانية',
+            'unit_of_measure' => 'سلة',
+            'current_stock' => 10,
+            'reorder_level' => 2,
+            'estimated_unit_value' => 150,
+        ]);
+
+        $entRes = $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/entitlements', [
+            'beneficiary_id' => $beneficiary->id,
+            'entitlement_type' => 'in_kind_basket',
+            'title' => 'سلة غذائية شهرية',
+            'inventory_item_id' => $basket->id,
+            'quantity' => 2,
+            'pickup_location' => 'مستودع الفرع الرئيسي',
+        ])->assertStatus(201);
+
+        $pickupCode = $entRes->json('data.pickup_code');
+        $this->assertStringStartsWith('PKP-', $pickupCode);
+
+        // First scan/redemption -> succeeds, deducts 2 from stock (10 -> 8), creates balanced journal entry
+        $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/redeem', [
+            'pickup_code' => $pickupCode,
+        ])->assertOk();
+
+        $this->assertEquals(8.0, (float) $basket->fresh()->current_stock);
+
+        // Second scan/redemption of the SAME code -> MUST FAIL (422 ALREADY_DELIVERED) & stock stays 8!
+        $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/redeem', [
+            'pickup_code' => $pickupCode,
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'ALREADY_DELIVERED');
+
+        $this->assertEquals(8.0, (float) $basket->fresh()->current_stock);
+    }
+}

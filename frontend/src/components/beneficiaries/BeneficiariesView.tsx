@@ -15,6 +15,7 @@ import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { BeneficiaryProfileDrawer } from "./BeneficiaryProfileDrawer";
+import { BeneficiaryPickupPanel } from "./BeneficiaryPickupPanel";
 import {
   Users,
   RefreshCw,
@@ -28,9 +29,10 @@ import {
   Pencil,
   ShieldCheck,
   Clock,
+  QrCode,
 } from "lucide-react";
 
-type BeneficiaryTab = "directory" | "aid_board";
+type BeneficiaryTab = "directory" | "aid_board" | "pickup";
 type BadgeTone = NonNullable<BadgeProps["tone"]>;
 
 interface ApiResponse<T> {
@@ -609,6 +611,11 @@ export function BeneficiariesView() {
       icon: HeartHandshake,
       count: aidRequests.length,
     },
+    {
+      id: "pickup",
+      label: tr("التسليم والأكواد", "Pickup & Codes"),
+      icon: QrCode,
+    },
   ];
 
   return (
@@ -835,6 +842,11 @@ export function BeneficiariesView() {
             </SurfaceCard>
           )}
         </div>
+      )}
+
+      {/* TAB 3: Pickup Verification, Ready Baskets & Profile Update Requests */}
+      {activeTab === "pickup" && (
+        <BeneficiaryPickupPanel beneficiaries={beneficiaries} onMutated={fetchData} />
       )}
 
       {/* TAB 2: Aid Approval Committee Board */}

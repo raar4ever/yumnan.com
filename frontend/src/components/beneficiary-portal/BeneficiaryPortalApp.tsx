@@ -1,0 +1,1390 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { QrCodeImage } from "../ui/QrCodeImage";
+import {
+  AlertTriangle,
+  Bell,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  FileText,
+  LogOut,
+  MapPin,
+  Package,
+  Phone,
+  Printer,
+  Send,
+  ShieldCheck,
+  Upload,
+  User,
+  UserPlus,
+  Users,
+} from "lucide-react";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "https://api.yumnan.com/api/v1";
+
+interface NgoInfo {
+  id: number;
+  slug: string;
+  ngo_name: string;
+  license_number: string;
+  portal_bio: string | null;
+  portal_logo_url: string | null;
+  national_address: string | null;
+  working_hours: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  contact_whatsapp: string | null;
+  beneficiary_registration_open: boolean;
+  portal_url: string;
+  is_test_mode?: boolean;
+}
+
+const STATUS_META: Record<string, { label: string; tone: string }> = {
+  pending_verification: { label: "قيد التحقق", tone: "bg-amber-50 text-amber-800 border-amber-200" },
+  active: { label: "مفعّل", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+  rejected: { label: "مرفوض", tone: "bg-rose-50 text-rose-800 border-rose-200" },
+  missing_documents: { label: "ناقص مستندات", tone: "bg-amber-50 text-amber-900 border-amber-300" },
+  suspended: { label: "موقوف", tone: "bg-zinc-100 text-zinc-700 border-zinc-300" },
+};
+
+const AID_TYPE_LABELS: Record<string, string> = {
+  financial_cash: "مساعدة مالية",
+  rent_relief: "دعم إيجار وسكن",
+  medical_support: "دعم علاجي",
+  educational: "دعم تعليمي",
+  food_basket: "سلة غذائية",
+  emergency: "مساعدة طارئة",
+};
+
+const AID_STATUS_LABELS: Record<string, string> = {
+  committee_review: "قيد دراسة اللجنة",
+  under_study: "قيد البحث الاجتماعي",
+  approved: "معتمد",
+  rejected: "مرفوض",
+  disbursed: "تم الصرف",
+};
+
+function fmtDate(val?: string | null): string {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return val;
+  return new Intl.DateTimeFormat("ar-SA", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    calendar: "gregory",
+  }).format(d);
+}
+
+function fmtDateTime(val?: string | null): string {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return val;
+  return new Intl.DateTimeFormat("ar-SA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    calendar: "gregory",
+  }).format(d);
+}
+
+export function BeneficiaryPortalApp({ slug }: { slug: string }) {
+  const tokenKey = `yumnan_ben_token_${slug}`;
+  const [ngo, setNgo] = useState<NgoInfo | null>(null);
+  const [loadingNgo, setLoadingNgo] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  const [token, setToken] = useState<string | null>(null);
+  const [dashboard, setDashboard] = useState<any | null>(null);
+  const [loadingDash, setLoadingDash] = useState(false);
+
+  // Public entry tab
+  const [entryMode, setEntryMode] = useState<"register" | "login" | "track" | "aid">("login");
+  const [dashTab, setDashTab] = useState<"overview" | "entitlements" | "aid" | "docs" | "notifications">("overview");
+
+  // Shared OTP state
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Forms
+  const [loginForm, setLoginForm] = useState({ national_id: "", phone: "" });
+  const [trackResult, setTrackResult] = useState<any | null>(null);
+  const [regForm, setRegForm] = useState({
+    full_name: "",
+    national_id: "",
+    phone: "",
+    city: "",
+    housing_type: "rented",
+    marital_status: "married",
+    family_members_count: 1,
+    monthly_income: 0,
+    monthly_expenses: 0,
+    social_status_category: "impoverished",
+    iban: "",
+    bank_name: "",
+  });
+
+  // Dashboard inner forms
+  const [aidForm, setAidForm] = useState({
+    aid_type: "financial_cash",
+    requested_amount: "",
+    notes: "",
+  });
+  const [docLabel, setDocLabel] = useState("");
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [profileReq, setProfileReq] = useState({
+    phone: "",
+    city: "",
+    housing_type: "",
+    monthly_income: "",
+    iban: "",
+    reason: "",
+  });
+
+  const apiCall = useCallback(
+    async (path: string, options: RequestInit = {}, authToken?: string | null) => {
+      const headers: Record<string, string> = {
+        Accept: "application/json",
+      };
+      if (!(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+      }
+      const activeTok = authToken !== undefined ? authToken : token;
+      if (activeTok) {
+        headers["X-Beneficiary-Token"] = activeTok;
+      }
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || "تعذّر إتمام الطلب.");
+      }
+      return json;
+    },
+    [token]
+  );
+
+  // Load NGO public info
+  useEffect(() => {
+    let active = true;
+    setLoadingNgo(true);
+    fetch(`${API_BASE}/public/ngo/${encodeURIComponent(slug)}/beneficiary`, {
+      headers: { Accept: "application/json" },
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          if (active) setNotFound(true);
+          return;
+        }
+        const json = await r.json();
+        if (active && json?.data) setNgo(json.data);
+      })
+      .catch(() => {
+        if (active) setNotFound(true);
+      })
+      .finally(() => {
+        if (active) setLoadingNgo(false);
+      });
+
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem(tokenKey);
+      if (saved) setToken(saved);
+    }
+    return () => {
+      active = false;
+    };
+  }, [slug, tokenKey]);
+
+  const loadDashboard = useCallback(
+    async (tok?: string | null) => {
+      const activeTok = tok ?? token;
+      if (!activeTok) return;
+      setLoadingDash(true);
+      try {
+        const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/me`, {}, activeTok);
+        if (res?.data) setDashboard(res.data);
+      } catch {
+        if (typeof window !== "undefined") localStorage.removeItem(tokenKey);
+        setToken(null);
+        setDashboard(null);
+      } finally {
+        setLoadingDash(false);
+      }
+    },
+    [apiCall, slug, token, tokenKey]
+  );
+
+  useEffect(() => {
+    if (token) {
+      void loadDashboard(token);
+    }
+  }, [token, loadDashboard]);
+
+  const resetMessages = () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+  };
+
+  const handleRequestOtp = async (purpose: "register" | "login" | "track", phone: string, nationalId?: string) => {
+    resetMessages();
+    if (!phone.trim()) {
+      setErrorMsg("يرجى إدخال رقم الجوال أولاً.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/otp/request`, {
+        method: "POST",
+        body: JSON.stringify({ phone: phone.trim(), national_id: nationalId?.trim() || null, purpose }),
+      });
+      setOtpSent(true);
+      setDevOtpHint(res?.dev_otp ? String(res.dev_otp) : null);
+      setSuccessMsg(res?.message || "تم إرسال رمز التحقق.");
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال رمز التحقق.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/register`, {
+        method: "POST",
+        body: JSON.stringify({ ...regForm, otp_code: otpCode.trim() }),
+      });
+      if (res?.data?.token) {
+        localStorage.setItem(tokenKey, res.data.token);
+        setToken(res.data.token);
+        setSuccessMsg(res.message);
+      }
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر إتمام التسجيل.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/login`, {
+        method: "POST",
+        body: JSON.stringify({ ...loginForm, otp_code: otpCode.trim() }),
+      });
+      if (res?.data?.token) {
+        localStorage.setItem(tokenKey, res.data.token);
+        setToken(res.data.token);
+        if (entryMode === "aid") setDashTab("aid");
+      }
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر تسجيل الدخول.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTrack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/track`, {
+        method: "POST",
+        body: JSON.stringify({ ...loginForm, otp_code: otpCode.trim() }),
+      });
+      if (res?.data) {
+        setTrackResult(res.data);
+      }
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر جلب حالة الملف.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/logout`, { method: "POST" });
+    } catch {
+      // ignore
+    }
+    localStorage.removeItem(tokenKey);
+    setToken(null);
+    setDashboard(null);
+    setOtpSent(false);
+    setOtpCode("");
+    setDevOtpHint(null);
+  };
+
+  const handleSubmitAid = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/aid-requests`, {
+        method: "POST",
+        body: JSON.stringify({
+          aid_type: aidForm.aid_type,
+          requested_amount: Number(aidForm.requested_amount),
+          notes: aidForm.notes,
+        }),
+      });
+      setSuccessMsg(res.message);
+      setAidForm({ aid_type: "financial_cash", requested_amount: "", notes: "" });
+      await loadDashboard();
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال طلب المساعدة.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadDocument = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!docFile || !docLabel.trim()) return;
+    resetMessages();
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("document_label", docLabel.trim());
+      fd.append("file", docFile);
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/documents`, {
+        method: "POST",
+        body: fd,
+      });
+      setSuccessMsg(res.message);
+      setDocLabel("");
+      setDocFile(null);
+      await loadDashboard();
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر رفع المستند.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSubmitProfileReq = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+    const changes: Record<string, string | number> = {};
+    if (profileReq.phone.trim()) changes.phone = profileReq.phone.trim();
+    if (profileReq.city.trim()) changes.city = profileReq.city.trim();
+    if (profileReq.housing_type.trim()) changes.housing_type = profileReq.housing_type.trim();
+    if (profileReq.monthly_income.trim()) changes.monthly_income = Number(profileReq.monthly_income);
+    if (profileReq.iban.trim()) changes.iban = profileReq.iban.trim();
+    if (Object.keys(changes).length === 0) {
+      setErrorMsg("يرجى تعبئة حقل واحد على الأقل لطلب التعديل.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/profile-requests`, {
+        method: "POST",
+        body: JSON.stringify({ changes, reason: profileReq.reason }),
+      });
+      setSuccessMsg(res.message);
+      setProfileReq({ phone: "", city: "", housing_type: "", monthly_income: "", iban: "", reason: "" });
+      await loadDashboard();
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذّر إرسال طلب التعديل.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMarkNotificationsRead = async () => {
+    try {
+      await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/notifications/read`, { method: "POST" });
+      await loadDashboard();
+    } catch {
+      // ignore
+    }
+  };
+
+  if (loadingNgo) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <p className="text-sm text-ink-muted">جاري تحميل بوابة المستفيدين...</p>
+      </div>
+    );
+  }
+
+  if (notFound || !ngo) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-surface rounded-card border border-line p-8 text-center space-y-3">
+          <Building2 className="w-8 h-8 text-ink-muted mx-auto" />
+          <h1 className="text-lg font-semibold text-ink">الجهة غير موجودة</h1>
+          <p className="text-sm text-ink-muted">تأكد من صحة رابط بوابة المستفيدين أو رمز QR الخاص بالجمعية.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const profile = dashboard?.profile;
+  const stMeta = profile ? STATUS_META[profile.status] || STATUS_META.pending_verification : null;
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-canvas text-ink pb-16">
+      {/* NGO Branded Top Header */}
+      <header className="bg-surface border-b border-line print:hidden">
+        <div className="max-w-3xl mx-auto px-4 py-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {ngo.portal_logo_url ? (
+                <img
+                  src={ngo.portal_logo_url}
+                  alt={ngo.ngo_name}
+                  className="w-12 h-12 rounded-control border border-line object-contain bg-white p-1 shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-control bg-brand text-brand-fg flex items-center justify-center text-base font-semibold shrink-0">
+                  {ngo.ngo_name.charAt(0)}
+                </div>
+              )}
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-semibold text-ink truncate">{ngo.ngo_name}</h1>
+                <p className="text-xs text-ink-muted font-mono">
+                  ترخيص رقم: <bdi dir="ltr">{ngo.license_number}</bdi>
+                </p>
+              </div>
+            </div>
+            {profile && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-line bg-surface-muted hover:bg-line/50 text-xs font-medium text-ink-soft shrink-0"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>خروج</span>
+              </button>
+            )}
+          </div>
+
+          {ngo.portal_bio && (
+            <p className="text-xs text-ink-soft leading-relaxed">{ngo.portal_bio}</p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted pt-1 border-t border-line/70">
+            {ngo.national_address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span>{ngo.national_address}</span>
+              </span>
+            )}
+            {ngo.working_hours && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{ngo.working_hours}</span>
+              </span>
+            )}
+            {ngo.contact_phone && (
+              <a href={`tel:${ngo.contact_phone}`} className="inline-flex items-center gap-1 hover:text-brand">
+                <Phone className="w-3.5 h-3.5 shrink-0" />
+                <bdi dir="ltr">{ngo.contact_phone}</bdi>
+              </a>
+            )}
+            {ngo.contact_whatsapp && (
+              <a
+                href={`https://wa.me/${ngo.contact_whatsapp.replace(/\D+/g, "")}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-success font-medium hover:underline"
+              >
+                <span>واتساب التواصل</span>
+              </a>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+        {errorMsg && (
+          <div className="p-3.5 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-medium flex items-start gap-2 print:hidden">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="p-3.5 rounded-control bg-success-soft border border-success/25 text-success text-xs font-medium flex items-start gap-2 print:hidden">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* PUBLIC ENTRY (NOT LOGGED IN) */}
+        {!profile ? (
+          <div className="space-y-4">
+            {/* 4 Primary Action Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {[
+                { id: "register", label: "تسجيل مستفيد جديد", icon: UserPlus },
+                { id: "login", label: "دخول المستفيد", icon: User },
+                { id: "track", label: "متابعة حالة ملفي", icon: ShieldCheck },
+                { id: "aid", label: "طلب مساعدة", icon: Send },
+              ].map((btn) => {
+                const Icon = btn.icon;
+                const active = entryMode === btn.id;
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => {
+                      setEntryMode(btn.id as any);
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setDevOtpHint(null);
+                      setTrackResult(null);
+                      resetMessages();
+                    }}
+                    className={`p-3 rounded-card border text-xs font-semibold flex flex-col items-center justify-center gap-1.5 transition-colors ${
+                      active
+                        ? "bg-brand text-brand-fg border-brand"
+                        : "bg-surface text-ink-soft border-line hover:bg-surface-muted"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{btn.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {devOtpHint && (
+              <div className="p-3 rounded-control bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
+                <span>رمز التحقق (بيئة الاختبار):</span>
+                <span className="font-mono font-semibold text-sm tracking-widest" dir="ltr">
+                  {devOtpHint}
+                </span>
+              </div>
+            )}
+
+            {/* REGISTER FORM */}
+            {entryMode === "register" && (
+              <div className="bg-surface rounded-card border border-line p-5 space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">تسجيل مستفيد جديد</h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    يصل طلبك مباشرة إلى {ngo.ngo_name} بحالة «قيد التحقق»
+                  </p>
+                </div>
+
+                {!ngo.beneficiary_registration_open ? (
+                  <div className="p-4 rounded-control bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
+                    التسجيل للمستفيدين الجدد مغلق حالياً من قِبل الجهة.
+                  </div>
+                ) : (
+                  <form onSubmit={handleRegister} className="space-y-3.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">الاسم الكامل</label>
+                        <input
+                          required
+                          value={regForm.full_name}
+                          onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة</label>
+                        <input
+                          required
+                          dir="ltr"
+                          value={regForm.national_id}
+                          onChange={(e) => setRegForm({ ...regForm, national_id: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">رقم الجوال</label>
+                        <input
+                          required
+                          dir="ltr"
+                          value={regForm.phone}
+                          onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">المدينة</label>
+                        <input
+                          value={regForm.city}
+                          onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">عدد أفراد الأسرة</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={regForm.family_members_count}
+                          onChange={(e) => setRegForm({ ...regForm, family_members_count: Number(e.target.value) || 1 })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">الحالة الاجتماعية</label>
+                        <select
+                          value={regForm.marital_status}
+                          onChange={(e) => setRegForm({ ...regForm, marital_status: e.target.value })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                        >
+                          <option value="married">متزوج / متزوجة</option>
+                          <option value="widowed">أرمل / أرملة</option>
+                          <option value="divorced">مطلق / مطلقة</option>
+                          <option value="single">أعزب / عزباء</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">الدخل الشهري (ر.س)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={regForm.monthly_income}
+                          onChange={(e) => setRegForm({ ...regForm, monthly_income: Number(e.target.value) || 0 })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-medium text-ink-soft mb-1">المصروف الشهري (ر.س)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={regForm.monthly_expenses}
+                          onChange={(e) => setRegForm({ ...regForm, monthly_expenses: Number(e.target.value) || 0 })}
+                          className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-line flex flex-col sm:flex-row gap-2.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleRequestOtp("register", regForm.phone, regForm.national_id)}
+                        className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5"
+                      >
+                        {otpSent ? "إعادة إرسال رمز الجوال" : "إرسال رمز التحقق للجوال"}
+                      </button>
+
+                      {otpSent && (
+                        <>
+                          <input
+                            required
+                            dir="ltr"
+                            maxLength={6}
+                            placeholder="رمز التحقق (6 أرقام)"
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value)}
+                            className="flex-1 px-3 py-2.5 rounded-control border border-line bg-surface font-mono text-center"
+                          />
+                          <button
+                            type="submit"
+                            disabled={busy}
+                            className="px-5 py-2.5 rounded-control bg-brand hover:bg-brand-hover text-brand-fg font-semibold"
+                          >
+                            {busy ? "جاري التسجيل..." : "تأكيد التسجيل"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* LOGIN / TRACK / AID ENTRY */}
+            {(entryMode === "login" || entryMode === "track" || entryMode === "aid") && (
+              <div className="bg-surface rounded-card border border-line p-5 space-y-4">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">
+                    {entryMode === "track"
+                      ? "متابعة حالة ملفي"
+                      : entryMode === "aid"
+                      ? "الدخول لتقديم طلب مساعدة"
+                      : "دخول المستفيد"}
+                  </h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    التحقق عبر رقم الهوية ورمز الجوال (OTP)
+                  </p>
+                </div>
+
+                <form onSubmit={entryMode === "track" ? handleTrack : handleLogin} className="space-y-3.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة</label>
+                      <input
+                        required
+                        dir="ltr"
+                        value={loginForm.national_id}
+                        onChange={(e) => setLoginForm({ ...loginForm, national_id: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال المسجل</label>
+                      <input
+                        required
+                        dir="ltr"
+                        value={loginForm.phone}
+                        onChange={(e) => setLoginForm({ ...loginForm, phone: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        handleRequestOtp(
+                          entryMode === "track" ? "track" : "login",
+                          loginForm.phone,
+                          loginForm.national_id
+                        )
+                      }
+                      className="px-4 py-2.5 rounded-control border border-brand text-brand font-semibold hover:bg-brand/5"
+                    >
+                      {otpSent ? "إعادة إرسال الرمز" : "إرسال رمز التحقق"}
+                    </button>
+
+                    {otpSent && (
+                      <>
+                        <input
+                          required
+                          dir="ltr"
+                          maxLength={6}
+                          placeholder="رمز التحقق (6 أرقام)"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          className="flex-1 px-3 py-2.5 rounded-control border border-line bg-surface font-mono text-center"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="px-5 py-2.5 rounded-control bg-brand hover:bg-brand-hover text-brand-fg font-semibold"
+                        >
+                          {busy ? "جاري التحقق..." : entryMode === "track" ? "عرض حالة الملف" : "دخول"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </form>
+
+                {/* Track Result Card */}
+                {trackResult && (
+                  <div className="pt-4 border-t border-line space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-ink">{trackResult.full_name}</p>
+                        <p className="text-xs text-ink-muted font-mono">
+                          ملف: {trackResult.file_number} — هوية: <bdi dir="ltr">{trackResult.national_id_masked}</bdi>
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-control border text-xs font-semibold ${
+                          (STATUS_META[trackResult.status] || STATUS_META.pending_verification).tone
+                        }`}
+                      >
+                        {(STATUS_META[trackResult.status] || STATUS_META.pending_verification).label}
+                      </span>
+                    </div>
+
+                    {(trackResult.status === "rejected" || trackResult.status === "missing_documents") && (
+                      <div className="p-3.5 rounded-control bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1.5">
+                        <p className="font-semibold">
+                          السبب: {trackResult.rejection_reason || "يرجى مراجعة الجهة"}
+                        </p>
+                        {trackResult.rejected_at && (
+                          <p className="text-rose-700">تاريخ القرار: {fmtDateTime(trackResult.rejected_at)}</p>
+                        )}
+                        {trackResult.correction_instructions && (
+                          <p className="text-rose-800">المطلوب للتصحيح: {trackResult.correction_instructions}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {Array.isArray(trackResult.timeline) && trackResult.timeline.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold text-ink-soft">الخط الزمني للملف</p>
+                        <div className="space-y-1.5">
+                          {trackResult.timeline.map((ev: any) => (
+                            <div key={ev.id} className="p-2.5 rounded-control bg-surface-muted border border-line text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-ink">{ev.title}</span>
+                                <span className="text-2xs text-ink-muted">{fmtDateTime(ev.created_at)}</span>
+                              </div>
+                              {ev.notes && <p className="text-ink-soft mt-0.5">{ev.notes}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* AUTHENTICATED BENEFICIARY DASHBOARD */
+          <div className="space-y-5">
+            {loadingDash && (
+              <p className="text-xs text-ink-muted text-center print:hidden">جاري تحديث البيانات...</p>
+            )}
+
+            {/* Status / Rejection Banner */}
+            {(profile.status === "rejected" || profile.status === "missing_documents") && (
+              <div className="p-4 rounded-card bg-rose-50 border border-rose-200 text-rose-950 space-y-2 print:hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">
+                    حالة ملفك: {stMeta?.label}
+                  </span>
+                  {profile.rejected_at && (
+                    <span className="text-xs text-rose-700">{fmtDateTime(profile.rejected_at)}</span>
+                  )}
+                </div>
+                {profile.rejection_reason && (
+                  <p className="text-xs">السبب: {profile.rejection_reason}</p>
+                )}
+                {profile.correction_instructions && (
+                  <p className="text-xs font-medium">المطلوب للتصحيح وإعادة التقديم: {profile.correction_instructions}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDashTab("docs")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-rose-700 text-white text-xs font-semibold"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>رفع المستندات أو طلب تعديل البيانات</span>
+                </button>
+              </div>
+            )}
+
+            {/* Mobile-first Navigation Tabs */}
+            <nav className="grid grid-cols-5 gap-1.5 bg-surface p-1.5 rounded-card border border-line print:hidden">
+              {[
+                { id: "overview", label: "البطاقة وملفي", icon: CreditCard },
+                { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
+                { id: "aid", label: "المساعدات", icon: FileText },
+                { id: "docs", label: "المستندات", icon: Upload },
+                { id: "notifications", label: "الإشعارات", icon: Bell, badge: dashboard.unread_notifications_count || 0 },
+              ].map((tItem) => {
+                const Icon = tItem.icon;
+                const active = dashTab === tItem.id;
+                return (
+                  <button
+                    key={tItem.id}
+                    type="button"
+                    onClick={() => {
+                      setDashTab(tItem.id as any);
+                      resetMessages();
+                    }}
+                    className={`relative py-2 px-1 rounded-control text-2xs sm:text-xs font-medium flex flex-col items-center gap-1 transition-colors ${
+                      active ? "bg-brand text-brand-fg" : "text-ink-soft hover:bg-surface-muted"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="truncate max-w-full">{tItem.label}</span>
+                    {tItem.badge ? (
+                      <span className="absolute top-1 end-1 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
+                        {tItem.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* TAB 1: DIGITAL CARD, PROFILE & FAMILY */}
+            {dashTab === "overview" && (
+              <div className="space-y-4">
+                {/* Printable Digital Beneficiary Card */}
+                <div className="bg-surface rounded-card border border-line p-5 space-y-4 shadow-card">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
+                    <div>
+                      <p className="text-xs text-ink-muted">بطاقة المستفيد الرقمية</p>
+                      <h2 className="text-base font-semibold text-brand">{ngo.ngo_name}</h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {stMeta && (
+                        <span className={`px-2.5 py-1 rounded-control border text-xs font-semibold ${stMeta.tone}`}>
+                          {stMeta.label}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-line bg-surface-muted hover:bg-line/50 text-xs font-medium text-ink print:hidden"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>طباعة البطاقة</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
+                    <div className="space-y-2 text-xs flex-1 w-full">
+                      <p className="text-base font-semibold text-ink">{profile.full_name}</p>
+                      <div className="grid grid-cols-2 gap-2.5 pt-1">
+                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                          <span className="text-2xs text-ink-muted block">رقم الملف</span>
+                          <span className="font-mono font-semibold text-ink">{profile.file_number}</span>
+                        </div>
+                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                          <span className="text-2xs text-ink-muted block">الهوية (محمية)</span>
+                          <span className="font-mono font-semibold text-ink" dir="ltr">
+                            {profile.national_id_masked}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                          <span className="text-2xs text-ink-muted block">الآيبان (محمي)</span>
+                          <span className="font-mono text-2xs font-semibold text-ink" dir="ltr">
+                            {profile.iban_masked || "غير مسجل"}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                          <span className="text-2xs text-ink-muted block">أفراد الأسرة</span>
+                          <span className="font-mono font-semibold text-ink">{profile.family_members_count}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                      <QrCodeImage value={profile.card_code} size={132} alt="بطاقة المستفيد" />
+                      <span className="font-mono text-2xs font-semibold text-ink-soft" dir="ltr">
+                        {profile.card_code}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Family Members (Dependents) */}
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3 print:hidden">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                      <Users className="w-4 h-4 text-ink-muted" />
+                      <span>أفراد الأسرة ({dashboard.dependents?.length || 0})</span>
+                    </h3>
+                  </div>
+                  {!dashboard.dependents?.length ? (
+                    <p className="text-xs text-ink-muted">لا يوجد تابعون مسجلون في ملف الأسرة حالياً.</p>
+                  ) : (
+                    <div className="divide-y divide-line">
+                      {dashboard.dependents.map((d: any) => (
+                        <div key={d.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                          <div>
+                            <p className="font-semibold text-ink">{d.full_name}</p>
+                            <p className="text-ink-muted">{d.relationship}</p>
+                          </div>
+                          {d.national_id_masked && (
+                            <span className="font-mono text-ink-muted" dir="ltr">
+                              {d.national_id_masked}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Upcoming Appointments */}
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3 print:hidden">
+                  <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-ink-muted" />
+                    <span>المواعيد والمستحقات القادمة</span>
+                  </h3>
+                  {!dashboard.upcoming_appointments?.length ? (
+                    <p className="text-xs text-ink-muted">لا توجد مواعيد أو دفعات قادمة مجدولة حالياً.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {dashboard.upcoming_appointments.map((ap: any) => (
+                        <div key={ap.id} className="p-3 rounded-control bg-surface-muted border border-line text-xs flex items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-ink">{ap.title}</p>
+                            <p className="text-ink-muted mt-0.5">
+                              {fmtDate(ap.date)}
+                              {ap.time_window ? ` — ${ap.time_window}` : ""}
+                              {ap.location ? ` | ${ap.location}` : ""}
+                            </p>
+                          </div>
+                          <div className="text-end shrink-0">
+                            {ap.amount > 0 && (
+                              <p className="font-mono font-semibold text-success tabular-nums">
+                                {Number(ap.amount).toLocaleString()} ر.س
+                              </p>
+                            )}
+                            {ap.pickup_code && (
+                              <p className="font-mono text-2xs text-brand font-semibold" dir="ltr">
+                                {ap.pickup_code}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: READY BASKETS, PICKUP CODES & RECEIPTS HISTORY */}
+            {dashTab === "entitlements" && (
+              <div className="space-y-4">
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3">
+                  <h3 className="text-sm font-semibold text-ink">السلال الجاهزة والدفعات المعتمدة للاستلام</h3>
+                  {!dashboard.ready_entitlements?.length ? (
+                    <p className="text-xs text-ink-muted">لا توجد سلال أو مستحقات جاهزة للاستلام حالياً.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {dashboard.ready_entitlements.map((e: any) => (
+                        <div key={e.id} className="p-4 rounded-card border border-emerald-200 bg-emerald-50/40 flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <div className="space-y-1.5 text-xs flex-1 w-full">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                                {e.entitlement_type === "in_kind_basket" ? "سلة عينية جاهزة" : "دفعة نقدية معتمدة"}
+                              </span>
+                            </div>
+                            <p className="text-sm font-semibold text-ink">{e.title}</p>
+                            <p className="text-ink-soft">
+                              الموعد: {fmtDate(e.pickup_date)} {e.pickup_time_window ? `(${e.pickup_time_window})` : ""}
+                            </p>
+                            <p className="text-ink-soft">المكان: {e.pickup_location || "مقر الجمعية"}</p>
+                            {e.amount > 0 && (
+                              <p className="font-mono font-semibold text-success tabular-nums">
+                                القيمة: {Number(e.amount).toLocaleString()} ر.س
+                              </p>
+                            )}
+                            <p className="text-2xs text-ink-muted">
+                              أعطِ هذا الكود أو رمز QR للموظف أو المندوب لتأكيد الاستلام:
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-center gap-1.5 shrink-0">
+                            <QrCodeImage value={e.pickup_code} size={116} alt={e.pickup_code} />
+                            <span className="px-2.5 py-1 rounded-control bg-white border border-line font-mono text-xs font-semibold text-brand" dir="ltr">
+                              {e.pickup_code}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Receipts History (Cash & In-Kind) */}
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3">
+                  <h3 className="text-sm font-semibold text-ink">سجل الاستلامات النقدية والعينية</h3>
+                  {!dashboard.receipts_history?.length ? (
+                    <p className="text-xs text-ink-muted">لا توجد استلامات مسجلة سابقاً.</p>
+                  ) : (
+                    <div className="divide-y divide-line">
+                      {dashboard.receipts_history.map((r: any) => (
+                        <div key={r.id} className="py-3 flex items-start justify-between gap-3 text-xs">
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-ink">{r.title}</p>
+                            <p className="text-ink-muted">
+                              {fmtDateTime(r.delivered_at)}
+                              {r.delivered_by ? ` — المسلّم: ${r.delivered_by}` : ""}
+                            </p>
+                            {r.voucher_number && (
+                              <p className="font-mono text-2xs text-ink-muted" dir="ltr">
+                                {r.voucher_number}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-end shrink-0">
+                            <span className="px-2 py-0.5 rounded bg-surface-muted border border-line text-2xs font-medium text-ink-soft block mb-1">
+                              {r.type === "in_kind_basket" ? "عيني" : "نقدي"}
+                            </span>
+                            {r.amount > 0 && (
+                              <span className="font-mono font-semibold text-ink tabular-nums">
+                                {Number(r.amount).toLocaleString()} ر.س
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: AID REQUESTS */}
+            {dashTab === "aid" && (
+              <div className="space-y-4">
+                <form onSubmit={handleSubmitAid} className="bg-surface rounded-card border border-line p-5 space-y-3.5 text-xs">
+                  <h3 className="text-sm font-semibold text-ink">تقديم طلب مساعدة جديد</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">نوع المساعدة</label>
+                      <select
+                        value={aidForm.aid_type}
+                        onChange={(e) => setAidForm({ ...aidForm, aid_type: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                      >
+                        {Object.entries(AID_TYPE_LABELS).map(([k, v]) => (
+                          <option key={k} value={k}>{v}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">المبلغ المطلوب (ر.س)</label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={aidForm.requested_amount}
+                        onChange={(e) => setAidForm({ ...aidForm, requested_amount: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-ink-soft mb-1">تفاصيل وملاحظات</label>
+                    <textarea
+                      rows={2}
+                      value={aidForm.notes}
+                      onChange={(e) => setAidForm({ ...aidForm, notes: e.target.value })}
+                      className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-5 py-2.5 rounded-control bg-brand hover:bg-brand-hover text-brand-fg font-semibold"
+                  >
+                    {busy ? "جاري الإرسال..." : "إرسال الطلب"}
+                  </button>
+                </form>
+
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3">
+                  <h3 className="text-sm font-semibold text-ink">طلبات المساعدة وحالاتها</h3>
+                  {!dashboard.aid_requests?.length ? (
+                    <p className="text-xs text-ink-muted">لا توجد طلبات مساعدة مسجلة.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {dashboard.aid_requests.map((r: any) => (
+                        <div key={r.id} className="p-3.5 rounded-control bg-surface-muted border border-line text-xs space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-brand">{r.request_number}</span>
+                            <span className="px-2 py-0.5 rounded bg-white border border-line font-medium text-ink-soft">
+                              {AID_STATUS_LABELS[r.status] || r.status}
+                            </span>
+                          </div>
+                          <p className="font-medium text-ink">{AID_TYPE_LABELS[r.aid_type] || r.aid_type}</p>
+                          <div className="grid grid-cols-3 gap-2 pt-1 font-mono tabular-nums">
+                            <div>
+                              <span className="text-2xs text-ink-muted block">المطلوب</span>
+                              <span className="font-semibold">{Number(r.requested_amount).toLocaleString()} ر.س</span>
+                            </div>
+                            <div>
+                              <span className="text-2xs text-ink-muted block">المصروف</span>
+                              <span className="font-semibold text-success">{Number(r.disbursed_amount).toLocaleString()} ر.س</span>
+                            </div>
+                            <div>
+                              <span className="text-2xs text-ink-muted block">المتبقي</span>
+                              <span className="font-semibold text-ink">{Number(r.remaining_amount).toLocaleString()} ر.س</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: DOCUMENTS & PROFILE UPDATE REQUESTS */}
+            {dashTab === "docs" && (
+              <div className="space-y-4">
+                <form onSubmit={handleUploadDocument} className="bg-surface rounded-card border border-line p-5 space-y-3 text-xs">
+                  <h3 className="text-sm font-semibold text-ink">رفع مستندات داعمة</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">اسم المستند</label>
+                      <input
+                        required
+                        placeholder="مثل: عقد إيجار أو تعريف راتب"
+                        value={docLabel}
+                        onChange={(e) => setDocLabel(e.target.value)}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">الملف (PDF / JPG / PNG)</label>
+                      <input
+                        type="file"
+                        required
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                        className="w-full px-3 py-1.5 rounded-control border border-line bg-surface"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-5 py-2 rounded-control bg-brand hover:bg-brand-hover text-brand-fg font-semibold"
+                  >
+                    {busy ? "جاري الرفع..." : "رفع المستند"}
+                  </button>
+
+                  {Array.isArray(dashboard.documents) && dashboard.documents.length > 0 && (
+                    <div className="pt-3 border-t border-line space-y-1.5">
+                      {dashboard.documents.map((doc: any, idx: number) => (
+                        <div key={doc.id || idx} className="flex items-center justify-between text-xs p-2 rounded bg-surface-muted">
+                          <span className="font-medium text-ink">{doc.label || doc.file_name}</span>
+                          <span className="text-2xs text-ink-muted">{fmtDate(doc.uploaded_at)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </form>
+
+                <form onSubmit={handleSubmitProfileReq} className="bg-surface rounded-card border border-line p-5 space-y-3 text-xs">
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">طلب تعديل البيانات</h3>
+                    <p className="text-ink-muted mt-0.5">يُراجع التعديل من قِبل موظف الجمعية قبل اعتماده</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">رقم الجوال الجديد</label>
+                      <input
+                        dir="ltr"
+                        value={profileReq.phone}
+                        onChange={(e) => setProfileReq({ ...profileReq, phone: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">المدينة</label>
+                      <input
+                        value={profileReq.city}
+                        onChange={(e) => setProfileReq({ ...profileReq, city: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">الدخل الشهري (ر.س)</label>
+                      <input
+                        type="number"
+                        value={profileReq.monthly_income}
+                        onChange={(e) => setProfileReq({ ...profileReq, monthly_income: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-ink-soft mb-1">الآيبان الجديد</label>
+                      <input
+                        dir="ltr"
+                        value={profileReq.iban}
+                        onChange={(e) => setProfileReq({ ...profileReq, iban: e.target.value })}
+                        className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-ink-soft mb-1">سبب التعديل</label>
+                    <input
+                      value={profileReq.reason}
+                      onChange={(e) => setProfileReq({ ...profileReq, reason: e.target.value })}
+                      className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-5 py-2 rounded-control bg-brand hover:bg-brand-hover text-brand-fg font-semibold"
+                  >
+                    {busy ? "جاري الإرسال..." : "إرسال طلب التعديل"}
+                  </button>
+
+                  {Array.isArray(dashboard.profile_requests) && dashboard.profile_requests.length > 0 && (
+                    <div className="pt-3 border-t border-line space-y-2">
+                      {dashboard.profile_requests.map((pr: any) => (
+                        <div key={pr.id} className="p-2.5 rounded-control bg-surface-muted border border-line flex items-center justify-between gap-2">
+                          <div>
+                            <p className="font-medium text-ink">
+                              تعديل حقول: {Object.keys(pr.requested_changes_json || {}).join("، ")}
+                            </p>
+                            {pr.review_notes && <p className="text-ink-muted">{pr.review_notes}</p>}
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-white border border-line font-medium">
+                            {pr.status === "approved" ? "معتمد" : pr.status === "rejected" ? "مرفوض" : "قيد المراجعة"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </form>
+              </div>
+            )}
+
+            {/* TAB 5: TIMELINE & NOTIFICATIONS */}
+            {dashTab === "notifications" && (
+              <div className="bg-surface rounded-card border border-line p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">الإشعارات والخط الزمني للملف</h3>
+                  {dashboard.unread_notifications_count > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkNotificationsRead}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      تحديد الكل كمقروء
+                    </button>
+                  )}
+                </div>
+                {!dashboard.timeline?.length ? (
+                  <p className="text-xs text-ink-muted">لا توجد إشعارات بعد.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {dashboard.timeline.map((ev: any) => (
+                      <div
+                        key={ev.id}
+                        className={`p-3 rounded-control border text-xs ${
+                          ev.is_read ? "bg-surface-muted border-line" : "bg-emerald-50/40 border-emerald-200"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{ev.title}</span>
+                          <span className="text-2xs text-ink-muted">{fmtDateTime(ev.created_at)}</span>
+                        </div>
+                        {ev.notes && <p className="text-ink-soft mt-1 leading-relaxed">{ev.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

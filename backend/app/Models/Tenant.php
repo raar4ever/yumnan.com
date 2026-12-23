@@ -15,6 +15,13 @@ class Tenant extends Model
         'license_number',
         'domain_subdomain',
         'national_address',
+        'portal_bio',
+        'portal_logo_url',
+        'working_hours',
+        'contact_phone',
+        'contact_email',
+        'contact_whatsapp',
+        'beneficiary_registration_open',
         'tax_number',
         'plan_id',
         'agreed_amount_sar',
@@ -37,6 +44,7 @@ class Tenant extends Model
             'subscription_end_at' => 'date',
             'is_activated' => 'boolean',
             'is_demo' => 'boolean',
+            'beneficiary_registration_open' => 'boolean',
             'agreed_amount_sar' => 'float',
         ];
     }

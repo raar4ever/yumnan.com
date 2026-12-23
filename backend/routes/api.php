@@ -6,10 +6,12 @@ use App\Http\Controllers\Api\Admin\PlatformSettingsController;
 use App\Http\Controllers\Api\Admin\SaasAdminController;
 use App\Http\Controllers\Api\Admin\TenantManagementController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BeneficiaryPortalController;
 use App\Http\Controllers\Api\PublicPortalController;
 use App\Http\Controllers\Api\Tenant\AccountingController;
 use App\Http\Controllers\Api\Tenant\AuditAndNotificationController;
 use App\Http\Controllers\Api\Tenant\BeneficiaryController;
+use App\Http\Controllers\Api\Tenant\BeneficiaryPickupController;
 use App\Http\Controllers\Api\Tenant\CorrespondenceController;
 use App\Http\Controllers\Api\Tenant\DashboardController;
 use App\Http\Controllers\Api\Tenant\DonorController;
@@ -49,6 +51,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/public/carts/track', [PublicPortalController::class, 'trackCart']);
         Route::post('/public/aid-requests', [PublicPortalController::class, 'submitAidRequest']);
         Route::post('/public/payments/webhook', [PublicPortalController::class, 'handlePaymentWebhook']);
+
+        // Dedicated Per-NGO Beneficiary Portal (OTP-protected, strictly tenant-scoped)
+        Route::get('/public/ngo/{slug}/beneficiary', [BeneficiaryPortalController::class, 'getNgoInfo']);
+        Route::post('/public/ngo/{slug}/beneficiary/otp/request', [BeneficiaryPortalController::class, 'requestOtp']);
+        Route::post('/public/ngo/{slug}/beneficiary/register', [BeneficiaryPortalController::class, 'register']);
+        Route::post('/public/ngo/{slug}/beneficiary/login', [BeneficiaryPortalController::class, 'login']);
+        Route::post('/public/ngo/{slug}/beneficiary/track', [BeneficiaryPortalController::class, 'trackStatus']);
+        Route::get('/public/ngo/{slug}/beneficiary/me', [BeneficiaryPortalController::class, 'me']);
+        Route::post('/public/ngo/{slug}/beneficiary/aid-requests', [BeneficiaryPortalController::class, 'submitAidRequest']);
+        Route::post('/public/ngo/{slug}/beneficiary/documents', [BeneficiaryPortalController::class, 'uploadDocument']);
+        Route::post('/public/ngo/{slug}/beneficiary/profile-requests', [BeneficiaryPortalController::class, 'submitProfileRequest']);
+        Route::post('/public/ngo/{slug}/beneficiary/notifications/read', [BeneficiaryPortalController::class, 'markNotificationsRead']);
+        Route::post('/public/ngo/{slug}/beneficiary/logout', [BeneficiaryPortalController::class, 'logout']);
     });
 
     // Protected Routes
@@ -145,6 +160,14 @@ Route::prefix('v1')->group(function () {
                 Route::put('/beneficiaries/{id}', [BeneficiaryController::class, 'update']);
                 Route::post('/beneficiaries/{id}/attachments', [BeneficiaryController::class, 'uploadAttachment']);
                 Route::get('/beneficiaries/{id}/timeline', [BeneficiaryController::class, 'timeline']);
+                Route::put('/beneficiaries/{id}/status', [BeneficiaryPickupController::class, 'updateStatus']);
+                Route::post('/beneficiaries/{id}/dependents', [BeneficiaryPickupController::class, 'storeDependent']);
+                Route::get('/beneficiaries/entitlements', [BeneficiaryPickupController::class, 'listEntitlements']);
+                Route::post('/beneficiaries/entitlements', [BeneficiaryPickupController::class, 'issueEntitlement']);
+                Route::get('/beneficiaries/lookup-code', [BeneficiaryPickupController::class, 'lookupCode']);
+                Route::post('/beneficiaries/redeem', [BeneficiaryPickupController::class, 'confirmPickup']);
+                Route::get('/beneficiaries/profile-requests', [BeneficiaryPickupController::class, 'listProfileRequests']);
+                Route::post('/beneficiaries/profile-requests/{id}/review', [BeneficiaryPickupController::class, 'reviewProfileRequest']);
                 Route::get('/aid-requests', [BeneficiaryController::class, 'requests']);
                 Route::post('/aid-requests', [BeneficiaryController::class, 'storeAidRequest']);
                 Route::post('/aid-requests/{id}/decision', [BeneficiaryController::class, 'decision']);
