@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 
 interface CameraCodeScannerProps {
@@ -9,30 +9,94 @@ interface CameraCodeScannerProps {
 }
 
 /**
- * Cross-platform mobile camera QR & 1D/2D Barcode scanner (iOS Safari, Android Chrome, Desktop)
- * powered by html5-qrcode. Reads QR codes, Beneficiary Card barcodes (Code-39/128),
- * Pickup Codes, and Saudi National ID / Iqama barcodes (PDF417 / Code-128).
+ * Crash-proof cross-platform mobile camera QR & 1D/2D Barcode scanner (iOS Safari, Android Chrome, Desktop).
+ * Uses an imperative detached child element for html5-qrcode so React never collides with DOM mutations
+ * on close/unmount, and stops all MediaStream tracks safely even if closed mid-initialization.
  */
 export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProps) {
-  const rawId = useId();
-  const containerId = `yumnan-cam-${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const scannerRef = useRef<{ stop: () => Promise<void>; getState?: () => number } | null>(null);
+  const startedRef = useRef(false);
+  const closingRef = useRef(false);
   const detectedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("جاري تشغيل الكاميرا الخلفية...");
 
+  const stopCameraSafely = useCallback(async () => {
+    // 1. Immediately stop any live video MediaStream tracks in the container
+    try {
+      const host = hostRef.current;
+      if (host) {
+        const videos = host.querySelectorAll("video");
+        videos.forEach((v) => {
+          const stream = v.srcObject as MediaStream | null;
+          if (stream) {
+            stream.getTracks().forEach((t) => {
+              try {
+                t.stop();
+              } catch {
+                // ignore
+              }
+            });
+            v.srcObject = null;
+          }
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    // 2. Gracefully stop html5-qrcode ONLY if it actually started running
+    const inst = scannerRef.current;
+    scannerRef.current = null;
+    if (inst && startedRef.current) {
+      startedRef.current = false;
+      try {
+        const state = typeof inst.getState === "function" ? inst.getState() : 2;
+        if (state === 2 || state === 3) {
+          await inst.stop();
+        }
+      } catch {
+        // swallow internal html5-qrcode stop errors
+      }
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    void stopCameraSafely().finally(() => {
+      onClose();
+    });
+  }, [onClose, stopCameraSafely]);
+
   useEffect(() => {
     let active = true;
-    let scannerInstance: { stop: () => Promise<void>; clear: () => void } | null = null;
+    closingRef.current = false;
+    detectedRef.current = false;
+    startedRef.current = false;
+
+    const host = hostRef.current;
+    if (!host) return;
+
+    // Create an imperative inner div that React does NOT reconcile
+    const innerId = `yumnan-cam-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const innerDiv = document.createElement("div");
+    innerDiv.id = innerId;
+    innerDiv.style.width = "100%";
+    host.appendChild(innerDiv);
 
     async function startScanner() {
       if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        setError("المتصفح لا يدعم الوصول للكاميرا. استخدم قارئ الباركود الخارجي أو الإدخال اليدوي.");
+        if (active) {
+          setError("المتصفح لا يدعم الوصول للكاميرا. استخدم قارئ الباركود الخارجي أو الإدخال اليدوي.");
+        }
         return;
       }
 
       try {
         const mod = await import("html5-qrcode");
-        if (!active) return;
+        if (!active || closingRef.current) return;
 
         const { Html5Qrcode, Html5QrcodeSupportedFormats } = mod;
         const formatsToSupport = [
@@ -47,11 +111,11 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
           Html5QrcodeSupportedFormats.AZTEC,
         ];
 
-        const html5QrCode = new Html5Qrcode(containerId, {
+        const html5QrCode = new Html5Qrcode(innerId, {
           formatsToSupport,
           verbose: false,
         });
-        scannerInstance = html5QrCode;
+        scannerRef.current = html5QrCode;
 
         await html5QrCode.start(
           { facingMode: "environment" },
@@ -66,30 +130,29 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
           },
           (decodedText: string) => {
             const clean = decodedText.trim();
-            if (!clean || detectedRef.current) return;
+            if (!clean || detectedRef.current || closingRef.current) return;
             detectedRef.current = true;
-            void html5QrCode
-              .stop()
-              .catch(() => undefined)
-              .finally(() => {
-                try {
-                  html5QrCode.clear();
-                } catch {
-                  // ignore
-                }
-                onDetected(clean);
-              });
+            closingRef.current = true;
+            void stopCameraSafely().finally(() => {
+              onDetected(clean);
+            });
           },
           () => {
-            // ignore per-frame miss
+            // ignore per-frame decode miss
           }
         );
 
-        if (active) {
-          setStatus("وجّه الكاميرا نحو رمز QR أو باركود البطاقة أو الهوية/الإقامة");
+        startedRef.current = true;
+
+        // If user already clicked close while start() was awaiting camera permission, stop immediately
+        if (!active || closingRef.current) {
+          void stopCameraSafely();
+          return;
         }
+
+        setStatus("وجّه الكاميرا نحو رمز QR أو باركود البطاقة أو الهوية/الإقامة");
       } catch {
-        if (active) {
+        if (active && !closingRef.current) {
           setError("تعذّر تشغيل الكاميرا. تأكد من منح إذن الكاميرا في المتصفح (عبر HTTPS) أو استخدم الإدخال اليدوي.");
         }
       }
@@ -99,22 +162,18 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
 
     return () => {
       active = false;
-      if (scannerInstance) {
-        const inst = scannerInstance;
-        scannerInstance = null;
-        void inst
-          .stop()
-          .catch(() => undefined)
-          .finally(() => {
-            try {
-              inst.clear();
-            } catch {
-              // ignore
-            }
-          });
-      }
+      closingRef.current = true;
+      void stopCameraSafely().finally(() => {
+        try {
+          if (innerDiv.parentNode) {
+            innerDiv.parentNode.removeChild(innerDiv);
+          }
+        } catch {
+          // ignore
+        }
+      });
     };
-  }, [containerId, onDetected]);
+  }, [onDetected, stopCameraSafely]);
 
   return (
     <div
@@ -131,9 +190,9 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="إغلاق"
-            className="p-1.5 rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink"
+            className="p-1.5 rounded-control text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -141,7 +200,7 @@ export function CameraCodeScanner({ onDetected, onClose }: CameraCodeScannerProp
 
         <div className="p-4 space-y-3">
           <div
-            id={containerId}
+            ref={hostRef}
             className="w-full min-h-[260px] rounded-control overflow-hidden bg-slate-950 border border-line"
           />
 

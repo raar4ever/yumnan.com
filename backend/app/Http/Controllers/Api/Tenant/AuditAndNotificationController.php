@@ -69,6 +69,41 @@ class AuditAndNotificationController extends Controller
 
         $notifications = [];
 
+        // 0. Recent Beneficiary Entitlement Deliveries (for NGO manager & staff bell)
+        if (\Illuminate\Support\Facades\Schema::hasTable('beneficiary_entitlements')) {
+            $methodLabels = [
+                'pickup_code' => 'كود مستحق',
+                'beneficiary_card' => 'بطاقة مستفيد',
+                'national_id' => 'هوية/إقامة',
+            ];
+            $recentDeliveries = \App\Models\BeneficiaryEntitlement::with('beneficiary:id,full_name,file_number')
+                ->where('tenant_id', $tenantId)
+                ->where('status', 'delivered')
+                ->whereNotNull('delivered_at')
+                ->where('delivered_at', '>=', $now->copy()->subDays(14))
+                ->orderByDesc('delivered_at')
+                ->limit(10)
+                ->get();
+
+            foreach ($recentDeliveries as $ent) {
+                $benName = $ent->beneficiary?->full_name ?? 'مستفيد';
+                $byName = $ent->delivered_by_name ?: 'موظف التوزيع';
+                $mLabel = $methodLabels[$ent->identification_method ?? 'pickup_code'] ?? 'كود مستحق';
+                $notifications[] = [
+                    'id' => 'ent_delivered_' . $ent->id,
+                    'category' => 'beneficiaries',
+                    'severity' => 'success',
+                    'title' => 'تم تسليم مستحق لمستفيد',
+                    'message' => "تم تسليم ({$ent->title}) للمستفيد {$benName} — بواسطة {$byName} (طريقة التعريف: {$mLabel}).",
+                    'target_tab' => 'distribution',
+                    'time_ago' => $ent->delivered_at
+                        ? $ent->delivered_at->timezone('Asia/Riyadh')->format('Y-m-d H:i')
+                        : 'اليوم',
+                    'created_at' => $ent->delivered_at?->toIso8601String() ?? $now->toIso8601String(),
+                ];
+            }
+        }
+
         // 1. Fleet Expiring Documents
         $expiringVehicles = Vehicle::where('tenant_id', $tenantId)
             ->where(function ($q) use ($now, $in30Days) {

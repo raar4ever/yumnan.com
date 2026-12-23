@@ -312,5 +312,27 @@ class BeneficiaryPortalTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.entitlement.delivered_by_name', 'موظف التوزيع الميداني')
             ->assertJsonPath('data.entitlement.identification_method', 'national_id');
+
+        // 8. Verify BOTH NGO manager notification bell AND beneficiary portal notification received delivery alert
+        $adminNotifs = $this->actingAs($adminA)
+            ->getJson('/api/v1/tenant/notifications')
+            ->assertOk()
+            ->json('notifications');
+        $deliveryNotif = collect($adminNotifs)->firstWhere('id', 'ent_delivered_' . $ent3->json('data.id'));
+        $this->assertNotNull($deliveryNotif);
+        $this->assertSame('تم تسليم مستحق لمستفيد', $deliveryNotif['title']);
+        $this->assertStringContainsString('موظف التوزيع الميداني', (string) $deliveryNotif['message']);
+        $this->assertStringContainsString('هوية/إقامة', (string) $deliveryNotif['message']);
+
+        $benMe = $this->withHeader('X-Beneficiary-Token', $benToken)
+            ->getJson("/api/v1/public/ngo/{$slugA}/beneficiary/me")
+            ->assertOk()
+            ->json('data');
+        $this->assertGreaterThanOrEqual(1, (int) $benMe['unread_notifications_count']);
+        $benDeliveryNotif = collect($benMe['timeline'] ?? [])->first(
+            fn ($n) => str_contains((string) ($n['title'] ?? ''), 'تم تسليم المستحق')
+                && str_contains((string) ($n['notes'] ?? ''), 'هوية/إقامة')
+        );
+        $this->assertNotNull($benDeliveryNotif);
     }
 }

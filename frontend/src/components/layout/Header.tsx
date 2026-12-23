@@ -107,7 +107,11 @@ export function Header({
     };
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 60000);
-    return () => clearInterval(interval);
+    window.addEventListener("yumnan:notifications-updated", fetchNotifications);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("yumnan:notifications-updated", fetchNotifications);
+    };
   }, [isTenantContext, currentTab]);
 
   useEffect(() => {

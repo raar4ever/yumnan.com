@@ -156,6 +156,9 @@ export function BeneficiaryPickupPanel({
       setLookupResult(null);
       setScanCode("");
       await loadAll();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("yumnan:notifications-updated"));
+      }
       onMutated?.();
     } catch (err: unknown) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : "تعذّر تأكيد التسليم." });

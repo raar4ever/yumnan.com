@@ -122,6 +122,9 @@ export function DistributionScannerView() {
       setLookupResult(null);
       setScanCode("");
       await loadEntitlements();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("yumnan:notifications-updated"));
+      }
     } catch (err: unknown) {
       setFeedback({
         ok: false,
