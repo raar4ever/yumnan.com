@@ -532,10 +532,27 @@ class BeneficiaryPortalTest extends TestCase
         $this->assertSame('sent', $matched['status']);
         $this->assertSame('beneficiary_otp', $matched['purpose']);
 
-        // 4. Test email endpoint from NGO settings logs success
+        // 4. Test email endpoint from NGO settings logs success for valid domain
         $this->actingAs($admin)->postJson('/api/v1/tenant/settings/email-test', [
             'recipient_email' => 'ngo-test@yumnan.test',
         ])->assertOk()
             ->assertJsonPath('data.status', 'sent');
+
+        // 5. Non-existent / invalid domain MUST fail honestly (422) and log status='failed' in email_delivery_logs
+        $failRes = $this->actingAs($admin)->postJson('/api/v1/tenant/settings/email-test', [
+            'recipient_email' => 'nobody@nonexistent-domain-xyz999.invalid',
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('data.status', 'failed');
+        $failLogId = $failRes->json('data.log_id');
+        $this->assertNotNull($failLogId);
+
+        $logsAfterFail = $this->actingAs($admin)->getJson('/api/v1/tenant/settings/email-logs')
+            ->assertOk()
+            ->json('data');
+        $failedRow = collect($logsAfterFail)->firstWhere('id', $failLogId);
+        $this->assertNotNull($failedRow);
+        $this->assertSame('failed', $failedRow['status']);
+        $this->assertNotEmpty($failedRow['error_message']);
     }
 }
