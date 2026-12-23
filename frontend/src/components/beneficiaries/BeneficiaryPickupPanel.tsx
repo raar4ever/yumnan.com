@@ -89,6 +89,17 @@ export function BeneficiaryPickupPanel({
 
   useEffect(() => {
     void loadAll();
+    const onRoleChanged = () => {
+      setCanDeliver(false);
+      setLookupResult(null);
+      void loadAll();
+    };
+    window.addEventListener("yumnan:role-changed", onRoleChanged);
+    window.addEventListener("yumnan:permissions-updated", onRoleChanged);
+    return () => {
+      window.removeEventListener("yumnan:role-changed", onRoleChanged);
+      window.removeEventListener("yumnan:permissions-updated", onRoleChanged);
+    };
   }, [loadAll]);
 
   const performLookup = useCallback(async (rawCode: string) => {

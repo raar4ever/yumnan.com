@@ -355,6 +355,7 @@ export function BeneficiariesView() {
   useEffect(() => {
     let active = true;
     const loadPerms = () => {
+      setMyPermissions(null);
       apiRequest<{ permissions?: string[] }>("/tenant/my-permissions")
         .then((res) => {
           if (active && Array.isArray(res?.permissions)) {
@@ -363,15 +364,20 @@ export function BeneficiariesView() {
         })
         .catch(() => {});
     };
+    const onRoleChanged = () => {
+      setProfileBeneficiaryId(null);
+      loadPerms();
+      void fetchData();
+    };
     loadPerms();
-    window.addEventListener("yumnan:role-changed", loadPerms);
+    window.addEventListener("yumnan:role-changed", onRoleChanged);
     window.addEventListener("yumnan:permissions-updated", loadPerms);
     return () => {
       active = false;
-      window.removeEventListener("yumnan:role-changed", loadPerms);
+      window.removeEventListener("yumnan:role-changed", onRoleChanged);
       window.removeEventListener("yumnan:permissions-updated", loadPerms);
     };
-  }, []);
+  }, [fetchData]);
 
   useEffect(() => {
     let active = true;

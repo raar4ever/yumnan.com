@@ -75,6 +75,7 @@ export default function DashboardPage() {
   const [livePermissions, setLivePermissions] = useState<string[] | null>(null);
 
   const handleSelectRole = (nextRole: string) => {
+    setLivePermissions(null);
     setActiveRole(nextRole);
   };
   const activeRole = roleOverride ?? defaultRole;
