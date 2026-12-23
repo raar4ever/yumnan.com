@@ -140,6 +140,7 @@ export function Header({
       } else {
         localStorage.setItem("yumnan_preview_role", roleId);
       }
+      window.dispatchEvent(new Event("yumnan:role-changed"));
     }
     onSelectRole?.(roleId);
     setIsAccountMenuOpen(false);

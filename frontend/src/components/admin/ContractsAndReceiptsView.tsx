@@ -754,7 +754,7 @@ export function ContractsAndReceiptsView() {
               <div className="flex items-center gap-2 print:hidden">
                 <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold cursor-pointer">
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{isAr ? "طباعة / PDF" : "Print / PDF"}</span>
+                  <span>{isAr ? "طباعة العقد وجدول الدفعات" : "Print Contract & Schedule"}</span>
                 </button>
                 <button type="button" onClick={() => setPrintContract(null)} className="p-1.5 text-ink-muted cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
@@ -773,7 +773,12 @@ export function ContractsAndReceiptsView() {
               <div className="flex justify-between"><span>{isAr ? "المبلغ المتفق عليه (قبل الضريبة):" : "Agreed Amount (excl. VAT):"}</span><strong className="font-mono">{Number(printContract.agreed_amount_sar).toLocaleString()} ر.س</strong></div>
               <div className="flex justify-between"><span>{isAr ? "ضريبة القيمة المضافة (15%):" : "VAT (15%):"}</span><strong className="font-mono">{Number(printContract.vat_sar).toLocaleString()} ر.س</strong></div>
               <div className="flex justify-between border-t border-line pt-2 text-sm"><span className="font-bold">{isAr ? "الإجمالي المستحق (شامل الضريبة):" : "Total (incl. VAT):"}</span><strong className="font-mono text-brand">{Number(printContract.total_amount_sar).toLocaleString()} ر.س</strong></div>
-              <div className="flex justify-between"><span>{isAr ? "المدة:" : "Period:"}</span><strong className="font-mono">{printContract.start_date} → {printContract.end_date} ({printContract.duration_months} شهر)</strong></div>
+              <div className="flex justify-between">
+                <span>{isAr ? "المدة:" : "Period:"}</span>
+                <strong className="font-mono">
+                  {formatArabicDate(printContract.start_date)} ← {formatArabicDate(printContract.end_date)} ({printContract.duration_months} {isAr ? "شهر" : "months"})
+                </strong>
+              </div>
             </div>
             {Array.isArray(printContract.installments) && printContract.installments.length > 0 && (
               <div className="space-y-2">
@@ -793,7 +798,7 @@ export function ContractsAndReceiptsView() {
                       {printContract.installments.map((inst: any) => (
                         <tr key={inst.id}>
                           <td className="py-2 px-3 font-bold">#{inst.installment_number}</td>
-                          <td className="py-2 px-3 font-mono" dir="ltr">{String(inst.due_date || "").slice(0, 10)}</td>
+                          <td className="py-2 px-3 font-mono">{isAr ? formatArabicDate(inst.due_date) : String(inst.due_date || "").slice(0, 10)}</td>
                           <td className="py-2 px-3 font-mono font-bold">{Number(inst.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}</td>
                           <td className="py-2 px-3 font-mono text-success">{Number(inst.paid_amount_sar || 0).toLocaleString()} {isAr ? "ر.س" : "SAR"}</td>
                           <td className="py-2 px-3 text-end font-semibold">

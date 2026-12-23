@@ -222,15 +222,24 @@ class DashboardController extends Controller
                 return $b < -0.009;
             });
 
+        $user = $request->user();
+        $rawPreview = strtolower(trim((string) $request->header('X-Preview-Role', '')));
+        $previewRole = ($rawPreview !== '' && $rawPreview !== 'admin' && ($user->isSuperAdmin() || $user->user_type === 'admin'))
+            ? $rawPreview
+            : null;
+        $canViewFinancials = \App\Services\RolePermissionService::can($user, 'accounting', 'view', $previewRole);
+
         return response()->json([
             'success' => true,
             'data' => [
+                'can_view_financials' => $canViewFinancials,
+                'active_role' => $previewRole ?: $user->user_type,
                 'onboarding_checklist' => [
                     'completed_count' => collect($onboardingSteps)->where('done', true)->count(),
                     'total_count' => count($onboardingSteps),
                     'steps' => $onboardingSteps,
                 ],
-                'has_negative_bank_account' => $hasNegativeBankAccount,
+                'has_negative_bank_account' => $canViewFinancials ? $hasNegativeBankAccount : false,
                 'subscription' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => $tenant->is_activated,
@@ -240,18 +249,18 @@ class DashboardController extends Controller
                     'is_active' => $tenant->isSubscriptionActive(),
                 ],
                 'stats' => [
-                    'total_donations' => $totalDonations,
-                    'waqf_rent_collected' => $waqfRentCollected,
+                    'total_donations' => $canViewFinancials ? $totalDonations : 0,
+                    'waqf_rent_collected' => $canViewFinancials ? $waqfRentCollected : 0,
                     'total_aid_disbursed' => $totalAidDisbursed,
-                    'available_cash_balance' => $availableCashBalance,
-                    'total_allocated_budget' => $totalAllocatedBudget,
+                    'available_cash_balance' => $canViewFinancials ? $availableCashBalance : 0,
+                    'total_allocated_budget' => $canViewFinancials ? $totalAllocatedBudget : 0,
                     'beneficiaries_count' => $beneficiariesCount,
                     'pending_aid_requests_count' => $pendingAidRequestsCount,
                     'governance_compliance_score' => round($governanceAverage, 1),
                     'governance_evaluated_count' => $governanceEvaluatedCount,
                     'governance_dimensions' => $governanceDimensions,
                 ],
-                'monthly_series' => $monthlySeries,
+                'monthly_series' => $canViewFinancials ? $monthlySeries : [],
                 'next_meeting' => $nextMeeting ? [
                     'id' => $nextMeeting->id,
                     'meeting_title' => $nextMeeting->meeting_title,
@@ -259,8 +268,8 @@ class DashboardController extends Controller
                     'meeting_date' => $nextMeeting->meeting_date->toDateString(),
                     'status' => $nextMeeting->status,
                 ] : null,
-                'projects' => $projects,
-                'recent_transactions' => $recentReceipts->concat($recentPayments)->sortByDesc('voucher_date')->values(),
+                'projects' => $canViewFinancials ? $projects : [],
+                'recent_transactions' => $canViewFinancials ? $recentReceipts->concat($recentPayments)->sortByDesc('voucher_date')->values() : [],
             ],
         ]);
     }

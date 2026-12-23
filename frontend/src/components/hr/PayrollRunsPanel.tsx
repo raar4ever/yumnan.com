@@ -194,10 +194,36 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
                   </td>
                   <td className="py-2.5 px-3 text-end">
                     {r.status === "draft" && (
-                      <Button size="sm" variant="accent" disabled={busy} onClick={() => handleApprove(r.id)}>
-                        <FileCheck2 className="w-3.5 h-3.5" />
-                        <span>{tr("اعتماد وترحيل", "Approve")}</span>
-                      </Button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={async () => {
+                            try {
+                              setBusy(true);
+                              setFeedback(null);
+                              const res = await apiRequest<{ message?: string }>(`/tenant/hr/payroll-runs/${r.id}/recalculate`, {
+                                method: "POST",
+                                body: JSON.stringify({}),
+                              });
+                              setFeedback({ ok: true, text: res?.message || tr("تمت إعادة الاحتساب", "Recalculated") });
+                              await loadRuns();
+                            } catch (err: unknown) {
+                              setFeedback({ ok: false, text: err instanceof Error ? err.message : tr("تعذّر الاحتساب", "Failed") });
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>{tr("إعادة احتساب", "Recalculate")}</span>
+                        </Button>
+                        <Button size="sm" variant="accent" disabled={busy} onClick={() => handleApprove(r.id)}>
+                          <FileCheck2 className="w-3.5 h-3.5" />
+                          <span>{tr("اعتماد وترحيل", "Approve")}</span>
+                        </Button>
+                      </div>
                     )}
                     {r.status === "approved" && (
                       <Button

@@ -30,14 +30,25 @@ class HrController extends Controller
             ->groupBy('employee_id')
             ->pluck('cnt', 'employee_id');
 
+        $unpaidLeaveCounts = EmployeeLeaveRequest::where('tenant_id', $tenantId)
+            ->where('status', 'approved')
+            ->where('leave_type', 'unpaid')
+            ->where(function ($q) use ($currentMonthPrefix) {
+                $q->where('start_date', 'like', $currentMonthPrefix . '%')
+                  ->orWhere('end_date', 'like', $currentMonthPrefix . '%');
+            })
+            ->selectRaw('employee_id, SUM(days_count) as total_days')
+            ->groupBy('employee_id')
+            ->pluck('total_days', 'employee_id');
+
         $employees = Employee::where('tenant_id', $tenantId)
             ->with(['attendance' => function ($q) {
                 $q->orderBy('attendance_date', 'desc')->limit(5);
             }])
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($emp) use ($absentCounts) {
-                $absDays = (int) ($absentCounts[$emp->id] ?? 0);
+            ->map(function ($emp) use ($absentCounts, $unpaidLeaveCounts) {
+                $absDays = (int) ($absentCounts[$emp->id] ?? 0) + (int) ($unpaidLeaveCounts[$emp->id] ?? 0);
                 $monthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
                 $emp->setAttribute('absent_days_this_month', $absDays);
                 $emp->setAttribute('absence_deduction_this_month', $absDays > 0 ? round(($monthly / 30) * $absDays, 2) : 0.0);
@@ -401,6 +412,14 @@ class HrController extends Controller
             $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
 
             // Real absence + approved unpaid leave deduction for this month
+            // PLUS carry-over unpaid leaves from the immediately preceding month approved AFTER that month's payroll was already paid
+            $prevMonthCarbon = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth();
+            $prevMonth = $prevMonthCarbon->format('Y-m');
+            $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
+                ->where('payroll_month', $prevMonth)
+                ->where('status', 'paid')
+                ->first();
+
             $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
                 ->where('employee_id', $emp->id)
                 ->where('status', 'absent')
@@ -415,7 +434,22 @@ class HrController extends Controller
                       ->orWhere('end_date', 'like', $month . '%');
                 })
                 ->sum('days_count');
-            $totalDeductDays = $absentDays + $unpaidLeaveDays;
+
+            $carryOverUnpaid = 0;
+            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
+                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                    ->where('employee_id', $emp->id)
+                    ->where('status', 'approved')
+                    ->where('leave_type', 'unpaid')
+                    ->where(function ($q) use ($prevMonth) {
+                        $q->where('start_date', 'like', $prevMonth . '%')
+                          ->orWhere('end_date', 'like', $prevMonth . '%');
+                    })
+                    ->when($prevPaidRun->paid_at, fn ($q) => $q->where('updated_at', '>=', $prevPaidRun->paid_at))
+                    ->sum('days_count');
+            }
+
+            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
             $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
 
             $gross += $totalMonthly;
@@ -453,6 +487,95 @@ class HrController extends Controller
             'message' => "تم إنشاء مسودة مسير رواتب شهر {$month} بنجاح.",
             'data' => $run,
         ], 201);
+    }
+
+    /**
+     * Recalculate a Draft Payroll Run (picks up newly approved unpaid leaves / absences).
+     */
+    public function recalculatePayrollRun(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $run = PayrollRun::where('tenant_id', $tenantId)->findOrFail($id);
+        if ($run->status !== 'draft') {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن إعادة احتساب مسير معتمد أو مدفوع.',
+            ], 422);
+        }
+
+        $month = $run->payroll_month;
+        $employees = Employee::where('tenant_id', $tenantId)->where('status', 'active')->get();
+        $prevMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth()->format('Y-m');
+        $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
+            ->where('payroll_month', $prevMonth)
+            ->where('status', 'paid')
+            ->first();
+
+        $gross = 0.0;
+        $empGosi = 0.0;
+        $erGosi = 0.0;
+        $eosb = 0.0;
+        $absenceDeductions = 0.0;
+
+        foreach ($employees as $emp) {
+            $totalMonthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
+            $gosiBase = (float) $emp->basic_salary + (float) $emp->housing_allowance;
+            $eDed = round($gosiBase * 0.0975, 2);
+            $rShare = round($gosiBase * 0.1175, 2);
+            $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
+            $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
+
+            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'absent')
+                ->where('attendance_date', 'like', $month . '%')
+                ->count();
+            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'approved')
+                ->where('leave_type', 'unpaid')
+                ->where(function ($q) use ($month) {
+                    $q->where('start_date', 'like', $month . '%')
+                      ->orWhere('end_date', 'like', $month . '%');
+                })
+                ->sum('days_count');
+            $carryOverUnpaid = 0;
+            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
+                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                    ->where('employee_id', $emp->id)
+                    ->where('status', 'approved')
+                    ->where('leave_type', 'unpaid')
+                    ->where(function ($q) use ($prevMonth) {
+                        $q->where('start_date', 'like', $prevMonth . '%')
+                          ->orWhere('end_date', 'like', $prevMonth . '%');
+                    })
+                    ->sum('days_count');
+            }
+            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
+            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
+
+            $gross += $totalMonthly;
+            $empGosi += $eDed;
+            $erGosi += $rShare;
+            $eosb += $monthlyEosb;
+            $absenceDeductions += $absDed;
+        }
+
+        $run->update([
+            'employees_count' => $employees->count(),
+            'gross_salaries' => round($gross, 2),
+            'employee_gosi' => round($empGosi, 2),
+            'employer_gosi' => round($erGosi, 2),
+            'eosb_provision' => round($eosb, 2),
+            'absence_deductions' => round($absenceDeductions, 2),
+            'net_salaries' => round(max(0, $gross - $empGosi - $absenceDeductions), 2),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "تمت إعادة احتساب مسودة مسير {$month} بنجاح (خصم الغياب والإجازات: " . number_format($absenceDeductions, 2) . " ر.س).",
+            'data' => $run->fresh(),
+        ]);
     }
 
     /**

@@ -149,7 +149,16 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
     };
   }, [fetchDashboard]);
 
+  useEffect(() => {
+    const onRoleChanged = () => {
+      void fetchDashboard();
+    };
+    window.addEventListener("yumnan:role-changed", onRoleChanged);
+    return () => window.removeEventListener("yumnan:role-changed", onRoleChanged);
+  }, [fetchDashboard]);
+
   const stats = data?.stats;
+  const canViewFinancials = (data as any)?.can_view_financials !== false;
 
   const timeRangeTabs: TabItem<TimeRange>[] = [
     { id: "7d", label: tr("7 أيام", "7D") },
@@ -202,20 +211,31 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         }
       />
 
+      {!canViewFinancials && (
+        <div className="p-3 rounded-card bg-sky-50 border border-sky-200 text-sky-900 text-xs font-semibold">
+          {tr(
+            "عرض مخصص وفق صلاحيات دورك الحالي (Spatie RBAC): تم إخفاء المؤشرات والبيانات المالية المقيدة بصلاحية المحاسبة.",
+            "Role-scoped view (Spatie RBAC): financial KPIs and ledgers are hidden for your current role."
+          )}
+        </div>
+      )}
+
       {/* KPI Cards Grid (100% Real DB Values — Zero Hardcoded Percentages) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          label={t("dashboard.kpi_total_donations")}
-          value={stats ? stats.total_donations.toLocaleString() : "0"}
-          unit={t("common.sar")}
-          subtext={
-            stats && stats.total_donations > 0
-              ? tr("من سندات القبض المؤكدة", "From confirmed receipts")
-              : tr("لا توجد تبرعات مسجلة بعد", "No donations recorded yet")
-          }
-          icon={<TrendingUp className="w-4 h-4" />}
-          tone="emerald"
-        />
+        {canViewFinancials && (
+          <KpiCard
+            label={t("dashboard.kpi_total_donations")}
+            value={stats ? stats.total_donations.toLocaleString() : "0"}
+            unit={t("common.sar")}
+            subtext={
+              stats && stats.total_donations > 0
+                ? tr("من سندات القبض المؤكدة", "From confirmed receipts")
+                : tr("لا توجد تبرعات مسجلة بعد", "No donations recorded yet")
+            }
+            icon={<TrendingUp className="w-4 h-4" />}
+            tone="emerald"
+          />
+        )}
         <KpiCard
           label={t("dashboard.kpi_total_aid")}
           value={stats ? stats.total_aid_disbursed.toLocaleString() : "0"}
@@ -228,18 +248,20 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           icon={<HeartHandshake className="w-4 h-4" />}
           tone="sky"
         />
-        <KpiCard
-          label={t("dashboard.kpi_cash_balance")}
-          value={stats ? stats.available_cash_balance.toLocaleString() : "0"}
-          unit={t("common.sar")}
-          subtext={
-            stats && stats.available_cash_balance > 0
-              ? tr("الفرق بين المقبوضات والمصروفات", "Net receipts minus payouts")
-              : tr("الرصيد النقدي الحالي صفر", "Current cash balance is zero")
-          }
-          icon={<Wallet className="w-4 h-4" />}
-          tone="navy"
-        />
+        {canViewFinancials && (
+          <KpiCard
+            label={t("dashboard.kpi_cash_balance")}
+            value={stats ? stats.available_cash_balance.toLocaleString() : "0"}
+            unit={t("common.sar")}
+            subtext={
+              stats && stats.available_cash_balance > 0
+                ? tr("الفرق بين المقبوضات والمصروفات", "Net receipts minus payouts")
+                : tr("الرصيد النقدي الحالي صفر", "Current cash balance is zero")
+            }
+            icon={<Wallet className="w-4 h-4" />}
+            tone="navy"
+          />
+        )}
         <KpiCard
           label={t("dashboard.kpi_governance_score")}
           value={govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}

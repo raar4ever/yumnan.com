@@ -211,6 +211,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/hr/payroll/post', [HrController::class, 'postPayrollRun']);
                 Route::get('/hr/payroll-runs', [HrController::class, 'listPayrollRuns']);
                 Route::post('/hr/payroll-runs', [HrController::class, 'createPayrollDraft']);
+                Route::post('/hr/payroll-runs/{id}/recalculate', [HrController::class, 'recalculatePayrollRun']);
                 Route::post('/hr/payroll-runs/{id}/approve', [HrController::class, 'approvePayrollRun']);
                 Route::post('/hr/payroll-runs/{id}/pay', [HrController::class, 'markPayrollPaid']);
                 Route::get('/hr/wps-payroll', [HrController::class, 'exportWpsPayroll']);
