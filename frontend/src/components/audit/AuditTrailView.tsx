@@ -51,6 +51,8 @@ const MODULE_LABELS: Record<string, string> = {
   financial: "الإدارة المالية",
   beneficiaries: "المستفيدون والمساعدات",
   governance: "الحوكمة والمجالس",
+  volunteers: "التطوع والشراكات",
+  correspondence: "المراسلات والاتصالات",
   fleet: "الحركة والأسطول",
   hr: "الموارد البشرية",
   inventory: "المخازن والمستودعات",

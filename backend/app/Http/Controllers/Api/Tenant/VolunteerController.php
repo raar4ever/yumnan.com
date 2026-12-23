@@ -96,6 +96,16 @@ class VolunteerController extends Controller
             'status' => 'open',
         ]));
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'volunteers',
+                'create',
+                "إنشاء فرصة تطوعية جديدة: {$opportunity->title} (مستهدف {$opportunity->target_volunteers} متطوع)",
+                ['opportunity_id' => $opportunity->id]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم تسجيل الفرصة التطوعية بنجاح.',
@@ -120,6 +130,16 @@ class VolunteerController extends Controller
 
         $opportunity->update($validated);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'volunteers',
+                'update',
+                "تحديث بيانات الفرصة التطوعية: {$opportunity->title}",
+                ['opportunity_id' => $opportunity->id, 'status' => $opportunity->status]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم تحديث الفرصة التطوعية بنجاح.',
@@ -138,6 +158,16 @@ class VolunteerController extends Controller
             ->where('tenant_id', $tenantId)
             ->where('id', $id)
             ->update(['status' => $validated['status'], 'updated_at' => now()]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'volunteers',
+                'approve',
+                "تحديث حالة طلب تسجيل متطوع #{$id} إلى ({$validated['status']})",
+                ['registration_id' => $id, 'status' => $validated['status']]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
@@ -170,6 +200,16 @@ class VolunteerController extends Controller
             'updated_at' => now(),
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'volunteers',
+                'create',
+                "توثيق حضور المتطوع {$validated['volunteer_name']} بواقع {$validated['hours_logged']} ساعة بتاريخ {$validated['attendance_date']}",
+                ['attendance_log_id' => $id, 'hours' => (float) $validated['hours_logged']]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم توثيق حضور المتطوع وساعاته التطوعية بنجاح.',
@@ -200,6 +240,16 @@ class VolunteerController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'volunteers',
+                'create',
+                "تسجيل شراكة مجتمعية جديدة مع {$validated['partner_name']} ({$validated['partner_type']})",
+                ['partnership_id' => $id]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

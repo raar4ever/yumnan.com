@@ -264,6 +264,17 @@ class HrController extends Controller
             ]
         );
 
+        try {
+            $empName = Employee::where('id', $validated['employee_id'])->value('full_name') ?: ('#' . $validated['employee_id']);
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'hr',
+                'create',
+                "تسجيل حركة حضور/انصراف للموظف {$empName} بتاريخ {$attDate} (الحالة: {$status})",
+                ['attendance_id' => $attendance->id, 'employee_id' => $validated['employee_id'], 'date' => $attDate, 'status' => $status]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'Attendance logged successfully',

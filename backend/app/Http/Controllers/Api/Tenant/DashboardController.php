@@ -133,9 +133,18 @@ class DashboardController extends Controller
             : collect();
 
         $projects = $costCenters->map(function ($cc) use ($spentByCostCenter) {
-            $spent = (float) ($spentByCostCenter[$cc->id] ?? 0);
-            $budget = (float) $cc->allocated_budget;
+            $spent = round((float) ($spentByCostCenter[$cc->id] ?? 0), 2);
+            $budget = round((float) $cc->allocated_budget, 2);
             $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : null;
+            $budgetStatus = 'ok';
+            $overBudgetAmount = 0.0;
+            if ($budget > 0 && $spent > $budget) {
+                $budgetStatus = 'over_budget';
+                $overBudgetAmount = round($spent - $budget, 2);
+            } elseif ($budget <= 0 && $spent > 0) {
+                $budgetStatus = 'unbudgeted_spend';
+                $overBudgetAmount = $spent;
+            }
 
             return [
                 'id' => $cc->id,
@@ -144,8 +153,15 @@ class DashboardController extends Controller
                 'allocated_budget' => $budget,
                 'spent_amount' => $spent,
                 'burn_rate_percentage' => $percentage,
+                'budget_status' => $budgetStatus,
+                'over_budget_amount' => $overBudgetAmount,
             ];
         });
+
+        $budgetAlerts = $projects
+            ->filter(fn ($p) => $p['budget_status'] !== 'ok')
+            ->values()
+            ->all();
 
         // 5. Recent Financial Vouchers from DB
         $recentReceipts = ReceiptVoucher::where('tenant_id', $tenantId)
@@ -187,8 +203,8 @@ class DashboardController extends Controller
         $onboardingSteps = [
             [
                 'key' => 'profile',
-                'label' => 'استكمال ملف الجمعية (العنوان الوطني والرقم الضريبي)',
-                'done' => !empty($tenant->ngo_name) && (!empty($tenant->national_address) || !empty($tenant->tax_number)),
+                'label' => 'استكمال ملف الجمعية (الترخيص والعنوان الوطني والرقم الضريبي)',
+                'done' => !empty($tenant->ngo_name) && (!empty($tenant->license_number) || !empty($tenant->national_address) || !empty($tenant->tax_number)),
                 'target_tab' => 'settings',
             ],
             [
@@ -254,6 +270,7 @@ class DashboardController extends Controller
                     'steps' => $onboardingSteps,
                 ],
                 'has_negative_bank_account' => $canViewFinancials ? $hasNegativeBankAccount : false,
+                'budget_alerts' => $canViewFinancials ? $budgetAlerts : [],
                 'subscription' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => $tenant->is_activated,

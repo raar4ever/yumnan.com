@@ -84,6 +84,17 @@ interface DashboardData {
     allocated_budget: number;
     spent_amount: number;
     burn_rate_percentage: number | null;
+    budget_status?: "ok" | "over_budget" | "unbudgeted_spend";
+    over_budget_amount?: number;
+  }>;
+  budget_alerts?: Array<{
+    id: number;
+    center_code: string;
+    center_name: string;
+    allocated_budget: number;
+    spent_amount: number;
+    budget_status: "over_budget" | "unbudgeted_spend";
+    over_budget_amount: number;
   }>;
   recent_transactions: Array<{
     type: "receipt" | "payment";
@@ -260,6 +271,46 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             "عرض مخصص وفق صلاحيات دورك الحالي (Spatie RBAC): تم إخفاء المؤشرات والبيانات المالية المقيدة بصلاحية المحاسبة.",
             "Role-scoped view (Spatie RBAC): financial KPIs and ledgers are hidden for your current role."
           )}
+        </div>
+      )}
+
+      {canViewFinancials && Array.isArray(data?.budget_alerts) && data.budget_alerts.length > 0 && (
+        <div className="p-4 rounded-card bg-amber-50 border border-amber-200 text-amber-950 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold">
+              {tr(
+                `تنبيه موازنات مراكز التكلفة (${data.budget_alerts.length})`,
+                `Cost Center Budget Alerts (${data.budget_alerts.length})`
+              )}
+            </p>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate("accounting")}
+                className="text-2xs font-bold text-amber-900 underline cursor-pointer"
+              >
+                {tr("مراجعة الموازنات", "Review budgets")}
+              </button>
+            )}
+          </div>
+          <ul className="space-y-1 text-xs">
+            {data.budget_alerts.map((al) => (
+              <li key={al.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {al.center_name} ({al.center_code}):{" "}
+                  {al.budget_status === "over_budget"
+                    ? tr(
+                        `تجاوز الموازنة المعتمدة بمبلغ ${al.over_budget_amount.toLocaleString()} ر.س`,
+                        `Exceeded budget by ${al.over_budget_amount.toLocaleString()} SAR`
+                      )
+                    : tr(
+                        `صرف بقيمة ${al.spent_amount.toLocaleString()} ر.س بدون موازنة معتمدة`,
+                        `Unbudgeted spending of ${al.spent_amount.toLocaleString()} SAR`
+                      )}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -588,10 +639,21 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                   <div className="flex items-center justify-between gap-2 mb-1.5 text-xs">
                     <span className="font-semibold text-ink truncate">{proj.center_name}</span>
                     <Badge
-                      tone={proj.burn_rate_percentage !== null && proj.burn_rate_percentage >= 90 ? "warning" : "neutral"}
+                      tone={
+                        proj.budget_status === "over_budget"
+                          ? "danger"
+                          : proj.budget_status === "unbudgeted_spend" ||
+                            (proj.burn_rate_percentage !== null && proj.burn_rate_percentage >= 90)
+                          ? "warning"
+                          : "neutral"
+                      }
                       className="font-mono shrink-0"
                     >
-                      {proj.burn_rate_percentage !== null
+                      {proj.budget_status === "over_budget"
+                        ? tr(`تجاوز الموازنة (${proj.burn_rate_percentage}%)`, `Over budget (${proj.burn_rate_percentage}%)`)
+                        : proj.budget_status === "unbudgeted_spend"
+                        ? tr("صرف بلا موازنة", "Unbudgeted spend")
+                        : proj.burn_rate_percentage !== null
                         ? `${proj.burn_rate_percentage}%`
                         : tr("بدون موازنة", "No budget")}
                     </Badge>
@@ -599,8 +661,20 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
                   <div className="w-full h-2 rounded-full bg-line overflow-hidden mb-2">
                     <div
-                      className="h-full bg-accent rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, proj.burn_rate_percentage ?? 0)}%` }}
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        proj.budget_status === "over_budget"
+                          ? "bg-danger"
+                          : proj.budget_status === "unbudgeted_spend"
+                          ? "bg-warning"
+                          : "bg-accent"
+                      }`}
+                      style={{
+                        width: `${
+                          proj.budget_status === "unbudgeted_spend"
+                            ? 100
+                            : Math.min(100, proj.burn_rate_percentage ?? 0)
+                        }%`,
+                      }}
                     />
                   </div>
 

@@ -48,6 +48,8 @@ class AuditAndNotificationController extends Controller
                 ['id' => 'financial', 'label' => 'الإدارة المالية'],
                 ['id' => 'beneficiaries', 'label' => 'المستفيدين والمساعدات'],
                 ['id' => 'governance', 'label' => 'الحوكمة والمجالس'],
+                ['id' => 'volunteers', 'label' => 'التطوع والشراكات'],
+                ['id' => 'correspondence', 'label' => 'المراسلات والاتصالات'],
                 ['id' => 'fleet', 'label' => 'الأسطول والحركة'],
                 ['id' => 'hr', 'label' => 'الموارد البشرية'],
                 ['id' => 'inventory', 'label' => 'المخازن والمستودعات'],

@@ -398,8 +398,8 @@ export function Header({
                 </button>
               </div>
 
-              {/* Admin Role Preview Switcher (for org admins and super admin operational preview) */}
-              {(user?.user_type === "admin" || (isSuperAdmin && isTenantContext)) && onSelectRole && (
+              {/* Super Admin Operational Role Preview Switcher (hidden from charity admins) */}
+              {isSuperAdmin && isTenantContext && onSelectRole && (
                 <div className="px-2 py-1.5 border-b border-zinc-100">
                   <p className="px-2.5 py-1 text-2xs font-semibold text-zinc-400">
                     {locale === "ar" ? "معاينة دور (مفروضة على الخادم)" : "Preview Role (Server-Enforced)"}

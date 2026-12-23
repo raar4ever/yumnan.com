@@ -71,7 +71,6 @@ class RolePermissionService
             $map['inventory'] = $writeNoApprove;
             $map['beneficiaries'] = $readOnly;
             $map['governance'] = $readOnly;
-            $map['settings'] = $readOnly;
             return $map;
         }
 

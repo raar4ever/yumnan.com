@@ -145,6 +145,16 @@ class CorrespondenceController extends Controller
             'status' => 'registered',
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'correspondence',
+                'create',
+                "قيد مراسلة جديدة ({$record->reference_number}): {$record->subject}",
+                ['correspondence_id' => $record->id, 'type' => $record->correspondence_type]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'Correspondence recorded successfully',
@@ -184,6 +194,16 @@ class CorrespondenceController extends Controller
             'status' => 'referred',
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'correspondence',
+                'update',
+                "إحالة المراسلة ({$record->reference_number}) إلى {$validated['assigned_department']}",
+                ['correspondence_id' => $record->id, 'department' => $validated['assigned_department']]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'Correspondence referred successfully',
@@ -205,6 +225,16 @@ class CorrespondenceController extends Controller
 
         $record = CorrespondenceRecord::where('tenant_id', $tenantId)->findOrFail($id);
         $record->update(['status' => $validated['status']]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'correspondence',
+                'update',
+                "تحديث حالة المراسلة ({$record->reference_number}) إلى ({$validated['status']})",
+                ['correspondence_id' => $record->id, 'status' => $validated['status']]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

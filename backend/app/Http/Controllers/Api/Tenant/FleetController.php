@@ -122,6 +122,16 @@ class FleetController extends Controller
             'status' => $validated['status'] ?? 'available',
         ]));
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'create',
+                "تسجيل مركبة جديدة بالأسطول: {$vehicle->make_model} (لوحة: {$vehicle->plate_number})",
+                ['vehicle_id' => $vehicle->id, 'plate_number' => $vehicle->plate_number]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'تم تسجيل المركبة بنجاح.',
@@ -153,6 +163,16 @@ class FleetController extends Controller
         ]);
 
         $vehicle->update($validated);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'update',
+                "تحديث بيانات المركبة: {$vehicle->make_model} (لوحة: {$vehicle->plate_number})",
+                ['vehicle_id' => $vehicle->id]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
@@ -199,6 +219,16 @@ class FleetController extends Controller
             'current_odometer' => max($vehicle->current_odometer, $validated['odometer_start']),
         ]);
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'create',
+                "تكليف مهمة حركة للمركبة ({$vehicle->plate_number}) إلى {$validated['destination']} بقيادة {$validated['driver_name']}",
+                ['trip_id' => $trip->id, 'vehicle_id' => $vehicle->id]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => 'Trip dispatched successfully',
@@ -238,6 +268,16 @@ class FleetController extends Controller
                 'current_odometer' => $validated['odometer_end'],
             ]);
         }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'update',
+                "إغلاق مهمة حركة للمركبة (" . ($vehicle?->plate_number ?? $trip->vehicle_id) . ") بمسافة {$distance} كم",
+                ['trip_id' => $trip->id, 'distance_km' => $distance]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
@@ -300,6 +340,16 @@ class FleetController extends Controller
             );
         }
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'create',
+                "تسجيل صيانة للمركبة ({$vehicle->plate_number}) في {$validated['workshop_name']} بتكلفة {$cost} ر.س",
+                ['maintenance_id' => $maintenance->id, 'cost' => $cost, 'journal_entry_number' => $journalEntry?->entry_number]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
             'message' => $journalEntry
@@ -345,6 +395,16 @@ class FleetController extends Controller
         if ((int) $validated['odometer_km'] > (int) $vehicle->current_odometer) {
             $vehicle->update(['current_odometer' => (int) $validated['odometer_km']]);
         }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'fleet',
+                'create',
+                "تسجيل تعبئة وقود للمركبة ({$vehicle->plate_number}): {$validated['liters']} لتر بتكلفة {$validated['cost']} ر.س",
+                ['fuel_log_id' => $id, 'vehicle_id' => $vehicle->id, 'liters' => (float) $validated['liters'], 'cost' => (float) $validated['cost']]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,
