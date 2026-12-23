@@ -23,6 +23,8 @@ import { LocationPinPicker } from "../ui/LocationPinPicker";
 import { SignaturePad } from "../ui/SignaturePad";
 import { COUNTRIES_AR } from "../../lib/countries";
 import { formatRiyadhGregorian, formatRiyadhHijri, todayRiyadhIso } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn, type DataTableFilter } from "../ui/DataTable";
 import {
   Users,
   RefreshCw,
@@ -842,225 +844,205 @@ export function BeneficiariesView() {
       {/* TAB 1: Beneficiaries Directory */}
       {activeTab === "directory" && (
         <div className="space-y-4">
-          <SurfaceCard>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
-                <Field label={t("common.search")}>
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <Input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={tr("الاسم، الهوية، أو رقم الملف", "Name, ID, or file no.")}
-                      className="ps-9"
-                    />
-                  </div>
-                </Field>
-
-                <Field label={t("beneficiaries.category")}>
-                  <Select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                  >
-                    <option value="all">{t("common.all")}</option>
-                    <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
-                    <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
-                    <option value="widows">{t("beneficiaries.cat_widows")}</option>
-                    <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
-                    <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
-                  </Select>
-                </Field>
-              </div>
-
-              {canCreateBeneficiary && (
+          {/* Unified Beneficiaries DataTable (7 visible columns <= 7, sticky name & actions, sort, filters, pagination, skeleton, mobile cards) */}
+          <DataTable<BeneficiaryItem>
+            data={beneficiaries}
+            loading={loading}
+            getRowId={(b) => b.id}
+            isAr={isAr}
+            toolbarExtra={
+              canCreateBeneficiary ? (
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={handleExportCsv}
-                  disabled={filteredBeneficiaries.length === 0}
+                  disabled={beneficiaries.length === 0}
                   title={tr("تصدير إلى Excel", "Export to Excel")}
+                  className="min-h-[44px] sm:min-h-[36px]"
                 >
-                  <Download className="w-4 h-4" />
+                  <Download className="w-3.5 h-3.5" />
                   <span>{tr("تصدير Excel", "Export Excel")}</span>
                 </Button>
-              )}
-            </div>
-          </SurfaceCard>
-
-          {loading ? (
-            <SurfaceCard className="py-14 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-            </SurfaceCard>
-          ) : filteredBeneficiaries.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title={
-                beneficiaries.length === 0
-                  ? tr("لا يوجد مستفيدون بعد", "No beneficiaries yet")
-                  : t("common.empty_state")
-              }
-              description={
-                beneficiaries.length === 0
-                  ? tr("سجّل أول مستفيد لبناء السجل الموحد.", "Register your first beneficiary to get started.")
-                  : tr("جرّب تعديل البحث أو اختيار فئة أخرى.", "Try adjusting your search or category filter.")
-              }
-              action={
-                beneficiaries.length === 0 ? (
-                  canCreateBeneficiary ? (
-                    <Button onClick={() => setIsAddModalOpen(true)}>
-                      <UserPlus className="w-4 h-4" />
-                      <span>{t("beneficiaries.add_beneficiary")}</span>
+              ) : undefined
+            }
+            searchable
+            searchPlaceholder={tr("بحث بالاسم أو رقم الملف أو الهوية أو الجوال...", "Search name, file #, ID, or phone...")}
+            searchFilter={(b, q) =>
+              b.full_name.toLowerCase().includes(q) ||
+              (b.file_number || "").toLowerCase().includes(q) ||
+              (b.national_id || "").toLowerCase().includes(q) ||
+              (b.phone || "").toLowerCase().includes(q)
+            }
+            filters={
+              [
+                {
+                  key: "status",
+                  label: tr("كل الحالات", "All statuses"),
+                  options: [
+                    { value: "pending_verification", label: tr("قيد التحقق", "Pending Verification") },
+                    { value: "active", label: tr("مفعّل / نشط", "Active") },
+                    { value: "missing_documents", label: tr("ناقص مستندات", "Missing Docs") },
+                    { value: "rejected", label: tr("مرفوض", "Rejected") },
+                    { value: "suspended", label: tr("موقوف", "Suspended") },
+                  ],
+                  predicate: (b, val) => b.status === val,
+                },
+                {
+                  key: "category",
+                  label: tr("كل الفئات", "All categories"),
+                  options: [
+                    { value: "impoverished", label: t("beneficiaries.cat_impoverished") },
+                    { value: "orphans", label: t("beneficiaries.cat_orphans") },
+                    { value: "widows", label: t("beneficiaries.cat_widows") },
+                    { value: "special_needs", label: t("beneficiaries.cat_special_needs") },
+                    { value: "chronic_illness", label: t("beneficiaries.cat_chronic_illness") },
+                  ],
+                  predicate: (b, val) => b.social_status_category === val,
+                },
+              ] as DataTableFilter<BeneficiaryItem>[]
+            }
+            defaultSort={{ key: "file_number", dir: "desc" }}
+            pageSize={15}
+            onRowClick={(b) => setProfileBeneficiaryId(b.id)}
+            emptyState={
+              <EmptyState
+                icon={Users}
+                title={
+                  beneficiaries.length === 0
+                    ? tr("لا يوجد مستفيدون بعد", "No beneficiaries yet")
+                    : t("common.empty_state")
+                }
+                description={
+                  beneficiaries.length === 0
+                    ? tr("سجّل أول مستفيد لبناء السجل الموحد.", "Register your first beneficiary to get started.")
+                    : tr("جرّب تعديل البحث أو اختيار فئة أخرى.", "Try adjusting your search or category filter.")
+                }
+                action={
+                  beneficiaries.length === 0 ? (
+                    canCreateBeneficiary ? (
+                      <Button onClick={() => setIsAddModalOpen(true)}>
+                        <UserPlus className="w-4 h-4" />
+                        <span>{t("beneficiaries.add_beneficiary")}</span>
+                      </Button>
+                    ) : undefined
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setCategoryFilter("all");
+                      }}
+                    >
+                      {tr("عرض الكل", "Show all")}
                     </Button>
-                  ) : undefined
-                ) : (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCategoryFilter("all");
-                    }}
-                  >
-                    {tr("عرض الكل", "Show all")}
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <SurfaceCard className="p-0 overflow-hidden">
-              {/* Mobile Card View (< md) */}
-              <div className="md:hidden divide-y divide-line">
-                {filteredBeneficiaries.map((b) => {
-                  const statusMeta = getBeneficiaryStatusMeta(b.status);
-                  return (
-                    <div key={b.id} className="p-4 space-y-2.5 text-xs">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-ink">{b.full_name}</p>
-                          <p className="font-mono text-2xs text-ink-muted mt-0.5">
-                            {b.file_number}
-                          </p>
-                        </div>
-                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-ink-soft">
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.national_id")}</span>
-                          <bdi dir="ltr" className="font-mono tabular-nums">{maskNationalId(b.national_id)}</bdi>
-                        </div>
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.phone")}</span>
-                          <bdi dir="ltr" className="font-mono tabular-nums">{maskPhone(b.phone)}</bdi>
-                        </div>
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.family_count")}</span>
-                          <span className="font-mono font-semibold tabular-nums">{b.family_members_count}</span>
-                        </div>
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("beneficiaries.poverty_gap")}</span>
-                          <span className="font-mono font-bold text-danger tabular-nums">
-                            <bdi dir="ltr">{Number(b.poverty_line_gap).toLocaleString()}</bdi> {t("common.sar")}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line/70">
-                        <Badge tone="brand">{getCategoryLabel(b.social_status_category)}</Badge>
-                        <div className="flex items-center gap-1.5">
-                          <Button variant="ghost" size="sm" onClick={() => setProfileBeneficiaryId(b.id)}>
-                            <span>{tr("الملف", "File")}</span>
-                          </Button>
-                          {canEditBeneficiary && (
-                            <Button variant="secondary" size="sm" onClick={() => handleOpenEditModal(b)}>
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>{t("common.edit")}</span>
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Desktop Table View (>= md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-start text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-surface-muted text-xs font-semibold text-ink-muted border-b border-line">
-                      <th className="px-4 py-3 text-start">{t("beneficiaries.file_no")}</th>
-                      <th className="px-4 py-3 text-start">{t("beneficiaries.name")}</th>
-                      <th className="px-4 py-3 text-start">{t("beneficiaries.national_id")}</th>
-                      <th className="px-4 py-3 text-start">{t("beneficiaries.phone")}</th>
-                      <th className="px-4 py-3 text-start">{t("beneficiaries.category")}</th>
-                      <th className="px-4 py-3 text-center">{t("beneficiaries.family_count")}</th>
-                      <th className="px-4 py-3 text-end">{t("beneficiaries.poverty_gap")}</th>
-                      <th className="px-4 py-3 text-center">{t("common.status")}</th>
-                      <th className="px-4 py-3 text-end">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {filteredBeneficiaries.map((b) => {
-                      const statusMeta = getBeneficiaryStatusMeta(b.status);
-                      return (
-                        <tr
-                          key={b.id}
-                          className="hover:bg-surface-muted/60 transition-colors"
-                        >
-                          <td className="px-4 py-3 font-mono text-xs font-bold text-ink">
-                            {b.file_number}
-                          </td>
-                          <td className="px-4 py-3 font-semibold text-ink">{b.full_name}</td>
-                          <td className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums">
-                            <bdi dir="ltr">{maskNationalId(b.national_id)}</bdi>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-ink-soft tabular-nums">
-                            <bdi dir="ltr">{maskPhone(b.phone)}</bdi>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge tone="brand">
-                              {getCategoryLabel(b.social_status_category)}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
-                            {b.family_members_count}
-                          </td>
-                          <td className="px-4 py-3 text-end font-mono text-xs font-bold text-danger tabular-nums">
-                            <bdi dir="ltr">{Number(b.poverty_line_gap).toLocaleString()}</bdi> {t("common.sar")}
-                          </td>
-                          <td className="px-4 py-3 text-center">
-                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                          </td>
-                          <td className="px-4 py-3 text-end">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setProfileBeneficiaryId(b.id)}
-                              >
-                                <span>{tr("الملف والمرفقات", "File & Timeline")}</span>
-                              </Button>
-                              {canEditBeneficiary && (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => handleOpenEditModal(b)}
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                  <span>{t("common.edit")}</span>
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
-          )}
+                  )
+                }
+              />
+            }
+            columns={
+              [
+                {
+                  key: "full_name",
+                  header: t("beneficiaries.name"),
+                  sticky: "start",
+                  sortable: true,
+                  sortValue: (b) => b.full_name,
+                  mobileRole: "title",
+                  render: (b) => (
+                    <span className="font-semibold text-ink block truncate max-w-[200px]" title={b.full_name}>
+                      {b.full_name}
+                    </span>
+                  ),
+                },
+                {
+                  key: "file_number",
+                  header: t("beneficiaries.file_no"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => b.file_number,
+                  mobileRole: "subtitle",
+                  render: (b) => <span className="font-mono font-semibold text-ink-soft">{b.file_number}</span>,
+                },
+                {
+                  key: "national_id",
+                  header: t("beneficiaries.national_id"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => b.national_id,
+                  mobileRole: "field",
+                  render: (b) => (
+                    <bdi dir="ltr" className="font-mono text-ink-soft">
+                      {maskNationalId(b.national_id)}
+                    </bdi>
+                  ),
+                },
+                {
+                  key: "phone",
+                  header: t("beneficiaries.phone"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => b.phone,
+                  mobileRole: "field",
+                  render: (b) => (
+                    <bdi dir="ltr" className="font-mono text-ink-soft">
+                      {maskPhone(b.phone)}
+                    </bdi>
+                  ),
+                },
+                {
+                  key: "social_status_category",
+                  header: t("beneficiaries.category"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => getCategoryLabel(b.social_status_category),
+                  mobileRole: "field",
+                  render: (b) => <Badge tone="brand">{getCategoryLabel(b.social_status_category)}</Badge>,
+                },
+                {
+                  key: "poverty_line_gap",
+                  header: t("beneficiaries.poverty_gap"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => Number(b.poverty_line_gap ?? 0),
+                  mobileRole: "field",
+                  render: (b) => (
+                    <SarAmount value={b.poverty_line_gap} isAr={isAr} className="font-semibold text-danger" />
+                  ),
+                },
+                {
+                  key: "status",
+                  header: t("common.status"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (b) => b.status,
+                  mobileRole: "badge",
+                  render: (b) => {
+                    const statusMeta = getBeneficiaryStatusMeta(b.status);
+                    return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                  },
+                },
+              ] as DataTableColumn<BeneficiaryItem>[]
+            }
+            renderRowActions={(b) => ({
+              primary: {
+                id: "profile",
+                label: tr("الملف", "File"),
+                onClick: () => setProfileBeneficiaryId(b.id),
+              },
+              secondary: canEditBeneficiary
+                ? [
+                    {
+                      id: "edit",
+                      label: t("common.edit"),
+                      icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
+                      onClick: () => handleOpenEditModal(b),
+                    },
+                  ]
+                : [],
+            })}
+          />
         </div>
       )}
 

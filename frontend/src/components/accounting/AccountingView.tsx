@@ -1,5 +1,8 @@
 "use client";
-import { todayRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDate, todayRiyadhIso } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn, type DataTableFilter } from "../ui/DataTable";
+import { type RowActionItem } from "../ui/RowActionsMenu";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -1077,157 +1080,237 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
             </div>
           </div>
 
-          {loading ? (
-            <div className="py-12 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-            </div>
-          ) : journalEntries.length === 0 ? (
-            <EmptyState
-              icon={FileSpreadsheet}
-              title={tr("لا توجد قيود يومية", "No journal entries yet")}
-              description={tr("أنشئ أول قيد يومية متوازن لتسجيل الحركات المالية.", "Create your first balanced journal entry to record transactions.")}
-              action={
-                <Button onClick={() => setIsEntryModalOpen(true)}>
-                  <Plus className="w-4 h-4" />
-                  <span>{t("accounting.new_entry")}</span>
-                </Button>
+          {/* Collapsible Single-Row Journal Entries DataTable (6 columns <= 7, click row to expand debit/credit lines) */}
+          <DataTable<JournalEntryItem>
+            data={journalEntries}
+            loading={loading}
+            getRowId={(je) => je.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={tr("بحث برقم القيد أو البيان أو المرحّل...", "Search entry #, description, or poster...")}
+            searchFilter={(je, q) =>
+              je.entry_number.toLowerCase().includes(q) ||
+              (je.description || "").toLowerCase().includes(q) ||
+              (je.posted_by_name || "").toLowerCase().includes(q) ||
+              je.entry_date.includes(q)
+            }
+            filters={
+              [
+                {
+                  key: "status",
+                  label: tr("كل الحالات", "All statuses"),
+                  options: [
+                    { value: "draft", label: tr("مسودة", "Draft") },
+                    { value: "approved", label: tr("معتمد", "Approved") },
+                    { value: "posted", label: tr("مرحّل", "Posted") },
+                  ],
+                  predicate: (je, val) => je.status === val,
+                },
+                {
+                  key: "entry_type",
+                  label: tr("كل الأنواع", "All types"),
+                  options: [
+                    { value: "manual", label: tr("يدوي", "Manual") },
+                    { value: "system", label: tr("آلي", "System") },
+                    { value: "reversing", label: tr("عكسي", "Reversing") },
+                  ],
+                  predicate: (je, val) => je.entry_type === val,
+                },
+              ] as DataTableFilter<JournalEntryItem>[]
+            }
+            defaultSort={{ key: "entry_number", dir: "desc" }}
+            pageSize={15}
+            emptyState={
+              <EmptyState
+                icon={FileSpreadsheet}
+                title={tr("لا توجد قيود يومية", "No journal entries yet")}
+                description={tr("أنشئ أول قيد يومية متوازن لتسجيل الحركات المالية.", "Create your first balanced journal entry to record transactions.")}
+                action={
+                  <Button onClick={() => setIsEntryModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>{t("accounting.new_entry")}</span>
+                  </Button>
+                }
+              />
+            }
+            columns={
+              [
+                {
+                  key: "entry_number",
+                  header: tr("رقم القيد", "Entry #"),
+                  sticky: "start",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => je.entry_number,
+                  mobileRole: "title",
+                  render: (je) => <span className="font-mono font-semibold text-brand">{je.entry_number}</span>,
+                },
+                {
+                  key: "entry_date",
+                  header: tr("التاريخ", "Date"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => je.entry_date,
+                  mobileRole: "subtitle",
+                  render: (je) => (
+                    <span className="font-mono text-ink-soft">
+                      {isAr ? formatArabicDate(je.entry_date) : je.entry_date}
+                    </span>
+                  ),
+                },
+                {
+                  key: "description",
+                  header: tr("البيان", "Description"),
+                  sortable: true,
+                  sortValue: (je) => je.description || "",
+                  mobileRole: "field",
+                  render: (je) => (
+                    <span className="block truncate max-w-[260px] text-ink font-medium" title={je.description}>
+                      {je.description || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "entry_type",
+                  header: tr("النوع", "Type"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => je.entry_type,
+                  mobileRole: "field",
+                  render: (je) => {
+                    const entryTypeMeta = getEntryTypeMeta(je.entry_type);
+                    return <Badge tone={entryTypeMeta.tone}>{entryTypeMeta.label}</Badge>;
+                  },
+                },
+                {
+                  key: "total_debit",
+                  header: tr("المبلغ", "Amount"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => Number(je.total_debit ?? 0),
+                  mobileRole: "field",
+                  render: (je) => (
+                    <SarAmount value={je.total_debit} decimals={2} isAr={isAr} className="font-semibold text-ink" />
+                  ),
+                },
+                {
+                  key: "status",
+                  header: tr("الحالة", "Status"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => je.status,
+                  mobileRole: "badge",
+                  render: (je) => {
+                    const statusMeta = getEntryStatusMeta(je.status);
+                    return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                  },
+                },
+              ] as DataTableColumn<JournalEntryItem>[]
+            }
+            renderRowActions={(je) => {
+              const secondary: RowActionItem[] = [];
+              let primary: RowActionItem | undefined;
+
+              if (je.status === "draft") {
+                primary = {
+                  id: "approve",
+                  label: tr("اعتماد", "Approve"),
+                  tone: "brand",
+                  onClick: async () => {
+                    try {
+                      await apiRequest(`/tenant/journal-entries/${je.id}/approve`, {
+                        method: "POST",
+                        body: JSON.stringify({}),
+                      });
+                      await fetchAccountingData();
+                    } catch (err) {
+                      console.error("Approve failed", err);
+                    }
+                  },
+                };
+              } else if (je.status === "approved") {
+                primary = {
+                  id: "post",
+                  label: tr("ترحيل", "Post"),
+                  tone: "success",
+                  onClick: async () => {
+                    try {
+                      const res = await apiRequest<{ message?: string; negative_bank_warning?: string | null }>(
+                        `/tenant/journal-entries/${je.id}/post`,
+                        { method: "POST", body: JSON.stringify({}) }
+                      );
+                      if (res?.negative_bank_warning) setFiscalFeedback(res.negative_bank_warning);
+                      else if (res?.message) setFiscalFeedback(res.message);
+                      await fetchAccountingData();
+                    } catch (err: unknown) {
+                      setFiscalFeedback(err instanceof Error ? err.message : tr("تعذّر ترحيل القيد", "Post failed"));
+                    }
+                  },
+                };
+              } else if (je.status === "posted" && je.entry_type !== "reversing") {
+                secondary.push({
+                  id: "reverse",
+                  label: tr("عكس القيد", "Reverse"),
+                  icon: <RotateCcw className="w-3.5 h-3.5 text-danger" />,
+                  tone: "danger",
+                  onClick: () => {
+                    setReverseError(null);
+                    setReverseModal({ id: je.id, entry_number: je.entry_number, reason: "" });
+                  },
+                });
               }
-            />
-          ) : (
-            <div className="space-y-3">
-              {journalEntries.map((je) => {
-                const entryTypeMeta = getEntryTypeMeta(je.entry_type);
-                const statusMeta = getEntryStatusMeta(je.status);
-                return (
-                  <div
-                    key={je.id}
-                    className="p-4 rounded-card border border-line bg-surface-muted/30 hover:bg-surface transition-colors space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone="brand" className="font-mono">
-                          {je.entry_number}
-                        </Badge>
-                        <span className="text-xs font-mono text-ink-muted tabular-nums">
-                          {je.entry_date}
-                        </span>
-                        <Badge tone={entryTypeMeta.tone}>{entryTypeMeta.label}</Badge>
-                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                        <span className="text-ink-muted">
-                          {t("accounting.posted_by")}:{" "}
-                          <strong className="text-ink font-semibold">
-                            {je.posted_by_name || "—"}
-                          </strong>
-                        </span>
-                        <Badge tone="success" className="font-mono tabular-nums">
-                          {Number(je.total_debit).toLocaleString()} {currency}
-                        </Badge>
-                        {je.status === "draft" && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={async () => {
-                              try {
-                                await apiRequest(`/tenant/journal-entries/${je.id}/approve`, {
-                                  method: "POST",
-                                  body: JSON.stringify({}),
-                                });
-                                await fetchAccountingData();
-                              } catch (err) {
-                                console.error("Approve failed", err);
-                              }
-                            }}
-                          >
-                            <span>{tr("اعتماد المسودة", "Approve Draft")}</span>
-                          </Button>
-                        )}
-                        {je.status === "approved" && (
-                          <Button
-                            size="sm"
-                            variant="accent"
-                            onClick={async () => {
-                              try {
-                                const res = await apiRequest<{ message?: string; negative_bank_warning?: string | null }>(
-                                  `/tenant/journal-entries/${je.id}/post`,
-                                  {
-                                    method: "POST",
-                                    body: JSON.stringify({}),
-                                  }
-                                );
-                                if (res?.negative_bank_warning) {
-                                  setFiscalFeedback(res.negative_bank_warning);
-                                } else if (res?.message) {
-                                  setFiscalFeedback(res.message);
-                                }
-                                await fetchAccountingData();
-                              } catch (err: unknown) {
-                                setFiscalFeedback(err instanceof Error ? err.message : tr("تعذّر ترحيل القيد", "Post failed"));
-                              }
-                            }}
-                          >
-                            <span>{tr("ترحيل للدفاتر", "Post to GL")}</span>
-                          </Button>
-                        )}
-                        {je.status === "posted" && je.entry_type !== "reversing" && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setReverseError(null);
-                              setReverseModal({ id: je.id, entry_number: je.entry_number, reason: "" });
-                            }}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 text-danger" />
-                            <span className="text-danger">{tr("عكس القيد", "Reverse")}</span>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
 
-                    <p className="text-sm text-ink-soft font-medium">{je.description}</p>
-
-                    {/* Entry Lines */}
-                    <div className="overflow-x-auto border border-line rounded-control bg-surface">
-                      <table className="w-full text-start text-xs border-collapse">
-                        <thead>
-                          <tr className="bg-surface-muted text-ink-muted border-b border-line font-semibold">
-                            <th className="py-2 px-3 text-start">{t("accounting.account")}</th>
-                            <th className="py-2 px-3 text-start">{t("accounting.select_cost_center")}</th>
-                            <th className="py-2 px-3 text-end">{t("accounting.debit")}</th>
-                            <th className="py-2 px-3 text-end">{t("accounting.credit")}</th>
-                            <th className="py-2 px-3 text-start">{t("accounting.line_memo")}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line">
-                          {je.lines.map((line, idx) => (
-                            <tr key={line.id ?? idx} className="hover:bg-surface-muted/50">
-                              <td className="py-2 px-3 font-semibold text-ink">
-                                {line.account_code ? `${line.account_code} - ` : ""}
-                                {line.account_name}
-                              </td>
-                              <td className="py-2 px-3 text-ink-soft">
-                                {line.cost_center_name || "—"}
-                              </td>
-                              <td className="py-2 px-3 text-end font-mono font-bold text-ink tabular-nums">
-                                {Number(line.debit) > 0 ? Number(line.debit).toLocaleString() : "—"}
-                              </td>
-                              <td className="py-2 px-3 text-end font-mono font-bold text-ink tabular-nums">
-                                {Number(line.credit) > 0 ? Number(line.credit).toLocaleString() : "—"}
-                              </td>
-                              <td className="py-2 px-3 text-ink-muted">{line.memo || "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+              return { primary, secondary };
+            }}
+            renderExpandedRow={(je) => (
+              <div className="space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-ink-muted">
+                  <p className="text-ink font-medium">{je.description}</p>
+                  <span>
+                    {t("accounting.posted_by")}: <strong className="text-ink">{je.posted_by_name || "—"}</strong>
+                  </span>
+                </div>
+                <div className="overflow-x-auto border border-line rounded-control bg-surface">
+                  <table className="w-full text-start text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-surface-muted text-ink-muted border-b border-line font-semibold">
+                        <th className="py-2 px-3 text-start whitespace-nowrap">{t("accounting.account")}</th>
+                        <th className="py-2 px-3 text-start whitespace-nowrap">{t("accounting.select_cost_center")}</th>
+                        <th className="py-2 px-3 text-end whitespace-nowrap">{t("accounting.debit")}</th>
+                        <th className="py-2 px-3 text-end whitespace-nowrap">{t("accounting.credit")}</th>
+                        <th className="py-2 px-3 text-start whitespace-nowrap">{t("accounting.line_memo")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {je.lines.map((line, idx) => (
+                        <tr key={line.id ?? idx} className="hover:bg-surface-muted/40">
+                          <td className="py-2 px-3 font-semibold text-ink whitespace-nowrap">
+                            {line.account_code ? `${line.account_code} - ` : ""}
+                            {line.account_name}
+                          </td>
+                          <td className="py-2 px-3 text-ink-soft whitespace-nowrap">
+                            {line.cost_center_name || "—"}
+                          </td>
+                          <td className="py-2 px-3 text-end font-mono font-semibold text-ink tabular-nums whitespace-nowrap">
+                            {Number(line.debit) > 0 ? <SarAmount value={line.debit} decimals={2} isAr={isAr} /> : "—"}
+                          </td>
+                          <td className="py-2 px-3 text-end font-mono font-semibold text-ink tabular-nums whitespace-nowrap">
+                            {Number(line.credit) > 0 ? <SarAmount value={line.credit} decimals={2} isAr={isAr} /> : "—"}
+                          </td>
+                          <td className="py-2 px-3 text-ink-muted max-w-[220px] truncate" title={line.memo || ""}>
+                            {line.memo || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          />
         </SurfaceCard>
       )}
 

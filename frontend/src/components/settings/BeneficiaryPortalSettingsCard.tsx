@@ -8,8 +8,8 @@ import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
-import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, RefreshCw, Save, Send } from "lucide-react";
-import { formatArabicDateTime } from "../../lib/formatDate";
+import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
+import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
 
 interface TenantPortalFields {
   id: number;
@@ -411,77 +411,9 @@ export function BeneficiaryPortalSettingsCard({
         </div>
       </form>
 
-      {/* Email Test & Delivery Status Log */}
-      <div className="pt-4 border-t border-line space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-semibold text-ink">سجل حالة إرسال البريد الإلكتروني ({emailLogs.length})</h4>
-          <div className="flex items-center gap-2">
-            <input
-              type="email"
-              dir="ltr"
-              value={testEmail}
-              onChange={(e) => setTestEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-48 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
-            />
-            <Button type="button" variant="secondary" size="sm" disabled={emailBusy || !testEmail.trim()} onClick={handleSendEmailTest}>
-              <Send className="w-3.5 h-3.5" />
-              <span>اختبار إرسال بريد</span>
-            </Button>
-            <Button type="button" variant="secondary" size="icon" onClick={loadEmailLogs} aria-label="تحديث السجل">
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingEmailLogs ? "animate-spin" : ""}`} />
-            </Button>
-          </div>
-        </div>
-
-        {emailFeedback && (
-          <div
-            className={`p-2.5 rounded-control border font-medium ${
-              emailFeedback.ok
-                ? "bg-success-soft border-success/25 text-success"
-                : "bg-danger-soft border-danger/25 text-danger"
-            }`}
-          >
-            {emailFeedback.text}
-          </div>
-        )}
-
-        {emailLogs.length === 0 ? (
-          <p className="text-ink-muted py-3">لا توجد محاولات إرسال بريد إلكتروني مسجلة بعد.</p>
-        ) : (
-          <div className="overflow-x-auto border border-line rounded-control">
-            <table className="w-full text-xs text-start">
-              <thead>
-                <tr className="bg-surface-muted border-b border-line text-ink-muted">
-                  <th className="py-2 px-3 text-start">البريد المستلم</th>
-                  <th className="py-2 px-3 text-start">الغرض</th>
-                  <th className="py-2 px-3 text-start">الحالة</th>
-                  <th className="py-2 px-3 text-start">الموضوع / سبب الفشل</th>
-                  <th className="py-2 px-3 text-end">الوقت (الرياض)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {emailLogs.map((row) => (
-                  <tr key={row.id}>
-                    <td className="py-2 px-3 font-mono" dir="ltr">{row.recipient_email_masked}</td>
-                    <td className="py-2 px-3 text-ink-soft">{EMAIL_PURPOSE_LABELS[row.purpose] || row.purpose}</td>
-                    <td className="py-2 px-3">
-                      <Badge tone={row.status === "sent" ? "success" : "danger"}>
-                        {row.status === "sent" ? "تم الإرسال" : "فشل الإرسال"}
-                      </Badge>
-                    </td>
-                    <td className="py-2 px-3 text-ink-muted max-w-xs truncate" title={row.error_message || row.subject}>
-                      {row.status === "failed" && row.error_message ? row.error_message : row.subject}
-                    </td>
-                    <td className="py-2 px-3 text-end font-mono text-ink-muted whitespace-nowrap">
-                      {formatArabicDateTime(row.created_at)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      {/* Unified Email Test & Delivery Status Log */}
+      <div className="pt-4 border-t border-line">
+        <EmailDeliveryLogPanel defaultTestEmail={tenant.contact_email || ""} />
       </div>
     </SurfaceCard>
   );

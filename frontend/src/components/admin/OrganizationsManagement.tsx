@@ -4,7 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDate } from "../../lib/formatDate";
+import { formatArabicDate, toRiyadhIsoDate } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
+import { type RowActionItem } from "../ui/RowActionsMenu";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -694,207 +697,236 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         ))}
       </div>
 
-      {/* Filter Tabs & Search */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-        <Tabs
-          value={filterStatus}
-          onChange={setFilterStatus}
-          items={[
-            { id: "all", label: t("common.all"), count: totalCount },
-            { id: "active", label: t("subscription.active"), count: activeCount },
-            { id: "pending", label: t("subscription.pending"), count: pendingCount },
-            { id: "suspended", label: t("subscription.suspended"), count: suspendedCount },
-          ]}
-        />
+      {/* Filter Tabs */}
+      <Tabs
+        value={filterStatus}
+        onChange={setFilterStatus}
+        items={[
+          { id: "all", label: t("common.all"), count: totalCount },
+          { id: "active", label: t("subscription.active"), count: activeCount },
+          { id: "pending", label: t("subscription.pending"), count: pendingCount },
+          { id: "suspended", label: t("subscription.suspended"), count: suspendedCount },
+        ]}
+      />
 
-        <Field label={t("common.search")} className="w-full md:w-72">
-          <div className="relative">
-            <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={tr("الاسم أو رقم الترخيص", "Name or license")}
-              className="ps-9"
-            />
-          </div>
-        </Field>
-      </div>
-
-      {/* Main Content */}
-      {loading ? (
-        <SurfaceCard className="py-14 text-center">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-          <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-        </SurfaceCard>
-      ) : filteredTenants.length === 0 ? (
-        <EmptyState
-          icon={Building2}
-          title={tenants.length === 0 ? tr("لا توجد جمعيات مسجلة", "No organizations yet") : t("common.empty_state")}
-          description={
-            tenants.length === 0
-              ? tr("ابدأ بتسجيل أول جمعية أو وقف وتفعيل اشتراكها.", "Register your first organization to get started.")
-              : tr("جرّب تعديل البحث أو اختيار تصنيف آخر.", "Try adjusting your search or status filter.")
-          }
-          action={
-            tenants.length === 0 ? (
-              <Button onClick={handleOpenCreate}>
-                <Plus className="w-4 h-4" />
-                {tr("تسجيل جمعية", "Register organization")}
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSearchQuery("");
-                  setFilterStatus("all");
-                }}
-              >
-                {tr("عرض الكل", "Show all")}
-              </Button>
-            )
-          }
-        />
-      ) : (
-        <SurfaceCard className="p-0 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse text-sm">
-              <thead>
-                <tr className="bg-surface-muted text-ink-muted text-xs font-semibold border-b border-line">
-                  <th className="py-3 px-4 text-start">{t("admin.ngo_name")}</th>
-                  <th className="py-3 px-4 text-start">{t("admin.license_no")}</th>
-                  <th className="py-3 px-4 text-start">{tr("الباقة / المبلغ المتفق", "Plan / Agreed")}</th>
-                  <th className="py-3 px-4 text-start">{t("subscription.status_label")}</th>
-                  <th className="py-3 px-4 text-start">{t("subscription.start_date")}</th>
-                  <th className="py-3 px-4 text-start">{t("subscription.end_date")}</th>
-                  <th className="py-3 px-4 text-start">{t("subscription.days_remaining")}</th>
-                  <th className="py-3 px-4 text-end">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredTenants.map((item) => {
-                  const isActive = item.subscription_status === "active" && item.is_activated;
-                  const statusMeta = getTenantStatusMeta(item);
-
-                  return (
-                    <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-control bg-brand/10 text-brand flex items-center justify-center shrink-0">
-                            <Building2 className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <p className="font-bold text-ink leading-tight truncate">{item.ngo_name}</p>
-                              {item.is_demo && (
-                                <Badge tone="warning" className="text-[10px] shrink-0">
-                                  {tr("نموذجية / اختبار", "Demo / Test")}
-                                </Badge>
-                              )}
-                            </div>
-                            <p dir="ltr" className="text-2xs text-ink-muted font-mono mt-0.5 text-start">
-                              {item.domain_subdomain || "—"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4 font-mono font-semibold text-ink-soft text-xs">
-                        {item.license_number}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <p className="text-xs font-semibold text-ink">{item.plan_name || tr("اتفاق مخصص", "Custom")}</p>
-                        <p className="text-2xs font-mono text-ink-muted mt-0.5">
-                          {item.agreed_amount_sar != null
-                            ? `${Number(item.agreed_amount_sar).toLocaleString()} ${tr("ر.س", "SAR")}`
-                            : tr("غير محدد", "Not set")}
-                        </p>
-                        {item.latest_contract_number ? (
-                          <p dir="ltr" className="text-[10px] font-mono text-brand mt-0.5 text-start">
-                            {item.latest_contract_number}
-                            {item.latest_installments_count && item.latest_installments_count > 1
-                              ? ` (${item.latest_installments_count}x)`
-                              : ""}
-                          </p>
-                        ) : isActive ? (
-                          <p className="text-[10px] font-semibold text-warning mt-0.5">
-                            {tr("بدون عقد — اضغط للاستكمال", "No contract yet")}
-                          </p>
-                        ) : null}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                      </td>
-
-                      <td className="py-3.5 px-4 font-mono text-xs text-ink-soft">
-                        {item.subscription_start_at ? (isAr ? formatArabicDate(item.subscription_start_at) : item.subscription_start_at) : "—"}
-                      </td>
-
-                      <td className="py-3.5 px-4 font-mono text-xs font-bold text-ink">
-                        {item.subscription_end_at ? (isAr ? formatArabicDate(item.subscription_end_at) : item.subscription_end_at) : "—"}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        {isActive ? (
-                          <Badge tone="neutral" className="font-mono tabular-nums">
-                            {item.days_remaining} {t("common.days")}
-                          </Badge>
-                        ) : (
-                          <span className="text-ink-muted font-mono text-xs">0</span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-end">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button variant="accent" size="sm" onClick={() => handleOpenActivate(item)}>
-                            {t("subscription.activate_button")}
-                          </Button>
-
-                          <RowActionMenu
-                            actions={[
-                              {
-                                label: tr("استكمال وإصدار العقد", "Generate contract"),
-                                icon: <FilePlus2 className="w-3.5 h-3.5 text-accent" />,
-                                onClick: () => handleOpenGenerateContract(item),
-                                hidden: !isActive || (item.contracts_count ?? 0) > 0,
-                              },
-                              {
-                                label: tr("تعديل البيانات", "Edit details"),
-                                icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
-                                onClick: () => handleOpenEdit(item),
-                              },
-                              {
-                                label: t("admin.inspect_ngo"),
-                                icon: <ExternalLink className="w-3.5 h-3.5 text-info" />,
-                                onClick: () => onInspectTenant?.(item),
-                                hidden: !onInspectTenant,
-                              },
-                              {
-                                label: t("admin.audit_logs"),
-                                icon: <History className="w-3.5 h-3.5 text-ink-muted" />,
-                                onClick: () => handleOpenLogs(item),
-                              },
-                              {
-                                label: t("subscription.suspend_button"),
-                                icon: <AlertTriangle className="w-3.5 h-3.5 text-danger" />,
-                                onClick: () => handleOpenSuspend(item),
-                                tone: "danger",
-                                hidden: !isActive,
-                              },
-                            ]}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </SurfaceCard>
-      )}
+      {/* Unified DataTable (6 visible columns <= 7, sticky name & actions, sort, pagination, skeleton, mobile cards) */}
+      <DataTable<TenantData>
+        data={filteredTenants}
+        loading={loading}
+        getRowId={(item) => item.id}
+        isAr={isAr}
+        searchable
+        searchPlaceholder={tr("بحث بالاسم أو رقم الترخيص أو المعرف...", "Search name, license, or slug...")}
+        searchFilter={(item, q) =>
+          item.ngo_name.toLowerCase().includes(q) ||
+          (item.license_number || "").toLowerCase().includes(q) ||
+          (item.domain_subdomain || "").toLowerCase().includes(q) ||
+          (item.latest_contract_number || "").toLowerCase().includes(q)
+        }
+        defaultSort={{ key: "subscription_end_at", dir: "desc" }}
+        emptyState={
+          <EmptyState
+            icon={Building2}
+            title={tenants.length === 0 ? tr("لا توجد جمعيات مسجلة", "No organizations yet") : t("common.empty_state")}
+            description={
+              tenants.length === 0
+                ? tr("ابدأ بتسجيل أول جمعية أو وقف وتفعيل اشتراكها.", "Register your first organization to get started.")
+                : tr("جرّب تعديل البحث أو اختيار تصنيف آخر.", "Try adjusting your search or status filter.")
+            }
+            action={
+              tenants.length === 0 ? (
+                <Button onClick={handleOpenCreate}>
+                  <Plus className="w-4 h-4" />
+                  {tr("تسجيل جمعية", "Register organization")}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setFilterStatus("all");
+                  }}
+                >
+                  {tr("عرض الكل", "Show all")}
+                </Button>
+              )
+            }
+          />
+        }
+        columns={
+          [
+            {
+              key: "ngo_name",
+              header: t("admin.ngo_name"),
+              sticky: "start",
+              sortable: true,
+              sortValue: (item) => item.ngo_name,
+              mobileRole: "title",
+              render: (item) => (
+                <div className="flex items-center gap-2 max-w-[240px]">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-ink truncate" title={item.ngo_name}>
+                        {item.ngo_name}
+                      </span>
+                      {item.is_demo && (
+                        <Badge tone="warning" className="text-[10px] shrink-0">
+                          {tr("اختبارية", "Demo")}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "license_number",
+              header: t("admin.license_no"),
+              nowrap: true,
+              sortable: true,
+              sortValue: (item) => item.license_number || "",
+              mobileRole: "subtitle",
+              render: (item) => (
+                <span dir="ltr" className="font-mono text-ink-soft">
+                  {item.license_number || "—"}
+                </span>
+              ),
+            },
+            {
+              key: "agreed_amount_sar",
+              header: tr("المبلغ المتفق / العقد", "Agreed / Contract"),
+              align: "end",
+              nowrap: true,
+              sortable: true,
+              sortValue: (item) => Number(item.agreed_amount_sar ?? 0),
+              mobileRole: "field",
+              mobileLabel: tr("المبلغ المتفق", "Agreed"),
+              render: (item) => (
+                <div className="inline-flex flex-col items-end">
+                  {item.agreed_amount_sar != null ? (
+                    <SarAmount value={item.agreed_amount_sar} isAr={isAr} className="font-semibold text-ink" />
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
+                  {item.latest_contract_number && (
+                    <span dir="ltr" className="text-[10px] font-mono text-brand whitespace-nowrap">
+                      {item.latest_contract_number}
+                    </span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "subscription_status",
+              header: t("subscription.status_label"),
+              align: "center",
+              nowrap: true,
+              sortable: true,
+              sortValue: (item) => item.subscription_status,
+              mobileRole: "badge",
+              render: (item) => {
+                const statusMeta = getTenantStatusMeta(item);
+                return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+              },
+            },
+            {
+              key: "subscription_end_at",
+              header: t("subscription.end_date"),
+              nowrap: true,
+              sortable: true,
+              sortValue: (item) => item.subscription_end_at || "",
+              mobileRole: "field",
+              mobileLabel: t("subscription.end_date"),
+              render: (item) => (
+                <span className="font-mono text-ink">
+                  {item.subscription_end_at
+                    ? isAr
+                      ? formatArabicDate(item.subscription_end_at)
+                      : toRiyadhIsoDate(item.subscription_end_at)
+                    : "—"}
+                </span>
+              ),
+            },
+            {
+              key: "days_remaining",
+              header: t("subscription.days_remaining"),
+              align: "center",
+              nowrap: true,
+              sortable: true,
+              sortValue: (item) => Number(item.days_remaining ?? 0),
+              mobileRole: "field",
+              mobileLabel: t("subscription.days_remaining"),
+              render: (item) => {
+                const isActive = item.subscription_status === "active" && item.is_activated;
+                return isActive ? (
+                  <Badge tone="neutral" className="font-mono tabular-nums">
+                    {item.days_remaining} {t("common.days")}
+                  </Badge>
+                ) : (
+                  <span className="text-ink-muted font-mono">0</span>
+                );
+              },
+            },
+          ] as DataTableColumn<TenantData>[]
+        }
+        renderRowActions={(item) => {
+          const isActive = item.subscription_status === "active" && item.is_activated;
+          const secondary: RowActionItem[] = [
+            {
+              id: "edit",
+              label: tr("تعديل البيانات", "Edit details"),
+              icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
+              onClick: () => handleOpenEdit(item),
+            },
+            ...(onInspectTenant
+              ? [
+                  {
+                    id: "inspect",
+                    label: t("admin.inspect_ngo"),
+                    icon: <ExternalLink className="w-3.5 h-3.5 text-info" />,
+                    onClick: () => onInspectTenant(item),
+                  },
+                ]
+              : []),
+            ...(isActive && (item.contracts_count ?? 0) === 0
+              ? [
+                  {
+                    id: "contract",
+                    label: tr("استكمال وإصدار العقد", "Generate contract"),
+                    icon: <FilePlus2 className="w-3.5 h-3.5 text-accent" />,
+                    onClick: () => handleOpenGenerateContract(item),
+                  },
+                ]
+              : []),
+            {
+              id: "logs",
+              label: t("admin.audit_logs"),
+              icon: <History className="w-3.5 h-3.5 text-ink-muted" />,
+              onClick: () => handleOpenLogs(item),
+            },
+            ...(isActive
+              ? [
+                  {
+                    id: "suspend",
+                    label: t("subscription.suspend_button"),
+                    icon: <AlertTriangle className="w-3.5 h-3.5 text-danger" />,
+                    onClick: () => handleOpenSuspend(item),
+                    tone: "danger" as const,
+                  },
+                ]
+              : []),
+          ];
+          return {
+            primary: {
+              id: "activate",
+              label: t("subscription.activate_button"),
+              tone: "brand",
+              onClick: () => handleOpenActivate(item),
+            },
+            secondary,
+          };
+        }}
+      />
 
       {/* Drawers */}
       <Drawer
