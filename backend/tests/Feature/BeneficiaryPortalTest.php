@@ -441,6 +441,14 @@ class BeneficiaryPortalTest extends TestCase
         $this->assertSame('https://www.google.com/maps?q=24.6911,46.6853', $distTimeline['location_map_url']);
         $this->assertStringNotContainsString('1088776655', json_encode($distTimeline));
 
+        // Distributor MUST be blocked (403) from Settings & Users/Permissions
+        $this->actingAs($distributor)
+            ->getJson('/api/v1/tenant/settings')
+            ->assertStatus(403);
+        $this->actingAs($distributor)
+            ->postJson('/api/v1/tenant/beneficiaries', ['full_name' => 'ممنوع'])
+            ->assertStatus(403);
+
         $accountant = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'محاسب',

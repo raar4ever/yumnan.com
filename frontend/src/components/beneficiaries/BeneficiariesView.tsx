@@ -234,7 +234,11 @@ export function BeneficiariesView() {
   const [activeTab, setActiveTab] = useState<BeneficiaryTab>("directory");
   const [beneficiaries, setBeneficiaries] = useState<BeneficiaryItem[]>([]);
   const [aidRequests, setAidRequests] = useState<AidRequestItem[]>([]);
+  const [myPermissions, setMyPermissions] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const canCreateBeneficiary = myPermissions ? myPermissions.includes("beneficiaries.create") : false;
+  const canEditBeneficiary = myPermissions ? myPermissions.includes("beneficiaries.edit") : false;
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
 
@@ -346,6 +350,27 @@ export function BeneficiariesView() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadPerms = () => {
+      apiRequest<{ permissions?: string[] }>("/tenant/my-permissions")
+        .then((res) => {
+          if (active && Array.isArray(res?.permissions)) {
+            setMyPermissions(res.permissions);
+          }
+        })
+        .catch(() => {});
+    };
+    loadPerms();
+    window.addEventListener("yumnan:role-changed", loadPerms);
+    window.addEventListener("yumnan:permissions-updated", loadPerms);
+    return () => {
+      active = false;
+      window.removeEventListener("yumnan:role-changed", loadPerms);
+      window.removeEventListener("yumnan:permissions-updated", loadPerms);
+    };
   }, []);
 
   useEffect(() => {
@@ -748,10 +773,12 @@ export function BeneficiariesView() {
         subtitle={t("beneficiaries.subtitle")}
         actions={
           <>
-            <Button onClick={() => setIsAddModalOpen(true)}>
-              <UserPlus className="w-4 h-4" />
-              <span>{t("beneficiaries.add_beneficiary")}</span>
-            </Button>
+            {canCreateBeneficiary && (
+              <Button onClick={() => setIsAddModalOpen(true)}>
+                <UserPlus className="w-4 h-4" />
+                <span>{t("beneficiaries.add_beneficiary")}</span>
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="icon"
@@ -835,15 +862,17 @@ export function BeneficiariesView() {
                 </Field>
               </div>
 
-              <Button
-                variant="secondary"
-                onClick={handleExportCsv}
-                disabled={filteredBeneficiaries.length === 0}
-                title={tr("تصدير إلى Excel", "Export to Excel")}
-              >
-                <Download className="w-4 h-4" />
-                <span>{tr("تصدير Excel", "Export Excel")}</span>
-              </Button>
+              {canCreateBeneficiary && (
+                <Button
+                  variant="secondary"
+                  onClick={handleExportCsv}
+                  disabled={filteredBeneficiaries.length === 0}
+                  title={tr("تصدير إلى Excel", "Export to Excel")}
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{tr("تصدير Excel", "Export Excel")}</span>
+                </Button>
+              )}
             </div>
           </SurfaceCard>
 
@@ -867,10 +896,12 @@ export function BeneficiariesView() {
               }
               action={
                 beneficiaries.length === 0 ? (
-                  <Button onClick={() => setIsAddModalOpen(true)}>
-                    <UserPlus className="w-4 h-4" />
-                    <span>{t("beneficiaries.add_beneficiary")}</span>
-                  </Button>
+                  canCreateBeneficiary ? (
+                    <Button onClick={() => setIsAddModalOpen(true)}>
+                      <UserPlus className="w-4 h-4" />
+                      <span>{t("beneficiaries.add_beneficiary")}</span>
+                    </Button>
+                  ) : undefined
                 ) : (
                   <Button
                     variant="secondary"
@@ -929,10 +960,12 @@ export function BeneficiariesView() {
                           <Button variant="ghost" size="sm" onClick={() => setProfileBeneficiaryId(b.id)}>
                             <span>{tr("الملف", "File")}</span>
                           </Button>
-                          <Button variant="secondary" size="sm" onClick={() => handleOpenEditModal(b)}>
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>{t("common.edit")}</span>
-                          </Button>
+                          {canEditBeneficiary && (
+                            <Button variant="secondary" size="sm" onClick={() => handleOpenEditModal(b)}>
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>{t("common.edit")}</span>
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -997,14 +1030,16 @@ export function BeneficiariesView() {
                               >
                                 <span>{tr("الملف والمرفقات", "File & Timeline")}</span>
                               </Button>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => handleOpenEditModal(b)}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>{t("common.edit")}</span>
-                              </Button>
+                              {canEditBeneficiary && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => handleOpenEditModal(b)}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                  <span>{t("common.edit")}</span>
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -2214,6 +2249,7 @@ export function BeneficiariesView() {
       <BeneficiaryProfileDrawer
         beneficiaryId={profileBeneficiaryId}
         isAr={isAr}
+        readOnly={!canEditBeneficiary}
         onClose={() => setProfileBeneficiaryId(null)}
         onUpdated={() => void fetchData()}
       />

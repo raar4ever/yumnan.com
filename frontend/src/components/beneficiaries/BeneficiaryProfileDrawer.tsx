@@ -77,11 +77,13 @@ interface BeneficiarySummary {
 export function BeneficiaryProfileDrawer({
   beneficiaryId,
   isAr,
+  readOnly = false,
   onClose,
   onUpdated,
 }: {
   beneficiaryId: number | null;
   isAr: boolean;
+  readOnly?: boolean;
   onClose: () => void;
   onUpdated?: () => void;
 }) {
@@ -405,41 +407,43 @@ export function BeneficiaryProfileDrawer({
               </span>
             </h4>
 
-            <form onSubmit={handleAddDependent} className="p-3 rounded-card border border-line bg-surface-muted/30 space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <Field label={tr("الاسم", "Name")} required>
-                  <Input
-                    required
-                    value={depForm.full_name}
-                    onChange={(e) => setDepForm({ ...depForm, full_name: e.target.value })}
-                  />
-                </Field>
-                <Field label={tr("صلة القرابة", "Relationship")}>
-                  <Select
-                    value={depForm.relationship}
-                    onChange={(e) => setDepForm({ ...depForm, relationship: e.target.value })}
-                  >
-                    <option value="son">{tr("ابن", "Son")}</option>
-                    <option value="daughter">{tr("ابنة", "Daughter")}</option>
-                    <option value="spouse">{tr("زوج / زوجة", "Spouse")}</option>
-                    <option value="parent">{tr("والد / والدة", "Parent")}</option>
-                    <option value="other">{tr("تابع", "Other")}</option>
-                  </Select>
-                </Field>
-                <Field label={tr("الهوية (اختياري)", "ID (optional)")}>
-                  <Input
-                    dir="ltr"
-                    className="font-mono text-end"
-                    value={depForm.national_id}
-                    onChange={(e) => setDepForm({ ...depForm, national_id: e.target.value })}
-                  />
-                </Field>
-              </div>
-              <Button type="submit" size="sm" variant="secondary" disabled={savingDep}>
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>{savingDep ? tr("جاري الحفظ...", "Saving...") : tr("إضافة فرد أسرة", "Add family member")}</span>
-              </Button>
-            </form>
+            {!readOnly && (
+              <form onSubmit={handleAddDependent} className="p-3 rounded-card border border-line bg-surface-muted/30 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Field label={tr("الاسم", "Name")} required>
+                    <Input
+                      required
+                      value={depForm.full_name}
+                      onChange={(e) => setDepForm({ ...depForm, full_name: e.target.value })}
+                    />
+                  </Field>
+                  <Field label={tr("صلة القرابة", "Relationship")}>
+                    <Select
+                      value={depForm.relationship}
+                      onChange={(e) => setDepForm({ ...depForm, relationship: e.target.value })}
+                    >
+                      <option value="son">{tr("ابن", "Son")}</option>
+                      <option value="daughter">{tr("ابنة", "Daughter")}</option>
+                      <option value="spouse">{tr("زوج / زوجة", "Spouse")}</option>
+                      <option value="parent">{tr("والد / والدة", "Parent")}</option>
+                      <option value="other">{tr("تابع", "Other")}</option>
+                    </Select>
+                  </Field>
+                  <Field label={tr("الهوية (اختياري)", "ID (optional)")}>
+                    <Input
+                      dir="ltr"
+                      className="font-mono text-end"
+                      value={depForm.national_id}
+                      onChange={(e) => setDepForm({ ...depForm, national_id: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Button type="submit" size="sm" variant="secondary" disabled={savingDep}>
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{savingDep ? tr("جاري الحفظ...", "Saving...") : tr("إضافة فرد أسرة", "Add family member")}</span>
+                </Button>
+              </form>
+            )}
 
             {Array.isArray(beneficiary.dependents) && beneficiary.dependents.length > 0 && (
               <div className="divide-y divide-line rounded-card border border-line bg-surface">
@@ -462,25 +466,27 @@ export function BeneficiaryProfileDrawer({
               <Paperclip className="w-3.5 h-3.5 text-brand" />
               <span>{tr("المرفقات والوثائق الثبوتية", "Attachments & Documents")}</span>
             </h4>
-            <form onSubmit={handleUpload} className="p-3 rounded-card border border-line bg-surface-muted/30 space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <Field label={tr("وصف المرفق", "Document label")}>
-                  <Input type="text" value={label} onChange={(e) => setLabel(e.target.value)} />
-                </Field>
-                <Field label={tr("الملف (PDF/JPG/PNG)", "File")}>
-                  <input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    className="block w-full text-xs text-ink-soft file:me-2 file:py-1.5 file:px-3 file:rounded-control file:border-0 file:bg-brand/10 file:text-brand file:font-semibold"
-                  />
-                </Field>
-              </div>
-              <Button type="submit" size="sm" variant="primary" disabled={uploading || !file}>
-                <Upload className="w-3.5 h-3.5" />
-                <span>{uploading ? tr("جاري الرفع...", "Uploading...") : tr("رفع المرفق", "Upload")}</span>
-              </Button>
-            </form>
+            {!readOnly && (
+              <form onSubmit={handleUpload} className="p-3 rounded-card border border-line bg-surface-muted/30 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Field label={tr("وصف المرفق", "Document label")}>
+                    <Input type="text" value={label} onChange={(e) => setLabel(e.target.value)} />
+                  </Field>
+                  <Field label={tr("الملف (PDF/JPG/PNG)", "File")}>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) => setFile(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-ink-soft file:me-2 file:py-1.5 file:px-3 file:rounded-control file:border-0 file:bg-brand/10 file:text-brand file:font-semibold"
+                    />
+                  </Field>
+                </div>
+                <Button type="submit" size="sm" variant="primary" disabled={uploading || !file}>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploading ? tr("جاري الرفع...", "Uploading...") : tr("رفع المرفق", "Upload")}</span>
+                </Button>
+              </form>
+            )}
 
             {Array.isArray(beneficiary.attachments_json) && beneficiary.attachments_json.length > 0 ? (
               <div className="space-y-2">
@@ -514,31 +520,33 @@ export function BeneficiaryProfileDrawer({
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="accent"
-                          disabled={reviewingDoc}
-                          onClick={() => handleReviewDoc(docId, "approved")}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{tr("اعتماد المستند", "Approve")}</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={reviewingDoc}
-                          onClick={() => {
-                            setRejectingDocId(rejectingDocId === docId ? null : docId);
-                            setRejectReason("");
-                          }}
-                        >
-                          <XCircle className="w-3.5 h-3.5 text-danger" />
-                          <span>{tr("رفض مع السبب", "Reject")}</span>
-                        </Button>
-                      </div>
+                      {!readOnly && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="accent"
+                            disabled={reviewingDoc}
+                            onClick={() => handleReviewDoc(docId, "approved")}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{tr("اعتماد المستند", "Approve")}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={reviewingDoc}
+                            onClick={() => {
+                              setRejectingDocId(rejectingDocId === docId ? null : docId);
+                              setRejectReason("");
+                            }}
+                          >
+                            <XCircle className="w-3.5 h-3.5 text-danger" />
+                            <span>{tr("رفض مع السبب", "Reject")}</span>
+                          </Button>
+                        </div>
+                      )}
 
                       {rejectingDocId === docId && (
                         <div className="flex items-center gap-2 pt-1">

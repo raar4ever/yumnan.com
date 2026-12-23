@@ -120,13 +120,17 @@ export default function DashboardPage() {
   })();
 
   const isAdminRouteBlocked = user?.user_type !== "super_admin" && currentTab.startsWith("admin-");
+  const isDistributorBlockedTab =
+    activeRole === "distributor" &&
+    (currentTab === "users-permissions" || currentTab === "settings");
 
   const isTabAllowedForRole =
     !isAdminRouteBlocked &&
+    !isDistributorBlockedTab &&
     (activeRole === "admin" ||
       (spatieAllowedTabs
         ? spatieAllowedTabs.includes(currentTab)
-        : currentTab === "dashboard" || currentTab === "public-portal"));
+        : currentTab === "dashboard" || currentTab === "distribution" || currentTab === "public-portal"));
 
   // Fetch live Spatie permissions whenever tenant context, activeRole, or saved matrix changes
   useEffect(() => {
