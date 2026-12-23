@@ -36,6 +36,8 @@ import {
   ShieldCheck,
   Clock,
   QrCode,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 type BeneficiaryTab = "directory" | "aid_board" | "pickup";
@@ -240,6 +242,16 @@ export function BeneficiariesView() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [submittingBeneficiary, setSubmittingBeneficiary] = useState(false);
   const [formData, setFormData] = useState<BeneficiaryFormState>(INITIAL_CREATE_FORM);
+  const [createDocs, setCreateDocs] = useState<{
+    national_id: File | null;
+    lease_contract: File | null;
+    medical_report: File | null;
+    other: File | null;
+  }>({ national_id: null, lease_contract: null, medical_report: null, other: null });
+  const [createDependents, setCreateDependents] = useState<
+    Array<{ full_name: string; relationship: string; national_id: string }>
+  >([]);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [profileBeneficiaryId, setProfileBeneficiaryId] = useState<number | null>(null);
   const [idCheckMsg, setIdCheckMsg] = useState<{ type: "error" | "warn" | "ok"; text: string } | null>(null);
 
@@ -379,19 +391,69 @@ export function BeneficiariesView() {
 
   const handleCreateBeneficiary = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCreateError(null);
+    if (!formData.declaration_accepted) {
+      setCreateError(tr("يرجى تأكيد الإقرار الإلزامي بصحة البيانات.", "Please confirm the mandatory data accuracy declaration."));
+      return;
+    }
     setSubmittingBeneficiary(true);
     try {
+      const fd = new FormData();
+      fd.append("full_name", formData.full_name);
+      fd.append("national_id", formData.national_id);
+      if (formData.birth_date) fd.append("birth_date", formData.birth_date);
+      if (formData.nationality) fd.append("nationality", formData.nationality);
+      fd.append("is_social_security_registered", formData.is_social_security_registered ? "1" : "0");
+      fd.append("phone", formData.phone);
+      if (formData.secondary_phone) fd.append("secondary_phone", formData.secondary_phone);
+      if (formData.city) fd.append("city", formData.city);
+      if (formData.district) fd.append("district", formData.district);
+      if (formData.street) fd.append("street", formData.street);
+      if (formData.building_number) fd.append("building_number", formData.building_number);
+      if (formData.nearby_landmark) fd.append("nearby_landmark", formData.nearby_landmark);
+      if (formData.location_lat != null && formData.location_lng != null) {
+        fd.append("location_lat", String(formData.location_lat));
+        fd.append("location_lng", String(formData.location_lng));
+      }
+      if (formData.housing_type) fd.append("housing_type", formData.housing_type);
+      if (formData.housing_type === "other" && formData.housing_other_details) {
+        fd.append("housing_other_details", formData.housing_other_details);
+      }
+      fd.append("marital_status", formData.marital_status);
+      fd.append("sons_count", String(formData.sons_count ?? 0));
+      fd.append("daughters_count", String(formData.daughters_count ?? 0));
+      fd.append("family_members_count", String(Math.max(formData.family_members_count, createDependents.length + 1)));
+      fd.append("monthly_income", String(formData.monthly_income));
+      fd.append("monthly_rent_amount", String(formData.monthly_rent_amount ?? 0));
+      fd.append("monthly_expenses", String(formData.monthly_expenses || formData.monthly_rent_amount || 0));
+      fd.append("social_status_category", formData.social_status_category);
+      if (formData.requested_aid_type) fd.append("requested_aid_type", formData.requested_aid_type);
+      if (formData.requested_aid_type === "other" && formData.requested_aid_other_details) {
+        fd.append("requested_aid_other_details", formData.requested_aid_other_details);
+      }
+      fd.append("declaration_accepted", "1");
+      fd.append("applicant_name", formData.applicant_name?.trim() || formData.full_name.trim());
+      if (formData.applicant_signature) fd.append("applicant_signature", formData.applicant_signature);
+      const validDeps = createDependents.filter((d) => d.full_name.trim() !== "");
+      if (validDeps.length > 0) fd.append("dependents", JSON.stringify(validDeps));
+      if (createDocs.national_id) fd.append("doc_national_id", createDocs.national_id);
+      if (createDocs.lease_contract) fd.append("doc_lease_contract", createDocs.lease_contract);
+      if (createDocs.medical_report) fd.append("doc_medical_report", createDocs.medical_report);
+      if (createDocs.other) fd.append("doc_other", createDocs.other);
+
       const res = await apiRequest<ApiResponse<unknown>>("/tenant/beneficiaries", {
         method: "POST",
-        body: JSON.stringify(formData),
+        body: fd,
       });
       if (res.success) {
         setIsAddModalOpen(false);
         setFormData(INITIAL_CREATE_FORM);
+        setCreateDocs({ national_id: null, lease_contract: null, medical_report: null, other: null });
+        setCreateDependents([]);
         await fetchData();
       }
     } catch (err: unknown) {
-      console.error("Failed to create beneficiary", err);
+      setCreateError(err instanceof Error ? err.message : tr("تعذّر حفظ المستفيد.", "Failed to save beneficiary."));
     } finally {
       setSubmittingBeneficiary(false);
     }
@@ -1584,27 +1646,152 @@ export function BeneficiariesView() {
             </Field>
           )}
 
+          <div className="p-3 rounded-control bg-surface-muted/60 border border-line space-y-2.5">
+            <p className="font-semibold text-ink">{tr("المستندات المصنفة (PDF / JPG / PNG)", "Categorized Documents")}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">{tr("صورة الهوية الوطنية / الإقامة", "National ID / Iqama")}</label>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setCreateDocs((prev) => ({ ...prev, national_id: e.target.files?.[0] || null }))}
+                  className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">
+                  {tr("عقد الإيجار", "Lease Contract")} {formData.housing_type === "rented" ? "*" : ""}
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setCreateDocs((prev) => ({ ...prev, lease_contract: e.target.files?.[0] || null }))}
+                  className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">{tr("تقرير طبي (اختياري)", "Medical Report (Optional)")}</label>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setCreateDocs((prev) => ({ ...prev, medical_report: e.target.files?.[0] || null }))}
+                  className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-ink-soft mb-1">{tr("مستندات أخرى (اختياري)", "Other Documents (Optional)")}</label>
+                <input
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
+                  onChange={(e) => setCreateDocs((prev) => ({ ...prev, other: e.target.files?.[0] || null }))}
+                  className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-control bg-surface-muted/60 border border-line space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-ink">
+                {tr("أفراد الأسرة / التابعون", "Family Members / Dependents")} ({createDependents.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => setCreateDependents((prev) => [...prev, { full_name: "", relationship: "son", national_id: "" }])}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-surface border border-line text-brand font-semibold hover:bg-line/40 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>{tr("إضافة فرد أسرة", "Add Member")}</span>
+              </button>
+            </div>
+            {createDependents.map((dep, idx) => (
+              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <input
+                  placeholder={tr("الاسم الكامل", "Full name")}
+                  value={dep.full_name}
+                  onChange={(e) => {
+                    const next = [...createDependents];
+                    next[idx] = { ...next[idx], full_name: e.target.value };
+                    setCreateDependents(next);
+                  }}
+                  className="sm:col-span-5 px-2.5 py-1.5 rounded-control border border-line bg-surface"
+                />
+                <select
+                  value={dep.relationship}
+                  onChange={(e) => {
+                    const next = [...createDependents];
+                    next[idx] = { ...next[idx], relationship: e.target.value };
+                    setCreateDependents(next);
+                  }}
+                  className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface"
+                >
+                  <option value="son">ابن</option>
+                  <option value="daughter">ابنة</option>
+                  <option value="spouse">زوج / زوجة</option>
+                  <option value="parent">والد / والدة</option>
+                  <option value="other">تابع</option>
+                </select>
+                <input
+                  dir="ltr"
+                  placeholder={tr("الهوية (اختياري)", "ID (optional)")}
+                  value={dep.national_id}
+                  onChange={(e) => {
+                    const next = [...createDependents];
+                    next[idx] = { ...next[idx], national_id: e.target.value };
+                    setCreateDependents(next);
+                  }}
+                  className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-end"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCreateDependents((prev) => prev.filter((_, i) => i !== idx))}
+                  className="sm:col-span-1 p-1.5 text-danger hover:bg-danger-soft rounded-control flex justify-center cursor-pointer"
+                  aria-label="حذف"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {createError && (
+            <div className="p-2.5 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-medium">
+              {createError}
+            </div>
+          )}
+
           <div className="p-3 rounded-control bg-surface-muted border border-line space-y-3">
             <label className="flex items-start gap-2 cursor-pointer">
               <input
                 type="checkbox"
+                required
                 checked={Boolean(formData.declaration_accepted)}
                 onChange={(e) => setFormData({ ...formData, declaration_accepted: e.target.checked })}
                 className="mt-0.5 w-4 h-4 accent-brand shrink-0"
               />
-              <span className="text-xs text-ink leading-relaxed">
+              <span className="text-xs text-ink leading-relaxed font-medium">
                 {tr(
-                  "إقرار بصحة البيانات المرفقة والالتزام بإبلاغ الجهة بأي تغييرات وتحمل المسؤولية النظامية.",
-                  "Declaration of data accuracy and commitment to notify the organization of any changes."
+                  "إقرار إلزامي بصحة البيانات المرفقة والالتزام بإبلاغ الجهة بأي تغييرات وتحمل المسؤولية النظامية. *",
+                  "Mandatory declaration of data accuracy and commitment to notify the organization of any changes. *"
                 )}
               </span>
             </label>
-            <Field label={tr("اسم مقدم الطلب", "Applicant Name")}>
-              <Input
-                value={formData.applicant_name || formData.full_name}
-                onChange={(e) => setFormData({ ...formData, applicant_name: e.target.value })}
-              />
-            </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label={tr("اسم مقدم الطلب", "Applicant Name")} required>
+                <Input
+                  required
+                  value={formData.applicant_name || formData.full_name}
+                  onChange={(e) => setFormData({ ...formData, applicant_name: e.target.value })}
+                />
+              </Field>
+              <Field label={tr("تاريخ الاستلام (تلقائي)", "Received Date (Auto)")}>
+                <Input
+                  readOnly
+                  className="bg-surface text-ink-muted"
+                  value={`${new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "short", day: "numeric" }).format(new Date())} — ${new Intl.DateTimeFormat("ar-SA", { year: "numeric", month: "short", day: "numeric", calendar: "gregory" }).format(new Date())}`}
+                />
+              </Field>
+            </div>
             <SignaturePad
               value={formData.applicant_signature || ""}
               onChange={(sig) => setFormData((prev) => ({ ...prev, applicant_signature: sig }))}

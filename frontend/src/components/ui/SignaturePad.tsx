@@ -11,6 +11,7 @@ interface SignaturePadProps {
 export function SignaturePad({ value, onChange }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
+  const hasStrokeRef = useRef(Boolean(value));
   const [hasStroke, setHasStroke] = useState(Boolean(value));
 
   useEffect(() => {
@@ -20,7 +21,7 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
     if (!ctx) return;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.strokeStyle = "#0f172a";
   }, []);
 
@@ -45,6 +46,10 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
     drawingRef.current = true;
     ctx.beginPath();
     ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x + 0.1, pt.y + 0.1);
+    ctx.stroke();
+    hasStrokeRef.current = true;
+    setHasStroke(true);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -55,6 +60,7 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
     const pt = getPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    hasStrokeRef.current = true;
     setHasStroke(true);
   };
 
@@ -62,7 +68,7 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     const canvas = canvasRef.current;
-    if (canvas && hasStroke) {
+    if (canvas && hasStrokeRef.current) {
       onChange(canvas.toDataURL("image/png"));
     }
   };
@@ -73,6 +79,7 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
     if (canvas && ctx) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    hasStrokeRef.current = false;
     setHasStroke(false);
     onChange("");
   };

@@ -76,6 +76,13 @@ class BeneficiaryController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
+        if ($request->has('dependents') && is_string($request->input('dependents'))) {
+            $decodedDeps = json_decode((string) $request->input('dependents'), true);
+            if (is_array($decodedDeps)) {
+                $request->merge(['dependents' => $decodedDeps]);
+            }
+        }
+
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
@@ -106,6 +113,14 @@ class BeneficiaryController extends Controller
             'declaration_accepted' => 'nullable|boolean',
             'applicant_name' => 'nullable|string|max:180',
             'applicant_signature' => 'nullable|string|max:500000',
+            'doc_national_id' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_lease_contract' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_medical_report' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'doc_other' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
+            'dependents' => 'nullable|array|max:20',
+            'dependents.*.full_name' => 'required_with:dependents|string|max:150',
+            'dependents.*.relationship' => 'required_with:dependents|string|max:80',
+            'dependents.*.national_id' => 'nullable|string|max:20',
         ]);
 
         $duplicate = Beneficiary::where('tenant_id', $tenantId)
@@ -151,6 +166,30 @@ class BeneficiaryController extends Controller
         $locationMapUrl = ($lat !== null && $lng !== null) ? "https://www.google.com/maps?q={$lat},{$lng}" : null;
         $declarationAccepted = filter_var($validated['declaration_accepted'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
+        $attachments = [];
+        $docCategories = [
+            'doc_national_id' => ['category' => 'national_id', 'label' => 'صورة الهوية الوطنية / الإقامة'],
+            'doc_lease_contract' => ['category' => 'lease_contract', 'label' => 'عقد الإيجار'],
+            'doc_medical_report' => ['category' => 'medical_report', 'label' => 'تقرير طبي'],
+            'doc_other' => ['category' => 'other', 'label' => 'مستند إضافي'],
+        ];
+        foreach ($docCategories as $fieldKey => $meta) {
+            if ($request->hasFile($fieldKey)) {
+                $uploaded = $request->file($fieldKey);
+                $storedPath = $uploaded->store("tenants/{$tenantId}/beneficiaries/registration", 'public');
+                $attachments[] = [
+                    'id' => (string) Str::uuid(),
+                    'category' => $meta['category'],
+                    'label' => $meta['label'],
+                    'file_name' => $uploaded->getClientOriginalName(),
+                    'url' => '/storage/' . $storedPath,
+                    'uploaded_at' => $now->toIso8601String(),
+                    'uploaded_by' => $request->user()?->name ?: trim($validated['full_name']),
+                    'review_status' => 'approved',
+                ];
+            }
+        }
+
         $beneficiary = Beneficiary::create(array_merge($validated, [
             'tenant_id' => $tenantId,
             'file_number' => $fileNumber,
@@ -173,7 +212,29 @@ class BeneficiaryController extends Controller
             'card_code' => $cardCode,
             'poverty_line_gap' => $gap,
             'status' => 'active',
+            'attachments_json' => count($attachments) > 0 ? $attachments : null,
         ]));
+
+        $dependentsInput = is_array($validated['dependents'] ?? null) ? $validated['dependents'] : [];
+        foreach ($dependentsInput as $depRow) {
+            if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
+                continue;
+            }
+            $relRaw = mb_strtolower(trim((string) ($depRow['relationship'] ?? 'other')));
+            $relEnum = match (true) {
+                in_array($relRaw, ['son', 'ابن'], true) => 'son',
+                in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
+                in_array($relRaw, ['spouse', 'زوج', 'زوجة'], true) => 'spouse',
+                in_array($relRaw, ['parent', 'أب', 'أم', 'والد', 'والدة'], true) => 'parent',
+                default => 'other',
+            };
+            \App\Models\BeneficiaryDependent::create([
+                'beneficiary_id' => $beneficiary->id,
+                'dependent_name' => trim((string) $depRow['full_name']),
+                'relationship' => $relEnum,
+                'national_id' => !empty($depRow['national_id']) ? trim((string) $depRow['national_id']) : null,
+            ]);
+        }
 
         if (!empty($validated['requested_aid_type'])) {
             $aidMap = [

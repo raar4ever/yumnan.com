@@ -62,13 +62,13 @@ export function LocationPinPicker({ lat, lng, onChange }: LocationPinPickerProps
     }
   };
 
-  const delta = 0.0045;
+  const delta = 0.0018;
   const minLng = (activeLng - delta).toFixed(6);
   const minLat = (activeLat - delta).toFixed(6);
   const maxLng = (activeLng + delta).toFixed(6);
   const maxLat = (activeLat + delta).toFixed(6);
-  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${minLng}%2C${minLat}%2C${maxLng}%2C${maxLat}&layer=mapnik&marker=${activeLat}%2C${activeLng}`;
-  const externalUrl = `https://www.google.com/maps?q=${activeLat},${activeLng}`;
+  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${minLng}%2C${minLat}%2C${maxLng}%2C${maxLat}&layer=mapnik&marker=${activeLat.toFixed(6)}%2C${activeLng.toFixed(6)}`;
+  const externalUrl = `https://www.google.com/maps?q=${activeLat.toFixed(6)},${activeLng.toFixed(6)}`;
 
   return (
     <div className="p-3.5 rounded-control bg-surface-muted border border-line space-y-3">
@@ -156,47 +156,49 @@ export function LocationPinPicker({ lat, lng, onChange }: LocationPinPickerProps
         </a>
       </div>
 
-      {/* Coordinates & Optional Google Maps Link Paste */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div>
-          <label className="block text-[11px] text-ink-muted mb-0.5">خط العرض (Lat)</label>
-          <input
-            type="number"
-            step="0.000001"
-            dir="ltr"
-            value={hasPin ? activeLat : ""}
-            placeholder="24.713600"
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              if (!Number.isNaN(v)) onChange(v, activeLng);
-            }}
-            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
-          />
+      {/* Coordinates (2 full-width columns so digits never clip) & Google Maps Link Paste */}
+      <div className="space-y-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[11px] text-ink-muted mb-0.5">خط العرض (Lat)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              dir="ltr"
+              value={hasPin ? activeLat.toFixed(6) : ""}
+              placeholder="24.713600"
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                if (!Number.isNaN(v) && v >= -90 && v <= 90) onChange(Number(v.toFixed(6)), activeLng);
+              }}
+              className="w-full px-3 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-start"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-ink-muted mb-0.5">خط الطول (Lng)</label>
+            <input
+              type="text"
+              inputMode="decimal"
+              dir="ltr"
+              value={hasPin ? activeLng.toFixed(6) : ""}
+              placeholder="46.675300"
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                if (!Number.isNaN(v) && v >= -180 && v <= 180) onChange(activeLat, Number(v.toFixed(6)));
+              }}
+              className="w-full px-3 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-start"
+            />
+          </div>
         </div>
         <div>
-          <label className="block text-[11px] text-ink-muted mb-0.5">خط الطول (Lng)</label>
-          <input
-            type="number"
-            step="0.000001"
-            dir="ltr"
-            value={hasPin ? activeLng : ""}
-            placeholder="46.675300"
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              if (!Number.isNaN(v)) onChange(activeLat, v);
-            }}
-            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] text-ink-muted mb-0.5">أو الصق رابط/إحداثيات Google</label>
+          <label className="block text-[11px] text-ink-muted mb-0.5">أو الصق رابط خرائط Google أو الإحداثيات (مثال: 24.691100, 46.685300)</label>
           <input
             type="text"
             dir="ltr"
             value={mapsLinkInput}
-            placeholder="https://maps.google.com/?q=..."
+            placeholder="https://maps.google.com/?q=24.691100,46.685300"
             onChange={(e) => handlePasteMapsUrl(e.target.value)}
-            className="w-full px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-end"
+            className="w-full px-3 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-start"
           />
         </div>
       </div>

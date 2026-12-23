@@ -406,5 +406,35 @@ class BeneficiaryPortalTest extends TestCase
             'aid_type' => 'food_basket',
             'status' => 'committee_review',
         ]);
+
+        // Verify real distributor account receives housing location_map_url on lookup, while non-distributor gets 403
+        $distributor = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'مندوب التوزيع',
+            'email' => 'dist-loc-' . rand(1000, 9999) . '@ben.test',
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'distributor',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($distributor);
+
+        $this->actingAs($distributor)
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
+            ->assertOk()
+            ->assertJsonPath('data.beneficiary.location_map_url', 'https://www.google.com/maps?q=24.6911,46.6853');
+
+        $accountant = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'محاسب',
+            'email' => 'acc-loc-' . rand(1000, 9999) . '@ben.test',
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'accountant',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($accountant);
+
+        $this->actingAs($accountant)
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
+            ->assertStatus(403);
     }
 }
