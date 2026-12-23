@@ -627,4 +627,76 @@ class BeneficiaryPickupController extends Controller
             'data' => $req,
         ]);
     }
+
+    /**
+     * Staff reviews (approves or rejects with reason) an uploaded beneficiary document.
+     */
+    public function reviewDocument(Request $request, int $id, string $docId): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        $beneficiary = Beneficiary::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'decision' => 'required|in:approved,rejected',
+            'review_notes' => 'required_if:decision,rejected|nullable|string|max:500',
+        ], [
+            'review_notes.required_if' => 'يرجى كتابة سبب رفض المستند ليظهر للمستفيد.',
+        ]);
+
+        $attachments = is_array($beneficiary->attachments_json) ? $beneficiary->attachments_json : [];
+        $found = false;
+        $docLabel = '';
+
+        foreach ($attachments as $idx => $item) {
+            $itemId = (string) ($item['id'] ?? $idx);
+            if ($itemId === $docId) {
+                $found = true;
+                $docLabel = (string) ($item['label'] ?? $item['file_name'] ?? 'مستند');
+                $attachments[$idx]['id'] = $itemId;
+                $attachments[$idx]['review_status'] = $validated['decision'];
+                $attachments[$idx]['review_notes'] = $validated['review_notes'] ?? null;
+                $attachments[$idx]['reviewed_at'] = now()->toIso8601String();
+                $attachments[$idx]['reviewed_by'] = $request->user()->name;
+                break;
+            }
+        }
+
+        if (!$found) {
+            return response()->json(['success' => false, 'message' => 'المستند غير موجود في ملف المستفيد.'], 404);
+        }
+
+        $beneficiary->attachments_json = $attachments;
+        $beneficiary->save();
+
+        $decisionAr = $validated['decision'] === 'approved' ? 'اعتماد' : 'رفض';
+        $notesText = $validated['decision'] === 'approved'
+            ? "تم اعتماد المستند ({$docLabel})." . (!empty($validated['review_notes']) ? " — {$validated['review_notes']}" : '')
+            : "تم رفض المستند ({$docLabel}) — السبب: {$validated['review_notes']}";
+
+        BeneficiaryStatusLog::create([
+            'tenant_id' => $tenantId,
+            'beneficiary_id' => $beneficiary->id,
+            'event_type' => 'document_reviewed',
+            'title' => "{$decisionAr} مستند: {$docLabel}",
+            'notes' => $notesText,
+            'actor_name' => $request->user()->name,
+            'is_read' => false,
+        ]);
+
+        try {
+            ActivityLog::record(
+                $tenantId,
+                'beneficiaries',
+                'approve',
+                "{$decisionAr} مستند ({$docLabel}) للمستفيد {$beneficiary->full_name} ({$beneficiary->file_number})",
+                ['beneficiary_id' => $beneficiary->id, 'doc_id' => $docId, 'decision' => $validated['decision']]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم {$decisionAr} المستند بنجاح وإشعار المستفيد.",
+            'data' => $beneficiary->attachments_json,
+        ]);
+    }
 }

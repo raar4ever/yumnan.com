@@ -328,6 +328,11 @@ class BeneficiaryPortalController extends Controller
             'social_status_category' => 'nullable|in:orphans,widows,special_needs,impoverished,chronic_illness',
             'iban' => 'nullable|string|max:34',
             'bank_name' => 'nullable|string|max:100',
+            'dependents' => 'nullable|array|max:20',
+            'dependents.*.full_name' => 'required_with:dependents|string|max:150',
+            'dependents.*.relationship' => 'required_with:dependents|string|max:80',
+            'dependents.*.national_id' => 'nullable|string|max:20',
+            'dependents.*.birth_date' => 'nullable|date',
         ]);
 
         if ($err = $this->verifyOtpOrFail($tenant, $validated['phone'], 'register', $validated['otp_code'])) {
@@ -343,11 +348,12 @@ class BeneficiaryPortalController extends Controller
             return response()->json([
                 'success' => false,
                 'error_code' => 'DUPLICATE_NATIONAL_ID',
-                'message' => "رقم الهوية مسجل مسبقاً لدى {$tenant->ngo_name} (رقم الملف: {$duplicate->file_number}). يرجى استخدام خيار «دخول المستفيد» أو «متابعة حالة ملفي».",
+                'message' => 'رقم الهوية مسجل مسبقاً لدى هذه الجهة. يرجى استخدام خيار «دخول المستفيد» أو «متابعة حالة ملفي».',
             ], 422);
         }
 
-        $familyCount = (int) ($validated['family_members_count'] ?? 1);
+        $dependentsInput = is_array($validated['dependents'] ?? null) ? $validated['dependents'] : [];
+        $familyCount = max((int) ($validated['family_members_count'] ?? 1), count($dependentsInput) + 1);
         $monthlyIncome = (float) ($validated['monthly_income'] ?? 0);
         $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? 0);
         $povertyLine = 4000 + (max(0, $familyCount - 1) * 1000);
@@ -382,6 +388,27 @@ class BeneficiaryPortalController extends Controller
             'status' => 'pending_verification',
             'card_code' => $cardCode,
         ]);
+
+        foreach ($dependentsInput as $depRow) {
+            if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
+                continue;
+            }
+            $relRaw = mb_strtolower(trim((string) ($depRow['relationship'] ?? 'other')));
+            $relEnum = match (true) {
+                in_array($relRaw, ['son', 'ابن'], true) => 'son',
+                in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
+                in_array($relRaw, ['spouse', 'زوج', 'زوجة'], true) => 'spouse',
+                in_array($relRaw, ['parent', 'أب', 'أم', 'والد', 'والدة'], true) => 'parent',
+                default => 'other',
+            };
+            \App\Models\BeneficiaryDependent::create([
+                'beneficiary_id' => $beneficiary->id,
+                'dependent_name' => trim((string) $depRow['full_name']),
+                'relationship' => $relEnum,
+                'national_id' => !empty($depRow['national_id']) ? trim((string) $depRow['national_id']) : null,
+                'birth_date' => !empty($depRow['birth_date']) ? $depRow['birth_date'] : null,
+            ]);
+        }
 
         BeneficiaryStatusLog::create([
             'tenant_id' => $tenant->id,
@@ -827,6 +854,10 @@ class BeneficiaryPortalController extends Controller
             'url' => '/storage/' . $path,
             'uploaded_at' => now()->toIso8601String(),
             'uploaded_by' => 'beneficiary',
+            'review_status' => 'pending',
+            'review_notes' => null,
+            'reviewed_at' => null,
+            'reviewed_by' => null,
         ];
         $attachments[] = $item;
         $beneficiary->attachments_json = $attachments;

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { QrCodeImage } from "../ui/QrCodeImage";
+import { BarcodeSvg } from "../ui/BarcodeSvg";
 import {
   AlertTriangle,
   Bell,
@@ -11,13 +12,17 @@ import {
   Clock,
   CreditCard,
   FileText,
+  Home,
   LogOut,
+  Mail,
   MapPin,
   Package,
   Phone,
+  Plus,
   Printer,
   Send,
   ShieldCheck,
+  Trash2,
   Upload,
   User,
   UserPlus,
@@ -108,7 +113,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
   // Public entry tab
   const [entryMode, setEntryMode] = useState<"register" | "login" | "track" | "aid">("login");
-  const [dashTab, setDashTab] = useState<"overview" | "entitlements" | "aid" | "docs" | "notifications">("overview");
+  const [dashTab, setDashTab] = useState<"home" | "aid" | "card" | "entitlements" | "account">("home");
 
   // Shared OTP state
   const [otpSent, setOtpSent] = useState(false);
@@ -135,6 +140,9 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     iban: "",
     bank_name: "",
   });
+  const [regDependents, setRegDependents] = useState<
+    Array<{ full_name: string; relationship: string; national_id: string }>
+  >([]);
 
   // Dashboard inner forms
   const [aidForm, setAidForm] = useState({
@@ -265,7 +273,12 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     try {
       const res = await apiCall(`/public/ngo/${encodeURIComponent(slug)}/beneficiary/register`, {
         method: "POST",
-        body: JSON.stringify({ ...regForm, otp_code: otpCode.trim() }),
+        body: JSON.stringify({
+          ...regForm,
+          family_members_count: Math.max(regForm.family_members_count, regDependents.length + 1),
+          dependents: regDependents.filter((d) => d.full_name.trim() !== ""),
+          otp_code: otpCode.trim(),
+        }),
       });
       if (res?.data?.token) {
         localStorage.setItem(tokenKey, res.data.token);
@@ -478,27 +491,29 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
             )}
           </div>
 
-          {ngo.portal_bio && (
-            <p className="text-xs text-ink-soft leading-relaxed">{ngo.portal_bio}</p>
-          )}
+          <p className="text-xs text-ink-soft leading-relaxed">
+            {ngo.portal_bio || `البوابة الرقمية الرسمية لخدمة مستفيدي ${ngo.ngo_name}`}
+          </p>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted pt-1 border-t border-line/70">
-            {ngo.national_address && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>{ngo.national_address}</span>
-              </span>
-            )}
-            {ngo.working_hours && (
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>{ngo.working_hours}</span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted pt-1.5 border-t border-line/70">
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span>{ngo.national_address || "المملكة العربية السعودية"}</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              <span>{ngo.working_hours || "الأحد – الخميس، 8:00 ص – 4:00 م"}</span>
+            </span>
             {ngo.contact_phone && (
               <a href={`tel:${ngo.contact_phone}`} className="inline-flex items-center gap-1 hover:text-brand">
                 <Phone className="w-3.5 h-3.5 shrink-0" />
                 <bdi dir="ltr">{ngo.contact_phone}</bdi>
+              </a>
+            )}
+            {ngo.contact_email && (
+              <a href={`mailto:${ngo.contact_email}`} className="inline-flex items-center gap-1 hover:text-brand">
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                <bdi dir="ltr">{ngo.contact_email}</bdi>
               </a>
             )}
             {ngo.contact_whatsapp && (
@@ -679,6 +694,85 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono"
                         />
                       </div>
+                    </div>
+
+                    {/* Family Members (Dependents) Repeater */}
+                    <div className="p-3 rounded-control bg-surface-muted border border-line space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-ink">
+                          أفراد الأسرة / التابعون ({regDependents.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = [...regDependents, { full_name: "", relationship: "son", national_id: "" }];
+                            setRegDependents(next);
+                            setRegForm((prev) => ({
+                              ...prev,
+                              family_members_count: Math.max(prev.family_members_count, next.length + 1),
+                            }));
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-control bg-surface border border-line text-brand font-semibold hover:bg-line/40"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>إضافة فرد أسرة</span>
+                        </button>
+                      </div>
+                      {regDependents.map((dep, idx) => (
+                        <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                          <input
+                            placeholder="الاسم الكامل"
+                            value={dep.full_name}
+                            onChange={(e) => {
+                              const next = [...regDependents];
+                              next[idx] = { ...next[idx], full_name: e.target.value };
+                              setRegDependents(next);
+                            }}
+                            className="sm:col-span-5 px-2.5 py-1.5 rounded-control border border-line bg-surface"
+                          />
+                          <select
+                            value={dep.relationship}
+                            onChange={(e) => {
+                              const next = [...regDependents];
+                              next[idx] = { ...next[idx], relationship: e.target.value };
+                              setRegDependents(next);
+                            }}
+                            className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface"
+                          >
+                            <option value="son">ابن</option>
+                            <option value="daughter">ابنة</option>
+                            <option value="spouse">زوج / زوجة</option>
+                            <option value="parent">والد / والدة</option>
+                            <option value="other">تابع</option>
+                          </select>
+                          <input
+                            dir="ltr"
+                            placeholder="الهوية (اختياري)"
+                            value={dep.national_id}
+                            onChange={(e) => {
+                              const next = [...regDependents];
+                              next[idx] = { ...next[idx], national_id: e.target.value };
+                              setRegDependents(next);
+                            }}
+                            className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-end"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = regDependents.filter((_, i) => i !== idx);
+                              setRegDependents(next);
+                              setRegForm((prev) => ({
+                                ...prev,
+                                family_members_count: Math.max(1, next.length + 1),
+                              }));
+                            }}
+                            className="sm:col-span-1 p-1.5 text-danger hover:bg-danger-soft rounded-control flex justify-center"
+                            aria-label="حذف"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="pt-2 border-t border-line flex flex-col sm:flex-row gap-2.5">
@@ -876,7 +970,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                 )}
                 <button
                   type="button"
-                  onClick={() => setDashTab("docs")}
+                  onClick={() => setDashTab("account")}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-rose-700 text-white text-xs font-semibold"
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -885,14 +979,14 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
               </div>
             )}
 
-            {/* Mobile-first Navigation Tabs */}
-            <nav className="grid grid-cols-5 gap-1.5 bg-surface p-1.5 rounded-card border border-line print:hidden">
+            {/* Desktop Navigation Tabs (hidden on mobile where fixed bottom bar takes over) */}
+            <nav className="hidden sm:grid grid-cols-5 gap-1.5 bg-surface p-1.5 rounded-card border border-line print:hidden">
               {[
-                { id: "overview", label: "البطاقة وملفي", icon: CreditCard },
+                { id: "home", label: "الرئيسية", icon: Home },
+                { id: "aid", label: "طلباتي", icon: FileText },
+                { id: "card", label: "بطاقتي", icon: CreditCard },
                 { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
-                { id: "aid", label: "المساعدات", icon: FileText },
-                { id: "docs", label: "المستندات", icon: Upload },
-                { id: "notifications", label: "الإشعارات", icon: Bell, badge: dashboard.unread_notifications_count || 0 },
+                { id: "account", label: "حسابي", icon: User, badge: dashboard.unread_notifications_count || 0 },
               ].map((tItem) => {
                 const Icon = tItem.icon;
                 const active = dashTab === tItem.id;
@@ -904,7 +998,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       setDashTab(tItem.id as any);
                       resetMessages();
                     }}
-                    className={`relative py-2 px-1 rounded-control text-2xs sm:text-xs font-medium flex flex-col items-center gap-1 transition-colors ${
+                    className={`relative py-2 px-1 rounded-control text-xs font-medium flex flex-col items-center gap-1 transition-colors ${
                       active ? "bg-brand text-brand-fg" : "text-ink-soft hover:bg-surface-muted"
                     }`}
                   >
@@ -920,10 +1014,48 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
               })}
             </nav>
 
-            {/* TAB 1: DIGITAL CARD, PROFILE & FAMILY */}
-            {dashTab === "overview" && (
+            {/* Fixed Mobile Bottom Navigation Bar */}
+            <nav
+              aria-label="التنقل السفلي"
+              className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line px-2 py-1.5 grid grid-cols-5 gap-1 print:hidden"
+            >
+              {[
+                { id: "home", label: "الرئيسية", icon: Home },
+                { id: "aid", label: "طلباتي", icon: FileText },
+                { id: "card", label: "بطاقتي", icon: CreditCard },
+                { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
+                { id: "account", label: "حسابي", icon: User, badge: dashboard.unread_notifications_count || 0 },
+              ].map((tItem) => {
+                const Icon = tItem.icon;
+                const active = dashTab === tItem.id;
+                return (
+                  <button
+                    key={tItem.id}
+                    type="button"
+                    onClick={() => {
+                      setDashTab(tItem.id as any);
+                      resetMessages();
+                    }}
+                    className={`relative py-1.5 px-1 rounded-control text-[11px] font-medium flex flex-col items-center gap-0.5 transition-colors ${
+                      active ? "text-brand bg-brand/10 font-semibold" : "text-ink-muted"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="truncate max-w-full">{tItem.label}</span>
+                    {tItem.badge ? (
+                      <span className="absolute top-0.5 end-1.5 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
+                        {tItem.badge}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* TAB 1 (HOME) & TAB 3 (CARD): DIGITAL CARD, PROFILE, FAMILY & UPCOMING */}
+            {(dashTab === "home" || dashTab === "card") && (
               <div className="space-y-4">
-                {/* Printable Digital Beneficiary Card */}
+                {/* Printable Digital Beneficiary Card (with QR + visible 1D Barcode + Code) */}
                 <div className="bg-surface rounded-card border border-line p-5 space-y-4 shadow-card">
                   <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
                     <div>
@@ -974,14 +1106,18 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <div className="flex flex-col items-center gap-2 shrink-0">
                       <QrCodeImage value={profile.card_code} size={132} alt="بطاقة المستفيد" />
+                      <BarcodeSvg value={profile.card_code} />
                       <span className="font-mono text-2xs font-semibold text-ink-soft" dir="ltr">
                         {profile.card_code}
                       </span>
                     </div>
                   </div>
                 </div>
+
+                {dashTab === "home" && (
+                <>
 
                 {/* Family Members (Dependents) */}
                 <div className="bg-surface rounded-card border border-line p-5 space-y-3 print:hidden">
@@ -1049,6 +1185,8 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </div>
             )}
 
@@ -1219,8 +1357,8 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
               </div>
             )}
 
-            {/* TAB 4: DOCUMENTS & PROFILE UPDATE REQUESTS */}
-            {dashTab === "docs" && (
+            {/* TAB 5: ACCOUNT — DOCUMENTS, PROFILE REQUESTS & NOTIFICATIONS */}
+            {dashTab === "account" && (
               <div className="space-y-4">
                 <form onSubmit={handleUploadDocument} className="bg-surface rounded-card border border-line p-5 space-y-3 text-xs">
                   <h3 className="text-sm font-semibold text-ink">رفع مستندات داعمة</h3>
@@ -1255,13 +1393,31 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   </button>
 
                   {Array.isArray(dashboard.documents) && dashboard.documents.length > 0 && (
-                    <div className="pt-3 border-t border-line space-y-1.5">
-                      {dashboard.documents.map((doc: any, idx: number) => (
-                        <div key={doc.id || idx} className="flex items-center justify-between text-xs p-2 rounded bg-surface-muted">
-                          <span className="font-medium text-ink">{doc.label || doc.file_name}</span>
-                          <span className="text-2xs text-ink-muted">{fmtDate(doc.uploaded_at)}</span>
-                        </div>
-                      ))}
+                    <div className="pt-3 border-t border-line space-y-2">
+                      {dashboard.documents.map((doc: any, idx: number) => {
+                        const rSt = doc.review_status || "pending";
+                        return (
+                          <div key={doc.id || idx} className="p-2.5 rounded-control bg-surface-muted border border-line space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-medium text-ink">{doc.label || doc.file_name}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-2xs font-semibold ${
+                                  rSt === "approved"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : rSt === "rejected"
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {rSt === "approved" ? "معتمد" : rSt === "rejected" ? "مرفوض" : "قيد المراجعة"}
+                              </span>
+                            </div>
+                            {doc.review_notes && (
+                              <p className="text-2xs text-rose-800">ملاحظة المراجع: {doc.review_notes}</p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </form>
@@ -1342,44 +1498,44 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
                   )}
                 </form>
-              </div>
-            )}
-
-            {/* TAB 5: TIMELINE & NOTIFICATIONS */}
-            {dashTab === "notifications" && (
-              <div className="bg-surface rounded-card border border-line p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-ink">الإشعارات والخط الزمني للملف</h3>
-                  {dashboard.unread_notifications_count > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleMarkNotificationsRead}
-                      className="text-xs font-medium text-brand hover:underline"
-                    >
-                      تحديد الكل كمقروء
-                    </button>
+                {/* Notifications & Timeline inside Account tab */}
+                <div className="bg-surface rounded-card border border-line p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-ink flex items-center gap-1.5">
+                      <Bell className="w-4 h-4 text-ink-muted" />
+                      <span>الإشعارات والخط الزمني للملف</span>
+                    </h3>
+                    {dashboard.unread_notifications_count > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkNotificationsRead}
+                        className="text-xs font-medium text-brand hover:underline"
+                      >
+                        تحديد الكل كمقروء
+                      </button>
+                    )}
+                  </div>
+                  {!dashboard.timeline?.length ? (
+                    <p className="text-xs text-ink-muted">لا توجد إشعارات بعد.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {dashboard.timeline.map((ev: any) => (
+                        <div
+                          key={ev.id}
+                          className={`p-3 rounded-control border text-xs ${
+                            ev.is_read ? "bg-surface-muted border-line" : "bg-emerald-50/40 border-emerald-200"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-ink">{ev.title}</span>
+                            <span className="text-2xs text-ink-muted">{fmtDateTime(ev.created_at)}</span>
+                          </div>
+                          {ev.notes && <p className="text-ink-soft mt-1 leading-relaxed">{ev.notes}</p>}
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-                {!dashboard.timeline?.length ? (
-                  <p className="text-xs text-ink-muted">لا توجد إشعارات بعد.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {dashboard.timeline.map((ev: any) => (
-                      <div
-                        key={ev.id}
-                        className={`p-3 rounded-control border text-xs ${
-                          ev.is_read ? "bg-surface-muted border-line" : "bg-emerald-50/40 border-emerald-200"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{ev.title}</span>
-                          <span className="text-2xs text-ink-muted">{fmtDateTime(ev.created_at)}</span>
-                        </div>
-                        {ev.notes && <p className="text-ink-soft mt-1 leading-relaxed">{ev.notes}</p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
           </div>

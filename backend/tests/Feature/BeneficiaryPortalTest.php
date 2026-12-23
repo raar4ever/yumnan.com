@@ -8,6 +8,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\RolePermissionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class BeneficiaryPortalTest extends TestCase
@@ -96,13 +98,41 @@ class BeneficiaryPortalTest extends TestCase
             'purpose' => 'register',
         ])->assertOk()->json('dev_otp');
 
-        $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
+        $dupRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
             'full_name' => 'مستفيد مكرر',
             'national_id' => '1099887766',
             'phone' => '0551112233',
             'otp_code' => $otpDup,
         ])->assertStatus(422)
             ->assertJsonPath('error_code', 'DUPLICATE_NATIONAL_ID');
+        // Ensure duplicate error does NOT leak previous file_number
+        $this->assertStringNotContainsString($beneficiary->file_number, (string) $dupRes->json('message'));
+
+        // 3b. Beneficiary uploads a real document -> staff rejects with reason -> staff approves
+        Storage::fake('public');
+        $docRes = $this->withHeader('X-Beneficiary-Token', $benToken)
+            ->post("/api/v1/public/ngo/{$slugA}/beneficiary/documents", [
+                'document_label' => 'عقد إيجار موحد',
+                'file' => UploadedFile::fake()->create('lease.pdf', 120, 'application/pdf'),
+            ])->assertStatus(201);
+        $docId = $docRes->json('data.id');
+        $this->assertNotEmpty($docId);
+
+        // Reject without reason -> 422
+        $this->actingAs($adminA)->postJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/documents/{$docId}/review", [
+            'decision' => 'rejected',
+        ])->assertStatus(422);
+
+        // Reject with reason -> 200
+        $this->actingAs($adminA)->postJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/documents/{$docId}/review", [
+            'decision' => 'rejected',
+            'review_notes' => 'العقد منتهي الصلاحية',
+        ])->assertOk();
+
+        // Approve -> 200
+        $this->actingAs($adminA)->postJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/documents/{$docId}/review", [
+            'decision' => 'approved',
+        ])->assertOk();
 
         // 4. Add family member + reject with reason then activate
         $this->actingAs($adminA)->postJson("/api/v1/tenant/beneficiaries/{$beneficiary->id}/dependents", [

@@ -168,6 +168,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/beneficiaries/redeem', [BeneficiaryPickupController::class, 'confirmPickup']);
                 Route::get('/beneficiaries/profile-requests', [BeneficiaryPickupController::class, 'listProfileRequests']);
                 Route::post('/beneficiaries/profile-requests/{id}/review', [BeneficiaryPickupController::class, 'reviewProfileRequest']);
+                Route::post('/beneficiaries/{id}/documents/{docId}/review', [BeneficiaryPickupController::class, 'reviewDocument']);
                 Route::get('/aid-requests', [BeneficiaryController::class, 'requests']);
                 Route::post('/aid-requests', [BeneficiaryController::class, 'storeAidRequest']);
                 Route::post('/aid-requests/{id}/decision', [BeneficiaryController::class, 'decision']);

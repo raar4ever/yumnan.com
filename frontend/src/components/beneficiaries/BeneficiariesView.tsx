@@ -246,6 +246,7 @@ export function BeneficiariesView() {
   // Edit Drawer State
   const [editingBeneficiary, setEditingBeneficiary] = useState<BeneficiaryItem | null>(null);
   const [submittingEditBeneficiary, setSubmittingEditBeneficiary] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const [editFormData, setEditFormData] = useState<EditBeneficiaryFormState>(INITIAL_EDIT_FORM);
 
   // Decision Drawer State
@@ -352,6 +353,7 @@ export function BeneficiariesView() {
   const handleUpdateBeneficiary = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingBeneficiary) return;
+    setEditError(null);
     setSubmittingEditBeneficiary(true);
     try {
       const res = await apiRequest<ApiResponse<unknown>>(
@@ -363,10 +365,18 @@ export function BeneficiariesView() {
       );
       if (res.success) {
         setEditingBeneficiary(null);
+        setEditError(null);
         await fetchData();
+      } else {
+        setEditError(res.message || tr("تعذّر حفظ تعديلات المستفيد.", "Failed to update beneficiary."));
       }
     } catch (err: unknown) {
       console.error("Failed to update beneficiary", err);
+      setEditError(
+        err instanceof Error && err.message
+          ? err.message
+          : tr("تعذّر حفظ تعديلات المستفيد. تحقق من الحقول المدخلة.", "Failed to update beneficiary.")
+      );
     } finally {
       setSubmittingEditBeneficiary(false);
     }
@@ -509,11 +519,14 @@ export function BeneficiariesView() {
 
   const getBeneficiaryStatusMeta = (status: string): { label: string; tone: BadgeTone } => {
     const normalized = status?.toLowerCase();
-    if (normalized === "active") return { label: tr("نشط", "Active"), tone: "success" };
+    if (normalized === "pending_verification") return { label: tr("قيد التحقق", "Pending Verification"), tone: "warning" };
+    if (normalized === "active") return { label: tr("مفعّل", "Active"), tone: "success" };
+    if (normalized === "missing_documents") return { label: tr("ناقص مستندات", "Missing Docs"), tone: "warning" };
+    if (normalized === "rejected") return { label: tr("مرفوض", "Rejected"), tone: "danger" };
     if (normalized === "suspended") return { label: tr("موقوف", "Suspended"), tone: "warning" };
     if (normalized === "archived") return { label: tr("مؤرشف", "Archived"), tone: "neutral" };
     if (normalized === "inactive") return { label: tr("غير نشط", "Inactive"), tone: "neutral" };
-    return { label: tr("غير محدد", "Unspecified"), tone: "neutral" };
+    return { label: tr("قيد التحقق", "Pending"), tone: "neutral" };
   };
 
   const getAidTypeLabel = (aidType: string): string => {
@@ -1361,6 +1374,11 @@ export function BeneficiariesView() {
         }
       >
         <form id="edit-beneficiary-form" onSubmit={handleUpdateBeneficiary} className="space-y-4">
+          {editError && (
+            <div className="p-3 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-medium">
+              {editError}
+            </div>
+          )}
           <Field label={t("beneficiaries.name")} required>
             <Input
               type="text"

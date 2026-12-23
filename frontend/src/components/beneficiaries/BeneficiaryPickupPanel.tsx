@@ -102,6 +102,22 @@ export function BeneficiaryPickupPanel({
         method: "POST",
         body: JSON.stringify({ pickup_code: pickupCode }),
       });
+      if (res?.data?.entitlement) {
+        const updated = res.data.entitlement;
+        setEntitlements((prev) =>
+          prev.map((row) =>
+            row.id === updated.id || row.pickup_code === updated.pickup_code
+              ? {
+                  ...row,
+                  ...updated,
+                  journal_entry: res.data.journal_entry_number
+                    ? { entry_number: res.data.journal_entry_number }
+                    : row.journal_entry,
+                }
+              : row
+          )
+        );
+      }
       setFeedback({
         ok: true,
         text: `${res.message}${res?.data?.journal_entry_number ? ` (قيد: ${res.data.journal_entry_number})` : ""}`,

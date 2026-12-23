@@ -136,7 +136,7 @@ class BeneficiaryController extends Controller
             'monthly_income' => 'required|numeric|min:0',
             'monthly_expenses' => 'required|numeric|min:0',
             'social_status_category' => 'required|in:orphans,widows,special_needs,impoverished,chronic_illness',
-            'status' => 'nullable|in:active,suspended,archived',
+            'status' => 'nullable|in:pending_verification,active,missing_documents,rejected,suspended,archived',
             'iban' => 'nullable|string|max:34',
             'bank_name' => 'nullable|string|max:100',
         ]);
@@ -568,7 +568,7 @@ class BeneficiaryController extends Controller
     public function timeline(Request $request, int $id): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
-        $beneficiary = Beneficiary::with(['aidRequests.decisions', 'aidRequests.disbursements'])
+        $beneficiary = Beneficiary::with(['dependents', 'aidRequests.decisions', 'aidRequests.disbursements'])
             ->where('tenant_id', $tenantId)
             ->findOrFail($id);
 
