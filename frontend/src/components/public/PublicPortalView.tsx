@@ -208,12 +208,13 @@ export function PublicPortalView({
     monthly_income: 0,
     monthly_expenses: 0,
     social_status_category: "impoverished",
-    assistance_type: "",
+    assistance_type: "مساعدة مالية",
     requested_amount: 0,
     notes: "",
   });
   const [submittingAid, setSubmittingAid] = useState(false);
   const [aidResult, setAidResult] = useState<any | null>(null);
+  const [aidError, setAidError] = useState<string | null>(null);
 
   // Debounced auto-tracking for Abandoned Cart recovery
   const trackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -339,7 +340,15 @@ export function PublicPortalView({
 
   const handleSubmitAidApplication = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!portalData || !aidForm.full_name || !aidForm.national_id) return;
+    setAidError(null);
+    if (!portalData || !aidForm.full_name.trim() || !aidForm.national_id.trim()) {
+      setAidError(locale === "ar" ? "يرجى إدخال الاسم الكامل ورقم الهوية." : "Please enter full name and national ID.");
+      return;
+    }
+    if (!aidForm.requested_amount || Number(aidForm.requested_amount) <= 0) {
+      setAidError(locale === "ar" ? "يرجى إدخال مبلغ مساعدة صالح أكبر من صفر." : "Please enter a valid requested amount.");
+      return;
+    }
 
     if (demoMode) {
       setAidResult({
@@ -356,14 +365,25 @@ export function PublicPortalView({
         body: JSON.stringify({
           tenant_id: portalData.tenant.id,
           ...aidForm,
+          assistance_type: aidForm.assistance_type || "مساعدة مالية",
         }),
       });
 
       if (res.success && res.data) {
         setAidResult(res.data);
+        setAidError(null);
+      } else {
+        setAidError(res?.message || (locale === "ar" ? "تعذّر إرسال الطلب. يرجى التحقق من البيانات والمحاولة مرة أخرى." : "Failed to submit aid request."));
       }
-    } catch (e) {
-      console.error("Failed to submit aid request", e);
+    } catch (err: unknown) {
+      console.error("Failed to submit aid request", err);
+      setAidError(
+        err instanceof Error && err.message
+          ? err.message
+          : locale === "ar"
+          ? "حدث خطأ أثناء إرسال طلب المساعدة. يرجى المحاولة مرة أخرى."
+          : "An error occurred while submitting your application."
+      );
     } finally {
       setSubmittingAid(false);
     }
@@ -1114,7 +1134,7 @@ export function PublicPortalView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-zinc-700 mb-1">
                     {t("public_portal.assistance_category")}
@@ -1133,10 +1153,28 @@ export function PublicPortalView({
                 </div>
                 <div>
                   <label className="block font-semibold text-zinc-700 mb-1">
+                    {locale === "ar" ? "نوع المساعدة" : "Assistance Type"}
+                  </label>
+                  <select
+                    value={aidForm.assistance_type}
+                    onChange={(e) => setAidForm({ ...aidForm, assistance_type: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-zinc-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
+                  >
+                    <option value="مساعدة مالية">{locale === "ar" ? "مساعدة مالية" : "Financial Cash Aid"}</option>
+                    <option value="دعم إيجار وسكن">{locale === "ar" ? "دعم إيجار وسكن" : "Rent & Housing Relief"}</option>
+                    <option value="دعم علاجي وطبي">{locale === "ar" ? "دعم علاجي وطبي" : "Medical Support"}</option>
+                    <option value="دعم تعليمي">{locale === "ar" ? "دعم تعليمي" : "Educational Support"}</option>
+                    <option value="سلة غذائية">{locale === "ar" ? "سلة غذائية" : "Food Basket"}</option>
+                    <option value="مساعدة طارئة">{locale === "ar" ? "مساعدة طارئة" : "Emergency Aid"}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-zinc-700 mb-1">
                     {t("public_portal.requested_amount")}
                   </label>
                   <input
                     type="number"
+                    min="1"
                     required
                     value={aidForm.requested_amount}
                     onChange={(e) => setAidForm({ ...aidForm, requested_amount: parseFloat(e.target.value) || 0 })}
@@ -1144,6 +1182,13 @@ export function PublicPortalView({
                   />
                 </div>
               </div>
+
+              {aidError && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 font-semibold">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{aidError}</span>
+                </div>
+              )}
 
               <div>
                 <label className="block font-semibold text-zinc-700 mb-1">

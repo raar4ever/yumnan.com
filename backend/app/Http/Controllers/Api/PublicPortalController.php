@@ -92,11 +92,14 @@ class PublicPortalController extends Controller
             ->get();
 
         $complianceCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)->count();
-        $compliantCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)
-            ->where('status', 'fully_compliant')
+        $totalAchievedScore = (float) NcnpComplianceTracker::where('tenant_id', $tenant->id)->sum('achieved_score');
+        $nonPendingCount = NcnpComplianceTracker::where('tenant_id', $tenant->id)
+            ->whereIn('status', ['fully_compliant', 'partially_compliant', 'non_compliant'])
             ->count();
-        // Zero fake numbers: null when unassessed (NEVER default to 94%)
-        $governanceScore = $complianceCount > 0 ? round(($compliantCount / $complianceCount) * 100) : null;
+        // Zero fake numbers: match internal Governance & Dashboard average achieved_score; null when unassessed
+        $governanceScore = ($complianceCount > 0 && ($totalAchievedScore > 0 || $nonPendingCount > 0))
+            ? round($totalAchievedScore / $complianceCount, 1)
+            : null;
 
         // Real transparency figures derived from the ledger & records (no hardcoded numbers)
         $transparency = [
@@ -370,19 +373,34 @@ class PublicPortalController extends Controller
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
             'phone' => 'required|string|max:25',
-            'marital_status' => 'required|in:married,single,widowed,divorced',
-            'family_members_count' => 'required|integer|min:1',
-            'monthly_income' => 'required|numeric|min:0',
-            'monthly_expenses' => 'required|numeric|min:0',
-            'social_status_category' => 'required|in:orphans,widows,special_needs,impoverished,chronic_illness',
-            'assistance_type' => 'required|string|max:255',
-            'requested_amount' => 'required|numeric|min:100',
+            'marital_status' => 'nullable|in:married,single,widowed,divorced',
+            'family_members_count' => 'nullable|integer|min:1',
+            'monthly_income' => 'nullable|numeric|min:0',
+            'monthly_expenses' => 'nullable|numeric|min:0',
+            'social_status_category' => 'nullable|in:orphans,widows,special_needs,impoverished,chronic_illness',
+            'assistance_type' => 'nullable|string|max:255',
+            'requested_amount' => 'required|numeric|min:1',
             'notes' => 'nullable|string|max:1000',
+        ], [
+            'full_name.required' => 'يرجى إدخال الاسم الكامل.',
+            'national_id.required' => 'يرجى إدخال رقم الهوية الوطنية أو الإقامة.',
+            'phone.required' => 'يرجى إدخال رقم الجوال.',
+            'requested_amount.required' => 'يرجى إدخال المبلغ المطلوب.',
+            'requested_amount.min' => 'يجب أن يكون المبلغ المطلوب أكبر من صفر.',
         ]);
 
+        $maritalStatus = $validated['marital_status'] ?? 'married';
+        $familyCount = (int) ($validated['family_members_count'] ?? 1);
+        $monthlyIncome = (float) ($validated['monthly_income'] ?? 0);
+        $monthlyExpenses = (float) ($validated['monthly_expenses'] ?? 0);
+        $socialCategory = $validated['social_status_category'] ?? 'impoverished';
+        $assistanceTypeLabel = trim((string) ($validated['assistance_type'] ?? '')) !== ''
+            ? trim((string) $validated['assistance_type'])
+            : 'مساعدة مالية';
+
         // Poverty line threshold in KSA: baseline 4000 + 1000 per dependent
-        $familyPovertyLine = 4000 + (max(0, $validated['family_members_count'] - 1) * 1000);
-        $gap = max(0, $familyPovertyLine - $validated['monthly_income']);
+        $familyPovertyLine = 4000 + (max(0, $familyCount - 1) * 1000);
+        $gap = max(0, $familyPovertyLine - $monthlyIncome);
 
         $beneficiary = Beneficiary::firstOrNew([
             'tenant_id' => $validated['tenant_id'],
@@ -390,24 +408,33 @@ class PublicPortalController extends Controller
         ]);
 
         if (!$beneficiary->exists) {
-            $beneficiary->file_number = 'BF-' . date('Y') . '-' . str_pad((string) (Beneficiary::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+            $bfSeq = Beneficiary::where('tenant_id', $validated['tenant_id'])->count() + 1;
+            do {
+                $fileNumber = 'BF-' . date('Y') . '-' . str_pad((string) $bfSeq, 4, '0', STR_PAD_LEFT);
+                $bfSeq++;
+            } while (Beneficiary::where('tenant_id', $validated['tenant_id'])->where('file_number', $fileNumber)->exists());
+            $beneficiary->file_number = $fileNumber;
             $beneficiary->status = 'active';
         }
 
         $beneficiary->full_name = $validated['full_name'];
         $beneficiary->phone = $validated['phone'];
-        $beneficiary->marital_status = $validated['marital_status'];
-        $beneficiary->family_members_count = $validated['family_members_count'];
-        $beneficiary->monthly_income = $validated['monthly_income'];
-        $beneficiary->monthly_expenses = $validated['monthly_expenses'];
+        $beneficiary->marital_status = $maritalStatus;
+        $beneficiary->family_members_count = $familyCount;
+        $beneficiary->monthly_income = $monthlyIncome;
+        $beneficiary->monthly_expenses = $monthlyExpenses;
         $beneficiary->poverty_line_gap = $gap;
-        $beneficiary->social_status_category = $validated['social_status_category'];
+        $beneficiary->social_status_category = $socialCategory;
         $beneficiary->save();
 
-        $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((string) (AidRequest::where('tenant_id', $validated['tenant_id'])->count() + 1), 4, '0', STR_PAD_LEFT);
+        $reqSeq = AidRequest::where('tenant_id', $validated['tenant_id'])->count() + 1;
+        do {
+            $requestNumber = 'REQ-' . date('Y') . '-' . str_pad((string) $reqSeq, 4, '0', STR_PAD_LEFT);
+            $reqSeq++;
+        } while (AidRequest::where('tenant_id', $validated['tenant_id'])->where('request_number', $requestNumber)->exists());
 
         // Map free-text assistance_type to valid aid_type enum
-        $rawType = mb_strtolower($validated['assistance_type']);
+        $rawType = mb_strtolower($assistanceTypeLabel);
         $aidType = 'financial_cash';
         if (str_contains($rawType, 'إيجار') || str_contains($rawType, 'سكن') || str_contains($rawType, 'rent')) {
             $aidType = 'rent_relief';
@@ -422,9 +449,9 @@ class PublicPortalController extends Controller
         }
 
         // Compute objective need score (0-100) from poverty gap and household deficit
-        $deficit = max(0, (float) $validated['monthly_expenses'] - (float) $validated['monthly_income']);
+        $deficit = max(0, $monthlyExpenses - $monthlyIncome);
         $gapRatio = $familyPovertyLine > 0 ? min(1, $gap / $familyPovertyLine) : 0;
-        $needScore = (int) min(100, max(10, round(($gapRatio * 65) + min(25, ($deficit / 200)) + ($validated['family_members_count'] >= 5 ? 10 : 0))));
+        $needScore = (int) min(100, max(10, round(($gapRatio * 65) + min(25, ($deficit / 200)) + ($familyCount >= 5 ? 10 : 0))));
 
         $aidRequest = AidRequest::create([
             'tenant_id' => $validated['tenant_id'],
@@ -437,8 +464,18 @@ class PublicPortalController extends Controller
             'installments_count' => 1,
             'disbursed_amount' => 0.00,
             'status' => 'committee_review',
-            'research_report' => 'طلب وارد عبر البوابة العامة — نوع المساعدة: ' . $validated['assistance_type'] . (!empty($validated['notes']) ? ' | ملاحظات: ' . $validated['notes'] : ''),
+            'research_report' => 'طلب وارد عبر البوابة العامة — نوع المساعدة: ' . $assistanceTypeLabel . (!empty($validated['notes']) ? ' | ملاحظات: ' . $validated['notes'] : ''),
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                (int) $validated['tenant_id'],
+                'beneficiaries',
+                'create',
+                "استلام طلب مساعدة عبر البوابة العامة ({$requestNumber}) للمستفيد {$beneficiary->full_name} بمبلغ {$validated['requested_amount']} ر.س",
+                ['aid_request_id' => $aidRequest->id, 'request_number' => $requestNumber, 'beneficiary_id' => $beneficiary->id]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

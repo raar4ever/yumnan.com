@@ -116,9 +116,11 @@ export function AuditTrailView() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [inspectingLog, setInspectingLog] = useState<ActivityLogItem | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setErrorMsg(null);
     const url =
       selectedModule === "all"
         ? "/tenant/activity-logs"
@@ -132,9 +134,14 @@ export function AuditTrailView() {
           setModules(res.modules);
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (!cancelled) {
           console.error("Failed to fetch audit logs", err);
+          setErrorMsg(
+            err instanceof Error && err.message
+              ? err.message
+              : "تعذّر تحميل سجل الرقابة والتدقيق."
+          );
         }
       })
       .finally(() => {
@@ -252,6 +259,12 @@ export function AuditTrailView() {
           </div>
         </Field>
       </div>
+
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+          {errorMsg}
+        </div>
+      )}
 
       {loading && filteredLogs.length === 0 ? (
         <SurfaceCard className="py-14 text-center text-sm text-ink-muted">

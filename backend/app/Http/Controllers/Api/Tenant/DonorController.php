@@ -144,7 +144,12 @@ class DonorController extends Controller
             'is_published_on_portal' => 'nullable|boolean',
         ]);
 
-        $code = 'CMP-' . date('Y') . '-' . str_pad((string) (Campaign::where('tenant_id', $tenantId)->count() + 1), 3, '0', STR_PAD_LEFT);
+        $year = date('Y');
+        $seq = Campaign::where('tenant_id', $tenantId)->count() + 1;
+        do {
+            $code = 'CMP-' . $year . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            $seq++;
+        } while (Campaign::where('tenant_id', $tenantId)->where('code', $code)->exists());
 
         $campaign = Campaign::create([
             'tenant_id' => $tenantId,

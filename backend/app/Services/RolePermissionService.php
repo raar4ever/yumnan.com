@@ -422,7 +422,7 @@ class RolePermissionService
         if (str_contains($p, 'tenant/hr')) {
             return 'hr';
         }
-        if (str_contains($p, 'compliance-tracker') || str_contains($p, 'governance') || str_contains($p, 'meetings') || str_contains($p, 'memberships')) {
+        if (str_contains($p, 'compliance-tracker') || str_contains($p, 'governance') || str_contains($p, 'meetings') || str_contains($p, 'memberships') || str_contains($p, 'activity-logs')) {
             return 'governance';
         }
         if (str_contains($p, 'inventory')) {

@@ -22,24 +22,16 @@ class HrController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
-        $currentMonthPrefix = now()->format('Y-m');
-        $absentCounts = EmployeeAttendance::where('tenant_id', $tenantId)
-            ->where('status', 'absent')
-            ->where('attendance_date', 'like', $currentMonthPrefix . '%')
-            ->selectRaw('employee_id, COUNT(*) as cnt')
-            ->groupBy('employee_id')
-            ->pluck('cnt', 'employee_id');
-
-        $unpaidLeaveCounts = EmployeeLeaveRequest::where('tenant_id', $tenantId)
-            ->where('status', 'approved')
-            ->where('leave_type', 'unpaid')
-            ->where(function ($q) use ($currentMonthPrefix) {
-                $q->where('start_date', 'like', $currentMonthPrefix . '%')
-                  ->orWhere('end_date', 'like', $currentMonthPrefix . '%');
-            })
-            ->selectRaw('employee_id, SUM(days_count) as total_days')
-            ->groupBy('employee_id')
-            ->pluck('total_days', 'employee_id');
+        // Use the active draft payroll run month (if any) so the HR KPI card, employee payroll breakdown table,
+        // WPS summary, and Draft Payroll Run ALWAYS agree to the exact halala.
+        $activeDraft = PayrollRun::where('tenant_id', $tenantId)
+            ->where('status', 'draft')
+            ->orderByDesc('payroll_month')
+            ->first();
+        if ($activeDraft) {
+            $this->syncDraftPayrollRun($activeDraft);
+        }
+        $targetMonth = $activeDraft ? $activeDraft->payroll_month : now()->format('Y-m');
 
         $employees = Employee::where('tenant_id', $tenantId)
             ->with(['attendance' => function ($q) {
@@ -47,11 +39,11 @@ class HrController extends Controller
             }])
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($emp) use ($absentCounts, $unpaidLeaveCounts) {
-                $absDays = (int) ($absentCounts[$emp->id] ?? 0) + (int) ($unpaidLeaveCounts[$emp->id] ?? 0);
-                $monthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
-                $emp->setAttribute('absent_days_this_month', $absDays);
-                $emp->setAttribute('absence_deduction_this_month', $absDays > 0 ? round(($monthly / 30) * $absDays, 2) : 0.0);
+            ->map(function ($emp) use ($tenantId, $targetMonth) {
+                $calc = $this->computeEmployeeMonthDeductions($tenantId, $emp, $targetMonth);
+                $emp->setAttribute('absent_days_this_month', $calc['absent_days']);
+                $emp->setAttribute('absence_deduction_this_month', $calc['absence_deduction']);
+                $emp->setAttribute('payroll_reference_month', $targetMonth);
                 return $emp;
             });
 
@@ -74,9 +66,12 @@ class HrController extends Controller
         $activeEmployees = $employees->where('status', 'active')->count();
         $onLeaveEmployees = $employees->where('status', 'on_leave')->count();
 
-        // Calculate total monthly payroll
+        // True net monthly payroll matching the active draft/current month (Gross - GOSI - Absence/Unpaid Leave)
         $totalPayroll = $employees->where('status', 'active')->sum(function ($emp) {
-            return (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance - (float) $emp->gosi_deduction;
+            $gross = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
+            $gosi = (float) $emp->gosi_deduction;
+            $abs = (float) ($emp->absence_deduction_this_month ?? 0);
+            return round(max(0, $gross - $gosi - $abs), 2);
         });
 
         $totalCustodiesValue = $custodies->where('status', 'active')->sum('estimated_value');
@@ -94,7 +89,8 @@ class HrController extends Controller
                     'total_employees' => $totalEmployees,
                     'active_count' => $activeEmployees,
                     'on_leave_count' => $onLeaveEmployees,
-                    'total_monthly_payroll' => (float) $totalPayroll,
+                    'total_monthly_payroll' => round((float) $totalPayroll, 2),
+                    'active_payroll_month' => $targetMonth,
                     'total_custodies_value' => (float) $totalCustodiesValue,
                     'active_custodies_count' => $activeCustodiesCount,
                     'pending_leaves_count' => $pendingLeavesCount,
@@ -141,10 +137,15 @@ class HrController extends Controller
         }
 
         $hireDate = $validated['hire_date'] ?? $validated['join_date'] ?? now()->toDateString();
-        $empSeq = Employee::where('tenant_id', $tenantId)->count() + 1;
-        $empCode = !empty($validated['employee_code'])
-            ? $validated['employee_code']
-            : ('EMP-' . str_pad((string) $empSeq, 4, '0', STR_PAD_LEFT));
+        if (!empty($validated['employee_code'])) {
+            $empCode = $validated['employee_code'];
+        } else {
+            $empSeq = Employee::where('tenant_id', $tenantId)->count() + 1;
+            do {
+                $empCode = 'EMP-' . str_pad((string) $empSeq, 4, '0', STR_PAD_LEFT);
+                $empSeq++;
+            } while (Employee::where('tenant_id', $tenantId)->where('employee_code', $empCode)->exists());
+        }
 
         $basic = (float) $validated['basic_salary'];
         $housing = (float) ($validated['housing_allowance'] ?? 0);
@@ -351,6 +352,64 @@ class HrController extends Controller
     }
 
     /**
+     * Single source of truth for an employee's absence & unpaid-leave deductions in a payroll month.
+     * Deduplicates leave IDs across month boundaries so spanning leaves are never double-counted.
+     */
+    protected function computeEmployeeMonthDeductions(int $tenantId, Employee $emp, string $month): array
+    {
+        $totalMonthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
+
+        $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
+            ->where('employee_id', $emp->id)
+            ->where('status', 'absent')
+            ->where('attendance_date', 'like', $month . '%')
+            ->count();
+
+        $currentLeaves = EmployeeLeaveRequest::where('tenant_id', $tenantId)
+            ->where('employee_id', $emp->id)
+            ->where('status', 'approved')
+            ->where('leave_type', 'unpaid')
+            ->where(function ($q) use ($month) {
+                $q->where('start_date', 'like', $month . '%')
+                  ->orWhere('end_date', 'like', $month . '%');
+            })
+            ->get(['id', 'days_count']);
+
+        $seenIds = $currentLeaves->pluck('id')->all();
+        $unpaidLeaveDays = (float) $currentLeaves->sum('days_count');
+
+        $prevMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth()->format('Y-m');
+        $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
+            ->where('payroll_month', $prevMonth)
+            ->where('status', 'paid')
+            ->first();
+
+        $carryOverUnpaid = 0.0;
+        if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
+            $carryOverQuery = EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'approved')
+                ->where('leave_type', 'unpaid')
+                ->where(function ($q) use ($prevMonth) {
+                    $q->where('start_date', 'like', $prevMonth . '%')
+                      ->orWhere('end_date', 'like', $prevMonth . '%');
+                });
+            if (!empty($seenIds)) {
+                $carryOverQuery->whereNotIn('id', $seenIds);
+            }
+            $carryOverUnpaid = (float) $carryOverQuery->sum('days_count');
+        }
+
+        $totalDeductDays = (int) round($absentDays + $unpaidLeaveDays + $carryOverUnpaid);
+        $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
+
+        return [
+            'absent_days' => $totalDeductDays,
+            'absence_deduction' => $absDed,
+        ];
+    }
+
+    /**
      * Automatically sync a Draft Payroll Run's absence & unpaid-leave deductions.
      */
     protected function syncDraftPayrollRun(PayrollRun $run): void
@@ -364,11 +423,6 @@ class HrController extends Controller
         if ($employees->isEmpty()) {
             return;
         }
-        $prevMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth()->format('Y-m');
-        $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
-            ->where('payroll_month', $prevMonth)
-            ->where('status', 'paid')
-            ->first();
 
         $gross = 0.0;
         $empGosi = 0.0;
@@ -384,40 +438,13 @@ class HrController extends Controller
             $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
             $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
 
-            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'absent')
-                ->where('attendance_date', 'like', $month . '%')
-                ->count();
-            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'approved')
-                ->where('leave_type', 'unpaid')
-                ->where(function ($q) use ($month) {
-                    $q->where('start_date', 'like', $month . '%')
-                      ->orWhere('end_date', 'like', $month . '%');
-                })
-                ->sum('days_count');
-            $carryOverUnpaid = 0;
-            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
-                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                    ->where('employee_id', $emp->id)
-                    ->where('status', 'approved')
-                    ->where('leave_type', 'unpaid')
-                    ->where(function ($q) use ($prevMonth) {
-                        $q->where('start_date', 'like', $prevMonth . '%')
-                          ->orWhere('end_date', 'like', $prevMonth . '%');
-                    })
-                    ->sum('days_count');
-            }
-            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
-            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
+            $ded = $this->computeEmployeeMonthDeductions($tenantId, $emp, $month);
 
             $gross += $totalMonthly;
             $empGosi += $eDed;
             $erGosi += $rShare;
             $eosb += $monthlyEosb;
-            $absenceDeductions += $absDed;
+            $absenceDeductions += $ded['absence_deduction'];
         }
 
         $run->update([
@@ -498,46 +525,8 @@ class HrController extends Controller
             $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
             $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
 
-            // Real absence + approved unpaid leave deduction for this month
-            // PLUS carry-over unpaid leaves from the immediately preceding month approved AFTER that month's payroll was already paid
-            $prevMonthCarbon = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth();
-            $prevMonth = $prevMonthCarbon->format('Y-m');
-            $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
-                ->where('payroll_month', $prevMonth)
-                ->where('status', 'paid')
-                ->first();
-
-            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'absent')
-                ->where('attendance_date', 'like', $month . '%')
-                ->count();
-            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'approved')
-                ->where('leave_type', 'unpaid')
-                ->where(function ($q) use ($month) {
-                    $q->where('start_date', 'like', $month . '%')
-                      ->orWhere('end_date', 'like', $month . '%');
-                })
-                ->sum('days_count');
-
-            $carryOverUnpaid = 0;
-            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
-                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                    ->where('employee_id', $emp->id)
-                    ->where('status', 'approved')
-                    ->where('leave_type', 'unpaid')
-                    ->where(function ($q) use ($prevMonth) {
-                        $q->where('start_date', 'like', $prevMonth . '%')
-                          ->orWhere('end_date', 'like', $prevMonth . '%');
-                    })
-                    ->when($prevPaidRun->paid_at, fn ($q) => $q->where('updated_at', '>=', $prevPaidRun->paid_at))
-                    ->sum('days_count');
-            }
-
-            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
-            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
+            $ded = $this->computeEmployeeMonthDeductions($tenantId, $emp, $month);
+            $absDed = $ded['absence_deduction'];
 
             $gross += $totalMonthly;
             $empGosi += $eDed;
@@ -591,77 +580,13 @@ class HrController extends Controller
         }
 
         $month = $run->payroll_month;
-        $employees = Employee::where('tenant_id', $tenantId)->where('status', 'active')->get();
-        $prevMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth()->format('Y-m');
-        $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
-            ->where('payroll_month', $prevMonth)
-            ->where('status', 'paid')
-            ->first();
-
-        $gross = 0.0;
-        $empGosi = 0.0;
-        $erGosi = 0.0;
-        $eosb = 0.0;
-        $absenceDeductions = 0.0;
-
-        foreach ($employees as $emp) {
-            $totalMonthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
-            $gosiBase = (float) $emp->basic_salary + (float) $emp->housing_allowance;
-            $eDed = round($gosiBase * 0.0975, 2);
-            $rShare = round($gosiBase * 0.1175, 2);
-            $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
-            $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
-
-            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'absent')
-                ->where('attendance_date', 'like', $month . '%')
-                ->count();
-            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                ->where('employee_id', $emp->id)
-                ->where('status', 'approved')
-                ->where('leave_type', 'unpaid')
-                ->where(function ($q) use ($month) {
-                    $q->where('start_date', 'like', $month . '%')
-                      ->orWhere('end_date', 'like', $month . '%');
-                })
-                ->sum('days_count');
-            $carryOverUnpaid = 0;
-            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
-                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
-                    ->where('employee_id', $emp->id)
-                    ->where('status', 'approved')
-                    ->where('leave_type', 'unpaid')
-                    ->where(function ($q) use ($prevMonth) {
-                        $q->where('start_date', 'like', $prevMonth . '%')
-                          ->orWhere('end_date', 'like', $prevMonth . '%');
-                    })
-                    ->sum('days_count');
-            }
-            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
-            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
-
-            $gross += $totalMonthly;
-            $empGosi += $eDed;
-            $erGosi += $rShare;
-            $eosb += $monthlyEosb;
-            $absenceDeductions += $absDed;
-        }
-
-        $run->update([
-            'employees_count' => $employees->count(),
-            'gross_salaries' => round($gross, 2),
-            'employee_gosi' => round($empGosi, 2),
-            'employer_gosi' => round($erGosi, 2),
-            'eosb_provision' => round($eosb, 2),
-            'absence_deductions' => round($absenceDeductions, 2),
-            'net_salaries' => round(max(0, $gross - $empGosi - $absenceDeductions), 2),
-        ]);
+        $this->syncDraftPayrollRun($run);
+        $run->refresh();
 
         return response()->json([
             'success' => true,
-            'message' => "تمت إعادة احتساب مسودة مسير {$month} بنجاح (خصم الغياب والإجازات: " . number_format($absenceDeductions, 2) . " ر.س).",
-            'data' => $run->fresh(),
+            'message' => "تمت إعادة احتساب مسودة مسير {$month} بنجاح (خصم الغياب والإجازات: " . number_format((float) $run->absence_deductions, 2) . " ر.س).",
+            'data' => $run,
         ]);
     }
 
@@ -796,7 +721,11 @@ class HrController extends Controller
             ->where('status', 'active')
             ->get();
 
-        $month = $request->input('month', now()->format('Y-m'));
+        $activeDraft = PayrollRun::where('tenant_id', $tenantId)
+            ->where('status', 'draft')
+            ->orderByDesc('payroll_month')
+            ->first();
+        $month = $request->input('month') ?: ($activeDraft ? $activeDraft->payroll_month : now()->format('Y-m'));
         $payrollDate = now()->toDateString();
         $estId = $tenant ? $tenant->license_number : 'NCNP-1024';
         
@@ -842,8 +771,11 @@ class HrController extends Controller
             $basic = (float) $emp->basic_salary;
             $housing = (float) $emp->housing_allowance;
             $transport = (float) $emp->transport_allowance;
-            $deductions = (float) $emp->gosi_deduction;
-            $net = $basic + $housing + $transport - $deductions;
+            $gosiDed = (float) $emp->gosi_deduction;
+            $absCalc = $this->computeEmployeeMonthDeductions($tenantId, $emp, $month);
+            $absDed = (float) $absCalc['absence_deduction'];
+            $deductions = round($gosiDed + $absDed, 2);
+            $net = round(max(0, $basic + $housing + $transport - $deductions), 2);
 
             $ibanClean = strtoupper(trim((string) $emp->iban));
             $ibanValid = \App\Support\SaudiValidators::isValidSaudiIban($ibanClean);
@@ -876,7 +808,9 @@ class HrController extends Controller
                 'basic_salary' => $basic,
                 'housing_allowance' => $housing,
                 'transport_allowance' => $transport,
-                'gosi_deduction' => $deductions,
+                'gosi_deduction' => $gosiDed,
+                'absence_deduction' => $absDed,
+                'total_deductions' => $deductions,
                 'net_salary' => $net,
                 'status' => $ibanValid ? 'ready' : 'invalid_iban',
             ];
