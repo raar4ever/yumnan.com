@@ -566,7 +566,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             <div className="flex flex-col items-center justify-center my-3">
               <div className="relative w-32 h-32 flex items-center justify-center rounded-full border-6 border-surface-muted border-t-accent border-r-brand">
                 <div className="text-center">
-                  <span className="text-3xl font-extrabold font-mono text-ink">
+                  <span className="text-3xl font-semibold font-mono text-ink tabular-nums">
                     {govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
                   </span>
                   <p className="text-2xs text-ink-muted font-medium mt-0.5">
@@ -661,7 +661,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
                   <div className="w-full h-2 rounded-full bg-line overflow-hidden mb-2">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
+                      className={`h-full rounded-full transition-[width] duration-300 ${
                         proj.budget_status === "over_budget"
                           ? "bg-danger"
                           : proj.budget_status === "unbudgeted_spend"

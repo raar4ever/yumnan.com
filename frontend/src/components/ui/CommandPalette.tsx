@@ -222,12 +222,12 @@ export function CommandPalette({
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-lg bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-zinc-100">
-          <Search className="w-4 h-4 text-zinc-400 shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line">
+          <Search className="w-4 h-4 text-ink-muted shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -236,8 +236,8 @@ export function CommandPalette({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder={locale === "ar" ? "ابحث عن وحدة أو إجراء سريع..." : "Search modules or actions..."}
-            className="flex-1 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent"
+            placeholder={locale === "ar" ? "بحث" : "Search"}
+            className="flex-1 text-sm text-ink placeholder:text-ink-muted focus:outline-none bg-transparent"
           />
           <button
             type="button"

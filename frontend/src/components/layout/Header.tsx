@@ -186,7 +186,7 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 h-14 px-4 md:px-6 bg-white/90 backdrop-blur-md border-b border-zinc-200/80">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 h-14 px-4 md:px-6 bg-surface border-b border-line">
       {/* Start: Sidebar Toggles & Dynamic Breadcrumb */}
       <div className="flex items-center gap-2 min-w-0">
         <button
@@ -280,7 +280,7 @@ export function Header({
             </button>
 
             {isNotificationsOpen && (
-              <div className="absolute end-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 bg-white rounded-2xl border border-zinc-200 shadow-xl overflow-hidden z-50">
+              <div className="absolute end-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] overflow-hidden z-50">
                 <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-zinc-900">
@@ -356,7 +356,7 @@ export function Header({
           </button>
 
           {isAccountMenuOpen && (
-            <div className="absolute end-0 mt-2 w-64 bg-white rounded-2xl border border-zinc-200 shadow-xl py-2 z-50">
+            <div className="absolute end-0 mt-2 w-64 bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] py-2 z-50">
               {/* User Info */}
               <div className="px-3.5 py-2 border-b border-zinc-100">
                 <p className="text-xs font-bold text-zinc-900 truncate">{user?.name}</p>

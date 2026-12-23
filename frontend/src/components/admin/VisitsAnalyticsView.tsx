@@ -423,7 +423,7 @@ export function VisitsAnalyticsView() {
                         <DeviceIcon type={d.device} />
                       </div>
                       <div className="text-2xs font-semibold text-ink-soft">{deviceLabel(d.device)}</div>
-                      <div className="text-sm font-black font-mono text-ink tabular-nums">{d.share}%</div>
+                      <div className="text-sm font-semibold font-mono text-ink tabular-nums">{d.share}%</div>
                     </div>
                   ))}
                 </div>

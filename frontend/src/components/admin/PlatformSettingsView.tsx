@@ -446,7 +446,7 @@ export function PlatformSettingsView() {
     <div className="space-y-6">
       <PageHeader
         title={isAr ? "إعدادات المنصة" : "Platform Settings"}
-        subtitle={isAr ? "الهوية، البريد، SEO، الاشتراكات، الأمان." : "Branding, mail, SEO, billing, security."}
+        subtitle={isAr ? "الهوية والبريد وSEO والاشتراكات والأمان" : "Branding, mail, SEO, billing and security"}
         actions={
           <Button
             variant="secondary"

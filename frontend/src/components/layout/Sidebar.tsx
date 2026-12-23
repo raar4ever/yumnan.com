@@ -177,7 +177,7 @@ export function Sidebar({
 
   const content = (
     <div
-      className={`flex flex-col h-full bg-white text-zinc-700 select-none border-e border-zinc-200/80 shadow-[1px_0_0_0_rgba(0,0,0,0.02)] transition-all duration-300 ease-in-out ${
+      className={`flex flex-col h-full bg-surface text-ink-soft select-none border-e border-line transition-[width] duration-200 ease-out ${
         isCollapsed ? "w-18" : "w-64"
       }`}
     >
@@ -241,15 +241,12 @@ export function Sidebar({
                 {onToggleCollapse && (
                   <button
                     onClick={onToggleCollapse}
-                    className="p-1 rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200 transition-colors cursor-pointer"
+                    className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors cursor-pointer"
                     title={t("common.collapse_sidebar")}
                   >
                     <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${locale === "ar" ? "-rotate-90" : "rotate-90"}`} />
                   </button>
                 )}
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-2xs font-semibold bg-brand/10 text-brand">
-                  PRO
-                </span>
               </div>
             )}
           </div>
@@ -272,11 +269,11 @@ export function Sidebar({
       )}
 
       {/* Navigation Groups */}
-      <nav className={`flex-1 ${isCollapsed ? "px-2 py-3 space-y-3" : "px-3 py-3 space-y-4"} overflow-y-auto`}>
+      <nav className={`flex-1 ${isCollapsed ? "px-2 py-3 space-y-3" : "px-3 py-3 space-y-5"} overflow-y-auto`}>
         {sections.map((section, idx) => (
           <div key={idx} className="space-y-1">
             {!isCollapsed ? (
-              <p className="px-2.5 text-2xs font-semibold tracking-wider uppercase text-ink-muted">
+              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                 {"titleAr" in section && "titleEn" in section
                   ? locale === "ar"
                     ? String(section.titleAr)
@@ -284,7 +281,7 @@ export function Sidebar({
                   : t(section.titleKey)}
               </p>
             ) : (
-              idx > 0 && <div className="h-px bg-zinc-100 my-2 mx-1" />
+              idx > 0 && <div className="h-px bg-line my-2 mx-1" />
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
@@ -317,7 +314,7 @@ export function Sidebar({
 
                     {/* Tooltip for collapsed state */}
                     {isCollapsed && (
-                      <div className={`absolute ${locale === "ar" ? "right-full mr-2" : "left-full ml-2"} z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-brand text-white text-2xs font-medium whitespace-nowrap shadow-lg pointer-events-none`}>
+                      <div className="absolute start-full ms-2 z-50 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-brand text-brand-fg text-2xs font-medium whitespace-nowrap shadow-[var(--shadow-pop)] pointer-events-none">
                         {t(item.labelKey)}
                       </div>
                     )}
@@ -352,7 +349,7 @@ export function Sidebar({
   return (
     <>
       <aside
-        className={`hidden lg:block h-screen sticky top-0 shrink-0 z-20 transition-all duration-300 ease-in-out ${
+        className={`hidden lg:block h-screen sticky top-0 shrink-0 z-20 transition-[width] duration-200 ease-out ${
           isCollapsed ? "w-18" : "w-64"
         }`}
       >
@@ -361,8 +358,8 @@ export function Sidebar({
 
       {isOpenMobile && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-brand/40 backdrop-blur-xs" onClick={onCloseMobile} />
-          <div className="relative w-72 max-w-[85vw] h-full shadow-xl z-10">{content}</div>
+          <div className="fixed inset-0 bg-night/40" onClick={onCloseMobile} />
+          <div className="relative w-72 max-w-[85vw] h-full shadow-[var(--shadow-pop)] z-10">{content}</div>
         </div>
       )}
     </>

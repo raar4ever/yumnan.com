@@ -82,7 +82,7 @@ export function BroadcastsView() {
     <div className="space-y-6">
       <PageHeader
         title={tr("التعميمات", "Broadcasts")}
-        subtitle={tr("تنبيهات داخلية ورسائل بريد جماعية لمديري الجمعيات.", "In-app banners and email announcements to organizations.")}
+        subtitle={tr("تنبيهات داخلية ورسائل بريدية لمديري الجمعيات", "In-app banners and emails to organizations")}
         actions={
           <>
             <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>

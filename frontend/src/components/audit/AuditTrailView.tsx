@@ -219,7 +219,7 @@ export function AuditTrailView() {
     <div className="space-y-6">
       <PageHeader
         title="سجل الرقابة والتدقيق"
-        subtitle="تتبع رقمي موثق وغير قابل للتعديل لكافة العمليات المالية والإدارية."
+        subtitle="سجل العمليات المالية والإدارية"
         icon={<ShieldAlert className="w-5 h-5" />}
         actions={
           <>

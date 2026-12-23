@@ -114,7 +114,7 @@ export function LeadsManagementView() {
     <div className="space-y-6">
       <PageHeader
         title={tr("طلبات التفعيل", "Activation requests")}
-        subtitle={tr("طلبات الجمعيات والأوقاف من الصفحة الرئيسية، وتحويلها إلى حسابات مفعّلة.", "Requests from the landing page, converted into active accounts.")}
+        subtitle={tr("طلبات التفعيل الواردة وتحويلها إلى حسابات نشطة", "Incoming activation requests and conversion")}
         actions={
           <Button variant="secondary" size="icon" onClick={loadLeads} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />

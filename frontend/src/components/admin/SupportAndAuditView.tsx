@@ -108,7 +108,7 @@ export function SupportAndAuditView() {
     <div className="space-y-6">
       <PageHeader
         title={tr("الدعم الفني والتدقيق", "Support & Audit")}
-        subtitle={tr("تذاكر الجمعيات، سجل عمليات فريق الإدارة، وصحة الخادم.", "Tenant tickets, admin activity log and system health.")}
+        subtitle={tr("تذاكر الجمعيات وسجل الإدارة وصحة الخادم", "Tenant tickets, admin activity and system health")}
         actions={
           <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />

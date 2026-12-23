@@ -220,7 +220,7 @@ export function BillingAndCouponsView() {
     <div className="space-y-6">
       <PageHeader
         title={tr("الباقات والفواتير", "Plans & Billing")}
-        subtitle={tr("خطط الاشتراك، الفواتير الضريبية (VAT 15%)، وأكواد الخصم.", "Subscription plans, VAT invoices and discount codes.")}
+        subtitle={tr("خطط الاشتراك والفواتير الضريبية وأكواد الخصم", "Subscription plans, VAT invoices and coupons")}
         actions={
           <>
             <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
@@ -266,7 +266,7 @@ export function BillingAndCouponsView() {
                 <p dir="ltr" className="mt-1 text-2xs font-mono text-ink-muted text-start">{p.code}</p>
 
                 <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-3xl font-black text-brand tabular-nums">{Number(p.price_sar).toLocaleString("en-US")}</span>
+                  <span className="text-3xl font-semibold text-brand tabular-nums">{Number(p.price_sar).toLocaleString("en-US")}</span>
                   <span className="text-sm font-semibold text-ink-soft">{currency}</span>
                   <span className="text-xs text-ink-muted">{cyclePer[p.billing_cycle]}</span>
                 </div>
@@ -366,7 +366,7 @@ export function BillingAndCouponsView() {
               <SurfaceCard key={c.id} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-black text-base text-brand">{c.code}</span>
+                    <span className="font-mono font-semibold text-base text-brand">{c.code}</span>
                     <Badge tone={c.is_active ? "success" : "neutral"}>{c.is_active ? tr("نشط", "Active") : tr("معطّل", "Disabled")}</Badge>
                   </div>
                   <p className="text-sm text-ink-soft mt-1 truncate">

@@ -740,7 +740,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-6 h-6 text-brand shrink-0" />
-                    <h2 className="text-lg font-black text-brand">
+                    <h2 className="text-lg font-semibold text-brand">
                       {t("brand.name")}
                     </h2>
                   </div>
@@ -777,7 +777,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                   <span className="text-xs text-ink-muted font-semibold block mb-0.5">
                     {tr("المبلغ", "Amount")}
                   </span>
-                  <span className="text-2xl font-black font-mono text-ink tabular-nums">
+                  <span className="text-2xl font-semibold font-mono text-ink tabular-nums">
                     {Number(selectedVoucherForPrint.voucher.amount).toLocaleString("en-US")}{" "}
                     {currency}
                   </span>

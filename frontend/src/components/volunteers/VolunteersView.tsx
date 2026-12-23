@@ -762,7 +762,7 @@ export function VolunteersView() {
                 <span className="text-2xs font-semibold text-warning block">
                   {t("volunteers.cert_official_title")}
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-ink">
+                <h2 className="text-xl md:text-2xl font-semibold text-ink">
                   {t("volunteers.certificate_title")}
                 </h2>
               </div>

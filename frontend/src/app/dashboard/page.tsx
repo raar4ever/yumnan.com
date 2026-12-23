@@ -284,7 +284,7 @@ export default function DashboardPage() {
         allowedTabs={spatieAllowedTabs}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip transition-all duration-300">
+      <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-x-clip">
         <Header
           currentTab={currentTab}
           onToggleSidebar={() => setMobileSidebarOpen(true)}
@@ -367,13 +367,13 @@ export default function DashboardPage() {
               <ExecutiveOverviewView onNavigateTab={selectTab} />
             )
           ) : !isTabAllowedForRole ? (
-            <div className="max-w-lg mx-auto my-12 p-8 rounded-2xl bg-surface border border-rose-200 shadow-card text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-mono font-black text-base flex items-center justify-center mx-auto">
+            <div className="max-w-lg mx-auto my-12 p-8 rounded-card bg-surface border border-line shadow-card text-center space-y-4">
+              <div className="w-12 h-12 rounded-control bg-danger-soft border border-danger/20 text-danger font-mono font-semibold text-base flex items-center justify-center mx-auto">
                 403
               </div>
-              <h2 className="text-lg font-bold text-ink">وصول غير مصرح به</h2>
+              <h2 className="text-lg font-semibold text-ink">وصول غير مصرح به</h2>
               <p className="text-sm text-ink-muted leading-relaxed">
-                دورك الحالي ({ROLE_LABELS_AR[activeRole] || activeRole}) لا يملك صلاحية الوصول إلى هذا القسم وفق مصفوفة الصلاحيات المفروضة على الخادم (Spatie RBAC).
+                دورك الحالي ({ROLE_LABELS_AR[activeRole] || activeRole}) لا يملك صلاحية الوصول إلى هذا القسم
               </p>
               <button
                 type="button"

@@ -2385,7 +2385,7 @@ export function HrView() {
             <div className="border border-line-strong rounded-card p-6 bg-surface-muted/40 space-y-6">
               <div className="flex items-center justify-between border-b border-line pb-4">
                 <div>
-                  <h2 className="text-lg font-black text-ink">{t("brand.name")}</h2>
+                  <h2 className="text-lg font-semibold text-ink">{t("brand.name")}</h2>
                   <p className="text-xs text-ink-soft mt-0.5">{t("hr.payslip_title")}</p>
                   <p className="text-xs text-brand font-bold font-mono mt-0.5 tabular-nums">
                     {t("hr.payslip_month")}: {new Date().toISOString().substring(0, 7)}
@@ -2491,7 +2491,7 @@ export function HrView() {
               <div className="p-4 rounded-card bg-success-soft border border-success/20 flex items-center justify-between">
                 <div>
                   <span className="text-xs font-bold text-success">{t("hr.net_payable")}</span>
-                  <p className="text-2xl font-black font-mono text-success mt-0.5 tabular-nums">
+                  <p className="text-2xl font-semibold font-mono text-success mt-0.5 tabular-nums">
                     {(
                       Number(selectedEmpForPayslip.basic_salary) +
                       Number(selectedEmpForPayslip.housing_allowance) +
@@ -2588,7 +2588,7 @@ export function HrView() {
 
               <div className="space-y-3">
                 <div className="text-center">
-                  <h3 className="text-lg font-black text-ink border-b-2 border-ink pb-1 inline-block">
+                  <h3 className="text-lg font-semibold text-ink border-b-2 border-ink pb-1 inline-block">
                     {t("hr.salary_cert_title")}
                   </h3>
                 </div>
@@ -2770,7 +2770,7 @@ export function HrView() {
               </div>
 
               <div className="text-center space-y-2">
-                <h3 className="text-lg font-black text-ink border-b-2 border-ink pb-1 inline-block">
+                <h3 className="text-lg font-semibold text-ink border-b-2 border-ink pb-1 inline-block">
                   {t("hr.custody_minutes_title")}
                 </h3>
                 <p className="text-xs text-ink-soft">

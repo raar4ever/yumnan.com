@@ -556,7 +556,7 @@ export function ContractsAndReceiptsView() {
                           <div className="font-bold text-ink">{r.tenant?.ngo_name || "—"}</div>
                           <div className="text-[11px] font-mono text-ink-muted">{r.contract?.contract_number || "—"}</div>
                         </td>
-                        <td className={`py-3 px-2 font-mono font-black ${isRev ? "text-danger" : "text-success"}`}>
+                        <td className={`py-3 px-2 font-mono font-semibold ${isRev ? "text-danger" : "text-success"}`}>
                           {isRev ? "-" : "+"}{Number(r.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}
                         </td>
                         <td className="py-3 px-2 text-ink-soft">
@@ -589,9 +589,9 @@ export function ContractsAndReceiptsView() {
       {/* Modal: Create Contract */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-line shadow-xl w-full max-w-lg p-6 space-y-4">
+          <div className="bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] w-full max-w-lg p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-ink">{isAr ? "إنشاء عقد اشتراك جديد" : "Create Contract"}</h3>
+              <h3 className="text-sm font-semibold text-ink">{isAr ? "إنشاء عقد اشتراك جديد" : "Create Contract"}</h3>
               <button type="button" onClick={() => setShowCreateModal(false)} className="p-1 text-ink-muted cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleCreateContract} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -678,9 +678,9 @@ export function ContractsAndReceiptsView() {
       {/* Modal: Issue Payment Receipt */}
       {receiptContract && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-line shadow-xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-ink">
+              <h3 className="text-sm font-semibold text-ink">
                 {isAr ? `إصدار سند قبض — ${receiptContract.contract_number}` : `Issue Receipt — ${receiptContract.contract_number}`}
               </h3>
               <button type="button" onClick={() => setReceiptContract(null)} className="p-1 text-ink-muted cursor-pointer"><X className="w-4 h-4" /></button>
@@ -720,9 +720,9 @@ export function ContractsAndReceiptsView() {
       {/* Modal: Reverse Receipt */}
       {reverseTarget && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-line shadow-xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-danger">
+              <h3 className="text-sm font-semibold text-danger">
                 {isAr ? `إصدار سند عكسي لـ ${reverseTarget.receipt_number}` : `Reverse ${reverseTarget.receipt_number}`}
               </h3>
               <button type="button" onClick={() => setReverseTarget(null)} className="p-1 text-ink-muted cursor-pointer"><X className="w-4 h-4" /></button>
@@ -743,10 +743,10 @@ export function ContractsAndReceiptsView() {
       {/* Printable Contract Preview Modal */}
       {printContract && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-line shadow-2xl w-full max-w-2xl p-8 space-y-5">
+          <div className="bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] w-full max-w-2xl p-8 space-y-5">
             <div className="flex items-center justify-between border-b border-line pb-4">
               <div>
-                <h3 className="text-lg font-black text-brand">
+                <h3 className="text-lg font-semibold text-brand">
                   {isAr ? "عقد اشتراك واستضافة سحابية — منصة يمنان" : "Yumnan SaaS Subscription Contract"}
                 </h3>
                 <div className="text-xs font-mono text-ink-muted">{printContract.contract_number}</div>

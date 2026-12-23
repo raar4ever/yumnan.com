@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold transition-all ${
+            className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-control border shadow-[var(--shadow-pop)] text-xs font-medium transition-[transform,opacity] ${
               toast.type === "success"
                 ? "bg-white border-emerald-200 text-emerald-900"
                 : toast.type === "error"
