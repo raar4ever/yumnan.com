@@ -51,7 +51,7 @@ export default function DashboardPage() {
   const [commandOpen, setCommandOpen] = useState(false);
 
   const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");
-  const defaultTab = user?.user_type === "super_admin" ? "admin-overview" : "dashboard";
+  const defaultTab = user?.user_type === "super_admin" && !inspectedTenant ? "admin-overview" : "dashboard";
   const ROLE_LABELS_AR: Record<string, string> = {
     admin: "المدير التنفيذي (صلاحيات كاملة)",
     accountant: "المحاسب المالي",
@@ -70,7 +70,11 @@ export default function DashboardPage() {
     setActiveRole(nextRole);
   };
   const activeRole = roleOverride ?? defaultRole;
-  const currentTab = tabOverride ?? defaultTab;
+  const rawTab = tabOverride ?? defaultTab;
+  const currentTab =
+    user?.user_type === "super_admin" && inspectedTenant && rawTab.startsWith("admin-")
+      ? "dashboard"
+      : rawTab;
 
   const spatieAllowedTabs: string[] | null = (() => {
     if (!livePermissions) return null;
@@ -378,7 +382,12 @@ export default function DashboardPage() {
             </div>
           ) : (
             <>
-              {currentTab === "dashboard" && <TenantDashboard onNavigate={selectTab} />}
+              {currentTab === "dashboard" && (
+                <TenantDashboard
+                  key={inspectedTenant?.id ?? tenant?.id ?? 0}
+                  onNavigate={selectTab}
+                />
+              )}
               {currentTab === "accounting" && <AccountingView />}
               {currentTab === "beneficiaries" && <BeneficiariesView />}
               {currentTab === "governance" && <GovernanceView />}
