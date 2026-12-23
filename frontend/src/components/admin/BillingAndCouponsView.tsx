@@ -241,15 +241,21 @@ export function BillingAndCouponsView() {
         value={tab}
         onChange={setTab}
         items={[
-          { id: "plans", label: tr("الباقات", "Plans"), icon: CreditCard, count: plans.length },
-          { id: "invoices", label: tr("الفواتير", "Invoices"), icon: Receipt, count: invoices.length },
-          { id: "coupons", label: tr("أكواد الخصم", "Coupons"), icon: Tag, count: coupons.length },
+          { id: "plans", label: tr("الباقات", "Plans"), icon: CreditCard, count: loading ? undefined : plans.length },
+          { id: "invoices", label: tr("الفواتير", "Invoices"), icon: Receipt, count: loading ? undefined : invoices.length },
+          { id: "coupons", label: tr("أكواد الخصم", "Coupons"), icon: Tag, count: loading ? undefined : coupons.length },
         ]}
       />
 
       {/* PLANS */}
       {tab === "plans" &&
-        (plans.length === 0 ? (
+        (loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-56 rounded-card border border-line bg-surface-muted/70 animate-pulse" />
+            ))}
+          </div>
+        ) : plans.length === 0 ? (
           <EmptyState
             icon={CreditCard}
             title={tr("لا توجد باقات", "No plans yet")}
@@ -405,7 +411,13 @@ export function BillingAndCouponsView() {
 
       {/* COUPONS */}
       {tab === "coupons" &&
-        (coupons.length === 0 ? (
+        (loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {[0, 1].map((i) => (
+              <div key={i} className="h-24 rounded-card border border-line bg-surface-muted/70 animate-pulse" />
+            ))}
+          </div>
+        ) : coupons.length === 0 ? (
           <EmptyState
             icon={Tag}
             title={tr("لا توجد أكواد خصم", "No coupons yet")}

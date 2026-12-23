@@ -37,9 +37,12 @@ export function SarAmount({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-baseline gap-1 font-mono tabular-nums whitespace-nowrap", className)}>
+    <span
+      dir={isAr ? "rtl" : "ltr"}
+      className={cn("inline-flex items-baseline justify-end gap-1 font-mono tabular-nums whitespace-nowrap", className)}
+    >
       <bdi dir="ltr">{formatNumber(value, decimals)}</bdi>
-      <span className="text-[11px] font-sans font-medium opacity-80">{isAr ? "ر.س" : "SAR"}</span>
+      <span className="text-[11px] font-sans font-medium text-ink-muted">{isAr ? "ر.س" : "SAR"}</span>
     </span>
   );
 }

@@ -9,6 +9,7 @@ interface KpiCardProps {
   subtext?: string;
   icon?: React.ReactNode;
   tone?: "navy" | "emerald" | "amber" | "rose" | "sky" | "zinc";
+  loading?: boolean;
 }
 
 const accentTextMap: Record<NonNullable<KpiCardProps["tone"]>, string> = {
@@ -27,6 +28,7 @@ export function KpiCard({
   subtext,
   icon,
   tone = "navy",
+  loading = false,
 }: KpiCardProps) {
   return (
     <div className="bg-surface rounded-card border border-line p-5 shadow-card hover:border-line-strong transition-colors">
@@ -39,10 +41,16 @@ export function KpiCard({
         )}
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap">
-        <bdi dir="ltr" className={`text-2xl font-semibold tabular-nums leading-tight ${accentTextMap[tone]}`}>
-          {value}
-        </bdi>
-        {unit && <span className="text-xs font-medium text-ink-muted">{unit}</span>}
+        {loading ? (
+          <div className="h-7 w-24 rounded-control bg-surface-muted animate-pulse" aria-busy="true" />
+        ) : (
+          <>
+            <bdi dir="ltr" className={`text-2xl font-semibold tabular-nums leading-tight ${accentTextMap[tone]}`}>
+              {value}
+            </bdi>
+            {unit && <span className="text-xs font-medium text-ink-muted">{unit}</span>}
+          </>
+        )}
       </div>
       {subtext && (
         <p className="text-xs text-ink-muted mt-1.5 leading-snug">{subtext}</p>

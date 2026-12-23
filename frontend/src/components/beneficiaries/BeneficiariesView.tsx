@@ -810,28 +810,32 @@ export function BeneficiariesView() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label={tr("إجمالي المستفيدين", "Total beneficiaries")}
-          value={loading && beneficiaries.length === 0 ? "—" : beneficiaries.length}
+          value={beneficiaries.length}
+          loading={loading}
           subtext={tr("ملف مسجّل", "Registered files")}
           icon={<Users className="w-5 h-5" />}
           tone="navy"
         />
         <KpiCard
           label={tr("الملفات النشطة", "Active files")}
-          value={loading && beneficiaries.length === 0 ? "—" : activeBeneficiariesCount}
+          value={activeBeneficiariesCount}
+          loading={loading}
           subtext={tr("نشط", "Active")}
           icon={<ShieldCheck className="w-5 h-5" />}
           tone="emerald"
         />
         <KpiCard
           label={tr("طلبات المساعدة", "Aid requests")}
-          value={loading && aidRequests.length === 0 ? "—" : aidRequests.length}
+          value={aidRequests.length}
+          loading={loading}
           subtext={tr("إجمالي الطلبات", "All requests")}
           icon={<HeartHandshake className="w-5 h-5" />}
           tone="sky"
         />
         <KpiCard
           label={tr("بانتظار القرار", "Pending review")}
-          value={loading && aidRequests.length === 0 ? "—" : pendingAidCount}
+          value={pendingAidCount}
+          loading={loading}
           subtext={tr("تحت الإجراء", "In review")}
           icon={<Clock className="w-5 h-5" />}
           tone="amber"
@@ -949,19 +953,13 @@ export function BeneficiariesView() {
                   sortValue: (b) => b.full_name,
                   mobileRole: "title",
                   render: (b) => (
-                    <span className="font-semibold text-ink block truncate max-w-[200px]" title={b.full_name}>
-                      {b.full_name}
-                    </span>
+                    <div className="max-w-[175px] xl:max-w-[210px]">
+                      <span className="font-semibold text-ink block truncate" title={b.full_name}>
+                        {b.full_name}
+                      </span>
+                      <span className="font-mono text-[10px] text-ink-muted block">{b.file_number}</span>
+                    </div>
                   ),
-                },
-                {
-                  key: "file_number",
-                  header: t("beneficiaries.file_no"),
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (b) => b.file_number,
-                  mobileRole: "subtitle",
-                  render: (b) => <span className="font-mono font-semibold text-ink-soft">{b.file_number}</span>,
                 },
                 {
                   key: "national_id",

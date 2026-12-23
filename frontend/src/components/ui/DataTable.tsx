@@ -341,7 +341,7 @@ export function DataTable<T>({
                         key={col.key}
                         onClick={() => handleSort(col)}
                         className={cn(
-                          "px-3 py-2 font-semibold whitespace-nowrap select-none",
+                          "px-2.5 py-2 font-semibold whitespace-nowrap select-none",
                           alignClass(col.align),
                           col.sortable && "cursor-pointer hover:text-ink transition-colors",
                           col.sticky === "start" && "sticky start-0 z-20 bg-surface-muted shadow-[inset_-1px_0_0_var(--color-line)]",
@@ -366,7 +366,7 @@ export function DataTable<T>({
                     );
                   })}
                   {renderRowActions && (
-                    <th className="px-3 py-2 font-semibold text-end whitespace-nowrap sticky end-0 z-20 bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
+                    <th className="px-2.5 py-2 font-semibold text-end whitespace-nowrap sticky end-0 z-20 bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
                       {isAr ? "الإجراءات" : "Actions"}
                     </th>
                   )}
@@ -412,7 +412,7 @@ export function DataTable<T>({
                           <td
                             key={col.key}
                             className={cn(
-                              "px-3 py-2 align-middle",
+                              "px-2.5 py-2 align-middle",
                               alignClass(col.align),
                               col.nowrap && "whitespace-nowrap tabular-nums",
                               col.sticky === "start" &&
@@ -426,7 +426,7 @@ export function DataTable<T>({
                           </td>
                         ))}
                         {renderRowActions && (
-                          <td className="px-3 py-2 text-end whitespace-nowrap sticky end-0 z-10 bg-surface group-hover:bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
+                          <td className="px-2.5 py-2 text-end whitespace-nowrap sticky end-0 z-10 bg-surface group-hover:bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
                             {actions && (
                               <RowActionsMenu primary={actions.primary} secondary={actions.secondary} />
                             )}

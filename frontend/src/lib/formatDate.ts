@@ -82,13 +82,13 @@ export function nowRiyadhDateTimeLocal(date: Date = new Date()): string {
   return `${get("year")}-${get("month")}-${get("day")}T${hr}:${get("minute")}`;
 }
 
-/** Format as Arabic Umm al-Qura Hijri date in Asia/Riyadh. */
+/** Format as Arabic Umm al-Qura Hijri date in Asia/Riyadh with unified Western digits. */
 export function formatRiyadhHijri(
   input: Date | string | null = new Date(),
   monthStyle: "short" | "long" = "short"
 ): string {
   const d = parseRiyadhDate(input) ?? new Date();
-  return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+  return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: monthStyle,
@@ -96,13 +96,13 @@ export function formatRiyadhHijri(
   }).format(d);
 }
 
-/** Format as Arabic Gregorian date in Asia/Riyadh. */
+/** Format as Arabic Gregorian date in Asia/Riyadh with unified Western digits. */
 export function formatRiyadhGregorian(
   input: Date | string | null = new Date(),
   monthStyle: "short" | "long" = "short"
 ): string {
   const d = parseRiyadhDate(input) ?? new Date();
-  return new Intl.DateTimeFormat("ar-SA", {
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: monthStyle,
@@ -111,12 +111,13 @@ export function formatRiyadhGregorian(
   }).format(d);
 }
 
-/** Locale-aware date display anchored to Asia/Riyadh. */
+/** Locale-aware date display anchored to Asia/Riyadh with unified Western digits. */
 export function formatRiyadhDate(raw?: string | Date | null, locale: string = "ar-SA"): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 10);
-  return new Intl.DateTimeFormat(locale, {
+  const loc = locale.startsWith("ar") ? "ar-SA-u-nu-latn" : locale;
+  return new Intl.DateTimeFormat(loc, {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: "short",
@@ -125,12 +126,13 @@ export function formatRiyadhDate(raw?: string | Date | null, locale: string = "a
   }).format(d);
 }
 
-/** Locale-aware date & time display anchored to Asia/Riyadh. */
+/** Locale-aware date & time display anchored to Asia/Riyadh with unified Western digits. */
 export function formatRiyadhDateTime(raw?: string | Date | null, locale: string = "ar-SA"): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 16).replace("T", " ");
-  return new Intl.DateTimeFormat(locale, {
+  const loc = locale.startsWith("ar") ? "ar-SA-u-nu-latn" : locale;
+  return new Intl.DateTimeFormat(loc, {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: "short",
@@ -142,35 +144,20 @@ export function formatRiyadhDateTime(raw?: string | Date | null, locale: string 
   }).format(d);
 }
 
-/** Numeric YYYY/MM/DD Arabic date in Asia/Riyadh. */
+/** Unified YYYY-MM-DD date in Asia/Riyadh (Western digits, consistent across every table). */
 export function formatArabicDate(raw?: string | Date | null): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 10);
-  return new Intl.DateTimeFormat("ar-SA", {
-    timeZone: RIYADH_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    calendar: "gregory",
-  }).format(d);
+  return toRiyadhIsoDate(d);
 }
 
-/** Numeric YYYY/MM/DD HH:mm Arabic date & time in Asia/Riyadh. */
+/** Unified YYYY-MM-DD HH:mm date & time in Asia/Riyadh (Western digits, consistent across every table). */
 export function formatArabicDateTime(raw?: string | Date | null): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 16).replace("T", " ");
-  return new Intl.DateTimeFormat("ar-SA", {
-    timeZone: RIYADH_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    calendar: "gregory",
-  }).format(d);
+  return formatRiyadhSqlDateTime(d).slice(0, 16);
 }
 
 /** SQL-style YYYY-MM-DD HH:mm:ss in Asia/Riyadh (for Audit Trail & CSV exports). */

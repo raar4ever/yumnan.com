@@ -692,6 +692,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               subtext={card.subtext}
               icon={card.icon}
               tone={card.tone}
+              loading={loading}
             />
           </button>
         ))}
@@ -702,10 +703,10 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
         value={filterStatus}
         onChange={setFilterStatus}
         items={[
-          { id: "all", label: t("common.all"), count: totalCount },
-          { id: "active", label: t("subscription.active"), count: activeCount },
-          { id: "pending", label: t("subscription.pending"), count: pendingCount },
-          { id: "suspended", label: t("subscription.suspended"), count: suspendedCount },
+          { id: "all", label: t("common.all"), count: loading ? undefined : totalCount },
+          { id: "active", label: t("subscription.active"), count: loading ? undefined : activeCount },
+          { id: "pending", label: t("subscription.pending"), count: loading ? undefined : pendingCount },
+          { id: "suspended", label: t("subscription.suspended"), count: loading ? undefined : suspendedCount },
         ]}
       />
 
@@ -763,19 +764,15 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               sortValue: (item) => item.ngo_name,
               mobileRole: "title",
               render: (item) => (
-                <div className="flex items-center gap-2 max-w-[240px]">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-ink truncate" title={item.ngo_name}>
-                        {item.ngo_name}
-                      </span>
-                      {item.is_demo && (
-                        <Badge tone="warning" className="text-[10px] shrink-0">
-                          {tr("اختبارية", "Demo")}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
+                <div className="flex items-center gap-1.5 max-w-[170px] xl:max-w-[220px]">
+                  <span className="font-semibold text-ink truncate" title={item.ngo_name}>
+                    {item.ngo_name}
+                  </span>
+                  {item.is_demo && (
+                    <Badge tone="warning" className="text-[10px] shrink-0">
+                      {tr("اختبارية", "Demo")}
+                    </Badge>
+                  )}
                 </div>
               ),
             },

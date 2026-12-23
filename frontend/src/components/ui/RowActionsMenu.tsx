@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "../../lib/cn";
 
@@ -21,11 +22,11 @@ interface RowActionsMenuProps {
 
 /**
  * Renders 1 visible primary action + a "⋯" overflow menu for all secondary row actions.
- * Uses fixed viewport positioning for the menu so it never clips inside scrollable tables.
+ * Portaled to document.body with dynamic upward/downward viewport anchoring so it NEVER clips at screen bottom/edges.
  */
 export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = false }: RowActionsMenuProps) {
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
@@ -50,10 +51,12 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleKey);
     window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleScroll);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleKey);
       window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleScroll);
     };
   }, [open]);
 
@@ -61,11 +64,29 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
     e.stopPropagation();
     if (!open && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      const menuW = 192;
+      const menuW = 196;
+      const estimatedH = visibleSecondary.length * 40 + 16;
       const spaceBelow = window.innerHeight - rect.bottom;
-      const top = spaceBelow < 220 ? Math.max(8, rect.top - 180) : rect.bottom + 6;
-      const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuW - 8);
-      setMenuPos({ top, left });
+      const spaceAbove = rect.top;
+      const openUpward = spaceBelow < estimatedH + 12 && spaceAbove > spaceBelow;
+
+      // In RTL, align left edge near button right/left safely within viewport
+      const left = Math.min(Math.max(8, rect.right - menuW), window.innerWidth - menuW - 8);
+      if (openUpward) {
+        setMenuStyle({
+          position: "fixed",
+          bottom: Math.max(8, window.innerHeight - rect.top + 6),
+          left,
+          width: menuW,
+        });
+      } else {
+        setMenuStyle({
+          position: "fixed",
+          top: Math.min(rect.bottom + 6, window.innerHeight - Math.min(estimatedH, 240) - 8),
+          left,
+          width: menuW,
+        });
+      }
     }
     setOpen((prev) => !prev);
   };
@@ -79,9 +100,47 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
       ? "bg-success-soft text-success hover:bg-success/15 border-success/25"
       : "bg-surface text-ink hover:bg-surface-muted border-line";
 
+  const menuPortal =
+    open && menuStyle && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            ref={menuRef}
+            style={menuStyle}
+            className="z-[9999] max-h-[calc(100vh-16px)] overflow-y-auto rounded-card border border-line bg-surface shadow-xl py-1 text-xs"
+          >
+            {visibleSecondary.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={item.disabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setOpen(false);
+                  item.onClick();
+                }}
+                className={cn(
+                  "w-full px-3 py-2 min-h-[38px] flex items-center gap-2 text-start font-medium transition-colors cursor-pointer disabled:opacity-40",
+                  item.tone === "danger"
+                    ? "text-danger hover:bg-danger-soft"
+                    : item.tone === "success"
+                    ? "text-success hover:bg-success-soft"
+                    : item.tone === "brand"
+                    ? "text-brand hover:bg-brand/5"
+                    : "text-ink hover:bg-surface-muted"
+                )}
+              >
+                {item.icon && <span className="shrink-0">{item.icon}</span>}
+                <span className="truncate">{item.label}</span>
+              </button>
+            ))}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
     <div
-      className="inline-flex items-center justify-end gap-1.5"
+      className="inline-flex items-center justify-end gap-1"
       onClick={(e) => e.stopPropagation()}
     >
       {primary && (
@@ -93,8 +152,8 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
             primary.onClick();
           }}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-control border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50",
-            mobileFullTouch ? "min-h-[44px] px-3.5" : "h-8 px-2.5",
+            "inline-flex items-center justify-center gap-1 rounded-control border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50",
+            mobileFullTouch ? "min-h-[44px] px-3.5" : "h-7 px-2",
             primaryToneClass
           )}
         >
@@ -104,56 +163,22 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
       )}
 
       {visibleSecondary.length > 0 && (
-        <>
-          <button
-            ref={btnRef}
-            type="button"
-            aria-label="المزيد من الإجراءات"
-            aria-expanded={open}
-            onClick={toggleMenu}
-            className={cn(
-              "inline-flex items-center justify-center rounded-control border border-line bg-surface hover:bg-surface-muted text-ink-soft transition-colors cursor-pointer",
-              mobileFullTouch ? "min-h-[44px] min-w-[44px]" : "h-8 w-8"
-            )}
-          >
-            <MoreHorizontal className="w-4 h-4" />
-          </button>
-
-          {open && menuPos && (
-            <div
-              ref={menuRef}
-              style={{ top: menuPos.top, left: menuPos.left }}
-              className="fixed z-50 w-48 rounded-card border border-line bg-surface shadow-lg py-1 text-xs"
-            >
-              {visibleSecondary.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={item.disabled}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setOpen(false);
-                    item.onClick();
-                  }}
-                  className={cn(
-                    "w-full px-3 py-2.5 min-h-[40px] flex items-center gap-2 text-start font-medium transition-colors cursor-pointer disabled:opacity-40",
-                    item.tone === "danger"
-                      ? "text-danger hover:bg-danger-soft"
-                      : item.tone === "success"
-                      ? "text-success hover:bg-success-soft"
-                      : item.tone === "brand"
-                      ? "text-brand hover:bg-brand/5"
-                      : "text-ink hover:bg-surface-muted"
-                  )}
-                >
-                  {item.icon && <span className="shrink-0">{item.icon}</span>}
-                  <span className="truncate">{item.label}</span>
-                </button>
-              ))}
-            </div>
+        <button
+          ref={btnRef}
+          type="button"
+          aria-label="المزيد من الإجراءات"
+          aria-expanded={open}
+          onClick={toggleMenu}
+          className={cn(
+            "inline-flex items-center justify-center rounded-control border border-line bg-surface hover:bg-surface-muted text-ink-soft transition-colors cursor-pointer",
+            mobileFullTouch ? "min-h-[44px] min-w-[44px]" : "h-7 w-7"
           )}
-        </>
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
       )}
+
+      {menuPortal}
     </div>
   );
 }

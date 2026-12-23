@@ -126,7 +126,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
         const text = r.status === "failed" && r.error_message ? r.error_message : r.subject;
         return (
           <span
-            className={`block truncate max-w-[260px] ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
+            className={`block truncate max-w-[170px] xl:max-w-[230px] ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
             title={text}
           >
             {text}

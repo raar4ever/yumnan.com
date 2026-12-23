@@ -1165,7 +1165,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                   sortValue: (je) => je.description || "",
                   mobileRole: "field",
                   render: (je) => (
-                    <span className="block truncate max-w-[260px] text-ink font-medium" title={je.description}>
+                    <span className="block truncate max-w-[170px] xl:max-w-[230px] text-ink font-medium" title={je.description}>
                       {je.description || "—"}
                     </span>
                   ),

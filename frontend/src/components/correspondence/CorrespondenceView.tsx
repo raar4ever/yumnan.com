@@ -647,7 +647,7 @@ export function CorrespondenceView() {
                   sortValue: (rec) => rec.subject,
                   mobileRole: "title",
                   render: (rec) => (
-                    <span className="font-semibold text-ink block truncate max-w-[230px]" title={rec.subject}>
+                    <span className="font-semibold text-ink block truncate max-w-[165px] xl:max-w-[220px]" title={rec.subject}>
                       {rec.subject}
                     </span>
                   ),
@@ -659,20 +659,10 @@ export function CorrespondenceView() {
                   sortValue: (rec) => rec.external_party,
                   mobileRole: "field",
                   render: (rec) => (
-                    <span className="text-ink-soft block truncate max-w-[160px]" title={rec.external_party}>
+                    <span className="text-ink-soft block truncate max-w-[120px] xl:max-w-[160px]" title={rec.external_party}>
                       {rec.external_party}
                     </span>
                   ),
-                },
-                {
-                  key: "urgency_level",
-                  header: t("correspondence.urgency"),
-                  align: "center",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (rec) => rec.urgency_level,
-                  mobileRole: "field",
-                  render: (rec) => renderUrgencyBadge(rec.urgency_level),
                 },
                 {
                   key: "correspondence_date",
