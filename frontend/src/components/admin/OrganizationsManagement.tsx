@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -1421,7 +1422,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                       <Badge tone={actionMeta.tone}>{actionMeta.label}</Badge>
                       {(log.start_date || log.end_date) && (
                         <span dir="ltr" className="text-2xs text-ink-muted font-mono">
-                          {log.start_date || "—"} → {log.end_date || "—"}
+                          {log.start_date ? formatArabicDate(log.start_date) : "—"} ← {log.end_date ? formatArabicDate(log.end_date) : "—"}
                         </span>
                       )}
                     </div>

@@ -351,11 +351,98 @@ class HrController extends Controller
     }
 
     /**
+     * Automatically sync a Draft Payroll Run's absence & unpaid-leave deductions.
+     */
+    protected function syncDraftPayrollRun(PayrollRun $run): void
+    {
+        if ($run->status !== 'draft') {
+            return;
+        }
+        $tenantId = (int) $run->tenant_id;
+        $month = $run->payroll_month;
+        $employees = Employee::where('tenant_id', $tenantId)->where('status', 'active')->get();
+        if ($employees->isEmpty()) {
+            return;
+        }
+        $prevMonth = \Carbon\Carbon::createFromFormat('Y-m', $month)->subMonth()->format('Y-m');
+        $prevPaidRun = PayrollRun::where('tenant_id', $tenantId)
+            ->where('payroll_month', $prevMonth)
+            ->where('status', 'paid')
+            ->first();
+
+        $gross = 0.0;
+        $empGosi = 0.0;
+        $erGosi = 0.0;
+        $eosb = 0.0;
+        $absenceDeductions = 0.0;
+
+        foreach ($employees as $emp) {
+            $totalMonthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
+            $gosiBase = (float) $emp->basic_salary + (float) $emp->housing_allowance;
+            $eDed = round($gosiBase * 0.0975, 2);
+            $rShare = round($gosiBase * 0.1175, 2);
+            $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
+            $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
+
+            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'absent')
+                ->where('attendance_date', 'like', $month . '%')
+                ->count();
+            $unpaidLeaveDays = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'approved')
+                ->where('leave_type', 'unpaid')
+                ->where(function ($q) use ($month) {
+                    $q->where('start_date', 'like', $month . '%')
+                      ->orWhere('end_date', 'like', $month . '%');
+                })
+                ->sum('days_count');
+            $carryOverUnpaid = 0;
+            if ($prevPaidRun && (float) ($prevPaidRun->absence_deductions ?? 0) <= 0.009) {
+                $carryOverUnpaid = (int) EmployeeLeaveRequest::where('tenant_id', $tenantId)
+                    ->where('employee_id', $emp->id)
+                    ->where('status', 'approved')
+                    ->where('leave_type', 'unpaid')
+                    ->where(function ($q) use ($prevMonth) {
+                        $q->where('start_date', 'like', $prevMonth . '%')
+                          ->orWhere('end_date', 'like', $prevMonth . '%');
+                    })
+                    ->sum('days_count');
+            }
+            $totalDeductDays = $absentDays + $unpaidLeaveDays + $carryOverUnpaid;
+            $absDed = $totalDeductDays > 0 ? round(($totalMonthly / 30) * $totalDeductDays, 2) : 0.0;
+
+            $gross += $totalMonthly;
+            $empGosi += $eDed;
+            $erGosi += $rShare;
+            $eosb += $monthlyEosb;
+            $absenceDeductions += $absDed;
+        }
+
+        $run->update([
+            'employees_count' => $employees->count(),
+            'gross_salaries' => round($gross, 2),
+            'employee_gosi' => round($empGosi, 2),
+            'employer_gosi' => round($erGosi, 2),
+            'eosb_provision' => round($eosb, 2),
+            'absence_deductions' => round($absenceDeductions, 2),
+            'net_salaries' => round(max(0, $gross - $empGosi - $absenceDeductions), 2),
+        ]);
+    }
+
+    /**
      * List monthly payroll runs with lifecycle status (draft -> approved -> paid) and EOSB provision.
+     * Automatically keeps draft runs synchronized with newly approved unpaid leaves and absences.
      */
     public function listPayrollRuns(Request $request): JsonResponse
     {
         $tenantId = $request->user()->tenant_id;
+        $drafts = PayrollRun::where('tenant_id', $tenantId)->where('status', 'draft')->get();
+        foreach ($drafts as $draft) {
+            $this->syncDraftPayrollRun($draft);
+        }
+
         $runs = PayrollRun::with(['journalEntry:id,entry_number', 'approver:id,name'])
             ->where('tenant_id', $tenantId)
             ->orderByDesc('payroll_month')

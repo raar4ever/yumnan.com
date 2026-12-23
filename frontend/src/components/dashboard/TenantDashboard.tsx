@@ -236,18 +236,37 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             tone="emerald"
           />
         )}
-        <KpiCard
-          label={t("dashboard.kpi_total_aid")}
-          value={stats ? stats.total_aid_disbursed.toLocaleString() : "0"}
-          unit={t("common.sar")}
-          subtext={
-            stats && stats.total_aid_disbursed > 0
-              ? tr("من أوامر الصرف المعتمدة", "From approved payouts")
-              : tr("لا توجد مساعدات مصروفة بعد", "No aid disbursed yet")
-          }
-          icon={<HeartHandshake className="w-4 h-4" />}
-          tone="sky"
-        />
+        {canViewFinancials ? (
+          <KpiCard
+            label={t("dashboard.kpi_total_aid")}
+            value={stats ? stats.total_aid_disbursed.toLocaleString() : "0"}
+            unit={t("common.sar")}
+            subtext={
+              stats && stats.total_aid_disbursed > 0
+                ? tr("من أوامر الصرف المعتمدة", "From approved payouts")
+                : tr("لا توجد مساعدات مصروفة بعد", "No aid disbursed yet")
+            }
+            icon={<HeartHandshake className="w-4 h-4" />}
+            tone="sky"
+          />
+        ) : (
+          <>
+            <KpiCard
+              label={tr("إجمالي المستفيدين المسجلين", "Registered Beneficiaries")}
+              value={stats ? stats.beneficiaries_count.toLocaleString() : "0"}
+              subtext={tr("ملفات المستفيدين النشطة", "Active beneficiary files")}
+              icon={<HeartHandshake className="w-4 h-4" />}
+              tone="sky"
+            />
+            <KpiCard
+              label={tr("طلبات المساعدة قيد الدراسة", "Pending Aid Requests")}
+              value={stats ? stats.pending_aid_requests_count.toLocaleString() : "0"}
+              subtext={tr("بانتظار البحث الاجتماعي واللجنة", "Awaiting social review")}
+              icon={<FolderKanban className="w-4 h-4" />}
+              tone="navy"
+            />
+          </>
+        )}
         {canViewFinancials && (
           <KpiCard
             label={t("dashboard.kpi_cash_balance")}
@@ -344,7 +363,8 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           </SurfaceCard>
         )}
 
-      {/* Main Charts & Analytics Section */}
+      {/* Main Charts & Analytics Section (Financial Roles Only) */}
+      {canViewFinancials && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Cashflow Area Chart */}
         <SurfaceCard className="lg:col-span-2 flex flex-col justify-between">
@@ -489,8 +509,10 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           </div>
         </SurfaceCard>
       </div>
+      )}
 
-      {/* Operational Section: Projects Burn Rate & Recent Transactions */}
+      {/* Operational Section: Projects Burn Rate & Recent Transactions (Financial Roles Only) */}
+      {canViewFinancials && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Projects Burn Rate Progress */}
         <SurfaceCard>
@@ -630,6 +652,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           )}
         </SurfaceCard>
       </div>
+      )}
       <OnboardingWizardDrawer
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -1512,10 +1513,10 @@ export function HrView() {
                           <Badge tone="neutral">{getLeaveTypeLabel(leave.leave_type)}</Badge>
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono text-xs text-ink-soft tabular-nums">
-                          {leave.start_date ? leave.start_date.split("T")[0] : "—"}
+                          {leave.start_date ? (isAr ? formatArabicDate(leave.start_date) : leave.start_date.split("T")[0]) : "—"}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono text-xs text-ink-soft tabular-nums">
-                          {leave.end_date ? leave.end_date.split("T")[0] : "—"}
+                          {leave.end_date ? (isAr ? formatArabicDate(leave.end_date) : leave.end_date.split("T")[0]) : "—"}
                         </td>
                         <td className="py-3.5 px-4 text-center font-mono text-xs font-bold text-warning tabular-nums">
                           {leave.days_count}
