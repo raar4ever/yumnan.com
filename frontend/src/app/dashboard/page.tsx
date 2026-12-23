@@ -51,6 +51,27 @@ export default function DashboardPage() {
 
   const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");
   const defaultTab = user?.user_type === "super_admin" ? "admin-overview" : "dashboard";
+  const ROLE_LABELS_AR: Record<string, string> = {
+    admin: "المدير التنفيذي (صلاحيات كاملة)",
+    accountant: "المحاسب المالي",
+    auditor: "المدقق الداخلي / المالي (قراءة فقط)",
+    researcher: "الباحث الاجتماعي (مستفيدون وتطوع ومراسلات فقط)",
+    social_worker: "الباحث الاجتماعي",
+    hr_manager: "مدير الموارد البشرية",
+    fleet_officer: "مسؤول الحركة والأسطول",
+    board_member: "عضو مجلس الإدارة",
+    employee: "موظف تشغيلي",
+  };
+
+  const handleSelectRole = (nextRole: string) => {
+    setActiveRole(nextRole);
+    // If switching to a restricted role while viewing a financial/restricted tab, return to dashboard
+    if (nextRole === "researcher" || nextRole === "social_worker") {
+      if (["accounting", "donors", "hr", "governance", "fleet", "inventory", "settings", "audit-trail"].includes(currentTab)) {
+        selectTab("dashboard");
+      }
+    }
+  };
   const activeRole = roleOverride ?? defaultRole;
   const currentTab = tabOverride ?? defaultTab;
 
@@ -208,7 +229,7 @@ export default function DashboardPage() {
           onSelectTab={selectTab}
           onOpenCommandPalette={() => setCommandOpen(true)}
           activeRole={activeRole}
-          onSelectRole={setActiveRole}
+          onSelectRole={handleSelectRole}
         />
 
         <CommandPalette
@@ -226,13 +247,26 @@ export default function DashboardPage() {
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-2xs px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold">
                       {t("admin.inspecting_mode")}
                     </span>
                     <span className="text-sm font-bold text-white">{inspectedTenant.ngo_name}</span>
+                    <span
+                      className={`text-2xs px-2 py-0.5 rounded-md font-bold ${
+                        activeRole !== "admin"
+                          ? "bg-amber-400/20 text-amber-200 border border-amber-400/40"
+                          : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                      }`}
+                    >
+                      {ROLE_LABELS_AR[activeRole] || activeRole}
+                    </span>
                   </div>
-                  <p className="text-xs text-sky-300 mt-0.5">{t("admin.inspecting_desc")}</p>
+                  <p className="text-xs text-sky-300 mt-0.5">
+                    {activeRole !== "admin"
+                      ? `تُفرض صلاحيات (${ROLE_LABELS_AR[activeRole] || activeRole}) فعلياً على الخادم عبر Spatie RBAC وتُحجب البيانات غير المصرح بها.`
+                      : t("admin.inspecting_desc")}
+                  </p>
                 </div>
               </div>
 

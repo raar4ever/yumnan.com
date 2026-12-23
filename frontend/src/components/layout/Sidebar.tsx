@@ -141,9 +141,13 @@ export function Sidebar({
       "dashboard", "accounting", "donors", "volunteers", "hr",
       "inventory", "correspondence", "fleet", "audit-trail", "settings"
     ],
-    accountant: ["dashboard", "accounting", "donors", "inventory", "audit-trail", "settings"],
-    researcher: ["dashboard", "beneficiaries", "donors", "volunteers", "correspondence", "public-portal"],
-    social_worker: ["dashboard", "beneficiaries", "donors", "public-portal"],
+    accountant: ["dashboard", "accounting", "donors", "inventory", "hr", "audit-trail", "settings"],
+    auditor: [
+      "dashboard", "accounting", "beneficiaries", "governance", "donors",
+      "volunteers", "hr", "inventory", "correspondence", "fleet", "audit-trail", "settings"
+    ],
+    researcher: ["dashboard", "beneficiaries", "volunteers", "correspondence", "public-portal"],
+    social_worker: ["dashboard", "beneficiaries", "public-portal"],
     fleet_officer: ["dashboard", "fleet", "inventory"],
     hr_manager: ["dashboard", "hr", "volunteers", "correspondence"],
     board_member: ["dashboard", "governance", "correspondence", "audit-trail"],

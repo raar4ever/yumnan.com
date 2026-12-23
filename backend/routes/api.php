@@ -174,8 +174,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('/memberships/{id}/fee-status', [MembershipController::class, 'updateFeeStatus']);
             });
 
-            // Donors & Awqaf (Admin + Researcher + Employee)
-            Route::middleware(EnsureUserRole::class . ':researcher,employee,accountant')->group(function () {
+            // Donors & Awqaf (Admin + Employee + Accountant + Auditor read-only)
+            Route::middleware(EnsureUserRole::class . ':employee,accountant,auditor')->group(function () {
                 Route::get('/donors', [DonorController::class, 'index']);
                 Route::post('/donors', [DonorController::class, 'store']);
                 Route::put('/donors/{id}', [DonorController::class, 'update']);

@@ -84,7 +84,6 @@ class RolePermissionService
 
         if ($role === 'researcher' || $role === 'social_worker') {
             $map['beneficiaries'] = $writeNoApprove;
-            $map['donors'] = $writeNoApprove;
             $map['volunteers'] = $writeNoApprove;
             $map['correspondence'] = $writeNoApprove;
             return $map;
