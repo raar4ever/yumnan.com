@@ -998,6 +998,9 @@ export function HrView() {
                             <div className="text-2xs text-ink-muted tabular-nums">
                               {t("hr.basic_salary")}: {Number(emp.basic_salary).toLocaleString()}
                             </div>
+                            <div className="text-2xs text-brand font-semibold tabular-nums mt-0.5">
+                              {tr("رصيد الإجازة", "Leave Bal.")}: {Number((emp as any).remaining_leave_balance ?? 21)} {tr("يوم", "d")} · {tr("نهاية الخدمة", "EOSB")}: {Number((emp as any).eosb_accrued ?? 0).toLocaleString()} {currency}
+                            </div>
                           </td>
                           <td className="py-3.5 px-4">
                             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>

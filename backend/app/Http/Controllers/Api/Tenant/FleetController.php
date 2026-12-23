@@ -50,6 +50,20 @@ class FleetController extends Controller
         $totalMaintenanceCost = VehicleMaintenance::where('tenant_id', $tenantId)
             ->sum('cost');
 
+        $fuelLogs = \Illuminate\Support\Facades\Schema::hasTable('vehicle_fuel_logs')
+            ? \Illuminate\Support\Facades\DB::table('vehicle_fuel_logs')
+                ->leftJoin('vehicles', 'vehicles.id', '=', 'vehicle_fuel_logs.vehicle_id')
+                ->where('vehicle_fuel_logs.tenant_id', $tenantId)
+                ->select('vehicle_fuel_logs.*', 'vehicles.plate_number', 'vehicles.make_model')
+                ->orderByDesc('vehicle_fuel_logs.fill_date')
+                ->orderByDesc('vehicle_fuel_logs.id')
+                ->limit(100)
+                ->get()
+            : collect();
+
+        $totalFuelCost = round((float) $fuelLogs->sum('cost'), 2);
+        $totalFuelLiters = round((float) $fuelLogs->sum('liters'), 2);
+
         $metrics = [
             'total_vehicles' => $vehicles->count(),
             'available_count' => $vehicles->where('status', 'available')->count(),
@@ -57,6 +71,8 @@ class FleetController extends Controller
             'maintenance_count' => $vehicles->where('status', 'maintenance')->count(),
             'expiring_documents_count' => $expiringCount,
             'total_maintenance_cost' => (float) $totalMaintenanceCost,
+            'total_fuel_cost' => $totalFuelCost,
+            'total_fuel_liters' => $totalFuelLiters,
             'total_trips_count' => VehicleTrip::where('tenant_id', $tenantId)->count(),
         ];
 
@@ -66,6 +82,7 @@ class FleetController extends Controller
                 'vehicles' => $vehicles,
                 'trips' => $trips,
                 'maintenances' => $maintenances,
+                'fuel_logs' => $fuelLogs,
                 'metrics' => $metrics,
             ],
         ]);
@@ -290,6 +307,49 @@ class FleetController extends Controller
                 : 'تم تسجيل سجل الصيانة بنجاح.',
             'data' => $maintenance,
             'journal_entry_number' => $journalEntry?->entry_number,
+        ], 201);
+    }
+
+    /**
+     * Record a vehicle fuel fill-up and compute consumption metrics.
+     */
+    public function storeFuelLog(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'vehicle_id' => 'required|exists:vehicles,id',
+            'fill_date' => 'required|date',
+            'liters' => 'required|numeric|min:0.1',
+            'cost' => 'required|numeric|min:0',
+            'odometer_km' => 'required|integer|min:0',
+            'station_name' => 'nullable|string|max:120',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $vehicle = Vehicle::where('tenant_id', $tenantId)->findOrFail($validated['vehicle_id']);
+
+        $id = \Illuminate\Support\Facades\DB::table('vehicle_fuel_logs')->insertGetId([
+            'tenant_id' => $tenantId,
+            'vehicle_id' => $vehicle->id,
+            'fill_date' => $validated['fill_date'],
+            'liters' => (float) $validated['liters'],
+            'cost' => (float) $validated['cost'],
+            'odometer_km' => (int) $validated['odometer_km'],
+            'station_name' => $validated['station_name'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ((int) $validated['odometer_km'] > (int) $vehicle->current_odometer) {
+            $vehicle->update(['current_odometer' => (int) $validated['odometer_km']]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تسجيل تعبئة الوقود وتحديث عداد المركبة بنجاح.',
+            'data' => \Illuminate\Support\Facades\DB::table('vehicle_fuel_logs')->find($id),
         ], 201);
     }
 }

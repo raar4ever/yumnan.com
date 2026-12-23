@@ -560,6 +560,27 @@ export function InventoryView() {
         />
       </div>
 
+      {/* Prominent Low-Stock & Expiring Batches Alert Banner */}
+      {((data?.metrics.low_stock_count ?? 0) > 0 || ((data as any)?.metrics?.expiring_count ?? 0) > 0) && (
+        <div className="p-3.5 rounded-card bg-rose-50 border border-rose-200 text-rose-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+            <span>
+              {(data?.metrics.low_stock_count ?? 0) > 0 &&
+                tr(
+                  `تنبيه نقص مخزون: يوجد ${data?.metrics.low_stock_count} صنف بلغ أو انخفض عن حد إعادة الطلب.`,
+                  `Low stock alert: ${data?.metrics.low_stock_count} item(s) at or below reorder level.`
+                )}
+              {((data as any)?.metrics?.expiring_count ?? 0) > 0 &&
+                ` · ${tr(
+                  `تنبيه صلاحية: ${(data as any)?.metrics?.expiring_count} دفعة تنتهي خلال 30 يوماً.`,
+                  `Expiry alert: ${(data as any)?.metrics?.expiring_count} batch(es) expiring within 30 days.`
+                )}`}
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
       <Tabs<InventoryTab>
         value={activeTab}
@@ -1361,13 +1382,54 @@ export function InventoryView() {
           </div>
 
           {txForm.transaction_type === "donation_in" ? (
-            <Field label={t("inventory.donor_party")}>
-              <Input
-                type="text"
-                value={txForm.donor_name}
-                onChange={(e) => setTxForm({ ...txForm, donor_name: e.target.value })}
-              />
-            </Field>
+            <div className="space-y-3">
+              <Field label={tr("ربط بمتبرع مسجل (اختياري)", "Link Registered Donor (Optional)")}>
+                <Select
+                  value={(txForm as any).donor_id || ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const found = ((data as any)?.donors || []).find((d: any) => String(d.id) === val);
+                    setTxForm({
+                      ...txForm,
+                      ...(found ? { donor_name: found.name } : {}),
+                      ...({ donor_id: val ? Number(val) : null } as any),
+                    });
+                  }}
+                >
+                  <option value="">{tr("— اختر متبرعاً من السجل —", "— Select donor from registry —")}</option>
+                  {(((data as any)?.donors || []) as Array<{ id: number; name: string; donor_number?: string }>).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.donor_number ? `${d.donor_number} - ` : ""}{d.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t("inventory.donor_party")}>
+                <Input
+                  type="text"
+                  value={txForm.donor_name}
+                  onChange={(e) => setTxForm({ ...txForm, donor_name: e.target.value })}
+                />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field label={tr("رقم الدفعة (Batch)", "Batch Number")}>
+                  <Input
+                    type="text"
+                    value={(txForm as any).batch_number || ""}
+                    onChange={(e) => setTxForm({ ...txForm, ...({ batch_number: e.target.value } as any) })}
+                    className="font-mono"
+                  />
+                </Field>
+                <Field label={tr("تاريخ انتهاء الصلاحية", "Expiry Date")}>
+                  <Input
+                    type="date"
+                    value={(txForm as any).expiry_date || ""}
+                    onChange={(e) => setTxForm({ ...txForm, ...({ expiry_date: e.target.value } as any) })}
+                    className="font-mono"
+                  />
+                </Field>
+              </div>
+            </div>
           ) : (
             <Field label={t("inventory.beneficiary_party")}>
               <Input

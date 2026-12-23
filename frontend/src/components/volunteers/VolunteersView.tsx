@@ -11,6 +11,7 @@ import { Badge, type BadgeProps } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { VolunteerEngagementPanels } from "./VolunteerEngagementPanels";
 import { cn } from "../../lib/cn";
 import {
   Users2,
@@ -442,6 +443,15 @@ export function VolunteersView() {
           </div>
         )}
       </SurfaceCard>
+
+      <VolunteerEngagementPanels
+        isAr={isAr}
+        opportunities={data?.opportunities ?? []}
+        registrations={(data as any)?.registrations ?? []}
+        attendanceLogs={(data as any)?.attendance_logs ?? []}
+        partnerships={(data as any)?.partnerships ?? []}
+        onChanged={() => void fetchData()}
+      />
 
       {/* Drawer: Create Volunteer Opportunity */}
       <Drawer

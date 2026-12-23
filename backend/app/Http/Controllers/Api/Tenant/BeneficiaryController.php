@@ -80,12 +80,25 @@ class BeneficiaryController extends Controller
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
             'phone' => 'required|string|max:25',
+            'city' => 'nullable|string|max:100',
+            'housing_type' => 'nullable|in:owned,rented,charity,other',
             'marital_status' => 'required|in:married,single,widowed,divorced',
             'family_members_count' => 'required|integer|min:1',
             'monthly_income' => 'required|numeric|min:0',
             'monthly_expenses' => 'required|numeric|min:0',
             'social_status_category' => 'required|in:orphans,widows,special_needs,impoverished,chronic_illness',
         ]);
+
+        $duplicate = Beneficiary::where('tenant_id', $tenantId)
+            ->where('national_id', trim($validated['national_id']))
+            ->first();
+        if ($duplicate) {
+            return response()->json([
+                'success' => false,
+                'message' => "رقم الهوية مسجل مسبقاً للمستفيد ({$duplicate->full_name} — ملف {$duplicate->file_number}).",
+                'duplicate' => $duplicate,
+            ], 422);
+        }
 
         $gap = max(0, $validated['monthly_expenses'] - $validated['monthly_income']);
         $fileNumber = 'BEN-' . date('Y') . '-' . str_pad((Beneficiary::where('tenant_id', $tenantId)->count() + 1), 3, '0', STR_PAD_LEFT);
@@ -99,7 +112,7 @@ class BeneficiaryController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Beneficiary created successfully.',
+            'message' => 'تم تسجيل ملف المستفيد بنجاح.',
             'data' => $beneficiary,
         ], 201);
     }
@@ -116,6 +129,8 @@ class BeneficiaryController extends Controller
             'full_name' => 'required|string|max:255',
             'national_id' => 'required|string|max:20',
             'phone' => 'required|string|max:25',
+            'city' => 'nullable|string|max:100',
+            'housing_type' => 'nullable|in:owned,rented,charity,other',
             'marital_status' => 'required|in:married,single,widowed,divorced',
             'family_members_count' => 'required|integer|min:1',
             'monthly_income' => 'required|numeric|min:0',
@@ -465,6 +480,140 @@ class BeneficiaryController extends Controller
                 'records' => $records,
                 'sarie_file_content' => $fileContent,
                 'filename' => 'SARIE_PAYOUTS_' . date('Ymd_His') . '.txt',
+            ],
+        ]);
+    }
+
+    /**
+     * Live Saudi National ID validation & duplicate detection while typing.
+     */
+    public function checkNationalId(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $id = preg_replace('/\D+/', '', (string) $request->query('national_id', ''));
+        $excludeId = (int) $request->query('exclude_id', 0);
+
+        $validFormat = (bool) preg_match('/^[12]\d{9}$/', $id);
+        $validChecksum = false;
+        if ($validFormat) {
+            $sum = 0;
+            for ($i = 0; $i < 10; $i++) {
+                $digit = (int) $id[$i];
+                if ($i % 2 === 0) {
+                    $doubled = str_pad((string) ($digit * 2), 2, '0', STR_PAD_LEFT);
+                    $sum += (int) $doubled[0] + (int) $doubled[1];
+                } else {
+                    $sum += $digit;
+                }
+            }
+            $validChecksum = ($sum % 10 === 0);
+        }
+
+        $dupQuery = Beneficiary::where('tenant_id', $tenantId)->where('national_id', $id);
+        if ($excludeId > 0) {
+            $dupQuery->where('id', '!=', $excludeId);
+        }
+        $duplicate = $id !== '' ? $dupQuery->first(['id', 'full_name', 'file_number', 'phone']) : null;
+
+        return response()->json([
+            'success' => true,
+            'valid_format' => $validFormat,
+            'valid_checksum' => $validChecksum,
+            'is_duplicate' => (bool) $duplicate,
+            'duplicate' => $duplicate,
+        ]);
+    }
+
+    /**
+     * Upload a real attachment document to a beneficiary file.
+     */
+    public function uploadAttachment(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $beneficiary = Beneficiary::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $request->validate([
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx|max:10240',
+            'label' => 'nullable|string|max:120',
+        ]);
+
+        $file = $request->file('file');
+        $dir = public_path('uploads/beneficiaries');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $filename = 'ben-' . $tenantId . '-' . $beneficiary->id . '-' . time() . '.' . strtolower($file->getClientOriginalExtension() ?: 'pdf');
+        $file->move($dir, $filename);
+        $url = rtrim($request->getSchemeAndHttpHost(), '/') . '/uploads/beneficiaries/' . $filename;
+
+        $attachments = is_array($beneficiary->attachments_json) ? $beneficiary->attachments_json : [];
+        $attachments[] = [
+            'label' => $request->input('label') ?: $file->getClientOriginalName(),
+            'url' => $url,
+            'uploaded_at' => now()->toDateTimeString(),
+            'uploaded_by' => $request->user()?->name,
+        ];
+        $beneficiary->update(['attachments_json' => $attachments]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم رفع المرفق وحفظه في ملف المستفيد بنجاح.',
+            'data' => $beneficiary->fresh(),
+        ], 201);
+    }
+
+    /**
+     * Get chronological timeline of real events for a beneficiary.
+     */
+    public function timeline(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $beneficiary = Beneficiary::with(['aidRequests.decisions', 'aidRequests.disbursements'])
+            ->where('tenant_id', $tenantId)
+            ->findOrFail($id);
+
+        $events = [];
+        $events[] = [
+            'date' => optional($beneficiary->created_at)->toDateTimeString(),
+            'type' => 'registration',
+            'title' => 'فتح ملف المستفيد',
+            'details' => "رقم الملف {$beneficiary->file_number} — المدينة: " . ($beneficiary->city ?: 'غير محدد'),
+        ];
+
+        foreach ($beneficiary->aidRequests as $req) {
+            $events[] = [
+                'date' => optional($req->created_at)->toDateTimeString(),
+                'type' => 'aid_request',
+                'title' => "طلب مساعدة ({$req->request_number})",
+                'details' => "المبلغ المطلوب: " . number_format((float) $req->requested_amount, 2) . " ر.س — الحالة: {$req->status}",
+            ];
+            foreach ($req->decisions as $dec) {
+                $events[] = [
+                    'date' => optional($dec->created_at)->toDateTimeString(),
+                    'type' => 'decision',
+                    'title' => 'قرار لجنة المساعدات',
+                    'details' => "القرار: {$dec->decision} — المبلغ المعتمد: " . number_format((float) $dec->approved_amount, 2) . ' ر.س',
+                ];
+            }
+            foreach ($req->disbursements as $disb) {
+                if ($disb->status === 'paid') {
+                    $events[] = [
+                        'date' => $disb->paid_at ? (string) $disb->paid_at : optional($disb->updated_at)->toDateTimeString(),
+                        'type' => 'disbursement',
+                        'title' => "صرف دفعة مساعدة (#{$disb->installment_number})",
+                        'details' => "المبلغ المصروف: " . number_format((float) $disb->amount, 2) . ' ر.س',
+                    ];
+                }
+            }
+        }
+
+        usort($events, fn ($a, $b) => strcmp((string) $b['date'], (string) $a['date']));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'beneficiary' => $beneficiary,
+                'events' => $events,
             ],
         ]);
     }

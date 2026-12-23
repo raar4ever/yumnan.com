@@ -54,16 +54,28 @@ class InventoryController extends Controller
             ->where('transaction_type', 'in_donation')
             ->count();
 
+        $lowStockItems = $items->filter(fn ($item) => $item->current_quantity <= $item->min_reorder_level)->values();
+        $expiringItems = $items->filter(function ($item) {
+            return !empty($item->expiry_date) && $item->current_quantity > 0 && $item->expiry_date <= now()->addDays(30)->toDateString();
+        })->values();
+        $donorsList = \App\Models\Donor::where('tenant_id', $tenantId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'donor_number', 'phone']);
+
         return response()->json([
             'success' => true,
             'data' => [
                 'items' => $items,
                 'transactions' => $transactions,
+                'donors' => $donorsList,
+                'low_stock_items' => $lowStockItems,
+                'expiring_items' => $expiringItems,
                 'metrics' => [
                     'total_items' => $items->count(),
                     'total_stock_units' => $items->sum('current_quantity'),
                     'total_inventory_valuation' => (float) $totalValuation,
-                    'low_stock_count' => $lowStockCount,
+                    'low_stock_count' => $lowStockItems->count(),
+                    'expiring_count' => $expiringItems->count(),
                     'in_kind_receipts_count' => $inKindReceipts,
                 ],
             ],
@@ -86,6 +98,7 @@ class InventoryController extends Controller
             'current_quantity' => 'required|numeric|min:0',
             'min_reorder_level' => 'required|numeric|min:0',
             'cost_per_unit' => 'required|numeric|min:0',
+            'batch_number' => 'nullable|string|max:80',
             'expiry_date' => 'nullable|date',
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
@@ -98,6 +111,8 @@ class InventoryController extends Controller
             'current_stock' => (int) $validated['current_quantity'],
             'reorder_level' => (int) $validated['min_reorder_level'],
             'estimated_unit_value' => (float) $validated['cost_per_unit'],
+            'batch_number' => $validated['batch_number'] ?? null,
+            'expiry_date' => $validated['expiry_date'] ?? null,
         ]);
 
         // Auto-post opening stock in-kind receipt JE when created with initial quantity > 0
@@ -242,6 +257,7 @@ class InventoryController extends Controller
             'warehouse_location' => 'required|string|max:150',
             'min_reorder_level' => 'required|numeric|min:0',
             'cost_per_unit' => 'required|numeric|min:0',
+            'batch_number' => 'nullable|string|max:80',
             'expiry_date' => 'nullable|date',
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
@@ -251,6 +267,8 @@ class InventoryController extends Controller
             'unit_of_measure' => $validated['unit_of_measure'],
             'reorder_level' => (int) $validated['min_reorder_level'],
             'estimated_unit_value' => (float) $validated['cost_per_unit'],
+            'batch_number' => $validated['batch_number'] ?? $item->batch_number,
+            'expiry_date' => $validated['expiry_date'] ?? $item->expiry_date,
         ]);
 
         return response()->json([
@@ -273,7 +291,10 @@ class InventoryController extends Controller
             'transaction_type' => 'required|in:donation_in,purchase_in,distribution_out,damaged_out,in_donation,in_purchase,out_aid,out_damage,adjustment',
             'quantity' => 'required|numeric|min:1',
             'unit_cost' => 'required|numeric|min:0',
+            'donor_id' => 'nullable|exists:donors,id',
             'donor_name' => 'nullable|string|max:255',
+            'batch_number' => 'nullable|string|max:80',
+            'expiry_date' => 'nullable|date',
             'beneficiary_name' => 'nullable|string|max:255',
             'reference_document' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
@@ -305,6 +326,12 @@ class InventoryController extends Controller
             // Update stock quantity on real DB column `current_stock`
             if (in_array($dbType, ['in_donation', 'in_purchase'])) {
                 $item->current_stock += $quantity;
+                if (!empty($validated['batch_number'])) {
+                    $item->batch_number = $validated['batch_number'];
+                }
+                if (!empty($validated['expiry_date'])) {
+                    $item->expiry_date = $validated['expiry_date'];
+                }
             } elseif (in_array($dbType, ['out_aid', 'out_damage'])) {
                 if ($item->current_stock < $quantity) {
                     return response()->json([
@@ -322,9 +349,12 @@ class InventoryController extends Controller
             $transaction = InventoryTransaction::create([
                 'tenant_id' => $tenantId,
                 'item_id' => $item->id,
+                'donor_id' => $validated['donor_id'] ?? null,
                 'transaction_type' => $dbType,
                 'quantity' => $quantity,
                 'unit_cost' => $unitCost,
+                'batch_number' => $validated['batch_number'] ?? $item->batch_number,
+                'expiry_date' => $validated['expiry_date'] ?? $item->expiry_date,
                 'created_by' => $userId,
             ]);
 

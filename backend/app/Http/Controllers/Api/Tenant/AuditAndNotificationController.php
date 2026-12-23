@@ -22,11 +22,6 @@ class AuditAndNotificationController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
-        // If no logs exist yet, seed initial realistic logs for the organization
-        if (ActivityLog::where('tenant_id', $tenantId)->count() === 0) {
-            $this->seedInitialActivityLogs($tenantId, $request->user());
-        }
-
         $query = ActivityLog::where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc');
@@ -149,7 +144,7 @@ class AuditAndNotificationController extends Controller
             ];
         }
 
-        // 5. Low Inventory Items
+        // 5. Low Inventory Items & Expiring Batches
         $lowStockItems = InventoryItem::where('tenant_id', $tenantId)
             ->whereColumn('current_stock', '<=', 'reorder_level')
             ->count();
@@ -167,67 +162,126 @@ class AuditAndNotificationController extends Controller
             ];
         }
 
+        if (\Illuminate\Support\Facades\Schema::hasColumn('inventory_items', 'expiry_date')) {
+            $expiringItems = InventoryItem::where('tenant_id', $tenantId)
+                ->whereNotNull('expiry_date')
+                ->where('current_stock', '>', 0)
+                ->whereBetween('expiry_date', [$now->toDateString(), $in30Days->toDateString()])
+                ->count();
+            if ($expiringItems > 0) {
+                $notifications[] = [
+                    'id' => 'inv_expiring',
+                    'category' => 'inventory',
+                    'severity' => 'warning',
+                    'title' => 'دفعات مخزون تقترب من انتهاء الصلاحية',
+                    'message' => "يوجد {$expiringItems} صنفاً/دفعة تنتهي صلاحيتها خلال 30 يوماً.",
+                    'target_tab' => 'inventory',
+                    'time_ago' => 'تنبيه صلاحية',
+                    'created_at' => $now->toIso8601String(),
+                ];
+            }
+        }
+
+        // 6. Correspondence Reminders Due
+        if (\Illuminate\Support\Facades\Schema::hasColumn('correspondence_records', 'reminder_date')) {
+            $dueReminders = \App\Models\CorrespondenceRecord::where('tenant_id', $tenantId)
+                ->whereNotNull('reminder_date')
+                ->where('status', '!=', 'archived')
+                ->where('reminder_date', '<=', $now->copy()->addDays(3)->toDateString())
+                ->get();
+            foreach ($dueReminders as $corr) {
+                $notifications[] = [
+                    'id' => 'corr_rem_' . $corr->id,
+                    'category' => 'correspondence',
+                    'severity' => 'info',
+                    'title' => 'تذكير متابعة معاملة إدارية',
+                    'message' => "المعاملة ({$corr->tracking_number} — {$corr->subject}) موعد تذكيرها {$corr->reminder_date}.",
+                    'target_tab' => 'correspondence',
+                    'time_ago' => 'تذكير',
+                    'created_at' => $now->toIso8601String(),
+                ];
+            }
+        }
+
+        // 7. Pending Public Volunteer Registrations
+        if (\Illuminate\Support\Facades\Schema::hasTable('volunteer_registrations')) {
+            $pendingVols = \Illuminate\Support\Facades\DB::table('volunteer_registrations')
+                ->where('tenant_id', $tenantId)
+                ->where('status', 'pending')
+                ->count();
+            if ($pendingVols > 0) {
+                $notifications[] = [
+                    'id' => 'vol_pending',
+                    'category' => 'volunteers',
+                    'severity' => 'info',
+                    'title' => 'طلبات تسجيل متطوعين جديدة',
+                    'message' => "يوجد {$pendingVols} طلب تسجيل تطوعي من البوابة العامة بانتظار المراجعة.",
+                    'target_tab' => 'volunteers',
+                    'time_ago' => 'جديد',
+                    'created_at' => $now->toIso8601String(),
+                ];
+            }
+        }
+
+        // Attach per-user read status
+        $readKeys = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('notification_reads')) {
+            $readKeys = \Illuminate\Support\Facades\DB::table('notification_reads')
+                ->where('user_id', $request->user()->id)
+                ->pluck('notification_key')
+                ->flip()
+                ->all();
+        }
+
+        $unreadCount = 0;
+        foreach ($notifications as &$n) {
+            $n['is_read'] = isset($readKeys[$n['id']]);
+            if (!$n['is_read']) {
+                $unreadCount++;
+            }
+        }
+        unset($n);
+
         return response()->json([
-            'unread_count' => count($notifications),
+            'success' => true,
+            'unread_count' => $unreadCount,
+            'total_count' => count($notifications),
             'notifications' => $notifications,
         ]);
     }
 
     /**
-     * Seed initial realistic audit logs for a tenant.
+     * Mark one or all notifications as read for the authenticated user.
      */
-    protected function seedInitialActivityLogs(int $tenantId, $user): void
+    public function markNotificationRead(Request $request): JsonResponse
     {
-        $sampleLogs = [
-            [
-                'module' => 'financial',
-                'action' => 'approve',
-                'description' => 'اعتماد وترحيل قيد اليومية الآلي لسندات تبرعات مشروع كفالة الأيتام',
-                'details' => ['amount' => 45000, 'entry_number' => 'JV-2026-0042'],
-            ],
-            [
-                'module' => 'beneficiaries',
-                'action' => 'approve',
-                'description' => 'اعتماد محضر لجنة المساعدات وصرف دفعة السلال الغذائية للأسر المصنفة أ',
-                'details' => ['families_count' => 84, 'total_payout' => 25200],
-            ],
-            [
-                'module' => 'governance',
-                'action' => 'create',
-                'description' => 'إصدار وتوثيق محضر اجتماع مجلس الإدارة الثالث وتوقيع الأعضاء رقمياً',
-                'details' => ['meeting_id' => 3, 'quorum_percentage' => '100%'],
-            ],
-            [
-                'module' => 'fleet',
-                'action' => 'create',
-                'description' => 'إصدار أمر حركة ميدانية للشاحنة هايلوكس (لوحة ر س د 5820) لمهمة توزيع السلال',
-                'details' => ['driver' => 'سعد القحطاني', 'odometer' => 31200],
-            ],
-            [
-                'module' => 'hr',
-                'action' => 'export',
-                'description' => 'تصدير مسير الرواتب المعتمد لشهر أكتوبر متوافقاً مع متطلبات نظام حماية الأجور (مدد)',
-                'details' => ['employees_count' => 12, 'total_salaries' => 96500],
-            ],
-            [
-                'module' => 'auth',
-                'action' => 'login',
-                'description' => 'تسجيل دخول ناجح للمدير التنفيذي مع التحقق الثنائي للجمعية',
-                'details' => ['browser' => 'Chrome / macOS', 'auth_type' => 'SSO + Token'],
-            ],
-        ];
+        $user = $request->user();
+        $validated = $request->validate([
+            'notification_key' => 'nullable|string|max:120',
+            'notification_keys' => 'nullable|array',
+            'notification_keys.*' => 'string|max:120',
+        ]);
 
-        foreach ($sampleLogs as $log) {
-            ActivityLog::create([
-                'tenant_id' => $tenantId,
-                'user_id' => $user->id,
-                'user_name' => $user->name,
-                'module' => $log['module'],
-                'action' => $log['action'],
-                'description' => $log['description'],
-                'details' => $log['details'],
-                'ip_address' => '176.224.120.45',
-            ]);
+        $keys = [];
+        if (!empty($validated['notification_key'])) {
+            $keys[] = $validated['notification_key'];
         }
+        if (!empty($validated['notification_keys'])) {
+            $keys = array_merge($keys, $validated['notification_keys']);
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('notification_reads')) {
+            foreach (array_unique($keys) as $key) {
+                \Illuminate\Support\Facades\DB::table('notification_reads')->updateOrInsert(
+                    ['user_id' => $user->id, 'notification_key' => $key],
+                    ['tenant_id' => $user->tenant_id, 'read_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+                );
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث حالة الإشعارات بنجاح.',
+        ]);
     }
 }

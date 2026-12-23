@@ -13,6 +13,7 @@ import { Badge, type BadgeProps } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { FleetFuelPanel, type FuelLogItem } from "./FleetFuelPanel";
 import { Field, Input, Select } from "../ui/Field";
 import {
   Download,
@@ -101,6 +102,7 @@ interface FleetApiResponse {
   vehicles: Vehicle[];
   trips: VehicleTrip[];
   maintenances: VehicleMaintenance[];
+  fuel_logs?: FuelLogItem[];
   metrics: FleetMetrics;
 }
 
@@ -139,6 +141,7 @@ function normalizeFleetResponse(res: FleetEnvelope | null | undefined): FleetApi
     vehicles: Array.isArray(payload.vehicles) ? payload.vehicles : [],
     trips: Array.isArray(payload.trips) ? payload.trips : [],
     maintenances: Array.isArray(payload.maintenances) ? payload.maintenances : [],
+    fuel_logs: Array.isArray((payload as any).fuel_logs) ? (payload as any).fuel_logs : [],
     metrics: {
       total_vehicles: m.total_vehicles ?? 0,
       available_vehicles: m.available_vehicles ?? m.available_count ?? 0,
@@ -151,7 +154,7 @@ function normalizeFleetResponse(res: FleetEnvelope | null | undefined): FleetApi
 }
 
 export function FleetView() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { showToast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -1222,6 +1225,14 @@ export function FleetView() {
                 </div>
               </SurfaceCard>
             ))}
+
+          <FleetFuelPanel
+            isAr={locale === "ar"}
+            currency={t("common.sar") || "ر.س"}
+            vehicles={data.vehicles}
+            fuelLogs={data.fuel_logs ?? []}
+            onChanged={() => void fetchFleetData()}
+          />
         </>
       )}
 

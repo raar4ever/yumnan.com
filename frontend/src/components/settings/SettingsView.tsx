@@ -11,6 +11,7 @@ import { Field, Input, Select, Textarea } from "../ui/Field";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { cn } from "../../lib/cn";
 import {
   Settings as SettingsIcon,
@@ -96,6 +97,7 @@ interface SettingsResponse {
   users: UserItem[];
   disclosures: DisclosureItem[];
   permission_matrix?: PermissionRow[];
+  role_permissions?: RolePermissionEntry[];
   subscription_summary: {
     status: string;
     is_activated: boolean;
@@ -816,46 +818,13 @@ export function SettingsView() {
             </SurfaceCard>
           )}
 
-          {/* RBAC Permission Matrix */}
-          {Array.isArray(data?.permission_matrix) && data.permission_matrix.length > 0 && (
-            <SurfaceCard className="p-0 overflow-hidden">
-              <div className="px-4 py-3 border-b border-line bg-surface-muted/40 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-ink">
-                    {isAr ? "مصفوفة الصلاحيات والأدوار (RBAC)" : "Role-Based Permission Matrix"}
-                  </h3>
-                  <p className="text-2xs text-ink-muted mt-0.5">
-                    {isAr ? "توزيع الصلاحيات حسب الدور بما يشمل المحاسب المالي والمدقق الداخلي." : "Access rights per role including Accountant and Auditor."}
-                  </p>
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-start text-xs">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-muted/60 text-ink-muted font-semibold">
-                      <th className="py-2.5 px-3 text-start">{isAr ? "الدور" : "Role"}</th>
-                      <th className="py-2.5 px-3 text-start">{isAr ? "المالية" : "Accounting"}</th>
-                      <th className="py-2.5 px-3 text-start">{isAr ? "المستفيدون" : "Beneficiaries"}</th>
-                      <th className="py-2.5 px-3 text-start">{isAr ? "الموارد البشرية" : "HR"}</th>
-                      <th className="py-2.5 px-3 text-start">{isAr ? "الحوكمة" : "Governance"}</th>
-                      <th className="py-2.5 px-3 text-start">{isAr ? "التدقيق" : "Audit"}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {data.permission_matrix.map((row) => (
-                      <tr key={row.role}>
-                        <td className="py-2.5 px-3 font-bold text-ink">{row.label}</td>
-                        <td className="py-2.5 px-3 text-ink-soft">{row.accounting}</td>
-                        <td className="py-2.5 px-3 text-ink-soft">{row.beneficiaries}</td>
-                        <td className="py-2.5 px-3 text-ink-soft">{row.hr}</td>
-                        <td className="py-2.5 px-3 text-ink-soft">{row.governance}</td>
-                        <td className="py-2.5 px-3 text-ink-soft">{row.audit}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
+          {/* Editable Server-Enforced RBAC Permission Matrix */}
+          {Array.isArray(data?.role_permissions) && data.role_permissions.length > 0 && (
+            <EditablePermissionMatrix
+              initialMatrix={data.role_permissions}
+              isAr={isAr}
+              onSaved={() => void fetchData()}
+            />
           )}
         </div>
       )}

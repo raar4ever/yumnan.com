@@ -96,11 +96,16 @@ class DonorController extends Controller
             'donor_tier' => 'required|in:platinum,gold,regular,one_time',
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
+            'city' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:1000',
         ]);
+
+        $donorNumber = 'DNR-' . date('Y') . '-' . str_pad((string) (Donor::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT);
 
         // Zero fake numbers: donor total_contributions ALWAYS starts at 0 and derives from real confirmed vouchers
         $donor = Donor::create(array_merge($validated, [
             'tenant_id' => $tenantId,
+            'donor_number' => $donorNumber,
             'total_contributions' => 0.00,
         ]));
 
@@ -258,8 +263,13 @@ class DonorController extends Controller
             'donor_tier' => 'required|in:platinum,gold,regular,one_time',
             'phone' => 'nullable|string|max:25',
             'email' => 'nullable|email|max:255',
-            'total_contributions' => 'nullable|numeric|min:0',
+            'city' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:1000',
         ]);
+
+        if (empty($donor->donor_number)) {
+            $validated['donor_number'] = 'DNR-' . date('Y') . '-' . str_pad((string) $donor->id, 4, '0', STR_PAD_LEFT);
+        }
 
         $donor->update($validated);
 
@@ -280,13 +290,25 @@ class DonorController extends Controller
         $validated = $request->validate([
             'waqf_name' => 'required|string|max:255',
             'waqf_deed_number' => 'required|string|max:100',
+            'nazir_name' => 'nullable|string|max:150',
+            'nazir_phone' => 'nullable|string|max:40',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'annual_rental_value' => 'required|numeric|min:0',
+            'market_valuation' => 'nullable|numeric|min:0',
+            'valuation_date' => 'nullable|date',
+            'annual_depreciation_rate' => 'nullable|numeric|min:0|max:100',
+            'accumulated_depreciation' => 'nullable|numeric|min:0',
+            'maintenance_reserve_rate' => 'nullable|numeric|min:0|max:100',
+            'maintenance_reserve_balance' => 'nullable|numeric|min:0',
             'waqf_condition_text' => 'required|string',
         ]);
 
         $waqf = AwqafAsset::create(array_merge($validated, [
             'tenant_id' => $tenantId,
+            'annual_depreciation_rate' => $validated['annual_depreciation_rate'] ?? 0,
+            'accumulated_depreciation' => $validated['accumulated_depreciation'] ?? 0,
+            'maintenance_reserve_rate' => $validated['maintenance_reserve_rate'] ?? 10,
+            'maintenance_reserve_balance' => $validated['maintenance_reserve_balance'] ?? 0,
         ]));
 
         return response()->json([
@@ -307,8 +329,16 @@ class DonorController extends Controller
         $validated = $request->validate([
             'waqf_name' => 'required|string|max:255',
             'waqf_deed_number' => 'required|string|max:100',
+            'nazir_name' => 'nullable|string|max:150',
+            'nazir_phone' => 'nullable|string|max:40',
             'cost_center_id' => 'nullable|exists:cost_centers,id',
             'annual_rental_value' => 'required|numeric|min:0',
+            'market_valuation' => 'nullable|numeric|min:0',
+            'valuation_date' => 'nullable|date',
+            'annual_depreciation_rate' => 'nullable|numeric|min:0|max:100',
+            'accumulated_depreciation' => 'nullable|numeric|min:0',
+            'maintenance_reserve_rate' => 'nullable|numeric|min:0|max:100',
+            'maintenance_reserve_balance' => 'nullable|numeric|min:0',
             'waqf_condition_text' => 'required|string',
         ]);
 
@@ -403,6 +433,7 @@ class DonorController extends Controller
 
         $validated = $request->validate([
             'awqaf_asset_id' => 'required|exists:awqaf_assets,id',
+            'ejar_contract_ref' => 'nullable|string|max:100',
             'tenant_name' => 'required|string|max:255',
             'tenant_id_number' => 'nullable|string|max:50',
             'tenant_phone' => 'required|string|max:25',
@@ -423,6 +454,7 @@ class DonorController extends Controller
             'tenant_id' => $tenantId,
             'awqaf_asset_id' => $validated['awqaf_asset_id'],
             'contract_number' => $contractNumber,
+            'ejar_contract_ref' => $validated['ejar_contract_ref'] ?? null,
             'tenant_name' => $validated['tenant_name'],
             'tenant_id_number' => $validated['tenant_id_number'] ?? null,
             'tenant_phone' => $validated['tenant_phone'],
@@ -589,6 +621,70 @@ class DonorController extends Controller
             'success' => true,
             'message' => 'Cart recovery reminder logged and dispatched.',
             'data' => $cart,
+        ]);
+    }
+
+    /**
+     * Send or generate an official thank-you message for a donor (and log SMTP delivery if emailed).
+     */
+    public function sendThankYou(Request $request, int $id): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $donor = Donor::where('tenant_id', $tenantId)->findOrFail($id);
+        $tenant = \App\Models\Tenant::find($tenantId);
+        $ngoName = $tenant?->ngo_name ?? 'الجمعية';
+
+        $validated = $request->validate([
+            'custom_message' => 'nullable|string|max:2000',
+            'send_email' => 'nullable|boolean',
+        ]);
+
+        $totalStr = number_format((float) $donor->total_contributions, 2);
+        $body = $validated['custom_message']
+            ?: "المكرم/ {$donor->name} حفظه الله،\n\nتتقدم {$ngoName} بجزيل الشكر والامتنان لمساهماتكم الكريمة (إجمالي مساهماتكم: {$totalStr} ر.س، رقم المتبرع: " . ($donor->donor_number ?: ('DNR-' . $donor->id)) . ").\nنسأل الله أن يبارك في عطائكم ويجعله في ميزان حسناتكم.";
+
+        $emailSent = false;
+        $emailError = null;
+
+        if ($request->boolean('send_email', true) && !empty($donor->email)) {
+            \App\Models\PlatformSetting::applyMailConfig();
+            $smtp = \App\Models\PlatformSetting::current();
+            $subject = "رسالة شكر وتقدير — {$ngoName}";
+            try {
+                \Illuminate\Support\Facades\Mail::raw($body, function ($m) use ($donor, $subject) {
+                    $m->to($donor->email, $donor->name)->subject($subject);
+                });
+                $emailSent = true;
+            } catch (\Throwable $e) {
+                $emailError = $e->getMessage();
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('email_delivery_logs')) {
+                \Illuminate\Support\Facades\DB::table('email_delivery_logs')->insert([
+                    'tenant_id' => $tenantId,
+                    'recipient_email' => $donor->email,
+                    'subject' => $subject,
+                    'purpose' => 'donor_thank_you',
+                    'status' => $emailSent ? 'sent' : 'failed',
+                    'error_message' => $emailError,
+                    'smtp_host' => $smtp->mail_host ?: config('mail.mailers.smtp.host'),
+                    'encryption' => $smtp->mail_encryption ?: config('mail.mailers.smtp.encryption'),
+                    'created_at' => now(),
+                ]);
+            }
+        }
+
+        $donor->update(['last_thanked_at' => now()]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $emailSent
+                ? "تم إرسال رسالة الشكر إلى ({$donor->email}) وتوثيقها بنجاح."
+                : 'تم تجهيز رسالة الشكر وتوثيق تاريخ الإرسال بنجاح.',
+            'email_sent' => $emailSent,
+            'email_error' => $emailError,
+            'thank_you_text' => $body,
+            'data' => $donor->fresh(),
         ]);
     }
 }

@@ -371,6 +371,7 @@ class HrController extends Controller
         $empGosi = 0.0;
         $erGosi = 0.0;
         $eosb = 0.0;
+        $absenceDeductions = 0.0;
 
         foreach ($employees as $emp) {
             $basic = (float) $emp->basic_salary;
@@ -384,10 +385,19 @@ class HrController extends Controller
             $years = $emp->hire_date ? now()->diffInYears(\Carbon\Carbon::parse($emp->hire_date)) : 0;
             $monthlyEosb = round($years >= 5 ? ($totalMonthly / 12) : ($totalMonthly / 24), 2);
 
+            // Real absence deduction from attendance table for this month
+            $absentDays = EmployeeAttendance::where('tenant_id', $tenantId)
+                ->where('employee_id', $emp->id)
+                ->where('status', 'absent')
+                ->where('attendance_date', 'like', $month . '%')
+                ->count();
+            $absDed = $absentDays > 0 ? round(($totalMonthly / 30) * $absentDays, 2) : 0.0;
+
             $gross += $totalMonthly;
             $empGosi += $eDed;
             $erGosi += $rShare;
             $eosb += $monthlyEosb;
+            $absenceDeductions += $absDed;
         }
 
         $run = PayrollRun::create([
@@ -399,7 +409,8 @@ class HrController extends Controller
             'employee_gosi' => round($empGosi, 2),
             'employer_gosi' => round($erGosi, 2),
             'eosb_provision' => round($eosb, 2),
-            'net_salaries' => round($gross - $empGosi, 2),
+            'absence_deductions' => round($absenceDeductions, 2),
+            'net_salaries' => round(max(0, $gross - $empGosi - $absenceDeductions), 2),
         ]);
 
         try {
@@ -754,6 +765,20 @@ class HrController extends Controller
             'rejection_reason' => 'nullable|string|max:255',
         ]);
 
+        $wasAlreadyApproved = $leave->status === 'approved';
+        if ($validated['status'] === 'approved' && !$wasAlreadyApproved && $leave->leave_type === 'annual') {
+            $emp = $leave->employee;
+            if ($emp && $emp->remaining_leave_balance < $leave->days_count) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "رصيد الإجازات المتبقي للموظف ({$emp->remaining_leave_balance} يوم) لا يكفي لطلب ({$leave->days_count} يوم).",
+                ], 422);
+            }
+            if ($emp) {
+                $emp->increment('used_leave_days', (float) $leave->days_count);
+            }
+        }
+
         $leave->update([
             'status' => $validated['status'],
             'approved_by' => $request->user()->id,
@@ -764,9 +789,21 @@ class HrController extends Controller
             $leave->employee()->update(['status' => 'on_leave']);
         }
 
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'hr',
+                $validated['status'] === 'approved' ? 'approve' : 'update',
+                ($validated['status'] === 'approved' ? 'اعتماد' : 'رفض') . " طلب إجازة ({$leave->days_count} أيام) للموظف " . ($leave->employee?->full_name ?? ''),
+                ['leave_id' => $leave->id, 'status' => $validated['status']]
+            );
+        } catch (\Throwable) {}
+
         return response()->json([
             'success' => true,
-            'message' => 'Leave status updated successfully',
+            'message' => $validated['status'] === 'approved'
+                ? 'تم اعتماد الإجازة وخصمها من رصيد الموظف بنجاح.'
+                : 'تم رفض طلب الإجازة بنجاح.',
             'data' => $leave->load(['employee', 'approver']),
         ]);
     }

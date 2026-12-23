@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
+import { PublicVolunteerCard } from "./PublicVolunteerCard";
 import {
   Heart,
   FileCheck2,
@@ -1413,6 +1414,9 @@ export function PublicPortalView({
             </div>
           </div>
         </div>
+      )}
+      {portalData?.tenant?.id && (
+        <PublicVolunteerCard tenantId={portalData.tenant.id} isAr={locale === "ar"} />
       )}
     </div>
   );

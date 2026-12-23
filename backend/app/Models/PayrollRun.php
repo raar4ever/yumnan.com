@@ -18,6 +18,7 @@ class PayrollRun extends Model
         'employee_gosi',
         'employer_gosi',
         'eosb_provision',
+        'absence_deductions',
         'net_salaries',
         'payment_reference',
         'journal_entry_id',

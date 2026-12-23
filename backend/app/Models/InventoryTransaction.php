@@ -12,9 +12,12 @@ class InventoryTransaction extends Model
     protected $fillable = [
         'tenant_id',
         'item_id',
+        'donor_id',
         'transaction_type',
         'quantity',
         'unit_cost',
+        'batch_number',
+        'expiry_date',
         'related_voucher_id',
         'created_by',
         'journal_entry_id',
@@ -23,7 +26,13 @@ class InventoryTransaction extends Model
     protected $casts = [
         'quantity' => 'integer',
         'unit_cost' => 'float',
+        'expiry_date' => 'date:Y-m-d',
     ];
+
+    public function donor()
+    {
+        return $this->belongsTo(Donor::class, 'donor_id');
+    }
 
     public function item()
     {

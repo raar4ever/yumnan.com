@@ -74,6 +74,8 @@ class SettingsController extends Controller
                     ['role' => 'board_member', 'label' => 'عضو مجلس إدارة', 'accounting' => 'قراءة القوائم والتقارير', 'beneficiaries' => 'قراءة المؤشرات', 'hr' => 'بدون صلاحية', 'governance' => 'الاجتماعات والقرارات والتصويت', 'audit' => 'قراءة', 'settings' => 'بدون صلاحية'],
                     ['role' => 'employee', 'label' => 'موظف تشغيلي', 'accounting' => 'بدون صلاحية', 'beneficiaries' => 'عرض وإدخال أساسي', 'hr' => 'إجازات وعهد شخصية', 'governance' => 'بدون صلاحية', 'audit' => 'بدون صلاحية', 'settings' => 'بدون صلاحية'],
                 ],
+                'role_permissions' => \App\Services\RolePermissionService::matrixForTenant($tenantId),
+                'permission_modules' => \App\Services\RolePermissionService::MODULES,
                 'subscription_summary' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => (bool) $tenant->is_activated,
@@ -315,6 +317,60 @@ class SettingsController extends Controller
                 : "تم تحديث كلمة المرور المؤقتة وتعذّر إرسال البريد: {$err}",
             'invite_sent' => $sent,
             'temporary_password' => $tempPassword,
+        ]);
+    }
+
+    /**
+     * Save editable role permission matrix for the tenant (enforced server-side by EnsureUserRole).
+     */
+    public function updatePermissions(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+
+        $validated = $request->validate([
+            'permissions' => 'required|array|min:1',
+            'permissions.*.role' => 'required|string|in:accountant,auditor,researcher,board_member,hr_manager,fleet_officer,employee',
+            'permissions.*.module' => 'required|string|in:accounting,beneficiaries,donors,hr,governance,inventory,volunteers,correspondence,fleet,settings',
+            'permissions.*.can_view' => 'required|boolean',
+            'permissions.*.can_create' => 'required|boolean',
+            'permissions.*.can_edit' => 'required|boolean',
+            'permissions.*.can_delete' => 'required|boolean',
+            'permissions.*.can_approve' => 'required|boolean',
+        ]);
+
+        foreach ($validated['permissions'] as $row) {
+            \Illuminate\Support\Facades\DB::table('tenant_role_permissions')->updateOrInsert(
+                [
+                    'tenant_id' => $tenantId,
+                    'role' => $row['role'],
+                    'module' => $row['module'],
+                ],
+                [
+                    'can_view' => (bool) $row['can_view'],
+                    'can_create' => (bool) $row['can_create'],
+                    'can_edit' => (bool) $row['can_edit'],
+                    'can_delete' => (bool) $row['can_delete'],
+                    'can_approve' => (bool) $row['can_approve'],
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'auth',
+                'update',
+                'تحديث مصفوفة الصلاحيات المخصصة للأدوار على الخادم بواسطة ' . $request->user()->name,
+                ['updated_rows' => count($validated['permissions'])]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حفظ مصفوفة الصلاحيات وتفعيلها فوراً على الخادم.',
+            'data' => \App\Services\RolePermissionService::matrixForTenant($tenantId),
         ]);
     }
 }

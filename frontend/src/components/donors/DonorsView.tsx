@@ -328,6 +328,24 @@ export function DonorsView() {
   const [isDonorModalOpen, setIsDonorModalOpen] = useState(false);
   const [submittingDonor, setSubmittingDonor] = useState(false);
   const [donorForm, setDonorForm] = useState<DonorFormState>(INITIAL_DONOR_FORM);
+  const [thankYouFeedback, setThankYouFeedback] = useState<string | null>(null);
+
+  const handleSendThankYou = async (donorId: number) => {
+    setThankYouFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string; thank_you_text?: string }>(
+        `/tenant/donors/${donorId}/thank-you`,
+        {
+          method: "POST",
+          body: JSON.stringify({ send_email: true }),
+        }
+      );
+      setThankYouFeedback(res?.message || tr("تم إرسال رسالة الشكر وتوثيقها بنجاح.", "Thank-you sent."));
+      await fetchData();
+    } catch (err: unknown) {
+      setThankYouFeedback(err instanceof Error ? err.message : tr("تعذّر إرسال رسالة الشكر.", "Failed."));
+    }
+  };
 
   // New Waqf Drawer State
   const [isWaqfModalOpen, setIsWaqfModalOpen] = useState(false);
@@ -1026,6 +1044,14 @@ export function DonorsView() {
                                 <FileText className="w-3.5 h-3.5 text-brand" />
                                 <span>{t("donors.view_statement")}</span>
                               </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void handleSendThankYou(d.id)}
+                                title={tr("إرسال وتوثيق رسالة شكر للمتبرع", "Send thank-you message")}
+                              >
+                                <span>{tr("رسالة شكر", "Thank You")}</span>
+                              </Button>
                             </div>
                           </td>
                         </tr>
@@ -1629,6 +1655,15 @@ export function DonorsView() {
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("مرجع عقد منصة إيجار (اختياري)", "Ejar Contract Ref (Optional)")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={(leaseForm as any).ejar_contract_ref || ""}
+                onChange={(e) => setLeaseForm({ ...leaseForm, ...({ ejar_contract_ref: e.target.value } as any) })}
+              />
+            </Field>
             <Field label={t("donors.tenant_name")} required>
               <Input
                 type="text"
@@ -1787,15 +1822,43 @@ export function DonorsView() {
             </Field>
           </div>
 
-          <Field label={t("donors.phone")}>
-            <Input
-              type="text"
-              dir="ltr"
-              className="font-mono text-start"
-              value={donorForm.phone}
-              onChange={(e) => setDonorForm({ ...donorForm, phone: e.target.value })}
-            />
-          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t("donors.phone")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={donorForm.phone}
+                onChange={(e) => setDonorForm({ ...donorForm, phone: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("البريد الإلكتروني", "Email")}>
+              <Input
+                type="email"
+                dir="ltr"
+                className="font-mono text-start"
+                value={(donorForm as any).email || ""}
+                onChange={(e) => setDonorForm({ ...donorForm, ...({ email: e.target.value } as any) })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("المدينة", "City")}>
+              <Input
+                type="text"
+                value={(donorForm as any).city || ""}
+                onChange={(e) => setDonorForm({ ...donorForm, ...({ city: e.target.value } as any) })}
+              />
+            </Field>
+            <Field label={tr("ملاحظات المتبرع", "Notes")}>
+              <Input
+                type="text"
+                value={(donorForm as any).notes || ""}
+                onChange={(e) => setDonorForm({ ...donorForm, ...({ notes: e.target.value } as any) })}
+              />
+            </Field>
+          </div>
 
           <p className="text-xs text-ink-muted bg-surface-muted border border-line rounded-control p-3">
             {tr(
@@ -1847,6 +1910,59 @@ export function DonorsView() {
               onChange={(e) => setWaqfForm({ ...waqfForm, waqf_deed_number: e.target.value })}
             />
           </Field>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("اسم الناظر", "Nazir Name")}>
+              <Input
+                type="text"
+                value={(waqfForm as any).nazir_name || ""}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ nazir_name: e.target.value } as any) })}
+              />
+            </Field>
+            <Field label={tr("جوال الناظر", "Nazir Phone")}>
+              <Input
+                type="text"
+                dir="ltr"
+                className="font-mono text-start"
+                value={(waqfForm as any).nazir_phone || ""}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ nazir_phone: e.target.value } as any) })}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Field label={`${tr("التقييم السوقي", "Market Valuation")} (${currency})`}>
+              <Input
+                type="number"
+                min={0}
+                className="font-mono"
+                value={(waqfForm as any).market_valuation || ""}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ market_valuation: parseFloat(e.target.value) || 0 } as any) })}
+              />
+            </Field>
+            <Field label={tr("نسبة الإهلاك السنوي (%)", "Annual Dep. (%)")}>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                className="font-mono"
+                value={(waqfForm as any).annual_depreciation_rate ?? 0}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ annual_depreciation_rate: parseFloat(e.target.value) || 0 } as any) })}
+              />
+            </Field>
+            <Field label={tr("احتياطي الصيانة (%)", "Maintenance Reserve (%)")}>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                className="font-mono"
+                value={(waqfForm as any).maintenance_reserve_rate ?? 10}
+                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ maintenance_reserve_rate: parseFloat(e.target.value) || 0 } as any) })}
+              />
+            </Field>
+          </div>
 
           <Field label={`${t("donors.annual_rental")} (${currency})`} required>
             <Input

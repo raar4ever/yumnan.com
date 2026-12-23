@@ -86,6 +86,8 @@ class CorrespondenceController extends Controller
             'urgency_level' => 'required|in:normal,urgent,immediate',
             'correspondence_date' => 'required|date',
             'due_date' => 'nullable|date',
+            'reminder_date' => 'nullable|date',
+            'parent_correspondence_id' => 'nullable|exists:correspondence_records,id',
             'summary' => 'nullable|string|max:2000',
             'action_required' => 'nullable|string|max:255',
             'assigned_department' => 'nullable|string|max:100',
@@ -94,7 +96,20 @@ class CorrespondenceController extends Controller
             'signatory_title' => 'nullable|string|max:100',
             'signatory_name' => 'nullable|string|max:150',
             'attachment_url' => 'nullable|string|max:500',
+            'attachment_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xlsx|max:10240',
         ]);
+
+        $attachmentUrl = $validated['attachment_url'] ?? null;
+        if ($request->hasFile('attachment_file')) {
+            $file = $request->file('attachment_file');
+            $dir = public_path('uploads/correspondence');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $filename = 'corr-' . $tenantId . '-' . time() . '.' . strtolower($file->getClientOriginalExtension() ?: 'pdf');
+            $file->move($dir, $filename);
+            $attachmentUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/uploads/correspondence/' . $filename;
+        }
 
         $trackingNumber = $validated['reference_number'] ?? ('CORR-' . date('Y') . '-' . str_pad((string) rand(100, 9999), 4, '0', STR_PAD_LEFT));
 
@@ -117,6 +132,8 @@ class CorrespondenceController extends Controller
             'urgency_level' => $validated['urgency_level'],
             'correspondence_date' => $validated['correspondence_date'],
             'due_date' => $validated['due_date'] ?? null,
+            'reminder_date' => $validated['reminder_date'] ?? null,
+            'parent_correspondence_id' => $validated['parent_correspondence_id'] ?? null,
             'summary' => $validated['summary'] ?? null,
             'action_required' => $validated['action_required'] ?? null,
             'assigned_department' => $validated['assigned_department'] ?? null,
@@ -124,7 +141,7 @@ class CorrespondenceController extends Controller
             'letter_content' => $validated['letter_content'] ?? null,
             'signatory_title' => $validated['signatory_title'] ?? 'المدير التنفيذي',
             'signatory_name' => $validated['signatory_name'] ?? $request->user()->name,
-            'attachment_url' => $validated['attachment_url'] ?? null,
+            'attachment_url' => $attachmentUrl,
             'status' => 'registered',
         ]);
 

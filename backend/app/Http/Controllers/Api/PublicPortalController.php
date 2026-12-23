@@ -451,4 +451,39 @@ class PublicPortalController extends Controller
             ],
         ], 201);
     }
+
+    /**
+     * Public volunteer registration from the NGO's public portal.
+     */
+    public function registerVolunteer(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tenant_id' => 'required|exists:tenants,id',
+            'opportunity_id' => 'nullable|exists:volunteer_opportunities,id',
+            'full_name' => 'required|string|max:150',
+            'national_id' => 'nullable|string|max:30',
+            'phone' => 'required|string|max:40',
+            'email' => 'nullable|email|max:150',
+            'skills' => 'nullable|string|max:1000',
+        ]);
+
+        $id = \Illuminate\Support\Facades\DB::table('volunteer_registrations')->insertGetId([
+            'tenant_id' => $validated['tenant_id'],
+            'opportunity_id' => $validated['opportunity_id'] ?? null,
+            'full_name' => $validated['full_name'],
+            'national_id' => $validated['national_id'] ?? null,
+            'phone' => $validated['phone'],
+            'email' => $validated['email'] ?? null,
+            'skills' => $validated['skills'] ?? null,
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم استلام طلب تسجيلك كمتطوع بنجاح، وسيتواصل معك فريق التطوع قريباً.',
+            'data' => ['registration_id' => $id, 'status' => 'pending'],
+        ], 201);
+    }
 }

@@ -207,6 +207,7 @@ export function CorrespondenceView() {
 
   // New Record Drawer
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<CreateFormState>(createInitialForm);
 
@@ -256,11 +257,24 @@ export function CorrespondenceView() {
     e.preventDefault();
     try {
       setSubmitting(true);
-      await apiRequest("/tenant/correspondence", {
-        method: "POST",
-        body: JSON.stringify(form),
-      });
+      if (attachmentFile) {
+        const fd = new FormData();
+        Object.entries(form as Record<string, any>).forEach(([k, v]) => {
+          if (v !== null && v !== undefined && v !== "") fd.append(k, String(v));
+        });
+        fd.append("attachment_file", attachmentFile);
+        await apiRequest("/tenant/correspondence", {
+          method: "POST",
+          body: fd,
+        });
+      } else {
+        await apiRequest("/tenant/correspondence", {
+          method: "POST",
+          body: JSON.stringify(form),
+        });
+      }
       setIsModalOpen(false);
+      setAttachmentFile(null);
       setForm(createInitialForm());
       await fetchData();
     } catch (err) {
@@ -1143,6 +1157,41 @@ export function CorrespondenceView() {
                 type="date"
                 value={form.due_date}
                 onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+              />
+            </Field>
+
+            <Field label={isAr ? "تاريخ التذكير والمتابعة" : "Reminder Date"}>
+              <Input
+                type="date"
+                value={(form as any).reminder_date || ""}
+                onChange={(e) => setForm({ ...form, ...({ reminder_date: e.target.value } as any) })}
+              />
+            </Field>
+
+            <Field label={isAr ? "ربط كرد على معاملة سابقة (اختياري)" : "Reply To Original Record (Optional)"}>
+              <Select
+                value={(form as any).parent_correspondence_id || ""}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    ...({ parent_correspondence_id: e.target.value ? Number(e.target.value) : null } as any),
+                  })
+                }
+              >
+                <option value="">{isAr ? "— معاملة مستقلة —" : "— Standalone —"}</option>
+                {(data?.records ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.reference_number || r.tracking_number} — {r.subject}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label={isAr ? "مرفق المعاملة (PDF / صورة / Word)" : "Attachment File"} className="sm:col-span-2">
+              <Input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xlsx"
+                onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
               />
             </Field>
 

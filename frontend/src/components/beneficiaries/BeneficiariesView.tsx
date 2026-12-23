@@ -14,6 +14,7 @@ import { Field, Input, Select, Textarea } from "../ui/Field";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { BeneficiaryProfileDrawer } from "./BeneficiaryProfileDrawer";
 import {
   Users,
   RefreshCw,
@@ -52,6 +53,8 @@ interface BeneficiaryItem {
   full_name: string;
   national_id: string;
   phone: string;
+  city?: string;
+  housing_type?: string;
   marital_status: string;
   family_members_count: number;
   monthly_income: number;
@@ -115,6 +118,8 @@ interface BeneficiaryFormState {
   full_name: string;
   national_id: string;
   phone: string;
+  city?: string;
+  housing_type?: string;
   marital_status: string;
   family_members_count: number;
   monthly_income: number;
@@ -155,10 +160,12 @@ const INITIAL_CREATE_FORM: BeneficiaryFormState = {
   full_name: "",
   national_id: "",
   phone: "",
+  city: "",
+  housing_type: "rented",
   marital_status: "married",
-  family_members_count: 4,
-  monthly_income: 3000,
-  monthly_expenses: 5500,
+  family_members_count: 1,
+  monthly_income: 0,
+  monthly_expenses: 0,
   social_status_category: "impoverished",
 };
 
@@ -187,6 +194,52 @@ export function BeneficiariesView() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [submittingBeneficiary, setSubmittingBeneficiary] = useState(false);
   const [formData, setFormData] = useState<BeneficiaryFormState>(INITIAL_CREATE_FORM);
+  const [profileBeneficiaryId, setProfileBeneficiaryId] = useState<number | null>(null);
+  const [idCheckMsg, setIdCheckMsg] = useState<{ type: "error" | "warn" | "ok"; text: string } | null>(null);
+
+  const checkNationalIdLive = async (rawId: string, excludeId?: number) => {
+    const clean = rawId.replace(/\D+/g, "");
+    if (!clean) {
+      setIdCheckMsg(null);
+      return;
+    }
+    if (!/^[12]\d{9}$/.test(clean)) {
+      setIdCheckMsg({
+        type: "warn",
+        text: tr("الهوية الوطنية/الإقامة يجب أن تتكون من 10 أرقام وتبدأ بـ 1 أو 2.", "Saudi ID must be 10 digits starting with 1 or 2."),
+      });
+      return;
+    }
+    try {
+      const qs = new URLSearchParams({ national_id: clean, ...(excludeId ? { exclude_id: String(excludeId) } : {}) });
+      const res = await apiRequest<{
+        valid_checksum?: boolean;
+        is_duplicate?: boolean;
+        duplicate?: { full_name: string; file_number: string };
+      }>(`/tenant/beneficiaries/check-id?${qs.toString()}`);
+      if (res?.is_duplicate && res.duplicate) {
+        setIdCheckMsg({
+          type: "error",
+          text: tr(
+            `تحذير تكرار: رقم الهوية مسجل مسبقاً للمستفيد (${res.duplicate.full_name} — ${res.duplicate.file_number}).`,
+            `Duplicate ID: already registered to ${res.duplicate.full_name} (${res.duplicate.file_number}).`
+          ),
+        });
+      } else if (res?.valid_checksum === false) {
+        setIdCheckMsg({
+          type: "warn",
+          text: tr("تنبيه: رقم الهوية لا يطابق خوارزمية التحقق القياسية.", "Warning: ID checksum does not match standard validation."),
+        });
+      } else {
+        setIdCheckMsg({
+          type: "ok",
+          text: tr("رقم الهوية صالح وغير مكرر.", "National ID is valid and unique."),
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   // Edit Drawer State
   const [editingBeneficiary, setEditingBeneficiary] = useState<BeneficiaryItem | null>(null);
@@ -755,14 +808,23 @@ export function BeneficiariesView() {
                             <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                           </td>
                           <td className="px-4 py-3 text-end">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleOpenEditModal(b)}
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>{t("common.edit")}</span>
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setProfileBeneficiaryId(b.id)}
+                              >
+                                <span>{tr("الملف والمرفقات", "File & Timeline")}</span>
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleOpenEditModal(b)}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>{t("common.edit")}</span>
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1122,8 +1184,25 @@ export function BeneficiariesView() {
                 dir="ltr"
                 className="font-mono text-start"
                 value={formData.national_id}
-                onChange={(e) => setFormData({ ...formData, national_id: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFormData({ ...formData, national_id: val });
+                  void checkNationalIdLive(val);
+                }}
               />
+              {idCheckMsg && (
+                <p
+                  className={`text-2xs font-semibold mt-1 ${
+                    idCheckMsg.type === "error"
+                      ? "text-rose-700"
+                      : idCheckMsg.type === "warn"
+                      ? "text-amber-700"
+                      : "text-emerald-700"
+                  }`}
+                >
+                  {idCheckMsg.text}
+                </p>
+              )}
             </Field>
             <Field label={t("beneficiaries.phone")} required>
               <Input
@@ -1134,6 +1213,27 @@ export function BeneficiariesView() {
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label={tr("المدينة", "City")}>
+              <Input
+                type="text"
+                value={formData.city || ""}
+                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+              />
+            </Field>
+            <Field label={tr("نوع السكن", "Housing Type")}>
+              <Select
+                value={formData.housing_type || "rented"}
+                onChange={(e) => setFormData({ ...formData, housing_type: e.target.value })}
+              >
+                <option value="rented">{tr("إيجار", "Rented")}</option>
+                <option value="owned">{tr("ملك", "Owned")}</option>
+                <option value="charity">{tr("سكن خيري", "Charity Housing")}</option>
+                <option value="other">{tr("أخرى", "Other")}</option>
+              </Select>
             </Field>
           </div>
 
@@ -1591,6 +1691,13 @@ export function BeneficiariesView() {
           </div>
         )}
       </Drawer>
+
+      <BeneficiaryProfileDrawer
+        beneficiaryId={profileBeneficiaryId}
+        isAr={isAr}
+        onClose={() => setProfileBeneficiaryId(null)}
+        onUpdated={() => void fetchData()}
+      />
     </div>
   );
 }

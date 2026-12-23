@@ -20,6 +20,8 @@ class CorrespondenceRecord extends Model
         'urgency_level',
         'correspondence_date',
         'due_date',
+        'reminder_date',
+        'parent_correspondence_id',
         'summary',
         'action_required',
         'assigned_department',

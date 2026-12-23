@@ -25,6 +25,8 @@ class Employee extends Model
         'gosi_number',
         'iban',
         'hire_date',
+        'annual_leave_balance',
+        'used_leave_days',
         'qiwa_contract_number',
         'contract_end_date',
         'id_expiry_date',
@@ -36,6 +38,8 @@ class Employee extends Model
         'housing_allowance' => 'float',
         'transport_allowance' => 'float',
         'hire_date' => 'date',
+        'annual_leave_balance' => 'float',
+        'used_leave_days' => 'float',
         'contract_end_date' => 'date',
         'id_expiry_date' => 'date',
     ];
@@ -43,7 +47,36 @@ class Employee extends Model
     protected $appends = [
         'total_salary',
         'gosi_deduction',
+        'remaining_leave_balance',
+        'eosb_accrued',
     ];
+
+    public function getRemainingLeaveBalanceAttribute(): float
+    {
+        $annual = (float) ($this->annual_leave_balance ?? 21);
+        $used = (float) ($this->used_leave_days ?? 0);
+        return round(max(0, $annual - $used), 2);
+    }
+
+    /**
+     * Saudi Labor Law End-of-Service Benefit (EOSB):
+     * 0.5 month salary per year for first 5 years + 1 full month salary per year after 5 years.
+     */
+    public function getEosbAccruedAttribute(): float
+    {
+        if (!$this->hire_date) {
+            return 0.0;
+        }
+        $days = max(0, $this->hire_date->diffInDays(now(), false));
+        if ($days <= 0) {
+            return 0.0;
+        }
+        $years = $days / 365.25;
+        $monthlyWage = (float) $this->basic_salary + (float) $this->housing_allowance + (float) $this->transport_allowance;
+        $first5 = min($years, 5.0) * ($monthlyWage * 0.5);
+        $after5 = max(0.0, $years - 5.0) * $monthlyWage;
+        return round($first5 + $after5, 2);
+    }
 
     public function tenant()
     {

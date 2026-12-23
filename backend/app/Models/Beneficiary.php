@@ -15,6 +15,8 @@ class Beneficiary extends Model
         'full_name',
         'national_id',
         'phone',
+        'city',
+        'housing_type',
         'iban',
         'bank_name',
         'marital_status',
@@ -24,6 +26,7 @@ class Beneficiary extends Model
         'poverty_line_gap',
         'social_status_category',
         'status',
+        'attachments_json',
     ];
 
     protected $casts = [
@@ -31,6 +34,7 @@ class Beneficiary extends Model
         'monthly_expenses' => 'float',
         'poverty_line_gap' => 'float',
         'family_members_count' => 'integer',
+        'attachments_json' => 'array',
     ];
 
     public function dependents()

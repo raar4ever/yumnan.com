@@ -17,12 +17,15 @@ class InventoryItem extends Model
         'current_stock',
         'reorder_level',
         'estimated_unit_value',
+        'batch_number',
+        'expiry_date',
     ];
 
     protected $casts = [
         'current_stock' => 'integer',
         'reorder_level' => 'integer',
         'estimated_unit_value' => 'float',
+        'expiry_date' => 'date:Y-m-d',
     ];
 
     protected $appends = [

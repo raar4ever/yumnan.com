@@ -11,16 +11,21 @@ class Donor extends Model
 
     protected $fillable = [
         'tenant_id',
+        'donor_number',
         'donor_type',
         'name',
         'phone',
         'email',
+        'city',
+        'notes',
+        'last_thanked_at',
         'donor_tier',
         'total_contributions',
     ];
 
     protected $casts = [
         'total_contributions' => 'float',
+        'last_thanked_at' => 'datetime',
     ];
 
     public function tenant()

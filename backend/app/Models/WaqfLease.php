@@ -13,6 +13,7 @@ class WaqfLease extends Model
         'tenant_id',
         'awqaf_asset_id',
         'contract_number',
+        'ejar_contract_ref',
         'tenant_name',
         'tenant_id_number',
         'tenant_phone',

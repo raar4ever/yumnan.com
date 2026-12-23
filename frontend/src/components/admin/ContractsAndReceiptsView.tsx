@@ -465,8 +465,21 @@ export function ContractsAndReceiptsView() {
                         {isExpanded && installments.length > 0 && (
                           <tr className="bg-surface-muted/40">
                             <td colSpan={6} className="p-3">
-                              <div className="text-[11px] font-bold text-ink mb-2">
-                                {isAr ? `جدول الدفعات والاستحقاقات (${installments.length})` : `Installments Schedule (${installments.length})`}
+                              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <div className="text-[11px] font-bold text-ink">
+                                  {isAr ? `جدول الدفعات والاستحقاقات (${installments.length})` : `Installments Schedule (${installments.length})`}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPrintContract(c);
+                                    setTimeout(() => window.print(), 250);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand text-white text-[11px] font-bold hover:opacity-90 cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5" />
+                                  <span>{isAr ? "طباعة جدول الدفعات" : "Print Schedule"}</span>
+                                </button>
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                                 {installments.map((inst: any) => {

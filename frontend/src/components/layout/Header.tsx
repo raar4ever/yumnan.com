@@ -38,12 +38,13 @@ interface HeaderProps {
 
 interface NotificationItem {
   id: string;
-  category: "fleet" | "beneficiaries" | "hr" | "governance" | "inventory";
+  category: "fleet" | "beneficiaries" | "hr" | "governance" | "inventory" | "correspondence" | "volunteers";
   severity: "warning" | "info" | "success" | "danger";
   title: string;
   message: string;
   target_tab: string;
   time_ago: string;
+  is_read?: boolean;
 }
 
 const TAB_LABEL_MAP: Record<string, string> = {
@@ -83,6 +84,7 @@ export function Header({
   const { t, locale, toggleLocale } = useLanguage();
   const { user, tenant, logout } = useAuth();
   const isSuperAdmin = user?.user_type === "super_admin";
+  const isTenantContext = !isSuperAdmin || Boolean(tenant) || !currentTab.startsWith("admin-");
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -93,7 +95,7 @@ export function Header({
   const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (isSuperAdmin) return;
+    if (!isTenantContext) return;
     const fetchNotifications = async () => {
       try {
         const res = await apiRequest<{ unread_count: number; notifications: NotificationItem[] }>("/tenant/notifications");
@@ -106,7 +108,7 @@ export function Header({
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 60000);
     return () => clearInterval(interval);
-  }, [isSuperAdmin]);
+  }, [isTenantContext, currentTab]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -130,9 +132,28 @@ export function Header({
     { id: "board_member", labelAr: "عضو مجلس الإدارة", labelEn: "Board Member", icon: Shield },
   ];
 
-  const handleNotificationClick = (targetTab: string) => {
+  const handleNotificationClick = async (item: NotificationItem) => {
     setIsNotificationsOpen(false);
-    onSelectTab?.(targetTab);
+    if (!item.is_read) {
+      setNotifications((prev) => prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)));
+      setUnreadCount((c) => Math.max(0, c - 1));
+      apiRequest("/tenant/notifications/mark-read", {
+        method: "POST",
+        body: JSON.stringify({ notification_key: item.id }),
+      }).catch(() => {});
+    }
+    onSelectTab?.(item.target_tab);
+  };
+
+  const handleMarkAllRead = async () => {
+    const keys = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    if (keys.length === 0) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+    await apiRequest("/tenant/notifications/mark-read", {
+      method: "POST",
+      body: JSON.stringify({ notification_keys: keys }),
+    }).catch(() => {});
   };
 
   const getCategoryIcon = (category: NotificationItem["category"]) => {
@@ -205,14 +226,15 @@ export function Header({
           </button>
         )}
 
-        {/* Notifications Bell (Tenant Users) */}
-        {!isSuperAdmin && (
+        {/* Notifications Bell (Tenant Context including Operational Preview) */}
+        {isTenantContext && (
           <div className="relative" ref={notificationsRef}>
             <button
               type="button"
               onClick={() => setIsNotificationsOpen((prev) => !prev)}
               className="relative p-2 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 text-zinc-600 transition-colors cursor-pointer"
-              aria-label="Notifications"
+              aria-label={locale === "ar" ? "مركز الإشعارات" : "Notifications"}
+              title={locale === "ar" ? "مركز الإشعارات" : "Notifications"}
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
@@ -223,14 +245,27 @@ export function Header({
             </button>
 
             {isNotificationsOpen && (
-              <div className="absolute end-0 mt-2 w-80 bg-white rounded-2xl border border-zinc-200 shadow-xl overflow-hidden z-50">
-                <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-900">
-                    {locale === "ar" ? "مركز التنبيهات" : "Notifications"}
-                  </span>
-                  <span className="text-2xs font-semibold text-zinc-500">{unreadCount}</span>
+              <div className="absolute end-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 bg-white rounded-2xl border border-zinc-200 shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-zinc-100 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-zinc-900">
+                      {locale === "ar" ? "مركز الإشعارات والتنبيهات" : "Notification Center"}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-zinc-100 text-2xs font-bold text-zinc-600 font-mono">
+                      {unreadCount}
+                    </span>
+                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      className="text-2xs font-bold text-brand hover:underline cursor-pointer"
+                    >
+                      {locale === "ar" ? "تحديد الكل كمقروء" : "Mark all read"}
+                    </button>
+                  )}
                 </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-zinc-100">
+                <div className="max-h-80 overflow-y-auto divide-y divide-zinc-100">
                   {notifications.length === 0 ? (
                     <div className="p-6 text-center text-xs text-zinc-400">
                       {locale === "ar" ? "لا توجد تنبيهات حالية" : "All caught up"}
@@ -240,13 +275,19 @@ export function Header({
                       <button
                         key={n.id}
                         type="button"
-                        onClick={() => handleNotificationClick(n.target_tab)}
-                        className="w-full p-3.5 text-start hover:bg-zinc-50 transition-colors flex items-start gap-2.5 cursor-pointer"
+                        onClick={() => handleNotificationClick(n)}
+                        className={`w-full p-3.5 text-start hover:bg-zinc-50 transition-colors flex items-start gap-2.5 cursor-pointer ${
+                          n.is_read ? "opacity-65" : "bg-brand/[0.03]"
+                        }`}
                       >
                         <div className="mt-0.5 shrink-0">{getCategoryIcon(n.category)}</div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-zinc-900 truncate">{n.title}</p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-zinc-900 truncate">{n.title}</p>
+                            {!n.is_read && <span className="w-2 h-2 rounded-full bg-brand shrink-0" />}
+                          </div>
                           <p className="text-2xs text-zinc-500 mt-0.5 line-clamp-2">{n.message}</p>
+                          <span className="text-[10px] text-zinc-400 mt-1 block">{n.time_ago}</span>
                         </div>
                       </button>
                     ))

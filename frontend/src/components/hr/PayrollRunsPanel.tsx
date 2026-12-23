@@ -18,6 +18,7 @@ interface PayrollRunRow {
   employee_gosi: number;
   employer_gosi: number;
   eosb_provision: number;
+  absence_deductions?: number;
   net_salaries: number;
   payment_reference: string | null;
   journal_entry?: { id: number; entry_number: string } | null;
@@ -155,6 +156,7 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
                 <th className="py-2.5 px-3 text-start">{tr("الإجمالي", "Gross")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("تأمينات (موظف/منشأة)", "GOSI (Emp/Er)")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("مخصص نهاية الخدمة", "EOSB")}</th>
+                <th className="py-2.5 px-3 text-start">{tr("خصم الغياب", "Absence Ded.")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("الصافي", "Net")}</th>
                 <th className="py-2.5 px-3 text-start">{tr("الحالة / القيد", "Status / JE")}</th>
                 <th className="py-2.5 px-3 text-end">{tr("إجراء", "Action")}</th>
@@ -173,6 +175,9 @@ export function PayrollRunsPanel({ isAr, currency }: { isAr: boolean; currency: 
                   </td>
                   <td className="py-2.5 px-3 font-mono text-ink-soft">
                     {Number(r.eosb_provision).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-rose-700">
+                    {Number(r.absence_deductions ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
                   </td>
                   <td className="py-2.5 px-3 font-mono font-bold text-success">
                     {Number(r.net_salaries).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}
