@@ -15,6 +15,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
+import { maskPhone } from "../../lib/masking";
 import { cn } from "../../lib/cn";
 import {
   Settings as SettingsIcon,
@@ -30,6 +31,7 @@ import {
   Save,
   UserCheck,
   Lock,
+  Mail,
 } from "lucide-react";
 
 type SettingsTab = "profile" | "transparency" | "users";
@@ -351,6 +353,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
   };
 
   const getRoleLabel = (role: string) => {
+    if (role === "distributor") return isAr ? "مسؤول التوزيع والتسليمات" : "Distribution Officer";
     if (role === "accountant") return isAr ? "محاسب مالي" : "Accountant";
     if (role === "auditor") return isAr ? "مدقق داخلي" : "Auditor";
     if (KNOWN_ROLES.has(role)) {
@@ -399,12 +402,26 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
   const disclosures = data?.disclosures ?? [];
   const users = data?.users ?? [];
 
+  const isUsersMode = activeTab === "users";
+
   return (
     <div className="space-y-6">
       <PageHeader
-        icon={<SettingsIcon className="w-5 h-5" />}
-        title={t("settings.title")}
-        subtitle={t("settings.subtitle")}
+        icon={isUsersMode ? <Users className="w-5 h-5" /> : <SettingsIcon className="w-5 h-5" />}
+        title={
+          isUsersMode
+            ? isAr
+              ? "المستخدمون والصلاحيات"
+              : "Users & Permissions"
+            : t("settings.title")
+        }
+        subtitle={
+          isUsersMode
+            ? isAr
+              ? "إدارة حسابات فريق العمل والدعوات البريدية ومصفوفة الصلاحيات"
+              : "Manage team accounts, email invitations, and role permissions"
+            : t("settings.subtitle")
+        }
         actions={
           <>
             {activeTab === "transparency" && (
@@ -709,7 +726,13 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               {userFeedback.text}
             </div>
           )}
-          {users.length === 0 ? (
+          {loading && !data ? (
+            <SurfaceCard className="p-5 space-y-3 animate-pulse">
+              <div className="h-10 rounded-control bg-surface-muted" />
+              <div className="h-10 rounded-control bg-surface-muted" />
+              <div className="h-10 rounded-control bg-surface-muted" />
+            </SurfaceCard>
+          ) : users.length === 0 ? (
             <EmptyState
               icon={Users}
               title={isAr ? "لا يوجد مستخدمون" : "No team members"}
@@ -750,7 +773,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                         </td>
                         <td className="py-3.5 px-4 text-ink-soft font-mono text-xs">{u.email}</td>
                         <td className="py-3.5 px-4 text-ink-soft font-mono text-xs tabular-nums">
-                          {u.phone}
+                          <bdi dir="ltr">{maskPhone(u.phone)}</bdi>
                         </td>
                         <td className="py-3.5 px-4">
                           <Badge tone="neutral">{getRoleLabel(u.user_type)}</Badge>
@@ -784,8 +807,10 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                                 {isAr ? "قُبلت:" : "Accepted:"} {formatArabicDateTime(u.invite_accepted_at)}
                               </span>
                             )}
-                            <button
+                            <Button
                               type="button"
+                              variant="secondary"
+                              size="sm"
                               onClick={async () => {
                                 setUserFeedback(null);
                                 try {
@@ -808,10 +833,10 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                                   });
                                 }
                               }}
-                              className="text-2xs font-bold text-brand hover:underline cursor-pointer"
                             >
-                              {isAr ? "إرسال دعوة" : "Send invite"}
-                            </button>
+                              <Mail className="w-3.5 h-3.5" />
+                              <span>{isAr ? "إرسال دعوة" : "Send invite"}</span>
+                            </Button>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">

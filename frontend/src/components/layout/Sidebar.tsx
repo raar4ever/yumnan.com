@@ -278,11 +278,11 @@ export function Sidebar({
       )}
 
       {/* Navigation Groups */}
-      <nav className={`flex-1 ${isCollapsed ? "px-2 py-3 space-y-3" : "px-3 py-3 space-y-5"} overflow-y-auto`}>
+      <nav className={`flex-1 ${isCollapsed ? "px-2 py-2.5 space-y-2.5" : "px-2.5 py-2.5 pb-8 space-y-3"} overflow-y-auto`}>
         {sections.map((section, idx) => (
-          <div key={idx} className="space-y-1">
+          <div key={idx} className="space-y-0.5">
             {!isCollapsed ? (
-              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
+              <p className="px-2.5 pb-0.5 text-[11px] font-semibold text-ink-muted">
                 {"titleAr" in section && "titleEn" in section
                   ? locale === "ar"
                     ? String(section.titleAr)
@@ -290,7 +290,7 @@ export function Sidebar({
                   : t(section.titleKey)}
               </p>
             ) : (
-              idx > 0 && <div className="h-px bg-line my-2 mx-1" />
+              idx > 0 && <div className="h-px bg-line my-1.5 mx-1" />
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
@@ -305,15 +305,16 @@ export function Sidebar({
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => {
                       onSelectTab(item.id);
                       if (onCloseMobile) onCloseMobile();
                     }}
                     title={isCollapsed ? itemLabel : undefined}
-                    className={`w-full flex items-center rounded-lg text-sm font-medium transition-colors cursor-pointer relative group ${
+                    className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
                       isCollapsed
-                        ? "justify-center p-2.5"
-                        : "gap-2.5 px-2.5 py-2"
+                        ? "justify-center p-2"
+                        : "gap-2.5 px-2.5 py-1.5"
                     } ${
                       isActive
                         ? "bg-brand text-brand-fg font-semibold"

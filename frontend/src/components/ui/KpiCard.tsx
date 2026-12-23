@@ -39,9 +39,9 @@ export function KpiCard({
         )}
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap">
-        <span className={`text-2xl font-semibold tabular-nums leading-tight ${accentTextMap[tone]}`}>
+        <bdi dir="ltr" className={`text-2xl font-semibold tabular-nums leading-tight ${accentTextMap[tone]}`}>
           {value}
-        </span>
+        </bdi>
         {unit && <span className="text-xs font-medium text-ink-muted">{unit}</span>}
       </div>
       {subtext && (

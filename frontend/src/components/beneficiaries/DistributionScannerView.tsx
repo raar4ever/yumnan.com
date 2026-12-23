@@ -172,8 +172,12 @@ export function DistributionScannerView() {
             <h2 className="text-sm font-semibold text-ink">المسح السريع لتأكيد التسليم</h2>
           </div>
           <div className="flex items-center gap-2 text-xs text-ink-muted">
-            <Badge tone="warning">جاهز: {readyCount}</Badge>
-            <Badge tone="success">تم التسليم: {deliveredCount}</Badge>
+            <Badge tone="warning">
+              جاهز: {loading && entitlements.length === 0 ? "—" : readyCount}
+            </Badge>
+            <Badge tone="success">
+              تم التسليم: {loading && entitlements.length === 0 ? "—" : deliveredCount}
+            </Badge>
           </div>
         </div>
 
