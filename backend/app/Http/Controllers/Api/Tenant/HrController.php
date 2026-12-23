@@ -181,6 +181,17 @@ class HrController extends Controller
             'iban.regex' => 'صيغة الآيبان السعودي يجب أن تبدأ بـ SA متبوعة بـ 22 رقماً.',
         ]);
 
+        if (!empty($validated['iban']) && !\App\Support\SaudiValidators::isValidSaudiIban($validated['iban'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الآيبان السعودي للموظف غير صالح حسابياً (فشل التحقق القياسي ISO 13616 MOD-97).',
+            ], 422);
+        }
+
+        if (!empty($validated['iban'])) {
+            $validated['iban'] = strtoupper($validated['iban']);
+        }
+
         $employee->update($validated);
 
         return response()->json([

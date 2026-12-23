@@ -187,7 +187,8 @@ class SettingsController extends Controller
         $inviteSent = false;
         $inviteError = null;
         if ($sendInvite) {
-            $smtp = \App\Models\PlatformSetting::applyMailConfig();
+            \App\Models\PlatformSetting::applyMailConfig();
+            $smtp = \App\Models\PlatformSetting::current();
             $loginUrl = rtrim((string) env('FRONTEND_URL', 'https://yumnan.com'), '/') . '/login';
             $ngoName = $tenant?->ngo_name ?? 'منصة يمنان';
             $subject = "دعوة انضمام إلى {$ngoName} — منصة يمنان";
@@ -214,8 +215,8 @@ class SettingsController extends Controller
                     'purpose' => 'invite',
                     'status' => $inviteSent ? 'sent' : 'failed',
                     'error_message' => $inviteError,
-                    'smtp_host' => $smtp->smtp_host ?? config('mail.mailers.smtp.host'),
-                    'encryption' => $smtp->smtp_encryption ?? config('mail.mailers.smtp.encryption'),
+                    'smtp_host' => $smtp->mail_host ?: config('mail.mailers.smtp.host'),
+                    'encryption' => $smtp->mail_encryption ?: config('mail.mailers.smtp.encryption'),
                     'created_at' => now(),
                 ]);
             }

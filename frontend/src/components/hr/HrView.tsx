@@ -369,6 +369,8 @@ export function HrView() {
   // New Employee Drawer
   const [isEmpModalOpen, setIsEmpModalOpen] = useState(false);
   const [submittingEmp, setSubmittingEmp] = useState(false);
+  const [empError, setEmpError] = useState<string | null>(null);
+  const [editEmpError, setEditEmpError] = useState<string | null>(null);
   const [empForm, setEmpForm] = useState<EmpFormState>(createInitialEmpForm);
 
   // Edit Employee Drawer
@@ -473,6 +475,7 @@ export function HrView() {
 
   const handleOpenEditEmployee = (emp: EmployeeItem) => {
     setEditingEmployee(emp);
+    setEditEmpError(null);
     setEditEmpForm({
       full_name: emp.full_name,
       job_title: emp.job_title,
@@ -493,6 +496,7 @@ export function HrView() {
     e.preventDefault();
     if (!editingEmployee) return;
     setSubmittingEditEmp(true);
+    setEditEmpError(null);
     try {
       const res = await apiRequest<ApiResponse<EmployeeItem>>(`/tenant/hr/employees/${editingEmployee.id}`, {
         method: "PUT",
@@ -503,7 +507,7 @@ export function HrView() {
         await fetchData();
       }
     } catch (err: unknown) {
-      console.error("Failed to update employee", err);
+      setEditEmpError(err instanceof Error ? err.message : tr("تعذّر تحديث بيانات الموظف", "Failed to update employee"));
     } finally {
       setSubmittingEditEmp(false);
     }
@@ -511,6 +515,7 @@ export function HrView() {
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEmpError(null);
     try {
       setSubmittingEmp(true);
       await apiRequest<ApiResponse<EmployeeItem>>("/tenant/hr/employees", {
@@ -521,7 +526,7 @@ export function HrView() {
       setEmpForm(createInitialEmpForm());
       await fetchData();
     } catch (err: unknown) {
-      console.error("Failed to create employee:", err);
+      setEmpError(err instanceof Error ? err.message : tr("تعذّر تسجيل الموظف. تحقق من صحة رقم الآيبان والبيانات.", "Failed to create employee"));
     } finally {
       setSubmittingEmp(false);
     }
@@ -1561,6 +1566,11 @@ export function HrView() {
         }
       >
         <form id={EMP_CREATE_FORM_ID} onSubmit={handleCreateEmployee} className="space-y-4">
+          {empError && (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+              {empError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={t("hr.emp_code")} required>
               <Input
@@ -1734,6 +1744,11 @@ export function HrView() {
         }
       >
         <form id={EMP_EDIT_FORM_ID} onSubmit={handleUpdateEmployee} className="space-y-4">
+          {editEmpError && (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+              {editEmpError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={t("hr.full_name")} required>
               <Input

@@ -819,6 +819,7 @@ export function GovernanceView() {
                       <th className="px-4 py-2.5 text-start">{t("governance.standard_code")}</th>
                       <th className="px-4 py-2.5 text-start">{t("governance.standard_name")}</th>
                       <th className="px-4 py-2.5 text-start">{t("governance.dimension")}</th>
+                      <th className="px-4 py-2.5 text-start">{tr("المقيّم والدليل", "Evaluator & Evidence")}</th>
                       <th className="px-4 py-2.5 text-center">{t("governance.achieved")}</th>
                       <th className="px-4 py-2.5 text-center">{t("common.status")}</th>
                       <th className="px-4 py-2.5 text-end">{t("common.actions")}</th>
@@ -828,6 +829,8 @@ export function GovernanceView() {
                     {standards.map((st) => {
                       const dimensionMeta = getDimensionMeta(st.dimension);
                       const statusMeta = getComplianceStatusMeta(st.status);
+                      const isLocked = Boolean((st as any).is_locked);
+                      const evaluatorName = (st as any).evaluator_name as string | null;
                       return (
                         <tr
                           key={st.id}
@@ -842,19 +845,35 @@ export function GovernanceView() {
                           <td className="px-4 py-3">
                             <Badge tone={dimensionMeta.tone}>{dimensionMeta.label}</Badge>
                           </td>
+                          <td className="px-4 py-3 text-2xs text-ink-soft">
+                            <div>{evaluatorName || tr("لم يُقيّم بعد", "Not evaluated")}</div>
+                            {st.evidence_path && (
+                              <div dir="ltr" className="font-mono text-brand truncate max-w-[180px]">
+                                {st.evidence_path}
+                              </div>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-center font-mono font-bold text-success tabular-nums">
                             {st.achieved_score}%
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                            <div className="flex flex-col items-center gap-1">
+                              <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                              {isLocked && (
+                                <Badge tone="brand" className="text-[10px]">
+                                  {tr("معتمد ومقفول", "Approved & Locked")}
+                                </Badge>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-3 text-end">
                             <Button
                               variant="ghost"
                               size="icon"
+                              disabled={isLocked}
                               onClick={() => handleOpenUpdateModal(st)}
                               aria-label={t("governance.update_standard")}
-                              title={t("governance.update_standard")}
+                              title={isLocked ? tr("مقفول", "Locked") : t("governance.update_standard")}
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </Button>
