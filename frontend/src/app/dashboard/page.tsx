@@ -125,13 +125,19 @@ export default function DashboardPage() {
     activeRole === "distributor" &&
     (currentTab === "users-permissions" || currentTab === "settings");
 
+  const isPermissionsLoading =
+    activeRole !== "admin" &&
+    !isAdminRouteBlocked &&
+    !isDistributorBlockedTab &&
+    spatieAllowedTabs === null;
+
   const isTabAllowedForRole =
     !isAdminRouteBlocked &&
     !isDistributorBlockedTab &&
     (activeRole === "admin" ||
       (spatieAllowedTabs
         ? spatieAllowedTabs.includes(currentTab)
-        : currentTab === "dashboard" || currentTab === "distribution" || currentTab === "public-portal"));
+        : true));
 
   // Fetch live Spatie permissions whenever tenant context, activeRole, or saved matrix changes
   useEffect(() => {
@@ -389,6 +395,11 @@ export default function DashboardPage() {
             ) : (
               <ExecutiveOverviewView onNavigateTab={selectTab} />
             )
+          ) : isPermissionsLoading ? (
+            <div className="max-w-lg mx-auto my-16 p-8 text-center space-y-3">
+              <RefreshCw className="w-6 h-6 animate-spin text-brand mx-auto" />
+              <p className="text-xs font-medium text-ink-muted">جاري تحديث صلاحيات الدور...</p>
+            </div>
           ) : !isTabAllowedForRole ? (
             <div className="max-w-lg mx-auto my-12 p-8 rounded-card bg-surface border border-line shadow-card text-center space-y-4">
               <div className="w-12 h-12 rounded-control bg-danger-soft border border-danger/20 text-danger font-mono font-semibold text-base flex items-center justify-center mx-auto">
