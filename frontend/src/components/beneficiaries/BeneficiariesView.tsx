@@ -318,18 +318,21 @@ export function BeneficiariesView() {
   }, []);
 
   const handleOpenEditModal = (b: BeneficiaryItem) => {
+    setEditError(null);
     setEditingBeneficiary(b);
     setEditFormData({
       full_name: b.full_name,
       national_id: b.national_id,
       phone: b.phone,
+      city: (b as any).city || "",
+      housing_type: (b as any).housing_type || "rented",
       marital_status: b.marital_status || "married",
       family_members_count: b.family_members_count || 1,
       monthly_income: Number(b.monthly_income) || 0,
       monthly_expenses: Number(b.monthly_expenses) || 0,
       social_status_category: b.social_status_category || "impoverished",
-      status: b.status || "active",
-    });
+      status: b.status || "pending_verification",
+    } as any);
   };
 
   const handleCreateBeneficiary = async (e: React.FormEvent) => {
@@ -1462,7 +1465,10 @@ export function BeneficiariesView() {
                 value={editFormData.status}
                 onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
               >
-                <option value="active">{tr("نشط", "Active")}</option>
+                <option value="pending_verification">{tr("قيد التحقق", "Pending Verification")}</option>
+                <option value="active">{tr("مفعّل", "Active")}</option>
+                <option value="missing_documents">{tr("ناقص مستندات", "Missing Docs")}</option>
+                <option value="rejected">{tr("مرفوض", "Rejected")}</option>
                 <option value="suspended">{tr("موقوف", "Suspended")}</option>
                 <option value="archived">{tr("مؤرشف", "Archived")}</option>
               </Select>

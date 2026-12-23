@@ -457,7 +457,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   const stMeta = profile ? STATUS_META[profile.status] || STATUS_META.pending_verification : null;
 
   return (
-    <div dir="rtl" className="min-h-screen bg-canvas text-ink pb-16">
+    <div dir="rtl" className="min-h-screen bg-canvas text-ink pb-24">
       {/* NGO Branded Top Header */}
       <header className="bg-surface border-b border-line print:hidden">
         <div className="max-w-3xl mx-auto px-4 py-4 space-y-3">
@@ -979,77 +979,44 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
               </div>
             )}
 
-            {/* Desktop Navigation Tabs (hidden on mobile where fixed bottom bar takes over) */}
-            <nav className="hidden sm:grid grid-cols-5 gap-1.5 bg-surface p-1.5 rounded-card border border-line print:hidden">
-              {[
-                { id: "home", label: "الرئيسية", icon: Home },
-                { id: "aid", label: "طلباتي", icon: FileText },
-                { id: "card", label: "بطاقتي", icon: CreditCard },
-                { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
-                { id: "account", label: "حسابي", icon: User, badge: dashboard.unread_notifications_count || 0 },
-              ].map((tItem) => {
-                const Icon = tItem.icon;
-                const active = dashTab === tItem.id;
-                return (
-                  <button
-                    key={tItem.id}
-                    type="button"
-                    onClick={() => {
-                      setDashTab(tItem.id as any);
-                      resetMessages();
-                    }}
-                    className={`relative py-2 px-1 rounded-control text-xs font-medium flex flex-col items-center gap-1 transition-colors ${
-                      active ? "bg-brand text-brand-fg" : "text-ink-soft hover:bg-surface-muted"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span className="truncate max-w-full">{tItem.label}</span>
-                    {tItem.badge ? (
-                      <span className="absolute top-1 end-1 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
-                        {tItem.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Fixed Mobile Bottom Navigation Bar */}
+            {/* Unified Fixed Bottom Navigation Bar (mobile-first, visible across all screen widths) */}
             <nav
               aria-label="التنقل السفلي"
-              className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line px-2 py-1.5 grid grid-cols-5 gap-1 print:hidden"
+              className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line shadow-[0_-2px_10px_rgba(15,23,42,0.06)] print:hidden"
             >
-              {[
-                { id: "home", label: "الرئيسية", icon: Home },
-                { id: "aid", label: "طلباتي", icon: FileText },
-                { id: "card", label: "بطاقتي", icon: CreditCard },
-                { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
-                { id: "account", label: "حسابي", icon: User, badge: dashboard.unread_notifications_count || 0 },
-              ].map((tItem) => {
-                const Icon = tItem.icon;
-                const active = dashTab === tItem.id;
-                return (
-                  <button
-                    key={tItem.id}
-                    type="button"
-                    onClick={() => {
-                      setDashTab(tItem.id as any);
-                      resetMessages();
-                    }}
-                    className={`relative py-1.5 px-1 rounded-control text-[11px] font-medium flex flex-col items-center gap-0.5 transition-colors ${
-                      active ? "text-brand bg-brand/10 font-semibold" : "text-ink-muted"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span className="truncate max-w-full">{tItem.label}</span>
-                    {tItem.badge ? (
-                      <span className="absolute top-0.5 end-1.5 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
-                        {tItem.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+              <div className="max-w-3xl mx-auto px-2 py-1.5 grid grid-cols-5 gap-1">
+                {[
+                  { id: "home", label: "الرئيسية", icon: Home },
+                  { id: "aid", label: "طلباتي", icon: FileText },
+                  { id: "card", label: "بطاقتي", icon: CreditCard },
+                  { id: "entitlements", label: "الاستلامات", icon: Package, badge: dashboard.ready_entitlements?.length || 0 },
+                  { id: "account", label: "حسابي", icon: User, badge: dashboard.unread_notifications_count || 0 },
+                ].map((tItem) => {
+                  const Icon = tItem.icon;
+                  const active = dashTab === tItem.id;
+                  return (
+                    <button
+                      key={tItem.id}
+                      type="button"
+                      onClick={() => {
+                        setDashTab(tItem.id as any);
+                        resetMessages();
+                      }}
+                      className={`relative py-2 px-1 rounded-control text-xs font-medium flex flex-col items-center gap-1 transition-colors ${
+                        active ? "text-brand bg-brand/10 font-semibold" : "text-ink-muted hover:bg-surface-muted"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span className="truncate max-w-full">{tItem.label}</span>
+                      {tItem.badge ? (
+                        <span className="absolute top-1 end-2 min-w-4 h-4 px-1 rounded-full bg-danger text-white text-[10px] font-mono flex items-center justify-center">
+                          {tItem.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
             </nav>
 
             {/* TAB 1 (HOME) & TAB 3 (CARD): DIGITAL CARD, PROFILE, FAMILY & UPCOMING */}

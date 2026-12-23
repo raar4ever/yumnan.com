@@ -177,6 +177,20 @@ class BeneficiaryPortalController extends Controller
 
         $shortSlug = $tenant->domain_subdomain ?: (string) $tenant->id;
 
+        // Fall back contact phone/email to the NGO's primary active admin user from DB if not explicitly set on tenant
+        $primaryAdmin = \App\Models\User::where('tenant_id', $tenant->id)
+            ->where('user_type', 'admin')
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->first(['phone', 'email']);
+
+        $contactPhone = !empty($tenant->contact_phone)
+            ? $tenant->contact_phone
+            : ($primaryAdmin?->phone ? \App\Support\SaudiValidators::normalizeSaudiPhone($primaryAdmin->phone) : null);
+        $contactEmail = !empty($tenant->contact_email)
+            ? $tenant->contact_email
+            : ($primaryAdmin?->email ?: null);
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -188,8 +202,8 @@ class BeneficiaryPortalController extends Controller
                 'portal_logo_url' => $tenant->portal_logo_url,
                 'national_address' => $tenant->national_address,
                 'working_hours' => $tenant->working_hours,
-                'contact_phone' => $tenant->contact_phone,
-                'contact_email' => $tenant->contact_email,
+                'contact_phone' => $contactPhone,
+                'contact_email' => $contactEmail,
                 'contact_whatsapp' => $tenant->contact_whatsapp,
                 'beneficiary_registration_open' => $tenant->beneficiary_registration_open !== false,
                 'portal_url' => "https://yumnan.com/ngo/{$shortSlug}/beneficiary",
