@@ -144,20 +144,7 @@ class BeneficiaryController extends Controller
         } while (Beneficiary::where('card_code', $cardCode)->exists());
 
         $now = now();
-        $hijriDate = $now->format('Y-m-d');
-        if (class_exists(\IntlDateFormatter::class)) {
-            $fmt = new \IntlDateFormatter(
-                'ar_SA@calendar=islamic-umalqura',
-                \IntlDateFormatter::LONG,
-                \IntlDateFormatter::NONE,
-                'Asia/Riyadh',
-                \IntlDateFormatter::TRADITIONAL
-            );
-            $f = $fmt->format($now);
-            if (is_string($f) && $f !== '') {
-                $hijriDate = $f;
-            }
-        }
+        $hijriDate = \App\Support\HijriDate::format($now);
 
         $lat = isset($validated['location_lat']) ? round((float) $validated['location_lat'], 7) : null;
         $lng = isset($validated['location_lng']) ? round((float) $validated['location_lng'], 7) : null;

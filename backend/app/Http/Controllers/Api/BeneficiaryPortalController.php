@@ -606,20 +606,7 @@ class BeneficiaryPortalController extends Controller
 
     private function formatHijriDate(\Carbon\CarbonInterface $date): string
     {
-        if (class_exists(\IntlDateFormatter::class)) {
-            $fmt = new \IntlDateFormatter(
-                'ar_SA@calendar=islamic-umalqura',
-                \IntlDateFormatter::LONG,
-                \IntlDateFormatter::NONE,
-                'Asia/Riyadh',
-                \IntlDateFormatter::TRADITIONAL
-            );
-            $formatted = $fmt->format($date);
-            if (is_string($formatted) && $formatted !== '') {
-                return $formatted;
-            }
-        }
-        return $date->format('Y-m-d');
+        return \App\Support\HijriDate::format($date);
     }
 
     /**

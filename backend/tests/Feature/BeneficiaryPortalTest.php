@@ -380,7 +380,9 @@ class BeneficiaryPortalTest extends TestCase
         $appNo = $res->json('data.application_number');
         $this->assertStringStartsWith('APP-', (string) $appNo);
         $this->assertNotEmpty($res->json('data.application_date_gregorian'));
-        $this->assertNotEmpty($res->json('data.application_date_hijri'));
+        $hijri = (string) $res->json('data.application_date_hijri');
+        $this->assertNotEmpty($hijri);
+        $this->assertNotSame($res->json('data.application_date_gregorian'), $hijri);
         $this->assertStringStartsWith('AID-', (string) $res->json('data.aid_request_number'));
 
         $ben = Beneficiary::where('tenant_id', $tenant->id)->where('national_id', '1088776655')->firstOrFail();
