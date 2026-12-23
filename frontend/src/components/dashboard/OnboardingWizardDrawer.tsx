@@ -37,8 +37,11 @@ export function OnboardingWizardDrawer({
   const [profile, setProfile] = useState({ ngo_name: "", tax_number: "", national_address: "" });
   // Step 2: Bank Account
   const [bank, setBank] = useState({ account_name: "", bank_name: "", iban: "", opening_balance: "0" });
-  // Step 3: Fiscal Year Lock
+  // Step 3: Fiscal Year + COA Template + Cost Center
+  const [fiscalYearStart, setFiscalYearStart] = useState(`${new Date().getFullYear()}-01-01`);
+  const [fiscalYearEnd, setFiscalYearEnd] = useState(`${new Date().getFullYear()}-12-31`);
   const [fiscalLock, setFiscalLock] = useState("");
+  const [ccForm, setCcForm] = useState({ center_code: "", center_name: "", category: "program", allocated_budget: "0" });
   // Step 4: Invite Accountant / Auditor
   const [invite, setInvite] = useState({ name: "", email: "", phone: "", user_type: "accountant" });
 
@@ -57,11 +60,11 @@ export function OnboardingWizardDrawer({
   };
 
   const stepTitles = [
-    tr("1. استكمال ملف الجمعية", "1. Organization Profile"),
-    tr("2. الحساب البنكي والآيبان", "2. Bank Account & IBAN"),
-    tr("3. السنة المالية وإقفال الفترة", "3. Fiscal Period Setup"),
-    tr("4. دعوة المحاسب أو المدقق", "4. Invite Team Member"),
-    tr("5. معايير الحوكمة (المركز الوطني)", "5. NCNP Governance Standards"),
+    tr("1. ملف الجمعية والترخيص", "1. Organization Profile"),
+    tr("2. الحساب البنكي بالآيبان والرصيد الافتتاحي", "2. Bank Account & IBAN"),
+    tr("3. السنة المالية وقالب دليل الحسابات ومراكز التكلفة", "3. Fiscal Year, NCNP COA & Cost Centers"),
+    tr("4. دعوة المحاسب أو المدقق بالبريد", "4. Invite Team Member"),
+    tr("5. معايير الحوكمة (المركز الوطني NCNP)", "5. NCNP Governance Standards"),
   ];
 
   return (
@@ -248,14 +251,52 @@ export function OnboardingWizardDrawer({
         )}
 
         {stepIdx === 2 && (
-          <div className="space-y-3">
-            <p className="text-xs text-ink-soft leading-relaxed">
-              {tr(
-                "يمكنك تحديد تاريخ إقفال الفترة المالية السابقة (اختياري) لمنع أي ترحيل محاسبي قبل بداية السنة المالية الحالية.",
-                "Optionally set a fiscal period lock date to prevent postings prior to the current fiscal year."
-              )}
-            </p>
-            <Field label={tr("تاريخ إقفال الفترة المالية (اختياري)", "Fiscal Lock Date (optional)")}>
+          <div className="space-y-4">
+            <div className="p-3 rounded-card border border-line bg-surface-muted/40 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-ink">{tr("قالب دليل الحسابات القياسي (NCNP)", "Standard NCNP Chart of Accounts")}</span>
+                <Button
+                  size="sm"
+                  variant="accent"
+                  disabled={busy}
+                  onClick={() =>
+                    runAction(async () => {
+                      const res = await apiRequest<{ message?: string }>("/tenant/accounting/apply-ncnp-template", {
+                        method: "POST",
+                        body: JSON.stringify({}),
+                      });
+                      return res?.message || tr("تم تطبيق قالب دليل الحسابات (NCNP).", "NCNP COA template applied.");
+                    })
+                  }
+                >
+                  {tr("تطبيق قالب دليل الحسابات", "Apply NCNP Template")}
+                </Button>
+              </div>
+              <p className="text-2xs text-ink-muted">
+                {tr("يُهيئ الحسابات القياسية للجمعيات الأهلية (البنوك، الزكاة، الصدقات، الأوقاف، المساعدات، الرواتب والتأمينات).", "Initializes standard NCNP non-profit accounts.")}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={tr("بداية السنة المالية", "Fiscal Year Start")}>
+                <Input
+                  type="date"
+                  value={fiscalYearStart}
+                  onChange={(e) => setFiscalYearStart(e.target.value)}
+                  className="font-mono"
+                />
+              </Field>
+              <Field label={tr("نهاية السنة المالية", "Fiscal Year End")}>
+                <Input
+                  type="date"
+                  value={fiscalYearEnd}
+                  onChange={(e) => setFiscalYearEnd(e.target.value)}
+                  className="font-mono"
+                />
+              </Field>
+            </div>
+
+            <Field label={tr("تاريخ إقفال الفترة السابقة (اختياري)", "Prior Period Lock Date (optional)")}>
               <Input
                 type="date"
                 value={fiscalLock}
@@ -269,16 +310,71 @@ export function OnboardingWizardDrawer({
                 runAction(async () => {
                   await apiRequest("/tenant/accounting/fiscal-lock", {
                     method: "PUT",
-                    body: JSON.stringify({ fiscal_lock_date: fiscalLock || null }),
+                    body: JSON.stringify({
+                      fiscal_year_start: fiscalYearStart || null,
+                      fiscal_year_end: fiscalYearEnd || null,
+                      fiscal_lock_date: fiscalLock || null,
+                    }),
                   });
-                  return fiscalLock
-                    ? tr(`تم ضبط إقفال الفترة المالية حتى ${fiscalLock}.`, `Fiscal lock set to ${fiscalLock}.`)
-                    : tr("الفترة المالية مفتوحة للسنة الحالية.", "Fiscal period is open.");
+                  return tr("تم حفظ إعدادات السنة المالية والفترة بنجاح.", "Fiscal year settings saved.");
                 })
               }
             >
-              {busy ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ إعداد الفترة المالية", "Save Fiscal Setting")}
+              {busy ? tr("جارٍ الحفظ...", "Saving...") : tr("حفظ السنة المالية", "Save Fiscal Year")}
             </Button>
+
+            <div className="pt-3 border-t border-line space-y-2.5">
+              <span className="text-xs font-bold text-ink block">{tr("إضافة مركز تكلفة وموازنة (اختياري)", "Add Cost Center & Budget")}</span>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Field label={tr("رمز المركز", "Code")}>
+                  <Input
+                    type="text"
+                    dir="ltr"
+                    value={ccForm.center_code}
+                    onChange={(e) => setCcForm({ ...ccForm, center_code: e.target.value })}
+                    className="font-mono"
+                  />
+                </Field>
+                <Field label={tr("الموازنة (ر.س)", "Budget (SAR)")}>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={ccForm.allocated_budget}
+                    onChange={(e) => setCcForm({ ...ccForm, allocated_budget: e.target.value })}
+                    className="font-mono"
+                  />
+                </Field>
+              </div>
+              <Field label={tr("اسم مركز التكلفة", "Cost Center Name")}>
+                <Input
+                  type="text"
+                  value={ccForm.center_name}
+                  onChange={(e) => setCcForm({ ...ccForm, center_name: e.target.value })}
+                />
+              </Field>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy || !ccForm.center_code || !ccForm.center_name}
+                onClick={() =>
+                  runAction(async () => {
+                    await apiRequest("/tenant/cost-centers", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        center_code: ccForm.center_code,
+                        center_name: ccForm.center_name,
+                        category: ccForm.category,
+                        allocated_budget: Number(ccForm.allocated_budget) || 0,
+                      }),
+                    });
+                    setCcForm({ center_code: "", center_name: "", category: "program", allocated_budget: "0" });
+                    return tr("تمت إضافة مركز التكلفة وموازنته بنجاح.", "Cost center created.");
+                  })
+                }
+              >
+                {tr("إضافة مركز التكلفة", "Add Cost Center")}
+              </Button>
+            </div>
           </div>
         )}
 

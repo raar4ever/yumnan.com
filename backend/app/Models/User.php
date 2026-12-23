@@ -22,6 +22,7 @@ class User extends Authenticatable
         'is_active',
         'must_change_password',
         'invited_at',
+        'invite_accepted_at',
     ];
 
     protected $hidden = [
@@ -37,6 +38,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'invited_at' => 'datetime',
+            'invite_accepted_at' => 'datetime',
         ];
     }
 

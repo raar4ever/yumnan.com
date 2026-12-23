@@ -47,6 +47,7 @@ interface DashboardData {
       target_tab: string;
     }>;
   };
+  has_negative_bank_account?: boolean;
   subscription: {
     status: string;
     is_activated: boolean;
@@ -243,6 +244,21 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           tone="emerald"
         />
       </div>
+
+      {/* Proactive Negative Bank Balance Alert */}
+      {data?.has_negative_bank_account && (
+        <div className="p-3.5 rounded-card bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center justify-between gap-3">
+          <span>
+            {tr(
+              "تنبيه مالي عاجل: يوجد حساب بنكي أو نقدي برصيد سالب في دفتر الأستاذ! يرجى مراجعة الحسابات البنكية والقيود فوراً.",
+              "Urgent Financial Alert: One or more bank/cash accounts have a negative balance in the General Ledger."
+            )}
+          </span>
+          <Button size="sm" variant="danger" onClick={() => onNavigate?.("accounting")}>
+            {tr("مراجعة البنوك", "Review Banks")}
+          </Button>
+        </div>
+      )}
 
       {/* Onboarding Setup Checklist for New / In-Progress Charities */}
       {data?.onboarding_checklist &&

@@ -203,6 +203,25 @@ class DashboardController extends Controller
             ],
         ];
 
+        $hasNegativeBankAccount = \App\Models\ChartOfAccount::where('tenant_id', $tenantId)
+            ->where('account_type', 'asset')
+            ->where('level', '>=', 3)
+            ->where(function ($q) {
+                $q->where('account_code', 'like', '1101%')
+                  ->orWhere('account_code', 'like', '1102%')
+                  ->orWhere('account_code', 'like', '1103%');
+            })
+            ->get()
+            ->contains(function ($acc) use ($tenantId) {
+                $b = (float) \App\Models\JournalEntryLine::join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+                    ->where('journal_entries.tenant_id', $tenantId)
+                    ->where('journal_entries.status', 'posted')
+                    ->where('journal_entry_lines.account_id', $acc->id)
+                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as b')
+                    ->value('b');
+                return $b < -0.009;
+            });
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -211,6 +230,7 @@ class DashboardController extends Controller
                     'total_count' => count($onboardingSteps),
                     'steps' => $onboardingSteps,
                 ],
+                'has_negative_bank_account' => $hasNegativeBankAccount,
                 'subscription' => [
                     'status' => $tenant->subscription_status,
                     'is_activated' => $tenant->is_activated,

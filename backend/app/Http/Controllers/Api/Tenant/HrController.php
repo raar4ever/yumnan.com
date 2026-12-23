@@ -564,6 +564,34 @@ class HrController extends Controller
         $csvRecords = [];
         $validationErrors = [];
 
+        // 1) Establishment / License ID validation
+        if (empty($tenant?->license_number) || str_contains(strtoupper((string) $tenant->license_number), 'DEMO-0000')) {
+            $validationErrors[] = [
+                'employee_id' => 0,
+                'employee_code' => 'ORG-EST',
+                'full_name' => 'بيانات المنشأة (الترخيص)',
+                'reason' => 'رقم ترخيص المنشأة / رقم المنشأة في حماية الأجور غير مكتمل.',
+            ];
+        }
+
+        // 2) Organization Bank Account IBAN validation
+        $orgBank = \App\Models\ChartOfAccount::where('tenant_id', $tenantId)
+            ->where('level', '>=', 3)
+            ->where('account_code', 'like', '1102%')
+            ->whereNotNull('iban')
+            ->where('iban', '!=', '')
+            ->get()
+            ->first(fn ($b) => \App\Support\SaudiValidators::isValidSaudiIban($b->iban));
+
+        if (!$orgBank) {
+            $validationErrors[] = [
+                'employee_id' => -1,
+                'employee_code' => 'ORG-BANK',
+                'full_name' => 'الحساب البنكي للجمعية',
+                'reason' => 'لا يوجد حساب بنكي للجمعية بآيبان سعودي صالح (MOD-97) لإصدار ملف حماية الأجور.',
+            ];
+        }
+
         foreach ($employees as $emp) {
             $basic = (float) $emp->basic_salary;
             $housing = (float) $emp->housing_allowance;

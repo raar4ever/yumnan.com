@@ -119,6 +119,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/journal-entries/{id}/post', [AccountingController::class, 'postJournalEntry']);
                 Route::post('/journal-entries/{id}/reverse', [AccountingController::class, 'reverseJournalEntry']);
                 Route::put('/accounting/fiscal-lock', [AccountingController::class, 'updateFiscalLock']);
+                Route::post('/accounting/apply-ncnp-template', [AccountingController::class, 'applyNcnpTemplate']);
                 Route::get('/bank-accounts', [AccountingController::class, 'bankAccounts']);
                 Route::post('/bank-accounts', [AccountingController::class, 'storeBankAccount']);
                 Route::put('/bank-accounts/{id}', [AccountingController::class, 'updateBankAccount']);

@@ -25,6 +25,8 @@ class Tenant extends Model
         'is_demo',
         'activated_by',
         'fiscal_lock_date',
+        'fiscal_year_start',
+        'fiscal_year_end',
         'notes',
     ];
 

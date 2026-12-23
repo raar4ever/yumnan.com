@@ -38,6 +38,9 @@ class SettingsController extends Controller
                 $log = $inviteLogsByEmail->get($u->email);
                 $arr['invite_status'] = $log ? $log->status : ($u->invited_at ? 'sent' : 'none');
                 $arr['invite_error'] = $log?->error_message;
+                $arr['invite_sent_at'] = $u->invited_at ? $u->invited_at->toIso8601String() : ($log?->created_at ?? null);
+                $arr['invite_delivered_at'] = ($log && $log->status === 'sent') ? $log->created_at : null;
+                $arr['invite_accepted_at'] = $u->invite_accepted_at ? $u->invite_accepted_at->toIso8601String() : null;
                 $arr['must_change_password'] = (bool) ($u->must_change_password ?? false);
                 return $arr;
             });

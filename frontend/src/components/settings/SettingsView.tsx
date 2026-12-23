@@ -63,6 +63,9 @@ interface UserItem {
   must_change_password?: boolean;
   invite_status?: "sent" | "failed" | "none";
   invite_error?: string | null;
+  invite_sent_at?: string | null;
+  invite_delivered_at?: string | null;
+  invite_accepted_at?: string | null;
   created_at: string;
 }
 
@@ -750,6 +753,21 @@ export function SettingsView() {
                             )}
                             {!u.must_change_password && (!u.invite_status || u.invite_status === "none") && (
                               <span className="text-2xs text-ink-muted">—</span>
+                            )}
+                            {u.invite_sent_at && (
+                              <span className="text-[10px] font-mono text-ink-muted block">
+                                {isAr ? "أُرسلت:" : "Sent:"} {String(u.invite_sent_at).slice(0, 16).replace("T", " ")}
+                              </span>
+                            )}
+                            {u.invite_delivered_at && (
+                              <span className="text-[10px] font-mono text-emerald-700 block">
+                                {isAr ? "وصلت:" : "Delivered:"} {String(u.invite_delivered_at).slice(0, 16).replace("T", " ")}
+                              </span>
+                            )}
+                            {u.invite_accepted_at && (
+                              <span className="text-[10px] font-mono text-brand font-bold block">
+                                {isAr ? "قُبلت:" : "Accepted:"} {String(u.invite_accepted_at).slice(0, 16).replace("T", " ")}
+                              </span>
                             )}
                             <button
                               type="button"

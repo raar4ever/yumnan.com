@@ -913,11 +913,18 @@ class AccountingController extends Controller
 
         $validated = $request->validate([
             'fiscal_lock_date' => 'nullable|date',
+            'fiscal_year_start' => 'nullable|date',
+            'fiscal_year_end' => 'nullable|date|after_or_equal:fiscal_year_start',
         ]);
 
-        $tenant->update([
-            'fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null,
-        ]);
+        $updateData = ['fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null];
+        if ($request->has('fiscal_year_start')) {
+            $updateData['fiscal_year_start'] = $validated['fiscal_year_start'];
+        }
+        if ($request->has('fiscal_year_end')) {
+            $updateData['fiscal_year_end'] = $validated['fiscal_year_end'];
+        }
+        $tenant->update($updateData);
 
         try {
             \App\Models\ActivityLog::record(
@@ -927,7 +934,7 @@ class AccountingController extends Controller
                 !empty($validated['fiscal_lock_date'])
                     ? "إقفال الفترة المالية حتى تاريخ {$validated['fiscal_lock_date']}"
                     : 'إعادة فتح الفترة المالية للسماح بالترحيل',
-                ['fiscal_lock_date' => $validated['fiscal_lock_date'] ?? null]
+                $updateData
             );
         } catch (\Throwable) {}
 
@@ -936,7 +943,62 @@ class AccountingController extends Controller
             'message' => $tenant->fiscal_lock_date
                 ? "تم إقفال الفترة المالية حتى تاريخ {$tenant->fiscal_lock_date}."
                 : 'تم فتح الفترة المالية.',
-            'data' => ['fiscal_lock_date' => $tenant->fiscal_lock_date],
+            'data' => [
+                'fiscal_lock_date' => $tenant->fiscal_lock_date,
+                'fiscal_year_start' => $tenant->fiscal_year_start,
+                'fiscal_year_end' => $tenant->fiscal_year_end,
+            ],
+        ]);
+    }
+
+    /**
+     * Apply / ensure the standard NCNP Chart of Accounts template for a new charity.
+     */
+    public function applyNcnpTemplate(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id;
+        $template = [
+            ['1101', 'صندوق النثرية والمقر الرئيسي', 'asset', 'unrestricted', 3],
+            ['1102', 'الحساب البنكي الرئيسي - مصرف الراجحي', 'asset', 'unrestricted', 3],
+            ['1104', 'مخزون المواد والتبرعات العينية', 'asset', 'unrestricted', 3],
+            ['2101', 'رواتب وأجور مستحقة الدفع', 'liability', 'unrestricted', 2],
+            ['2102', 'مستحقات التأمينات الاجتماعية (GOSI)', 'liability', 'unrestricted', 2],
+            ['3101', 'صافي الأصول غير المقيدة', 'net_asset', 'unrestricted', 2],
+            ['4101', 'إيرادات التبرعات العامة والصدقات', 'revenue', 'unrestricted', 2],
+            ['4102', 'إيرادات التبرعات المقيدة', 'revenue', 'temporarily_restricted', 2],
+            ['4103', 'ريع وإيرادات الأوقاف الخيرية', 'revenue', 'permanently_restricted', 2],
+            ['4104', 'إيرادات التبرعات العينية', 'revenue', 'temporarily_restricted', 2],
+            ['4105', 'إيرادات الزكاة المقيدة شرعاً', 'revenue', 'temporarily_restricted', 2],
+            ['5101', 'مصروفات المساعدات النقدية للأسر', 'expense', 'unrestricted', 2],
+            ['5102', 'مصروفات المساعدات العينية والسلال الغذائية', 'expense', 'unrestricted', 2],
+            ['5201', 'الرواتب والأجور والبدلات (الموارد البشرية)', 'expense', 'unrestricted', 2],
+            ['5203', 'حصة صاحب العمل في التأمينات الاجتماعية (GOSI)', 'expense', 'unrestricted', 2],
+        ];
+
+        $created = 0;
+        foreach ($template as [$code, $name, $type, $restriction, $level]) {
+            if (!ChartOfAccount::where('tenant_id', $tenantId)->where('account_code', $code)->exists()) {
+                \App\Services\AccountingPostingService::ensureAccount($tenantId, $code, $name, $type, $restriction, $level);
+                $created++;
+            }
+        }
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'financial',
+                'create',
+                "تطبيق قالب دليل الحسابات القياسي للمركز الوطني (NCNP) — أُضيف {$created} حساب جديد",
+                ['created_count' => $created]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => $created > 0
+                ? "تم تطبيق قالب دليل الحسابات (NCNP) وإضافة ({$created}) حساب قياسي بنجاح."
+                : 'جميع حسابات قالب المركز الوطني (NCNP) مهيأة ومكتملة مسبقاً.',
+            'data' => ['created_count' => $created],
         ]);
     }
 }

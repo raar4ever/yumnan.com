@@ -288,6 +288,7 @@ export function GovernanceView() {
     lock: false,
   });
   const [standardError, setStandardError] = useState<string | null>(null);
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
 
   // Certified Board Meeting Minutes Modal State
   const [selectedMeetingForMinutes, setSelectedMeetingForMinutes] =
@@ -662,6 +663,7 @@ export function GovernanceView() {
   const handleOpenUpdateModal = (st: StandardItem) => {
     setSelectedStandard(st);
     setStandardError(null);
+    setEvidenceFile(null);
     setStandardForm({
       status: st.status,
       achieved_score: st.achieved_score,
@@ -676,15 +678,23 @@ export function GovernanceView() {
     setSubmittingStandard(true);
     setStandardError(null);
     try {
+      const fd = new FormData();
+      fd.append("status", standardForm.status);
+      fd.append("achieved_score", String(standardForm.achieved_score));
+      if (standardForm.evidence_path) fd.append("evidence_path", standardForm.evidence_path);
+      fd.append("lock", standardForm.lock ? "1" : "0");
+      if (evidenceFile) fd.append("evidence_file", evidenceFile);
+
       const res = await apiRequest<ApiResponse<StandardItem>>(
         `/tenant/compliance-tracker/${selectedStandard.id}`,
         {
           method: "POST",
-          body: JSON.stringify(standardForm),
+          body: fd,
         }
       );
       if (res.success) {
         setSelectedStandard(null);
+        setEvidenceFile(null);
         await fetchGovernanceData();
       }
     } catch (err: unknown) {
@@ -867,9 +877,15 @@ export function GovernanceView() {
                           <td className="px-4 py-3 text-2xs text-ink-soft">
                             <div>{evaluatorName || tr("لم يُقيّم بعد", "Not evaluated")}</div>
                             {st.evidence_path && (
-                              <div dir="ltr" className="font-mono text-brand truncate max-w-[180px]">
-                                {st.evidence_path}
-                              </div>
+                              <a
+                                href={st.evidence_path}
+                                target="_blank"
+                                rel="noreferrer"
+                                dir="ltr"
+                                className="font-mono text-brand hover:underline truncate max-w-[180px] block"
+                              >
+                                {tr("عرض الدليل المرفق", "View Evidence")}
+                              </a>
                             )}
                           </td>
                           <td className="px-4 py-3 text-center font-mono font-bold text-success tabular-nums">
@@ -1690,9 +1706,24 @@ export function GovernanceView() {
             </div>
           )}
 
-          <Field label={t("governance.evidence_file")}>
+          <Field label={tr("رفع ملف الدليل الرسمي (PDF / صورة / Word / Excel)", "Upload Official Evidence File")}>
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xlsx"
+              onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)}
+              className="block w-full text-xs text-ink-soft file:me-3 file:py-1.5 file:px-3 file:rounded-control file:border file:border-line file:text-xs file:font-semibold file:bg-surface-muted file:text-ink hover:file:bg-surface cursor-pointer"
+            />
+            {evidenceFile && (
+              <span className="text-2xs text-emerald-700 font-semibold mt-1 block">
+                {tr(`الملف المختار: ${evidenceFile.name}`, `Selected: ${evidenceFile.name}`)}
+              </span>
+            )}
+          </Field>
+
+          <Field label={tr("أو رابط الدليل (اختياري)", "Or Evidence URL (optional)")}>
             <Input
               type="text"
+              dir="ltr"
               value={standardForm.evidence_path}
               onChange={(e) => setStandardForm({ ...standardForm, evidence_path: e.target.value })}
               className="font-mono"

@@ -78,24 +78,49 @@ class GovernanceController extends Controller
             'status' => 'required|in:fully_compliant,partially_compliant,non_compliant,under_review',
             'achieved_score' => 'required|numeric|min:0|max:100',
             'evidence_path' => 'nullable|string|max:500',
+            'evidence_file' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xlsx|max:10240',
             'lock' => 'nullable|boolean',
         ]);
 
-        if ($validated['status'] === 'fully_compliant' && empty($validated['evidence_path']) && empty($standard->evidence_path)) {
+        $evidencePath = $validated['evidence_path'] ?? $standard->evidence_path;
+        if ($request->hasFile('evidence_file')) {
+            $file = $request->file('evidence_file');
+            $dir = public_path('uploads/governance-evidence');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0775, true);
+            }
+            $filename = 'ev-' . $tenantId . '-' . $standard->id . '-' . time() . '.' . strtolower($file->getClientOriginalExtension() ?: 'pdf');
+            $file->move($dir, $filename);
+            $evidencePath = rtrim($request->getSchemeAndHttpHost(), '/') . '/uploads/governance-evidence/' . $filename;
+        }
+
+        if ($validated['status'] === 'fully_compliant' && empty($evidencePath)) {
             return response()->json([
                 'success' => false,
-                'message' => 'لا يمكن اعتماد الامتثال الكامل دون إرفاق رابط أو مرجع الدليل الموثق.',
+                'message' => 'لا يمكن اعتماد الامتثال الكامل دون رفع ملف الدليل الموثق أو إرفاق رابطه.',
             ], 422);
         }
+
+        $shouldLock = $request->boolean('lock', false) || $validated['status'] === 'fully_compliant';
 
         $standard->update([
             'status' => $validated['status'],
             'achieved_score' => $validated['achieved_score'],
-            'evidence_path' => $validated['evidence_path'] ?? $standard->evidence_path,
+            'evidence_path' => $evidencePath,
             'evaluator_name' => $request->user()?->name,
-            'is_locked' => $request->boolean('lock', false),
-            'approved_at' => $request->boolean('lock', false) ? now() : $standard->approved_at,
+            'is_locked' => $shouldLock,
+            'approved_at' => $shouldLock ? now() : $standard->approved_at,
         ]);
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenantId,
+                'governance',
+                $shouldLock ? 'approve' : 'update',
+                "تقييم معيار الحوكمة ({$standard->standard_code}): {$validated['achieved_score']}% بواسطة {$request->user()?->name}" . ($shouldLock ? ' [معتمد ومقفول]' : ''),
+                ['standard_id' => $standard->id, 'evidence_path' => $evidencePath, 'is_locked' => $shouldLock]
+            );
+        } catch (\Throwable) {}
 
         return response()->json([
             'success' => true,

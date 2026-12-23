@@ -125,6 +125,12 @@ class AccountingPostingService
             throw new \RuntimeException("Unbalanced auto-journal entry ({$totalDebit} != {$totalCredit})");
         }
 
+        // Enforce fiscal period lock across all automated postings too
+        $tenant = \App\Models\Tenant::find($tenantId);
+        if ($tenant && !empty($tenant->fiscal_lock_date) && \Carbon\Carbon::parse($entryDate)->lte(\Carbon\Carbon::parse($tenant->fiscal_lock_date))) {
+            abort(422, "الفترة المالية مقفلة حتى تاريخ {$tenant->fiscal_lock_date}. لا يمكن الترحيل في هذا التاريخ.");
+        }
+
         return DB::transaction(function () use ($tenantId, $entryDate, $sourceModule, $sourceId, $description, $lines, $postedBy, $totalDebit) {
             $entry = JournalEntry::create([
                 'tenant_id' => $tenantId,

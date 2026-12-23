@@ -132,9 +132,25 @@ class AuthController extends Controller
             ], 422);
         }
 
+        $wasFirstLogin = (bool) $user->must_change_password;
         $user->password = Hash::make($validated['new_password']);
         $user->must_change_password = false;
+        if ($wasFirstLogin && empty($user->invite_accepted_at)) {
+            $user->invite_accepted_at = now();
+        }
         $user->save();
+
+        if ($wasFirstLogin && $user->tenant_id) {
+            try {
+                \App\Models\ActivityLog::record(
+                    (int) $user->tenant_id,
+                    'auth',
+                    'approve',
+                    "قبول الدعوة وتغيير كلمة المرور الإجباري عند أول دخول بواسطة {$user->name} ({$user->email})",
+                    ['user_id' => $user->id, 'invite_accepted_at' => $user->invite_accepted_at?->toIso8601String()]
+                );
+            } catch (\Throwable) {}
+        }
 
         return response()->json([
             'success' => true,
