@@ -201,6 +201,7 @@ class BeneficiaryPortalController extends Controller
                 'portal_bio' => $tenant->portal_bio,
                 'portal_logo_url' => $tenant->portal_logo_url,
                 'national_address' => $tenant->national_address,
+                'location_map_url' => $tenant->location_map_url,
                 'working_hours' => $tenant->working_hours,
                 'contact_phone' => $contactPhone,
                 'contact_email' => $contactEmail,

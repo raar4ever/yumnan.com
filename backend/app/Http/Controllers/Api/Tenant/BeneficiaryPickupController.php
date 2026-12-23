@@ -273,18 +273,20 @@ class BeneficiaryPickupController extends Controller
     }
 
     /**
-     * Lookup a pickup code (PKP-...) or beneficiary digital card code (YMN-CRD-...) before confirming delivery.
+     * Lookup a pickup code (PKP-...), beneficiary digital card code (YMN-CRD-...),
+     * or Saudi National ID / Iqama barcode (1XXXXXXXXX / 2XXXXXXXXX) before confirming delivery.
      */
     public function lookupCode(Request $request): JsonResponse
     {
         $tenantId = (int) $request->user()->tenant_id;
-        $code = strtoupper(trim((string) $request->query('code', '')));
+        $rawInput = \App\Support\SaudiValidators::toEnglishDigits(trim((string) $request->query('code', '')));
+        $code = strtoupper($rawInput);
         if ($code === '') {
-            return response()->json(['success' => false, 'message' => 'يرجى إدخال أو مسح الكود.'], 422);
+            return response()->json(['success' => false, 'message' => 'يرجى إدخال أو مسح الكود أو الهوية/الإقامة.'], 422);
         }
 
         // 1. Direct pickup code lookup
-        $ent = BeneficiaryEntitlement::with(['beneficiary:id,file_number,full_name,phone,status,card_code', 'inventoryItem:id,item_name,unit_of_measure,current_stock'])
+        $ent = BeneficiaryEntitlement::with(['beneficiary:id,file_number,full_name,national_id,phone,status,card_code', 'inventoryItem:id,item_name,unit_of_measure,current_stock'])
             ->where('tenant_id', $tenantId)
             ->where('pickup_code', $code)
             ->first();
@@ -293,19 +295,47 @@ class BeneficiaryPickupController extends Controller
             return response()->json([
                 'success' => true,
                 'match_type' => 'entitlement',
+                'identification_method' => 'pickup_code',
                 'data' => [
                     'entitlement' => $ent,
-                    'beneficiary' => $ent->beneficiary,
+                    'beneficiary' => [
+                        'id' => $ent->beneficiary?->id,
+                        'file_number' => $ent->beneficiary?->file_number,
+                        'full_name' => $ent->beneficiary?->full_name,
+                        'national_id_masked' => BeneficiaryPortalController::maskNationalId($ent->beneficiary?->national_id),
+                        'status' => $ent->beneficiary?->status,
+                        'card_code' => $ent->beneficiary?->card_code,
+                    ],
                 ],
             ]);
         }
 
-        // 2. Beneficiary card code lookup -> returns beneficiary + ready entitlements
+        // 2. Beneficiary card code or file number lookup
         $ben = Beneficiary::where('tenant_id', $tenantId)
             ->where(function ($q) use ($code) {
                 $q->where('card_code', $code)->orWhere('file_number', $code);
             })
             ->first();
+        $idMethod = 'beneficiary_card';
+        $matchType = 'beneficiary_card';
+
+        // 3. Saudi National ID (1XXXXXXXXX) or Iqama (2XXXXXXXXX) — direct entry or extracted from scanned ID barcode
+        if (!$ben) {
+            $extractedId = null;
+            if (preg_match('/^[12]\d{9}$/', $rawInput)) {
+                $extractedId = $rawInput;
+            } elseif (preg_match('/(?:^|\D)([12]\d{9})(?:\D|$)/', $rawInput, $m)) {
+                $extractedId = $m[1];
+            }
+
+            if ($extractedId) {
+                $ben = Beneficiary::where('tenant_id', $tenantId)
+                    ->where('national_id', $extractedId)
+                    ->first();
+                $idMethod = 'national_id';
+                $matchType = 'national_id';
+            }
+        }
 
         if ($ben) {
             $ready = BeneficiaryEntitlement::with(['inventoryItem:id,item_name,unit_of_measure,current_stock'])
@@ -317,12 +347,14 @@ class BeneficiaryPickupController extends Controller
 
             return response()->json([
                 'success' => true,
-                'match_type' => 'beneficiary_card',
+                'match_type' => $matchType,
+                'identification_method' => $idMethod,
                 'data' => [
                     'beneficiary' => [
                         'id' => $ben->id,
                         'file_number' => $ben->file_number,
                         'full_name' => $ben->full_name,
+                        'national_id_masked' => BeneficiaryPortalController::maskNationalId($ben->national_id),
                         'status' => $ben->status,
                         'card_code' => $ben->card_code,
                     ],
@@ -333,7 +365,7 @@ class BeneficiaryPickupController extends Controller
 
         return response()->json([
             'success' => false,
-            'message' => 'لم يُعثر على كود استلام أو بطاقة مستفيد مطابقة لدى هذه الجمعية.',
+            'message' => 'لم يُعثر على كود استلام أو بطاقة مستفيد أو هوية/إقامة مطابقة لدى هذه الجمعية.',
         ], 404);
     }
 
@@ -349,12 +381,20 @@ class BeneficiaryPickupController extends Controller
         $tenantId = (int) $request->user()->tenant_id;
         $validated = $request->validate([
             'pickup_code' => 'required|string|max:40',
+            'identification_method' => 'nullable|in:pickup_code,beneficiary_card,national_id',
             'notes' => 'nullable|string|max:500',
         ]);
 
+        $idMethod = $validated['identification_method'] ?? 'pickup_code';
+        $idMethodLabel = match ($idMethod) {
+            'beneficiary_card' => 'بطاقة مستفيد',
+            'national_id' => 'هوية/إقامة',
+            default => 'كود مستحق',
+        };
+
         $code = strtoupper(trim($validated['pickup_code']));
 
-        return DB::transaction(function () use ($tenantId, $code, $validated, $request) {
+        return DB::transaction(function () use ($tenantId, $code, $validated, $request, $idMethod, $idMethodLabel) {
             $ent = BeneficiaryEntitlement::where('tenant_id', $tenantId)
                 ->where('pickup_code', $code)
                 ->lockForUpdate()
@@ -508,12 +548,14 @@ class BeneficiaryPickupController extends Controller
                 'notes' => !empty($validated['notes']) ? trim($validated['notes']) : $ent->notes,
             ]);
 
+            $maskedId = BeneficiaryPortalController::maskNationalId($beneficiary->national_id);
+
             BeneficiaryStatusLog::create([
                 'tenant_id' => $tenantId,
                 'beneficiary_id' => $beneficiary->id,
                 'event_type' => 'pickup_confirmed',
                 'title' => "تم تسليم المستحق: {$ent->title}",
-                'notes' => "كود الاستلام: {$ent->pickup_code} — بواسطة: {$request->user()->name}" . ($journalEntry ? " — قيد: {$journalEntry->entry_number}" : ''),
+                'notes' => "كود الاستلام: {$ent->pickup_code} — طريقة التعريف: {$idMethodLabel} — بواسطة: {$request->user()->name}" . ($journalEntry ? " — قيد: {$journalEntry->entry_number}" : ''),
                 'actor_name' => $request->user()->name,
                 'is_read' => false,
             ]);
@@ -523,10 +565,13 @@ class BeneficiaryPickupController extends Controller
                     $tenantId,
                     'beneficiaries',
                     'approve',
-                    "تأكيد تسليم مستحق ({$ent->pickup_code}) للمستفيد {$beneficiary->full_name}: {$ent->title}" . ($journalEntry ? " — قيد {$journalEntry->entry_number}" : ''),
+                    "تأكيد تسليم مستحق ({$ent->pickup_code}) للمستفيد {$beneficiary->full_name} (هوية: {$maskedId}) — طريقة التعريف: {$idMethodLabel}: {$ent->title}" . ($journalEntry ? " — قيد {$journalEntry->entry_number}" : ''),
                     [
                         'entitlement_id' => $ent->id,
                         'pickup_code' => $ent->pickup_code,
+                        'identification_method' => $idMethod,
+                        'identification_method_label' => $idMethodLabel,
+                        'national_id_masked' => $maskedId,
                         'journal_entry_id' => $journalEntry?->id,
                         'inventory_transaction_id' => $invTxId,
                     ]

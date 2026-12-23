@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Beneficiary;
 use App\Models\InventoryItem;
 use App\Models\Tenant;
@@ -203,5 +204,47 @@ class BeneficiaryPortalTest extends TestCase
             ->assertJsonPath('error_code', 'ALREADY_DELIVERED');
 
         $this->assertEquals(8.0, (float) $basket->fresh()->current_stock);
+
+        // 6. Saudi National ID / Iqama barcode lookup + audit trail with masked ID
+        $ent2 = $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/entitlements', [
+            'beneficiary_id' => $beneficiary->id,
+            'entitlement_type' => 'in_kind_basket',
+            'title' => 'سلة إضافية للتحقق بالهوية',
+            'inventory_item_id' => $basket->id,
+            'quantity' => 1,
+            'pickup_location' => 'مستودع الفرع الرئيسي',
+        ])->assertStatus(201);
+        $pickupCode2 = $ent2->json('data.pickup_code');
+
+        // Direct 10-digit Saudi ID lookup
+        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+            ->assertOk()
+            ->assertJsonPath('match_type', 'national_id')
+            ->assertJsonPath('identification_method', 'national_id')
+            ->assertJsonPath('data.beneficiary.national_id_masked', '10******66')
+            ->assertJsonCount(1, 'data.ready_entitlements');
+
+        // Scanned barcode payload containing Saudi ID
+        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=' . urlencode('KSA-ID|1099887766|V1'))
+            ->assertOk()
+            ->assertJsonPath('match_type', 'national_id')
+            ->assertJsonPath('identification_method', 'national_id');
+
+        // Redeem using national_id identification method -> audit log records method & masked ID ONLY
+        $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/redeem', [
+            'pickup_code' => $pickupCode2,
+            'identification_method' => 'national_id',
+        ])->assertOk();
+
+        $auditLog = ActivityLog::where('tenant_id', $tenantA->id)
+            ->where('module', 'beneficiaries')
+            ->where('action', 'approve')
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertStringContainsString('هوية/إقامة', (string) $auditLog->description);
+        $this->assertStringContainsString('10******66', (string) $auditLog->description);
+        $this->assertStringNotContainsString('1099887766', (string) $auditLog->description);
+        $this->assertStringNotContainsString('1099887766', json_encode($auditLog->toArray()));
     }
 }

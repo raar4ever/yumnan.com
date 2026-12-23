@@ -5,7 +5,8 @@ import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
-import { CheckCircle2, Package, QrCode, RefreshCw, Search, ShieldCheck, UserCheck } from "lucide-react";
+import { Camera, CheckCircle2, Package, QrCode, RefreshCw, Search, ShieldCheck, UserCheck } from "lucide-react";
+import { CameraCodeScanner } from "../ui/CameraCodeScanner";
 
 interface BeneficiaryOption {
   id: number;
@@ -31,6 +32,7 @@ export function BeneficiaryPickupPanel({
   // Code scanner / lookup state
   const [scanCode, setScanCode] = useState("");
   const [lookupResult, setLookupResult] = useState<any | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   // Issue entitlement form
   const [issueForm, setIssueForm] = useState({
@@ -78,29 +80,47 @@ export function BeneficiaryPickupPanel({
     void loadAll();
   }, [loadAll]);
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!scanCode.trim()) return;
+  const performLookup = useCallback(async (rawCode: string) => {
+    const trimmed = rawCode.trim();
+    if (!trimmed) return;
     setFeedback(null);
     setLookupResult(null);
     setBusy(true);
     try {
-      const res = await apiRequest<any>(`/tenant/beneficiaries/lookup-code?code=${encodeURIComponent(scanCode.trim())}`);
+      const res = await apiRequest<any>(`/tenant/beneficiaries/lookup-code?code=${encodeURIComponent(trimmed)}`);
       setLookupResult(res);
     } catch (err: unknown) {
-      setFeedback({ ok: false, text: err instanceof Error ? err.message : "لم يُعثر على الكود." });
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "لم يُعثر على الكود أو رقم الهوية." });
     } finally {
       setBusy(false);
     }
+  }, []);
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performLookup(scanCode);
   };
 
-  const handleConfirmPickup = async (pickupCode: string) => {
+  const handleCameraDetected = useCallback(
+    (code: string) => {
+      setCameraOpen(false);
+      setScanCode(code);
+      void performLookup(code);
+    },
+    [performLookup]
+  );
+
+  const handleConfirmPickup = async (pickupCode: string, identificationMethod?: string) => {
     setFeedback(null);
     setBusy(true);
     try {
+      const method = identificationMethod || lookupResult?.identification_method || "pickup_code";
       const res = await apiRequest<any>("/tenant/beneficiaries/redeem", {
         method: "POST",
-        body: JSON.stringify({ pickup_code: pickupCode }),
+        body: JSON.stringify({
+          pickup_code: pickupCode,
+          identification_method: method,
+        }),
       });
       if (res?.data?.entitlement) {
         const updated = res.data.entitlement;
@@ -236,14 +256,24 @@ export function BeneficiaryPickupPanel({
             dir="ltr"
             value={scanCode}
             onChange={(e) => setScanCode(e.target.value)}
-            placeholder="PKP-XXXX-XXXX أو YMN-CRD-XXXXXXXX"
+            placeholder="كود الاستلام (PKP) أو البطاقة (YMN-CRD) أو الهوية/الإقامة"
             className="flex-1 px-3 py-2 rounded-control border border-line bg-surface font-mono text-xs text-end"
           />
-          <Button type="submit" variant="primary" size="sm" disabled={busy}>
-            <Search className="w-3.5 h-3.5" />
-            <span>تحقق من الكود</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCameraOpen(true)}>
+              <Camera className="w-3.5 h-3.5" />
+              <span>مسح بالكاميرا</span>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={busy}>
+              <Search className="w-3.5 h-3.5" />
+              <span>تحقق</span>
+            </Button>
+          </div>
         </form>
+
+        {cameraOpen && (
+          <CameraCodeScanner onDetected={handleCameraDetected} onClose={() => setCameraOpen(false)} />
+        )}
 
         {lookupResult?.match_type === "entitlement" && lookupResult.data?.entitlement && (
           <div className="p-4 rounded-control bg-surface-muted border border-line text-xs space-y-2.5">
@@ -265,7 +295,7 @@ export function BeneficiaryPickupPanel({
                 variant="accent"
                 size="sm"
                 disabled={busy}
-                onClick={() => handleConfirmPickup(lookupResult.data.entitlement.pickup_code)}
+                onClick={() => handleConfirmPickup(lookupResult.data.entitlement.pickup_code, "pickup_code")}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>تأكيد التسليم والخصم التلقائي</span>
@@ -274,11 +304,23 @@ export function BeneficiaryPickupPanel({
           </div>
         )}
 
-        {lookupResult?.match_type === "beneficiary_card" && (
+        {(lookupResult?.match_type === "beneficiary_card" || lookupResult?.match_type === "national_id") && (
           <div className="p-4 rounded-control bg-surface-muted border border-line text-xs space-y-2.5">
-            <p className="font-semibold text-ink">
-              بطاقة المستفيد: {lookupResult.data.beneficiary?.full_name} ({lookupResult.data.beneficiary?.file_number})
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold text-ink">
+                {lookupResult.data.beneficiary?.full_name} ({lookupResult.data.beneficiary?.file_number})
+              </p>
+              <div className="flex items-center gap-2">
+                {lookupResult.data.beneficiary?.national_id_masked && (
+                  <span className="font-mono text-2xs text-ink-muted" dir="ltr">
+                    {lookupResult.data.beneficiary.national_id_masked}
+                  </span>
+                )}
+                <Badge tone="brand">
+                  {lookupResult.match_type === "national_id" ? "تعريف: هوية/إقامة" : "تعريف: بطاقة مستفيد"}
+                </Badge>
+              </div>
+            </div>
             {!lookupResult.data.ready_entitlements?.length ? (
               <p className="text-ink-muted">لا توجد مستحقات جاهزة للتسليم لهذا المستفيد حالياً.</p>
             ) : (
@@ -289,7 +331,17 @@ export function BeneficiaryPickupPanel({
                       <p className="font-semibold text-ink">{e.title}</p>
                       <p className="font-mono text-2xs text-ink-muted">{e.pickup_code}</p>
                     </div>
-                    <Button variant="accent" size="sm" disabled={busy} onClick={() => handleConfirmPickup(e.pickup_code)}>
+                    <Button
+                      variant="accent"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        handleConfirmPickup(
+                          e.pickup_code,
+                          lookupResult.identification_method || lookupResult.match_type
+                        )
+                      }
+                    >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>تأكيد التسليم</span>
                     </Button>

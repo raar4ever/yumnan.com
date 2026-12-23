@@ -15,6 +15,7 @@ interface TenantPortalFields {
   license_number?: string | null;
   domain_subdomain?: string | null;
   national_address?: string | null;
+  location_map_url?: string | null;
   tax_number?: string | null;
   portal_bio?: string | null;
   portal_logo_url?: string | null;
@@ -40,6 +41,7 @@ export function BeneficiaryPortalSettingsCard({
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState({
     national_address: tenant.national_address || "",
+    location_map_url: tenant.location_map_url || "",
     portal_bio: tenant.portal_bio || "",
     working_hours: tenant.working_hours || "",
     contact_phone: tenant.contact_phone || "",
@@ -233,6 +235,18 @@ export function BeneficiaryPortalSettingsCard({
               className="w-full px-3 py-2 rounded-control border border-line bg-surface"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block font-medium text-ink-soft mb-1">رابط الموقع على الخريطة (خرائط قوقل)</label>
+          <input
+            type="url"
+            dir="ltr"
+            value={form.location_map_url}
+            onChange={(e) => setForm({ ...form, location_map_url: e.target.value })}
+            placeholder="https://maps.google.com/?q=..."
+            className="w-full px-3 py-2 rounded-control border border-line bg-surface font-mono text-end"
+          />
         </div>
 
         <div>

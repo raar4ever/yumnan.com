@@ -106,6 +106,7 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'ngo_name' => 'required|string|max:255',
             'national_address' => 'nullable|string|max:500',
+            'location_map_url' => 'nullable|url|max:500',
             'portal_bio' => 'nullable|string|max:1500',
             'portal_logo_url' => 'nullable|string|max:500',
             'working_hours' => 'nullable|string|max:255',

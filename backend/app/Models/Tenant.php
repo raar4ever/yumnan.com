@@ -15,6 +15,7 @@ class Tenant extends Model
         'license_number',
         'domain_subdomain',
         'national_address',
+        'location_map_url',
         'portal_bio',
         'portal_logo_url',
         'working_hours',

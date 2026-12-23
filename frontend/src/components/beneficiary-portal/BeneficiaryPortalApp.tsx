@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  ExternalLink,
   FileText,
   Home,
   LogOut,
@@ -42,6 +43,7 @@ interface NgoInfo {
   portal_bio: string | null;
   portal_logo_url: string | null;
   national_address: string | null;
+  location_map_url?: string | null;
   working_hours: string | null;
   contact_phone: string | null;
   contact_email: string | null;
@@ -497,12 +499,24 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
             {ngo.portal_bio || `البوابة الرقمية الرسمية لخدمة مستفيدي ${ngo.ngo_name}`}
           </p>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted pt-1.5 border-t border-line/70">
-            {ngo.national_address && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>{ngo.national_address}</span>
-              </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted pt-2 border-t border-line/70">
+            <span className="inline-flex items-center gap-1 text-ink-soft">
+              <MapPin className="w-3.5 h-3.5 shrink-0 text-brand" />
+              <span>{ngo.national_address || "العنوان: لم يُضف في إعدادات الجهة بعد"}</span>
+            </span>
+            {(ngo.location_map_url || ngo.national_address) && (
+              <a
+                href={
+                  ngo.location_map_url ||
+                  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ngo.national_address || ngo.ngo_name)}`
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-brand font-medium hover:underline"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>الموقع على الخريطة</span>
+              </a>
             )}
             {ngo.working_hours && (
               <span className="inline-flex items-center gap-1">
@@ -1026,65 +1040,83 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
             {/* TAB 1 (HOME) & TAB 3 (CARD): DIGITAL CARD, PROFILE, FAMILY & UPCOMING */}
             {(dashTab === "home" || dashTab === "card") && (
               <div className="space-y-4">
-                {/* Printable Digital Beneficiary Card (with QR + visible 1D Barcode + Code) */}
-                <div className="bg-surface rounded-card border border-line p-5 space-y-4 shadow-card">
+                {/* Portrait Mobile-Width Printable Digital Beneficiary Card */}
+                <div className="w-full max-w-[360px] mx-auto bg-surface rounded-card border border-line p-5 space-y-4 shadow-card">
+                  {/* Card Header: NGO Identity + Status */}
                   <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
-                    <div>
-                      <p className="text-xs text-ink-muted">بطاقة المستفيد الرقمية</p>
-                      <h2 className="text-base font-semibold text-brand">{ngo.ngo_name}</h2>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {stMeta && (
-                        <span className={`px-2.5 py-1 rounded-control border text-xs font-semibold ${stMeta.tone}`}>
-                          {stMeta.label}
-                        </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {ngo.portal_logo_url ? (
+                        <img
+                          src={ngo.portal_logo_url}
+                          alt={ngo.ngo_name}
+                          className="w-9 h-9 rounded-control border border-line object-contain bg-white p-0.5 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-control bg-brand text-brand-fg flex items-center justify-center text-sm font-semibold shrink-0">
+                          {ngo.ngo_name.charAt(0)}
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-line bg-surface-muted hover:bg-line/50 text-xs font-medium text-ink print:hidden"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>طباعة البطاقة</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
-                    <div className="space-y-2 text-xs flex-1 w-full">
-                      <p className="text-base font-semibold text-ink">{profile.full_name}</p>
-                      <div className="grid grid-cols-2 gap-2.5 pt-1">
-                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
-                          <span className="text-2xs text-ink-muted block">رقم الملف</span>
-                          <span className="font-mono font-semibold text-ink">{profile.file_number}</span>
-                        </div>
-                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
-                          <span className="text-2xs text-ink-muted block">الهوية (محمية)</span>
-                          <span className="font-mono font-semibold text-ink" dir="ltr">
-                            {profile.national_id_masked}
-                          </span>
-                        </div>
-                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
-                          <span className="text-2xs text-ink-muted block">الآيبان (محمي)</span>
-                          <span className="font-mono text-2xs font-semibold text-ink" dir="ltr">
-                            {profile.iban_masked || "غير مسجل"}
-                          </span>
-                        </div>
-                        <div className="p-2.5 rounded-control bg-surface-muted border border-line">
-                          <span className="text-2xs text-ink-muted block">أفراد الأسرة</span>
-                          <span className="font-mono font-semibold text-ink">{profile.family_members_count}</span>
-                        </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-ink-muted">بطاقة المستفيد الرقمية</p>
+                        <h2 className="text-xs font-semibold text-brand truncate">{ngo.ngo_name}</h2>
                       </div>
                     </div>
+                    {stMeta && (
+                      <span className={`px-2 py-0.5 rounded-control border text-[11px] font-semibold shrink-0 ${stMeta.tone}`}>
+                        {stMeta.label}
+                      </span>
+                    )}
+                  </div>
 
-                    <div className="flex flex-col items-center gap-2 shrink-0">
-                      <QrCodeImage value={profile.card_code} size={132} alt="بطاقة المستفيد" />
-                      <BarcodeSvg value={profile.card_code} />
-                      <span className="font-mono text-2xs font-semibold text-ink-soft" dir="ltr">
-                        {profile.card_code}
+                  {/* Prominent Beneficiary Name */}
+                  <div className="text-center space-y-1">
+                    <p className="text-lg font-bold text-ink leading-snug">{profile.full_name}</p>
+                    <p className="text-xs text-ink-muted font-mono">
+                      رقم الملف: <span className="font-semibold text-ink">{profile.file_number}</span>
+                    </p>
+                  </div>
+
+                  {/* Large Centered QR Code */}
+                  <div className="flex justify-center py-1">
+                    <QrCodeImage value={profile.card_code} size={200} alt="بطاقة المستفيد" />
+                  </div>
+
+                  {/* Full-Width 1D Barcode + Card Number Underneath */}
+                  <div className="space-y-1.5 pt-1">
+                    <BarcodeSvg value={profile.card_code} height={56} className="!max-w-none w-full h-16" />
+                    <p className="text-center font-mono text-xs font-semibold tracking-wider text-ink" dir="ltr">
+                      {profile.card_code}
+                    </p>
+                  </div>
+
+                  {/* Compact Meta Grid */}
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line text-xs">
+                    <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                      <span className="text-2xs text-ink-muted block">الهوية (محمية)</span>
+                      <span className="font-mono font-semibold text-ink" dir="ltr">
+                        {profile.national_id_masked}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-control bg-surface-muted border border-line">
+                      <span className="text-2xs text-ink-muted block">أفراد الأسرة</span>
+                      <span className="font-mono font-semibold text-ink">{profile.family_members_count}</span>
+                    </div>
+                    <div className="col-span-2 p-2.5 rounded-control bg-surface-muted border border-line">
+                      <span className="text-2xs text-ink-muted block">الآيبان (محمي)</span>
+                      <span className="font-mono text-2xs font-semibold text-ink" dir="ltr">
+                        {profile.iban_masked || "غير مسجل"}
                       </span>
                     </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-control border border-line bg-surface-muted hover:bg-line/50 text-xs font-semibold text-ink print:hidden"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>طباعة البطاقة</span>
+                  </button>
                 </div>
 
                 {dashTab === "home" && (
