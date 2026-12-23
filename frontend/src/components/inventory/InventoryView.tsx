@@ -678,7 +678,57 @@ export function InventoryView() {
             />
           ) : (
             <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* Mobile Card View (< md) */}
+              <div className="md:hidden divide-y divide-line">
+                {filteredItems.map((item) => {
+                  const isLowStock = item.current_quantity <= item.min_reorder_level;
+                  const val = Number(item.current_quantity) * Number(item.cost_per_unit);
+                  return (
+                    <div key={item.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink">{item.item_name}</p>
+                          <p className="font-mono text-2xs text-ink-muted mt-0.5">{item.item_code}</p>
+                        </div>
+                        {isLowStock ? (
+                          <Badge tone="danger">
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>{tr("منخفض", "Low")}</span>
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">{item.category || tr("عام", "General")}</Badge>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-ink-soft">
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("inventory.current_qty")}</span>
+                          <span className="font-mono font-bold text-ink tabular-nums">
+                            {item.current_quantity} {item.unit_of_measure}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("common.amount")}</span>
+                          <span className="font-mono font-semibold text-success tabular-nums">
+                            <bdi dir="ltr">{val.toLocaleString()}</bdi> {currency}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line/70">
+                        <span className="text-2xs text-ink-muted truncate">{item.warehouse_location || "—"}</span>
+                        <Button variant="secondary" size="sm" onClick={() => handleOpenEditItem(item)}>
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>{t("common.edit") || tr("تعديل", "Edit")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-start text-sm border-collapse">
                   <thead>
                     <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
@@ -924,7 +974,57 @@ export function InventoryView() {
             />
           ) : (
             <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* Mobile Card View (< md) */}
+              <div className="md:hidden divide-y divide-line">
+                {filteredItems.map((item) => {
+                  const isLowStock = item.current_quantity <= item.min_reorder_level;
+                  const val = Number(item.current_quantity) * Number(item.cost_per_unit);
+                  return (
+                    <div key={item.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink">{item.item_name}</p>
+                          <p className="font-mono text-2xs text-ink-muted mt-0.5">{item.item_code}</p>
+                        </div>
+                        {isLowStock ? (
+                          <Badge tone="danger">
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>{tr("منخفض", "Low")}</span>
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">{item.category || tr("عام", "General")}</Badge>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-ink-soft">
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("inventory.current_qty")}</span>
+                          <span className="font-mono font-bold text-ink tabular-nums">
+                            {item.current_quantity} {item.unit_of_measure}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-2xs text-ink-muted block">{t("common.amount")}</span>
+                          <span className="font-mono font-semibold text-success tabular-nums">
+                            <bdi dir="ltr">{val.toLocaleString()}</bdi> {currency}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line/70">
+                        <span className="text-2xs text-ink-muted truncate">{item.warehouse_location || "—"}</span>
+                        <Button variant="secondary" size="sm" onClick={() => handleOpenEditItem(item)}>
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>{t("common.edit") || tr("تعديل", "Edit")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-start text-sm border-collapse">
                   <thead>
                     <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
