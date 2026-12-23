@@ -108,6 +108,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
   const [data, setData] = useState<DashboardData | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
 
   const fetchDashboard = useCallback(async () => {
@@ -117,34 +118,63 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
   const handleRefresh = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const nextData = await fetchDashboard();
       if (nextData) {
         setData(nextData);
+      } else {
+        setLoadError(tr("تعذّر تحميل مؤشرات لوحة القيادة.", "Failed to load dashboard metrics."));
       }
     } catch (err) {
       console.error("Failed to load dashboard metrics", err);
+      setLoadError(
+        err instanceof Error && err.message
+          ? err.message
+          : tr("تعذّر الاتصال بالخادم لتحميل المؤشرات.", "Could not reach server to load metrics.")
+      );
     } finally {
       setLoading(false);
     }
-  }, [fetchDashboard]);
+  }, [fetchDashboard, isAr]);
 
   useEffect(() => {
     let active = true;
-    fetchDashboard()
-      .then((nextData) => {
+    const loadWithRetry = async () => {
+      setLoadError(null);
+      try {
+        const nextData = await fetchDashboard();
         if (active && nextData) {
           setData(nextData);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to load dashboard metrics", err);
-      })
-      .finally(() => {
-        if (active) {
           setLoading(false);
+          return;
         }
-      });
+      } catch {
+        // Retry once after a brief delay (handles cold reload / tenant-context hydration)
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      if (!active) return;
+      try {
+        const retryData = await fetchDashboard();
+        if (active && retryData) {
+          setData(retryData);
+        } else if (active) {
+          setLoadError(tr("تعذّر تحميل مؤشرات لوحة القيادة.", "Failed to load dashboard metrics."));
+        }
+      } catch (err) {
+        if (active) {
+          console.error("Failed to load dashboard metrics", err);
+          setLoadError(
+            err instanceof Error && err.message
+              ? err.message
+              : tr("تعذّر تحميل مؤشرات لوحة القيادة.", "Failed to load dashboard metrics.")
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadWithRetry();
     return () => {
       active = false;
     };
@@ -175,6 +205,18 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
   if (loading && !data) {
     return <DashboardSkeleton cards={4} rows={5} />;
+  }
+
+  if (!loading && !data && loadError) {
+    return (
+      <SurfaceCard className="p-8 text-center space-y-3">
+        <p className="text-sm font-bold text-rose-800">{loadError}</p>
+        <Button variant="primary" size="sm" onClick={handleRefresh}>
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>{tr("إعادة المحاولة", "Retry")}</span>
+        </Button>
+      </SurfaceCard>
+    );
   }
 
   return (

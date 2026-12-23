@@ -1275,8 +1275,19 @@ export function PublicPortalView({
                   {locale === "ar" ? "المستفيدون المسجلون" : "Registered Beneficiaries"}
                 </p>
                 <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
-                  {Number(portalData.transparency.beneficiaries_served || 0).toLocaleString()}
+                  {Number(
+                    (portalData.transparency as any).beneficiaries_count ??
+                      portalData.transparency.beneficiaries_served ??
+                      0
+                  ).toLocaleString()}
                 </p>
+                {Number(portalData.transparency.beneficiaries_served || 0) > 0 && (
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    {locale === "ar"
+                      ? `تم صرف مساعدة لـ ${Number(portalData.transparency.beneficiaries_served).toLocaleString()} مستفيد`
+                      : `${Number(portalData.transparency.beneficiaries_served).toLocaleString()} served`}
+                  </p>
+                )}
               </div>
             </div>
           )}

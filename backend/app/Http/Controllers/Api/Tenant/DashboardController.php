@@ -85,23 +85,31 @@ class DashboardController extends Controller
             'financial' => $dimAvg(['financial', 'financial_safety', 'financial_integrity']),
         ];
 
-        // Real 6-month cashflow series from ReceiptVoucher & PaymentVoucher
+        // Real 6-month cashflow series from ReceiptVoucher & PaymentVoucher (2 grouped queries instead of 12)
+        $windowStart = \Carbon\Carbon::now()->subMonths(5)->startOfMonth()->toDateString();
+        $windowEnd = \Carbon\Carbon::now()->endOfMonth()->toDateString();
+
+        $donationsByMonth = ReceiptVoucher::where('tenant_id', $tenantId)
+            ->where('status', 'confirmed')
+            ->whereBetween('voucher_date', [$windowStart, $windowEnd])
+            ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
+            ->groupBy('ym')
+            ->pluck('total', 'ym');
+
+        $aidByMonth = PaymentVoucher::where('tenant_id', $tenantId)
+            ->whereIn('status', ['approved', 'paid'])
+            ->whereBetween('voucher_date', [$windowStart, $windowEnd])
+            ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
+            ->groupBy('ym')
+            ->pluck('total', 'ym');
+
         $monthlySeries = [];
         for ($i = 5; $i >= 0; $i--) {
-            $mStart = \Carbon\Carbon::now()->subMonths($i)->startOfMonth()->toDateString();
-            $mEnd = \Carbon\Carbon::now()->subMonths($i)->endOfMonth()->toDateString();
-            $mDon = (float) ReceiptVoucher::where('tenant_id', $tenantId)
-                ->where('status', 'confirmed')
-                ->whereBetween('voucher_date', [$mStart, $mEnd])
-                ->sum('amount');
-            $mAid = (float) PaymentVoucher::where('tenant_id', $tenantId)
-                ->whereIn('status', ['approved', 'paid'])
-                ->whereBetween('voucher_date', [$mStart, $mEnd])
-                ->sum('amount');
+            $ym = \Carbon\Carbon::now()->subMonths($i)->format('Y-m');
             $monthlySeries[] = [
-                'month' => \Carbon\Carbon::now()->subMonths($i)->format('Y-m'),
-                'donations' => $mDon,
-                'aid' => $mAid,
+                'month' => $ym,
+                'donations' => round((float) ($donationsByMonth[$ym] ?? 0), 2),
+                'aid' => round((float) ($aidByMonth[$ym] ?? 0), 2),
             ];
         }
 
@@ -110,28 +118,34 @@ class DashboardController extends Controller
             ->orderBy('meeting_date', 'asc')
             ->first();
 
-        // 4. Projects Burn Rate from DB
-        $projects = CostCenter::where('tenant_id', $tenantId)
+        // 4. Projects Burn Rate from DB (1 grouped query instead of N+1)
+        $costCenters = CostCenter::where('tenant_id', $tenantId)
             ->where('is_active', true)
-            ->get()
-            ->map(function ($cc) {
-                $spent = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
-                    ->where('journal_entry_lines.cost_center_id', $cc->id)
-                    ->where('chart_of_accounts.account_type', 'expense')
-                    ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit),0) as s')
-                    ->value('s');
-                $budget = (float) $cc->allocated_budget;
-                $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : null;
+            ->get();
 
-                return [
-                    'id' => $cc->id,
-                    'center_code' => $cc->center_code,
-                    'center_name' => $cc->center_name,
-                    'allocated_budget' => $budget,
-                    'spent_amount' => $spent,
-                    'burn_rate_percentage' => $percentage,
-                ];
-            });
+        $spentByCostCenter = $costCenters->isNotEmpty()
+            ? \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+                ->whereIn('journal_entry_lines.cost_center_id', $costCenters->pluck('id'))
+                ->where('chart_of_accounts.account_type', 'expense')
+                ->selectRaw('journal_entry_lines.cost_center_id, COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as s')
+                ->groupBy('journal_entry_lines.cost_center_id')
+                ->pluck('s', 'cost_center_id')
+            : collect();
+
+        $projects = $costCenters->map(function ($cc) use ($spentByCostCenter) {
+            $spent = (float) ($spentByCostCenter[$cc->id] ?? 0);
+            $budget = (float) $cc->allocated_budget;
+            $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : null;
+
+            return [
+                'id' => $cc->id,
+                'center_code' => $cc->center_code,
+                'center_name' => $cc->center_name,
+                'allocated_budget' => $budget,
+                'spent_amount' => $spent,
+                'burn_rate_percentage' => $percentage,
+            ];
+        });
 
         // 5. Recent Financial Vouchers from DB
         $recentReceipts = ReceiptVoucher::where('tenant_id', $tenantId)

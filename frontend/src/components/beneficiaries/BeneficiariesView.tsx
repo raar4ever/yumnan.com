@@ -948,9 +948,19 @@ export function BeneficiariesView() {
                           <span className="text-2xs text-ink-muted block">
                             {t("beneficiaries.recommended_amount")}
                           </span>
-                          <span className="text-sm font-mono font-bold text-success tabular-nums">
-                            {Number(req.recommended_amount).toLocaleString()} {t("common.sar")}
-                          </span>
+                          {Number(req.recommended_amount) > 0 ? (
+                            <span className="text-sm font-mono font-bold text-success tabular-nums">
+                              {Number(req.recommended_amount).toLocaleString()} {t("common.sar")}
+                            </span>
+                          ) : req.status === "rejected" ? (
+                            <span className="text-xs font-semibold text-danger">
+                              {tr("مرفوض", "Rejected")}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-warning">
+                              {tr("بانتظار توصية الباحث", "Pending recommendation")}
+                            </span>
+                          )}
                         </div>
                       </div>
 

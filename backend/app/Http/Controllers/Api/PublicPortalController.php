@@ -107,6 +107,7 @@ class PublicPortalController extends Controller
             'donations_count' => ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->count(),
             'waqf_rent_collected' => round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'like', 'RV-WQF%')->sum('amount'), 2),
             'aid_disbursed_total' => round((float) \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->sum('amount'), 2),
+            'beneficiaries_count' => Beneficiary::where('tenant_id', $tenant->id)->where('status', 'active')->count(),
             'beneficiaries_served' => \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->distinct('beneficiary_id')->count('beneficiary_id'),
         ];
 
