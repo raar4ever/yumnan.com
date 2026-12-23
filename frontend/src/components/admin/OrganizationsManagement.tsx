@@ -828,11 +828,11 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
                       </td>
 
                       <td className="py-3.5 px-4 font-mono text-xs text-ink-soft">
-                        {item.subscription_start_at || "—"}
+                        {item.subscription_start_at ? (isAr ? formatArabicDate(item.subscription_start_at) : item.subscription_start_at) : "—"}
                       </td>
 
                       <td className="py-3.5 px-4 font-mono text-xs font-bold text-ink">
-                        {item.subscription_end_at || "—"}
+                        {item.subscription_end_at ? (isAr ? formatArabicDate(item.subscription_end_at) : item.subscription_end_at) : "—"}
                       </td>
 
                       <td className="py-3.5 px-4">

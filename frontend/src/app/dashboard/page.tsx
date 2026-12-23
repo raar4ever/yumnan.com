@@ -41,7 +41,12 @@ export default function DashboardPage() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
-  const [roleOverride, setActiveRole] = useState<string | null>(null);
+  const [roleOverride, setActiveRole] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("yumnan_preview_role");
+    }
+    return null;
+  });
   const [commandOpen, setCommandOpen] = useState(false);
 
   const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");

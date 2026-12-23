@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate } from "../../lib/formatDate";
 import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
@@ -151,11 +152,11 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
   useEffect(() => {
     const onRoleChanged = () => {
-      void fetchDashboard();
+      void handleRefresh();
     };
     window.addEventListener("yumnan:role-changed", onRoleChanged);
     return () => window.removeEventListener("yumnan:role-changed", onRoleChanged);
-  }, [fetchDashboard]);
+  }, [handleRefresh]);
 
   const stats = data?.stats;
   const canViewFinancials = (data as any)?.can_view_financials !== false;
@@ -641,7 +642,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                           {tx.amount.toLocaleString()} {t("common.sar")}
                         </td>
                         <td className="py-2.5 text-end text-ink-muted font-mono text-2xs">
-                          {tx.voucher_date}
+                          {isAr ? formatArabicDate(tx.voucher_date) : tx.voucher_date}
                         </td>
                       </tr>
                     );
