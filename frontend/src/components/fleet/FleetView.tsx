@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDateTime } from "../../lib/formatDate";
 import { exportToCsv } from "../../lib/exportCsv";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -1080,11 +1081,11 @@ export function FleetView() {
                             <td className="py-3.5 px-4 text-xs text-ink-soft tabular-nums">
                               <div className="flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-ink-muted shrink-0" />
-                                <span>{trip.start_time.replace("T", " ")}</span>
+                                <span>{formatArabicDateTime(trip.start_time)}</span>
                               </div>
                               {trip.end_time && (
                                 <div className="text-ink-muted mt-0.5">
-                                  العودة: {trip.end_time.replace("T", " ")}
+                                  العودة: {formatArabicDateTime(trip.end_time)}
                                 </div>
                               )}
                             </td>
@@ -1783,7 +1784,7 @@ export function FleetView() {
                     <div>
                       <span className="text-xs text-ink-muted block">وقت الانطلاق:</span>
                       <span className="text-ink-soft font-mono tabular-nums">
-                        {selectedRecordForPrint.trip.start_time.replace("T", " ")}
+                        {formatArabicDateTime(selectedRecordForPrint.trip.start_time)}
                       </span>
                     </div>
                     <div>

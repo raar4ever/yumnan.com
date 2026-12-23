@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDateTime } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -758,17 +759,17 @@ export function SettingsView() {
                             )}
                             {u.invite_sent_at && (
                               <span className="text-[10px] font-mono text-ink-muted block">
-                                {isAr ? "أُرسلت:" : "Sent:"} {String(u.invite_sent_at).slice(0, 16).replace("T", " ")}
+                                {isAr ? "أُرسلت:" : "Sent:"} {formatArabicDateTime(u.invite_sent_at)}
                               </span>
                             )}
                             {u.invite_delivered_at && (
                               <span className="text-[10px] font-mono text-emerald-700 block">
-                                {isAr ? "وصلت:" : "Delivered:"} {String(u.invite_delivered_at).slice(0, 16).replace("T", " ")}
+                                {isAr ? "وصلت:" : "Delivered:"} {formatArabicDateTime(u.invite_delivered_at)}
                               </span>
                             )}
                             {u.invite_accepted_at && (
                               <span className="text-[10px] font-mono text-brand font-bold block">
-                                {isAr ? "قُبلت:" : "Accepted:"} {String(u.invite_accepted_at).slice(0, 16).replace("T", " ")}
+                                {isAr ? "قُبلت:" : "Accepted:"} {formatArabicDateTime(u.invite_accepted_at)}
                               </span>
                             )}
                             <button

@@ -1229,6 +1229,7 @@ export function HrView() {
                       <th className="py-3 px-4 text-end">{t("hr.housing_allowance")}</th>
                       <th className="py-3 px-4 text-end">{t("hr.transport_allowance")}</th>
                       <th className="py-3 px-4 text-end text-danger">{t("hr.gosi_deduction")}</th>
+                      <th className="py-3 px-4 text-end text-danger">{tr("خصم الغياب", "Absence Ded.")}</th>
                       <th className="py-3 px-4 text-end font-bold text-success">{t("hr.net_payable")}</th>
                       <th className="py-3 px-4 text-center">{t("common.view")}</th>
                     </tr>
@@ -1240,7 +1241,9 @@ export function HrView() {
                         Number(emp.housing_allowance) +
                         Number(emp.transport_allowance);
                       const deduction = Number(emp.gosi_deduction ?? 0);
-                      const net = gross - deduction;
+                      const absDays = Number((emp as any).absent_days_this_month ?? 0);
+                      const absDed = Number((emp as any).absence_deduction_this_month ?? 0);
+                      const net = Math.max(0, gross - deduction - absDed);
                       return (
                         <tr key={emp.id} className="hover:bg-surface-muted/60 transition-colors">
                           <td className="py-3.5 px-4 font-mono text-xs text-ink-soft font-bold tabular-nums">
@@ -1267,6 +1270,14 @@ export function HrView() {
                           </td>
                           <td className="py-3.5 px-4 text-end font-mono text-xs text-danger tabular-nums">
                             -{deduction.toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4 text-end font-mono text-xs text-danger tabular-nums">
+                            {absDed > 0 ? `-${absDed.toLocaleString()}` : "0"}
+                            {absDays > 0 && (
+                              <span className="block text-[10px] text-ink-muted">
+                                ({absDays} {tr("يوم غياب", "d")})
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-end font-mono text-sm font-bold text-success tabular-nums">
                             {net.toLocaleString()} {currency}

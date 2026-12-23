@@ -1009,7 +1009,13 @@ export function DonorsView() {
                       const tierMeta = getDonorTierMeta(d.donor_tier);
                       return (
                         <tr key={d.id} className="hover:bg-surface-muted/60 transition-colors">
-                          <td className="py-3 px-4 font-semibold text-ink">{d.name}</td>
+                          <td className="py-3 px-4 font-semibold text-ink">
+                            <span className="block">{d.name}</span>
+                            <span className="font-mono text-2xs text-brand font-bold">
+                              {(d as any).donor_number || `DNR-${d.id}`}
+                              {(d as any).city ? ` · ${(d as any).city}` : ""}
+                            </span>
+                          </td>
                           <td className="py-3 px-4">
                             <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
                           </td>
@@ -1199,7 +1205,12 @@ export function DonorsView() {
                       return (
                         <tr key={lease.id} className="hover:bg-surface-muted/60 transition-colors">
                           <td className="py-3 px-4 font-mono text-xs font-bold text-ink">
-                            {lease.contract_number}
+                            <span className="block">{lease.contract_number}</span>
+                            {(lease as any).ejar_contract_ref && (
+                              <span className="block text-[10px] text-brand font-semibold mt-0.5">
+                                {tr("مرجع إيجار:", "Ejar:")} {(lease as any).ejar_contract_ref}
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-semibold text-ink">{lease.tenant_name}</div>

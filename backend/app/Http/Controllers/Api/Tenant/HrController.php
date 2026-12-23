@@ -22,12 +22,27 @@ class HrController extends Controller
     {
         $tenantId = $request->user()->tenant_id;
 
+        $currentMonthPrefix = now()->format('Y-m');
+        $absentCounts = EmployeeAttendance::where('tenant_id', $tenantId)
+            ->where('status', 'absent')
+            ->where('attendance_date', 'like', $currentMonthPrefix . '%')
+            ->selectRaw('employee_id, COUNT(*) as cnt')
+            ->groupBy('employee_id')
+            ->pluck('cnt', 'employee_id');
+
         $employees = Employee::where('tenant_id', $tenantId)
             ->with(['attendance' => function ($q) {
                 $q->orderBy('attendance_date', 'desc')->limit(5);
             }])
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($emp) use ($absentCounts) {
+                $absDays = (int) ($absentCounts[$emp->id] ?? 0);
+                $monthly = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
+                $emp->setAttribute('absent_days_this_month', $absDays);
+                $emp->setAttribute('absence_deduction_this_month', $absDays > 0 ? round(($monthly / 30) * $absDays, 2) : 0.0);
+                return $emp;
+            });
 
         $todayAttendance = EmployeeAttendance::where('tenant_id', $tenantId)
             ->whereDate('attendance_date', now()->toDateString())

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useLanguage } from "../../context/LanguageContext";
 import { useBranding } from "../../context/BrandingContext";
 import { API_BASE_URL, apiRequest } from "../../lib/api";
+import { formatArabicDateTime } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button, buttonVariants } from "../ui/Button";
@@ -771,7 +772,7 @@ export function PlatformSettingsView() {
                               <span className="block text-[10px] text-rose-600 truncate max-w-xs">{log.error_message}</span>
                             )}
                           </td>
-                          <td className="py-2 px-3 font-mono text-ink-muted">{String(log.created_at || "").slice(0, 19).replace("T", " ")}</td>
+                          <td className="py-2 px-3 font-mono text-ink-muted">{formatArabicDateTime(log.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -126,11 +126,24 @@ export function Header({
   const roles = [
     { id: "admin", labelAr: "المدير التنفيذي", labelEn: "Executive Director", icon: ShieldCheck },
     { id: "accountant", labelAr: "المحاسب المالي", labelEn: "Accountant", icon: Wallet },
+    { id: "auditor", labelAr: "المدقق الداخلي / المالي", labelEn: "Internal / Financial Auditor", icon: Shield },
     { id: "researcher", labelAr: "الباحث الاجتماعي", labelEn: "Social Researcher", icon: Users },
     { id: "hr_manager", labelAr: "مدير الموارد البشرية", labelEn: "HR Manager", icon: Briefcase },
     { id: "fleet_officer", labelAr: "مسؤول الحركة والأسطول", labelEn: "Fleet Officer", icon: Car },
     { id: "board_member", labelAr: "عضو مجلس الإدارة", labelEn: "Board Member", icon: Shield },
   ];
+
+  const handleRoleSwitch = (roleId: string) => {
+    if (typeof window !== "undefined") {
+      if (roleId === "admin") {
+        localStorage.removeItem("yumnan_preview_role");
+      } else {
+        localStorage.setItem("yumnan_preview_role", roleId);
+      }
+    }
+    onSelectRole?.(roleId);
+    setIsAccountMenuOpen(false);
+  };
 
   const handleNotificationClick = async (item: NotificationItem) => {
     setIsNotificationsOpen(false);
@@ -208,6 +221,24 @@ export function Header({
 
       {/* End: Minimal World-Class Action Bar (⌘K Search, Notifications, Account Menu) */}
       <div className="flex items-center gap-2 shrink-0">
+        {/* Active Role Preview Pill */}
+        {activeRole !== "admin" && isTenantContext && (
+          <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-2xs font-bold">
+            <Shield className="w-3.5 h-3.5 text-amber-700" />
+            <span>
+              {locale === "ar" ? "معاينة دور:" : "Role:"}{" "}
+              {roles.find((r) => r.id === activeRole)?.[locale === "ar" ? "labelAr" : "labelEn"] || activeRole}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleRoleSwitch("admin")}
+              className="ms-1 text-amber-800 hover:text-amber-950 font-black cursor-pointer"
+              title={locale === "ar" ? "العودة لدور المدير" : "Exit role preview"}
+            >
+              ×
+            </button>
+          </div>
+        )}
         {/* ⌘K Command Palette Trigger */}
         {onOpenCommandPalette && (
           <button
@@ -363,11 +394,11 @@ export function Header({
                 </button>
               </div>
 
-              {/* Admin Role Preview Switcher (strictly for org admins) */}
-              {user?.user_type === "admin" && onSelectRole && (
+              {/* Admin Role Preview Switcher (for org admins and super admin operational preview) */}
+              {(user?.user_type === "admin" || (isSuperAdmin && isTenantContext)) && onSelectRole && (
                 <div className="px-2 py-1.5 border-b border-zinc-100">
                   <p className="px-2.5 py-1 text-2xs font-semibold text-zinc-400">
-                    {locale === "ar" ? "معاينة الصلاحيات" : "Preview Role"}
+                    {locale === "ar" ? "معاينة دور (مفروضة على الخادم)" : "Preview Role (Server-Enforced)"}
                   </p>
                   <div className="space-y-0.5">
                     {roles.map((r) => {
@@ -377,10 +408,7 @@ export function Header({
                         <button
                           key={r.id}
                           type="button"
-                          onClick={() => {
-                            onSelectRole(r.id);
-                            setIsAccountMenuOpen(false);
-                          }}
+                          onClick={() => handleRoleSwitch(r.id)}
                           className={`w-full px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 cursor-pointer ${
                             selected
                               ? "bg-brand/10 text-brand font-semibold"

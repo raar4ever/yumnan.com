@@ -6,6 +6,7 @@ export async function apiRequest<T = any>(
 ): Promise<T> {
   const token = typeof window !== "undefined" ? localStorage.getItem("yumnan_token") : null;
   const activeTenantId = typeof window !== "undefined" ? localStorage.getItem("yumnan_active_tenant_id") : null;
+  const previewRole = typeof window !== "undefined" ? localStorage.getItem("yumnan_preview_role") : null;
 
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers: Record<string, string> = {
@@ -20,6 +21,10 @@ export async function apiRequest<T = any>(
 
   if (activeTenantId) {
     headers["X-Tenant-ID"] = activeTenantId;
+  }
+
+  if (previewRole && previewRole !== "admin") {
+    headers["X-Preview-Role"] = previewRole;
   }
 
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {

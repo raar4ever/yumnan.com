@@ -454,10 +454,11 @@ export function ContractsAndReceiptsView() {
                               <button
                                 type="button"
                                 onClick={() => setPrintContract(c)}
-                                className="p-1.5 rounded-lg border border-line bg-white hover:bg-surface-muted text-ink-soft cursor-pointer"
-                                title={isAr ? "عرض / طباعة PDF" : "View / Print PDF"}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-line bg-white hover:bg-surface-muted text-ink-soft text-[11px] font-semibold cursor-pointer"
+                                title={isAr ? "طباعة العقد وجدول الدفعات" : "Print Contract & Schedule"}
                               >
                                 <Printer className="w-3.5 h-3.5" />
+                                <span>{isAr ? "طباعة الدفعات" : "Print"}</span>
                               </button>
                             </div>
                           </td>
