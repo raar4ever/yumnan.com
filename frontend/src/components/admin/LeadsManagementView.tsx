@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button, buttonVariants } from "../ui/Button";
@@ -134,84 +135,128 @@ export function LeadsManagementView() {
       {!loading && filtered.length === 0 ? (
         <EmptyState icon={UserPlus} title={tr("لا توجد طلبات في هذا التصنيف", "No requests in this filter")} />
       ) : (
-        <SurfaceCard className="p-0 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
-                  <th className="py-3 px-4 text-start">{tr("الجهة", "Organization")}</th>
-                  <th className="py-3 px-4 text-start">{tr("التواصل", "Contact")}</th>
-                  <th className="py-3 px-4 text-start">{tr("الحالة", "Status")}</th>
-                  <th className="py-3 px-4 text-end">{tr("الإجراءات", "Actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filtered.map((lead) => {
-                  const clean = lead.phone.replace(/[^\d]/g, "");
-                  const wa = clean.startsWith("0") ? `966${clean.slice(1)}` : clean;
-                  return (
-                    <tr key={lead.id} className="hover:bg-surface-muted/60 align-top">
-                      <td className="py-3 px-4">
-                        <p className="font-bold text-ink">{lead.organization_name}</p>
-                        <p dir="ltr" className="text-xs text-ink-muted font-mono mt-0.5 text-start">
-                          {lead.license_number || "—"} · {lead.org_type}
-                        </p>
-                      </td>
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-ink-soft">{lead.contact_name}</p>
-                        <div className="mt-1 space-y-0.5 text-xs text-ink-muted" dir="ltr">
-                          <p className="inline-flex items-center gap-1.5 me-3"><Phone className="w-3 h-3" />{lead.phone}</p>
-                          <p className="flex items-center gap-1.5"><Mail className="w-3 h-3" />{lead.email}</p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        {lead.status === "converted" ? (
-                          <Badge tone="success"><CheckCircle2 className="w-3 h-3" />{statuses.converted.label}</Badge>
-                        ) : (
-                          <Select
-                            aria-label={tr("الحالة", "Status")}
-                            value={lead.status}
-                            onChange={(e) => handleStatusChange(lead.id, e.target.value as Status)}
-                            className="h-8 w-36 text-xs"
-                          >
-                            {(Object.keys(statuses) as Status[]).map((s) => (
-                              <option key={s} value={s}>{statuses[s].label}</option>
-                            ))}
-                          </Select>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <a
-                            href={`https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يمنان بخصوص طلب تفعيل ${lead.organization_name}.`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={buttonVariants({ variant: "secondary", size: "sm" })}
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            {tr("واتساب", "WhatsApp")}
-                          </a>
-                          {lead.status !== "converted" && (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setConvertLead(lead);
-                                setSubdomain(`ngo-${lead.id}`);
-                              }}
-                            >
-                              <Building2 className="w-3.5 h-3.5" />
-                              {tr("تفعيل", "Activate")}
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </SurfaceCard>
+        <DataTable<LeadItem>
+          data={filtered}
+          loading={loading}
+          getRowId={(lead) => lead.id}
+          isAr={isAr}
+          searchable
+          searchPlaceholder={tr("بحث باسم الجهة أو المسؤول أو الجوال أو البريد...", "Search org, contact, phone, email...")}
+          searchFilter={(lead, q) =>
+            lead.organization_name.toLowerCase().includes(q) ||
+            lead.contact_name.toLowerCase().includes(q) ||
+            lead.phone.includes(q) ||
+            lead.email.toLowerCase().includes(q)
+          }
+          pageSize={15}
+          columns={
+            [
+              {
+                key: "organization_name",
+                header: tr("الجهة", "Organization"),
+                sticky: "start",
+                sortable: true,
+                sortValue: (l) => l.organization_name,
+                mobileRole: "title",
+                render: (l) => (
+                  <span className="font-semibold text-ink block truncate max-w-[200px]" title={l.organization_name}>
+                    {l.organization_name}
+                  </span>
+                ),
+              },
+              {
+                key: "contact_name",
+                header: tr("المسؤول", "Contact"),
+                sortable: true,
+                sortValue: (l) => l.contact_name,
+                mobileRole: "subtitle",
+                render: (l) => (
+                  <span className="text-ink-soft block truncate max-w-[150px]" title={l.contact_name}>
+                    {l.contact_name}
+                  </span>
+                ),
+              },
+              {
+                key: "phone",
+                header: tr("الجوال", "Phone"),
+                nowrap: true,
+                mobileRole: "field",
+                render: (l) => <bdi dir="ltr" className="font-mono text-ink-soft">{l.phone}</bdi>,
+              },
+              {
+                key: "email",
+                header: tr("البريد الإلكتروني", "Email"),
+                nowrap: true,
+                mobileRole: "field",
+                render: (l) => (
+                  <bdi dir="ltr" className="font-mono text-ink-muted block truncate max-w-[180px]" title={l.email}>
+                    {l.email}
+                  </bdi>
+                ),
+              },
+              {
+                key: "status",
+                header: tr("الحالة", "Status"),
+                align: "center",
+                nowrap: true,
+                sortable: true,
+                sortValue: (l) => l.status,
+                mobileRole: "badge",
+                render: (lead) =>
+                  lead.status === "converted" ? (
+                    <Badge tone="success"><CheckCircle2 className="w-3 h-3" />{statuses.converted.label}</Badge>
+                  ) : (
+                    <Select
+                      aria-label={tr("الحالة", "Status")}
+                      value={lead.status}
+                      onChange={(e) => handleStatusChange(lead.id, e.target.value as Status)}
+                      className="h-8 w-32 text-xs"
+                    >
+                      {(Object.keys(statuses) as Status[]).map((s) => (
+                        <option key={s} value={s}>{statuses[s].label}</option>
+                      ))}
+                    </Select>
+                  ),
+              },
+            ] as DataTableColumn<LeadItem>[]
+          }
+          renderRowActions={(lead) => {
+            const clean = lead.phone.replace(/[^\d]/g, "");
+            const wa = clean.startsWith("0") ? `966${clean.slice(1)}` : clean;
+            const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يمنان بخصوص طلب تفعيل ${lead.organization_name}.`)}`;
+            return {
+              primary:
+                lead.status !== "converted"
+                  ? {
+                      id: "activate",
+                      label: tr("تفعيل", "Activate"),
+                      icon: <Building2 className="w-3.5 h-3.5" />,
+                      tone: "brand",
+                      onClick: () => {
+                        setConvertLead(lead);
+                        setSubdomain(`ngo-${lead.id}`);
+                      },
+                    }
+                  : {
+                      id: "whatsapp",
+                      label: tr("واتساب", "WhatsApp"),
+                      icon: <MessageCircle className="w-3.5 h-3.5" />,
+                      onClick: () => window.open(waUrl, "_blank", "noopener,noreferrer"),
+                    },
+              secondary:
+                lead.status !== "converted"
+                  ? [
+                      {
+                        id: "whatsapp",
+                        label: tr("تواصل واتساب", "WhatsApp"),
+                        icon: <MessageCircle className="w-3.5 h-3.5 text-success" />,
+                        onClick: () => window.open(waUrl, "_blank", "noopener,noreferrer"),
+                      },
+                    ]
+                  : [],
+            };
+          }}
+        />
       )}
 
       <Drawer

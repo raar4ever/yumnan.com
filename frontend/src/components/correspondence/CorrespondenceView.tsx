@@ -1,5 +1,6 @@
 "use client";
-import { offsetRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDate, offsetRiyadhIso } from "../../lib/formatDate";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -599,113 +600,133 @@ export function CorrespondenceView() {
             }
           />
         ) : (
-          <SurfaceCard className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-start text-sm">
-                <thead>
-                  <tr className="border-b border-line bg-surface-muted/60 text-xs font-semibold text-ink-muted">
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.ref_number")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.direction")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.subject")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.external_party")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.confidentiality")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.urgency")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("correspondence.corr_date")}</th>
-                    <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
-                    <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {filteredRecords.map((rec) => (
-                    <tr key={rec.id} className="hover:bg-surface-muted/40 transition-colors">
-                      <td className="py-3.5 px-4 font-mono text-xs text-brand font-semibold whitespace-nowrap">
-                        {rec.reference_number || rec.tracking_number}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        {renderDirectionBadge(rec.direction)}
-                      </td>
-                      <td className="py-3.5 px-4 min-w-[240px]">
-                        <div className="font-semibold text-ink line-clamp-1">{rec.subject}</div>
-                        {rec.action_required && (
-                          <div className="text-xs text-warning mt-0.5 flex items-center gap-1">
-                            <Clock className="w-3 h-3 shrink-0" />
-                            <span className="line-clamp-1">{rec.action_required}</span>
-                          </div>
-                        )}
-                        {rec.assigned_department && (
-                          <div className="text-2xs text-ink-muted mt-0.5">
-                            {t("correspondence.assigned_dept")}: {formatDepartment(rec.assigned_department)}
-                            {rec.assigned_to ? ` (${rec.assigned_to})` : ""}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-ink-soft text-xs whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          {rec.external_party}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        {renderConfidentialityBadge(rec.confidentiality_level)}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        {renderUrgencyBadge(rec.urgency_level)}
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-ink-muted whitespace-nowrap">
-                        <div>{rec.correspondence_date}</div>
-                        {rec.due_date && (
-                          <div className="text-2xs text-danger font-mono mt-0.5">
-                            {t("correspondence.due_date")}: {rec.due_date}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge tone={getStatusTone(rec.status)}>{getStatusLabel(rec.status)}</Badge>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openPrintModal(rec)}
-                            title={t("correspondence.view_official_letter")}
-                            aria-label={t("correspondence.view_official_letter")}
-                            className="text-info hover:bg-info-soft"
-                          >
-                            <Printer className="w-4 h-4" />
-                          </Button>
-
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openReferModal(rec)}
-                            title={t("correspondence.refer_transaction")}
-                            aria-label={t("correspondence.refer_transaction")}
-                            className="text-brand hover:bg-brand/10"
-                          >
-                            <Share2 className="w-4 h-4" />
-                          </Button>
-
-                          {rec.status !== "completed" && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleUpdateStatus(rec.id, "completed")}
-                              title={t("correspondence.status_completed")}
-                              aria-label={t("correspondence.status_completed")}
-                              className="text-success hover:bg-success-soft"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </SurfaceCard>
+          <DataTable<CorrespondenceItem>
+            data={filteredRecords}
+            loading={loading}
+            getRowId={(rec) => rec.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={tr("بحث برقم القيد أو الموضوع أو الجهة الخارجية...", "Search ref #, subject, or external party...")}
+            searchFilter={(rec, q) =>
+              String(rec.reference_number || rec.tracking_number || "").toLowerCase().includes(q) ||
+              (rec.subject || "").toLowerCase().includes(q) ||
+              (rec.external_party || "").toLowerCase().includes(q)
+            }
+            defaultSort={{ key: "correspondence_date", dir: "desc" }}
+            pageSize={15}
+            onRowClick={(rec) => openPrintModal(rec)}
+            columns={
+              [
+                {
+                  key: "reference_number",
+                  header: t("correspondence.ref_number"),
+                  sticky: "start",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => rec.reference_number || rec.tracking_number || "",
+                  mobileRole: "subtitle",
+                  render: (rec) => (
+                    <span className="font-mono font-semibold text-brand">
+                      {rec.reference_number || rec.tracking_number}
+                    </span>
+                  ),
+                },
+                {
+                  key: "direction",
+                  header: t("correspondence.direction"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => rec.direction,
+                  mobileRole: "field",
+                  render: (rec) => renderDirectionBadge(rec.direction),
+                },
+                {
+                  key: "subject",
+                  header: t("correspondence.subject"),
+                  sortable: true,
+                  sortValue: (rec) => rec.subject,
+                  mobileRole: "title",
+                  render: (rec) => (
+                    <span className="font-semibold text-ink block truncate max-w-[230px]" title={rec.subject}>
+                      {rec.subject}
+                    </span>
+                  ),
+                },
+                {
+                  key: "external_party",
+                  header: t("correspondence.external_party"),
+                  sortable: true,
+                  sortValue: (rec) => rec.external_party,
+                  mobileRole: "field",
+                  render: (rec) => (
+                    <span className="text-ink-soft block truncate max-w-[160px]" title={rec.external_party}>
+                      {rec.external_party}
+                    </span>
+                  ),
+                },
+                {
+                  key: "urgency_level",
+                  header: t("correspondence.urgency"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => rec.urgency_level,
+                  mobileRole: "field",
+                  render: (rec) => renderUrgencyBadge(rec.urgency_level),
+                },
+                {
+                  key: "correspondence_date",
+                  header: t("correspondence.corr_date"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => rec.correspondence_date,
+                  mobileRole: "field",
+                  render: (rec) => (
+                    <span className="font-mono text-ink-muted">
+                      {isAr ? formatArabicDate(rec.correspondence_date) : rec.correspondence_date}
+                    </span>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: t("common.status"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => rec.status,
+                  mobileRole: "badge",
+                  render: (rec) => <Badge tone={getStatusTone(rec.status)}>{getStatusLabel(rec.status)}</Badge>,
+                },
+              ] as DataTableColumn<CorrespondenceItem>[]
+            }
+            renderRowActions={(rec) => ({
+              primary: {
+                id: "print",
+                label: tr("الخطاب", "Letter"),
+                icon: <Printer className="w-3.5 h-3.5" />,
+                onClick: () => openPrintModal(rec),
+              },
+              secondary: [
+                {
+                  id: "refer",
+                  label: t("correspondence.refer_transaction"),
+                  icon: <Share2 className="w-3.5 h-3.5 text-brand" />,
+                  onClick: () => openReferModal(rec),
+                },
+                ...(rec.status !== "completed"
+                  ? [
+                      {
+                        id: "complete",
+                        label: t("correspondence.status_completed"),
+                        icon: <CheckCircle2 className="w-3.5 h-3.5 text-success" />,
+                        tone: "success" as const,
+                        onClick: () => handleUpdateStatus(rec.id, "completed"),
+                      },
+                    ]
+                  : []),
+              ],
+            })}
+          />
         )}
       </div>
 

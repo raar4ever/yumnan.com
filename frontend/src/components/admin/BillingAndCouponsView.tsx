@@ -3,6 +3,9 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate, toRiyadhIsoDate } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn, type DataTableFilter } from "../ui/DataTable";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -291,65 +294,114 @@ export function BillingAndCouponsView() {
           </div>
         ))}
 
-      {/* INVOICES */}
-      {tab === "invoices" &&
-        (invoices.length === 0 ? (
-          <EmptyState
-            icon={Receipt}
-            title={tr("لا توجد فواتير", "No invoices yet")}
-            description={tr("ستظهر هنا الفواتير الضريبية الصادرة للجمعيات.", "Issued tax invoices will appear here.")}
-            action={<Button onClick={() => setDrawer("invoice")}><Plus className="w-4 h-4" />{tr("إصدار فاتورة", "Issue invoice")}</Button>}
-          />
-        ) : (
-          <SurfaceCard className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-surface-muted text-ink-muted text-xs font-semibold">
-                    <th className="py-3 px-4 text-start">{tr("رقم الفاتورة", "Invoice #")}</th>
-                    <th className="py-3 px-4 text-start">{tr("الجهة", "Organization")}</th>
-                    <th className="py-3 px-4 text-start">{tr("تاريخ الاستحقاق", "Due Date")}</th>
-                    <th className="py-3 px-4 text-start">{tr("الإجمالي (شامل الضريبة)", "Total incl. VAT")}</th>
-                    <th className="py-3 px-4 text-end">{tr("الحالة", "Status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {invoices.map((inv: any) => {
-                    const dueStr = inv.due_date ? String(inv.due_date).slice(0, 10) : null;
-                    const isOverdue =
-                      inv.status !== "paid" &&
-                      dueStr &&
-                      new Date(dueStr + "T23:59:59").getTime() < Date.now();
-                    return (
-                      <tr key={inv.id} className="hover:bg-surface-muted/60">
-                        <td className="py-3 px-4 font-mono font-bold text-brand">{inv.invoice_number}</td>
-                        <td className="py-3 px-4 font-semibold text-ink">{inv.tenant?.ngo_name || "—"}</td>
-                        <td className="py-3 px-4 font-mono text-xs text-ink-soft" dir="ltr">
-                          {dueStr || "—"}
-                          {isOverdue && (
-                            <span className="ms-2 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 font-sans text-[10px] font-bold">
-                              {tr("متأخرة", "Overdue")}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-bold text-ink tabular-nums">{Number(inv.total_sar).toLocaleString("en-US")} {currency}</td>
-                        <td className="py-3 px-4 text-end">
-                          <Badge tone={inv.status === "paid" ? "success" : isOverdue ? "danger" : "warning"}>
-                            {inv.status === "paid"
-                              ? tr("مدفوعة", "Paid")
-                              : isOverdue
-                              ? tr("متأخرة", "Overdue")
-                              : tr("مستحقة", "Pending")}
-                          </Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </SurfaceCard>
-        ))}
+      {/* INVOICES (Unified DataTable) */}
+      {tab === "invoices" && (
+        <DataTable<any>
+          data={invoices}
+          loading={loading}
+          getRowId={(inv) => inv.id}
+          isAr={isAr}
+          searchable
+          searchPlaceholder={tr("بحث برقم الفاتورة أو اسم الجهة...", "Search invoice # or organization...")}
+          searchFilter={(inv, q) =>
+            String(inv.invoice_number || "").toLowerCase().includes(q) ||
+            String(inv.tenant?.ngo_name || "").toLowerCase().includes(q)
+          }
+          filters={
+            [
+              {
+                key: "status",
+                label: tr("كل الحالات", "All statuses"),
+                options: [
+                  { value: "paid", label: tr("مدفوعة", "Paid") },
+                  { value: "pending", label: tr("مستحقة", "Pending") },
+                ],
+                predicate: (inv, val) => (val === "paid" ? inv.status === "paid" : inv.status !== "paid"),
+              },
+            ] as DataTableFilter<any>[]
+          }
+          defaultSort={{ key: "due_date", dir: "desc" }}
+          pageSize={15}
+          emptyState={
+            <EmptyState
+              icon={Receipt}
+              title={tr("لا توجد فواتير", "No invoices yet")}
+              description={tr("ستظهر هنا الفواتير الضريبية الصادرة للجمعيات.", "Issued tax invoices will appear here.")}
+              action={<Button onClick={() => setDrawer("invoice")}><Plus className="w-4 h-4" />{tr("إصدار فاتورة", "Issue invoice")}</Button>}
+            />
+          }
+          columns={
+            [
+              {
+                key: "invoice_number",
+                header: tr("رقم الفاتورة", "Invoice #"),
+                sticky: "start",
+                nowrap: true,
+                sortable: true,
+                sortValue: (inv) => inv.invoice_number,
+                mobileRole: "title",
+                render: (inv) => <span className="font-mono font-semibold text-brand">{inv.invoice_number}</span>,
+              },
+              {
+                key: "tenant",
+                header: tr("الجهة", "Organization"),
+                sortable: true,
+                sortValue: (inv) => inv.tenant?.ngo_name || "",
+                mobileRole: "subtitle",
+                render: (inv) => (
+                  <span className="font-semibold text-ink block truncate max-w-[220px]" title={inv.tenant?.ngo_name || ""}>
+                    {inv.tenant?.ngo_name || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "due_date",
+                header: tr("تاريخ الاستحقاق", "Due Date"),
+                nowrap: true,
+                sortable: true,
+                sortValue: (inv) => inv.due_date || "",
+                mobileRole: "field",
+                render: (inv) => {
+                  const dueStr = inv.due_date ? toRiyadhIsoDate(inv.due_date) : null;
+                  return (
+                    <span className="font-mono text-ink-soft">
+                      {dueStr ? (isAr ? formatArabicDate(dueStr) : dueStr) : "—"}
+                    </span>
+                  );
+                },
+              },
+              {
+                key: "total_sar",
+                header: tr("الإجمالي (شامل الضريبة)", "Total incl. VAT"),
+                align: "end",
+                nowrap: true,
+                sortable: true,
+                sortValue: (inv) => Number(inv.total_sar ?? 0),
+                mobileRole: "field",
+                render: (inv) => <SarAmount value={inv.total_sar} decimals={2} isAr={isAr} className="font-semibold text-ink" />,
+              },
+              {
+                key: "status",
+                header: tr("الحالة", "Status"),
+                align: "center",
+                nowrap: true,
+                sortable: true,
+                sortValue: (inv) => inv.status,
+                mobileRole: "badge",
+                render: (inv) => {
+                  const dueStr = inv.due_date ? toRiyadhIsoDate(inv.due_date) : null;
+                  const isOverdue = inv.status !== "paid" && dueStr && new Date(dueStr + "T23:59:59+03:00").getTime() < Date.now();
+                  return (
+                    <Badge tone={inv.status === "paid" ? "success" : isOverdue ? "danger" : "warning"}>
+                      {inv.status === "paid" ? tr("مدفوعة", "Paid") : isOverdue ? tr("متأخرة", "Overdue") : tr("مستحقة", "Pending")}
+                    </Badge>
+                  );
+                },
+              },
+            ] as DataTableColumn<any>[]
+          }
+        />
+      )}
 
       {/* COUPONS */}
       {tab === "coupons" &&

@@ -1,5 +1,7 @@
 "use client";
-import { offsetRiyadhIso, todayRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDate, offsetRiyadhIso, todayRiyadhIso } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -349,99 +351,112 @@ export function VolunteersView() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm border-collapse">
-              <thead>
-                <tr className="bg-surface-muted/60 text-xs font-semibold text-ink-muted border-b border-line">
-                  <th className="px-4 py-3 text-start">
-                    {t("volunteers.opportunity_title")}
-                  </th>
-                  <th className="px-4 py-3 text-center">
-                    {t("volunteers.target_volunteers")}
-                  </th>
-                  <th className="px-4 py-3 text-center">
-                    {t("volunteers.allocated_hours")}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t("volunteers.start_date")}
-                  </th>
-                  <th className="px-4 py-3 text-start">
-                    {t("volunteers.end_date")}
-                  </th>
-                  <th className="px-4 py-3 text-end">
-                    {t("volunteers.economic_value")}
-                  </th>
-                  <th className="px-4 py-3 text-center">
-                    {t("common.status")}
-                  </th>
-                  <th className="px-4 py-3 text-center">
-                    {t("common.actions")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredOpportunities.map((opp) => {
-                  const impact =
-                    opp.target_volunteers *
-                    opp.allocated_hours *
-                    opp.economic_value_per_hour;
-                  const statusMeta = getStatusMeta(opp.status);
-
-                  return (
-                    <tr
-                      key={opp.id}
-                      className="hover:bg-surface-muted/50 transition-colors"
-                    >
-                      <td className="px-4 py-3 font-semibold text-ink">
-                        {opp.title}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
-                        {opp.target_volunteers}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono font-semibold text-ink-soft tabular-nums">
-                        {opp.allocated_hours}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-ink-muted tabular-nums">
-                        {opp.start_date}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-ink-muted tabular-nums">
-                        {opp.end_date}
-                      </td>
-                      <td className="px-4 py-3 text-end font-mono font-bold text-success tabular-nums">
-                        {Number(impact).toLocaleString()} {t("common.sar")}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handleOpenEditOpp(opp)}
-                            title={t("common.edit") || (isAr ? "تعديل" : "Edit")}
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>
-                              {t("common.edit") || (isAr ? "تعديل" : "Edit")}
-                            </span>
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handleOpenCertificate(opp)}
-                          >
-                            <Award className="w-3.5 h-3.5 text-warning" />
-                            <span>{t("volunteers.issue_certificate")}</span>
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <DataTable<VolunteerOpportunityItem>
+            data={filteredOpportunities}
+            loading={loading}
+            getRowId={(opp) => opp.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={isAr ? "بحث بعنوان الفرصة التطوعية..." : "Search opportunity title..."}
+            searchFilter={(opp, q) => opp.title.toLowerCase().includes(q)}
+            defaultSort={{ key: "start_date", dir: "desc" }}
+            pageSize={15}
+            columns={
+              [
+                {
+                  key: "title",
+                  header: t("volunteers.opportunity_title"),
+                  sticky: "start",
+                  sortable: true,
+                  sortValue: (o) => o.title,
+                  mobileRole: "title",
+                  render: (o) => (
+                    <span className="font-semibold text-ink block truncate max-w-[220px]" title={o.title}>
+                      {o.title}
+                    </span>
+                  ),
+                },
+                {
+                  key: "target_volunteers",
+                  header: t("volunteers.target_volunteers"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (o) => o.target_volunteers,
+                  mobileRole: "field",
+                  render: (o) => <span className="font-mono font-semibold text-ink-soft">{o.target_volunteers}</span>,
+                },
+                {
+                  key: "allocated_hours",
+                  header: t("volunteers.allocated_hours"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (o) => o.allocated_hours,
+                  mobileRole: "field",
+                  render: (o) => <span className="font-mono font-semibold text-ink-soft">{o.allocated_hours}</span>,
+                },
+                {
+                  key: "start_date",
+                  header: t("volunteers.start_date"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (o) => o.start_date,
+                  mobileRole: "subtitle",
+                  render: (o) => (
+                    <span className="font-mono text-ink-muted">
+                      {isAr ? formatArabicDate(o.start_date) : o.start_date}
+                    </span>
+                  ),
+                },
+                {
+                  key: "economic_value",
+                  header: t("volunteers.economic_value"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (o) => o.target_volunteers * o.allocated_hours * o.economic_value_per_hour,
+                  mobileRole: "field",
+                  render: (o) => (
+                    <SarAmount
+                      value={o.target_volunteers * o.allocated_hours * o.economic_value_per_hour}
+                      isAr={isAr}
+                      className="font-semibold text-success"
+                    />
+                  ),
+                },
+                {
+                  key: "status",
+                  header: t("common.status"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (o) => o.status,
+                  mobileRole: "badge",
+                  render: (o) => {
+                    const statusMeta = getStatusMeta(o.status);
+                    return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                  },
+                },
+              ] as DataTableColumn<VolunteerOpportunityItem>[]
+            }
+            renderRowActions={(opp) => ({
+              primary: {
+                id: "certificate",
+                label: t("volunteers.issue_certificate"),
+                icon: <Award className="w-3.5 h-3.5" />,
+                onClick: () => handleOpenCertificate(opp),
+              },
+              secondary: [
+                {
+                  id: "edit",
+                  label: t("common.edit") || (isAr ? "تعديل" : "Edit"),
+                  icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
+                  onClick: () => handleOpenEditOpp(opp),
+                },
+              ],
+            })}
+          />
         )}
       </SurfaceCard>
 

@@ -5,6 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { useToast } from "../ui/ToastProvider";
 import { apiRequest } from "../../lib/api";
 import { formatArabicDateTime, formatRiyadhGregorian, nowRiyadhDateTimeLocal, todayRiyadhIso } from "../../lib/formatDate";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 import { exportToCsv } from "../../lib/exportCsv";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -853,155 +854,149 @@ export function FleetView() {
                 }
               />
             ) : (
-              <SurfaceCard className="p-0 overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-start border-collapse">
-                    <thead>
-                      <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
-                        <th className="py-3 px-4 text-start">{t("fleet.plate_number") || "رقم اللوحة"}</th>
-                        <th className="py-3 px-4 text-start">{t("fleet.make_model") || "المركبة"}</th>
-                        <th className="py-3 px-4 text-start">{t("fleet.driver_name") || "السائق"}</th>
-                        <th className="py-3 px-4 text-start">{t("fleet.current_odometer") || "العداد"}</th>
-                        <th className="py-3 px-4 text-start">الوثائق</th>
-                        <th className="py-3 px-4 text-start">{t("common.status") || "الحالة"}</th>
-                        <th className="py-3 px-4 text-center">{t("common.actions") || "إجراءات"}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {filteredVehicles.map((veh) => {
-                        const regExpired = isExpired(veh.registration_expiry);
-                        const insExpired = isExpired(veh.insurance_expiry);
-                        const inspExpired = isExpired(veh.inspection_expiry);
-                        const regExpiring = isExpiringSoon(veh.registration_expiry);
-                        const insExpiring = isExpiringSoon(veh.insurance_expiry);
-                        const inspExpiring = isExpiringSoon(veh.inspection_expiry);
-                        const anyExpired = regExpired || insExpired || inspExpired;
-                        const anyExpiring = regExpiring || insExpiring || inspExpiring;
-                        const statusMeta = getVehicleStatusMeta(veh.status);
-
-                        return (
-                          <tr key={veh.id} className="hover:bg-surface-muted/60 transition-colors">
-                            <td className="py-3.5 px-4">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-1 rounded-control bg-surface-muted border border-line font-mono font-bold text-ink tracking-wider">
-                                  {veh.plate_number}
-                                </span>
-                                <span className="text-xs text-ink-muted">
-                                  {getVehicleTypeLabel(veh.vehicle_type)}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <div className="font-semibold text-ink">{veh.make_model}</div>
-                              <div className="text-xs text-ink-muted tabular-nums">
-                                {veh.year || "-"}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-4 text-ink-soft">
-                              {veh.driver_name ? (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="w-2 h-2 rounded-full bg-success shrink-0" />
-                                  <span>{veh.driver_name}</span>
-                                </div>
-                              ) : (
-                                <span className="text-ink-muted">غير مسند</span>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-ink tabular-nums">
-                              <span className="font-bold">{veh.current_odometer.toLocaleString()}</span>
-                              <span className="text-xs text-ink-muted ms-1">كم</span>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <div className="flex flex-col gap-1 text-2xs">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-ink-muted">استمارة:</span>
-                                  <span
-                                    className={`font-mono tabular-nums ${
-                                      regExpired || regExpiring
-                                        ? "text-danger font-bold"
-                                        : "text-ink-soft"
-                                    }`}
-                                  >
-                                    {veh.registration_expiry || "غير مسجل"}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-ink-muted">تأمين:</span>
-                                  <span
-                                    className={`font-mono tabular-nums ${
-                                      insExpired
-                                        ? "text-danger font-bold"
-                                        : insExpiring
-                                          ? "text-warning font-bold"
-                                          : "text-ink-soft"
-                                    }`}
-                                  >
-                                    {veh.insurance_expiry || "غير مسجل"}
-                                  </span>
-                                </div>
-                                {anyExpired ? (
-                                  <Badge tone="danger" className="w-fit mt-0.5">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    <span>وثيقة منتهية</span>
-                                  </Badge>
-                                ) : anyExpiring ? (
-                                  <Badge tone="warning" className="w-fit mt-0.5">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    <span>تجديد قريب</span>
-                                  </Badge>
-                                ) : null}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <Badge tone={statusMeta.tone}>
-                                {veh.status === "available" && <CheckCircle className="w-3 h-3" />}
-                                {veh.status === "on_mission" && <Navigation className="w-3 h-3" />}
-                                {veh.status === "maintenance" && <Wrench className="w-3 h-3" />}
-                                <span>{statusMeta.label}</span>
-                              </Badge>
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
-                              <div className="flex items-center justify-center gap-1.5">
-                                {veh.status === "available" && (
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => openDispatchTripModal(veh.id)}
-                                    aria-label="إصدار أمر حركة"
-                                    title="إصدار أمر حركة"
-                                    className="text-warning"
-                                  >
-                                    <Navigation className="w-4 h-4" />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => openMaintenanceModal(veh.id)}
-                                  aria-label="تسجيل صيانة"
-                                  title="تسجيل صيانة"
-                                  className="text-brand"
-                                >
-                                  <Wrench className="w-4 h-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => openEditVehicleModal(veh)}
-                                  aria-label={t("common.edit") || "تعديل"}
-                                  title={t("common.edit") || "تعديل"}
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
+              <DataTable<Vehicle>
+                data={filteredVehicles}
+                loading={loading}
+                getRowId={(veh) => veh.id}
+                isAr
+                searchable
+                searchPlaceholder="بحث برقم اللوحة أو المركبة أو السائق..."
+                searchFilter={(veh, q) =>
+                  veh.plate_number.toLowerCase().includes(q) ||
+                  veh.make_model.toLowerCase().includes(q) ||
+                  (veh.driver_name || "").toLowerCase().includes(q)
+                }
+                defaultSort={{ key: "plate_number", dir: "asc" }}
+                pageSize={15}
+                columns={
+                  [
+                    {
+                      key: "plate_number",
+                      header: t("fleet.plate_number") || "رقم اللوحة",
+                      sticky: "start",
+                      nowrap: true,
+                      sortable: true,
+                      sortValue: (v) => v.plate_number,
+                      mobileRole: "subtitle",
+                      render: (v) => (
+                        <span className="px-2 py-0.5 rounded-control bg-surface-muted border border-line font-mono font-semibold text-ink">
+                          {v.plate_number}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "make_model",
+                      header: t("fleet.make_model") || "المركبة",
+                      sortable: true,
+                      sortValue: (v) => v.make_model,
+                      mobileRole: "title",
+                      render: (v) => (
+                        <span className="font-semibold text-ink block truncate max-w-[180px]" title={v.make_model}>
+                          {v.make_model} {v.year ? `(${v.year})` : ""}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "driver_name",
+                      header: t("fleet.driver_name") || "السائق",
+                      sortable: true,
+                      sortValue: (v) => v.driver_name || "",
+                      mobileRole: "field",
+                      render: (v) => (
+                        <span className="text-ink-soft block truncate max-w-[140px]" title={v.driver_name || ""}>
+                          {v.driver_name || "غير مسند"}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "current_odometer",
+                      header: t("fleet.current_odometer") || "العداد",
+                      align: "end",
+                      nowrap: true,
+                      sortable: true,
+                      sortValue: (v) => v.current_odometer,
+                      mobileRole: "field",
+                      render: (v) => (
+                        <span className="font-mono font-semibold text-ink">
+                          <bdi dir="ltr">{v.current_odometer.toLocaleString("en-US")}</bdi> كم
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "docs",
+                      header: "الوثائق",
+                      align: "center",
+                      nowrap: true,
+                      mobileRole: "field",
+                      render: (v) => {
+                        const anyExpired =
+                          isExpired(v.registration_expiry) ||
+                          isExpired(v.insurance_expiry) ||
+                          isExpired(v.inspection_expiry);
+                        const anyExpiring =
+                          isExpiringSoon(v.registration_expiry) ||
+                          isExpiringSoon(v.insurance_expiry) ||
+                          isExpiringSoon(v.inspection_expiry);
+                        return anyExpired ? (
+                          <Badge tone="danger">منتهية</Badge>
+                        ) : anyExpiring ? (
+                          <Badge tone="warning">تجديد قريب</Badge>
+                        ) : (
+                          <Badge tone="success">سارية</Badge>
                         );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </SurfaceCard>
+                      },
+                    },
+                    {
+                      key: "status",
+                      header: t("common.status") || "الحالة",
+                      align: "center",
+                      nowrap: true,
+                      sortable: true,
+                      sortValue: (v) => v.status,
+                      mobileRole: "badge",
+                      render: (v) => {
+                        const statusMeta = getVehicleStatusMeta(v.status);
+                        return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                      },
+                    },
+                  ] as DataTableColumn<Vehicle>[]
+                }
+                renderRowActions={(veh) => ({
+                  primary:
+                    veh.status === "available"
+                      ? {
+                          id: "dispatch",
+                          label: "أمر حركة",
+                          icon: <Navigation className="w-3.5 h-3.5" />,
+                          tone: "brand",
+                          onClick: () => openDispatchTripModal(veh.id),
+                        }
+                      : {
+                          id: "edit",
+                          label: t("common.edit") || "تعديل",
+                          icon: <Pencil className="w-3.5 h-3.5" />,
+                          onClick: () => openEditVehicleModal(veh),
+                        },
+                  secondary: [
+                    {
+                      id: "maintenance",
+                      label: "تسجيل صيانة",
+                      icon: <Wrench className="w-3.5 h-3.5 text-brand" />,
+                      onClick: () => openMaintenanceModal(veh.id),
+                    },
+                    ...(veh.status === "available"
+                      ? [
+                          {
+                            id: "edit",
+                            label: t("common.edit") || "تعديل",
+                            icon: <Pencil className="w-3.5 h-3.5" />,
+                            onClick: () => openEditVehicleModal(veh),
+                          },
+                        ]
+                      : []),
+                  ],
+                })}
+              />
             ))}
 
           {/* Tab 2: Trips */}

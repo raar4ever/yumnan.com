@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
 import { formatArabicDate, nowRiyadhMonth, toRiyadhIsoDate, todayRiyadhIso } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -950,95 +952,121 @@ export function HrView() {
               }
             />
           ) : (
-            <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-start text-sm">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-muted/50 text-ink-muted font-semibold text-xs">
-                      <th className="py-3.5 px-4 text-start">{t("hr.emp_code")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("hr.full_name")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("hr.job_title")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("hr.department")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("hr.net_salary")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("common.status")}</th>
-                      <th className="py-3.5 px-4 text-start">{t("hr.phone")}</th>
-                      <th className="py-3.5 px-4 text-center">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {filteredEmployees.map((emp) => {
+            <DataTable<EmployeeItem>
+              data={filteredEmployees}
+              loading={loading}
+              getRowId={(emp) => emp.id}
+              isAr={isAr}
+              searchable
+              searchPlaceholder={tr("بحث بالاسم أو الرقم الوظيفي أو المسمى أو القسم...", "Search name, code, title, or department...")}
+              searchFilter={(emp, q) =>
+                emp.full_name.toLowerCase().includes(q) ||
+                (emp.employee_code || "").toLowerCase().includes(q) ||
+                (emp.job_title || "").toLowerCase().includes(q) ||
+                (emp.department || "").toLowerCase().includes(q)
+              }
+              defaultSort={{ key: "full_name", dir: "asc" }}
+              pageSize={15}
+              columns={
+                [
+                  {
+                    key: "full_name",
+                    header: t("hr.full_name"),
+                    sticky: "start",
+                    sortable: true,
+                    sortValue: (e) => e.full_name,
+                    mobileRole: "title",
+                    render: (e) => (
+                      <div className="max-w-[200px]">
+                        <span className="font-semibold text-ink block truncate" title={e.full_name}>{e.full_name}</span>
+                        <span className="font-mono text-[10px] text-ink-muted">{e.employee_code}</span>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "job_title",
+                    header: t("hr.job_title"),
+                    sortable: true,
+                    sortValue: (e) => e.job_title,
+                    mobileRole: "subtitle",
+                    render: (e) => (
+                      <span className="text-ink-soft block truncate max-w-[160px]" title={e.job_title}>
+                        {e.job_title}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "department",
+                    header: t("hr.department"),
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (e) => e.department,
+                    mobileRole: "field",
+                    render: (e) => <Badge tone="neutral">{e.department}</Badge>,
+                  },
+                  {
+                    key: "net_salary",
+                    header: t("hr.net_salary"),
+                    align: "end",
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (e) =>
+                      Number(e.basic_salary) +
+                      Number(e.housing_allowance) +
+                      Number(e.transport_allowance) -
+                      Number(e.gosi_deduction ?? 0),
+                    mobileRole: "field",
+                    render: (e) => {
                       const net =
-                        Number(emp.basic_salary) +
-                        Number(emp.housing_allowance) +
-                        Number(emp.transport_allowance) -
-                        Number(emp.gosi_deduction ?? 0);
-                      const statusMeta = getEmployeeStatusMeta(emp.status);
-                      return (
-                        <tr key={emp.id} className="hover:bg-surface-muted/60 transition-colors">
-                          <td className="py-3.5 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                            {emp.employee_code}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-ink">{emp.full_name}</div>
-                            <div className="text-xs text-ink-muted font-mono tabular-nums">
-                              {emp.national_id}
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-ink-soft">{emp.job_title}</td>
-                          <td className="py-3.5 px-4">
-                            <Badge tone="neutral">
-                              <Building2 className="w-3 h-3 text-ink-muted" />
-                              <span>{emp.department}</span>
-                            </Badge>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-success tabular-nums">
-                              {net.toLocaleString()}{" "}
-                              <span className="text-xs font-normal text-ink-muted">{currency}</span>
-                            </div>
-                            <div className="text-2xs text-ink-muted tabular-nums">
-                              {t("hr.basic_salary")}: {Number(emp.basic_salary).toLocaleString()}
-                            </div>
-                            <div className="text-2xs text-brand font-semibold tabular-nums mt-0.5">
-                              {tr("رصيد الإجازة", "Leave Bal.")}: {Number((emp as any).remaining_leave_balance ?? 21)} {tr("يوم", "d")} · {tr("نهاية الخدمة", "EOSB")}: {Number((emp as any).eosb_accrued ?? 0).toLocaleString()} {currency}
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                          </td>
-                          <td className="py-3.5 px-4 font-mono text-xs text-ink-soft tabular-nums">
-                            {emp.phone || "—"}
-                          </td>
-                          <td className="py-3.5 px-4 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => handleOpenEditEmployee(emp)}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>{t("common.edit")}</span>
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedEmpForSalaryLetter(emp);
-                                  setShowSalaryLetterModal(true);
-                                }}
-                              >
-                                <FileCheck className="w-3.5 h-3.5 text-brand" />
-                                <span>{t("hr.salary_certificate")}</span>
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
+                        Number(e.basic_salary) +
+                        Number(e.housing_allowance) +
+                        Number(e.transport_allowance) -
+                        Number(e.gosi_deduction ?? 0);
+                      return <SarAmount value={net} isAr={isAr} className="font-semibold text-success" />;
+                    },
+                  },
+                  {
+                    key: "phone",
+                    header: t("hr.phone"),
+                    nowrap: true,
+                    mobileRole: "field",
+                    render: (e) => <bdi dir="ltr" className="font-mono text-ink-soft">{e.phone || "—"}</bdi>,
+                  },
+                  {
+                    key: "status",
+                    header: t("common.status"),
+                    align: "center",
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (e) => e.status,
+                    mobileRole: "badge",
+                    render: (e) => {
+                      const statusMeta = getEmployeeStatusMeta(e.status);
+                      return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                    },
+                  },
+                ] as DataTableColumn<EmployeeItem>[]
+              }
+              renderRowActions={(emp) => ({
+                primary: {
+                  id: "edit",
+                  label: t("common.edit"),
+                  icon: <Pencil className="w-3.5 h-3.5" />,
+                  onClick: () => handleOpenEditEmployee(emp),
+                },
+                secondary: [
+                  {
+                    id: "salary_cert",
+                    label: t("hr.salary_certificate"),
+                    icon: <FileCheck className="w-3.5 h-3.5 text-brand" />,
+                    onClick: () => {
+                      setSelectedEmpForSalaryLetter(emp);
+                      setShowSalaryLetterModal(true);
+                    },
+                  },
+                ],
+              })}
+            />
           )}
         </div>
       )}

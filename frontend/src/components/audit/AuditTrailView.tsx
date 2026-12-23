@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
 import { exportToCsv } from "../../lib/exportCsv";
 import { formatRiyadhSqlDateTime } from "../../lib/formatDate";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
@@ -240,104 +241,136 @@ export function AuditTrailView() {
         </div>
       )}
 
-      {loading && filteredLogs.length === 0 ? (
-        <SurfaceCard className="py-14 text-center text-sm text-ink-muted">
-          جاري تحميل سجلات الرقابة...
-        </SurfaceCard>
-      ) : filteredLogs.length === 0 ? (
-        <EmptyState
-          icon={ShieldAlert}
-          title="لا توجد عمليات مسجلة"
-          description="لا توجد حركات مطابقة لمعايير التصفية الحالية."
-          action={
-            hasActiveFilter ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setSearchQuery("");
-                  handleModuleChange("all");
-                }}
-              >
-                إعادة ضبط التصفية
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <SurfaceCard className="p-0 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-start">
-              <thead>
-                <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold text-xs">
-                  <th className="py-3 px-4 text-start">رقم العملية</th>
-                  <th className="py-3 px-4 text-start">التوقيت</th>
-                  <th className="py-3 px-4 text-start">المنفّذ</th>
-                  <th className="py-3 px-4 text-start">الوحدة</th>
-                  <th className="py-3 px-4 text-start">الإجراء</th>
-                  <th className="py-3 px-4 text-start">بيان العملية</th>
-                  <th className="py-3 px-4 text-start">عنوان IP</th>
-                  <th className="py-3 px-4 text-center">التفاصيل</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {filteredLogs.map((log) => {
-                  const actionMeta = getActionMeta(log.action);
-                  return (
-                    <tr key={log.id} className="hover:bg-surface-muted/60 transition-colors">
-                      <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                        <span dir="ltr">#{String(log.id).padStart(5, "0")}</span>
-                      </td>
-                      <td className="py-3 px-4 text-xs font-mono text-ink-soft tabular-nums">
-                        <div className="inline-flex items-center gap-1.5" dir="ltr">
-                          <Clock className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          <span>{formatTimestamp(log.created_at)}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-ink text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <User className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          <span>{log.user_name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge tone="neutral">{getModuleLabel(log.module)}</Badge>
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge tone={actionMeta.tone}>{actionMeta.label}</Badge>
-                      </td>
-                      <td className="py-3 px-4 text-ink-soft text-xs font-medium max-w-md">
-                        {log.description}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-xs text-ink-muted">
-                        <div className="inline-flex items-center gap-1.5" dir="ltr">
-                          <Globe className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                          <span>{log.ip_address || "127.0.0.1"}</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        {log.details ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setInspectingLog(log)}
-                            aria-label="عرض التفاصيل"
-                            title="عرض التفاصيل"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Button>
-                        ) : (
-                          <span className="text-ink-muted text-xs">-</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </SurfaceCard>
-      )}
+      {/* Unified Audit Trail DataTable (6 columns <= 7, sticky ID, nowrap timestamps, sort, pagination, skeleton, mobile cards) */}
+      <DataTable<ActivityLogItem>
+        data={filteredLogs}
+        loading={loading}
+        getRowId={(log) => log.id}
+        isAr
+        searchable
+        searchPlaceholder="ابحث بالمستخدم أو الوحدة أو البيان..."
+        searchFilter={(log, q) =>
+          String(log.id).includes(q) ||
+          (log.user_name || "").toLowerCase().includes(q) ||
+          getModuleLabel(log.module).toLowerCase().includes(q) ||
+          (log.description || "").toLowerCase().includes(q) ||
+          (log.ip_address || "").includes(q)
+        }
+        defaultSort={{ key: "id", dir: "desc" }}
+        pageSize={15}
+        onRowClick={(log) => {
+          if (log.details) setInspectingLog(log);
+        }}
+        emptyState={
+          <EmptyState
+            icon={ShieldAlert}
+            title="لا توجد عمليات مسجلة"
+            description="لا توجد حركات مطابقة لمعايير التصفية الحالية."
+            action={
+              hasActiveFilter ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery("");
+                    handleModuleChange("all");
+                  }}
+                >
+                  إعادة ضبط التصفية
+                </Button>
+              ) : undefined
+            }
+          />
+        }
+        columns={
+          [
+            {
+              key: "id",
+              header: "رقم العملية",
+              sticky: "start",
+              nowrap: true,
+              sortable: true,
+              sortValue: (log) => log.id,
+              mobileRole: "subtitle",
+              render: (log) => (
+                <span dir="ltr" className="font-mono font-semibold text-ink-soft">
+                  #{String(log.id).padStart(5, "0")}
+                </span>
+              ),
+            },
+            {
+              key: "created_at",
+              header: "التوقيت (الرياض)",
+              nowrap: true,
+              sortable: true,
+              sortValue: (log) => log.created_at,
+              mobileRole: "field",
+              render: (log) => (
+                <span dir="ltr" className="font-mono text-ink-muted">
+                  {formatTimestamp(log.created_at)}
+                </span>
+              ),
+            },
+            {
+              key: "user_name",
+              header: "المنفّذ",
+              nowrap: true,
+              sortable: true,
+              sortValue: (log) => log.user_name,
+              mobileRole: "title",
+              render: (log) => (
+                <span className="font-semibold text-ink truncate block max-w-[160px]" title={log.user_name}>
+                  {log.user_name}
+                </span>
+              ),
+            },
+            {
+              key: "module",
+              header: "الوحدة",
+              nowrap: true,
+              sortable: true,
+              sortValue: (log) => getModuleLabel(log.module),
+              mobileRole: "field",
+              render: (log) => <Badge tone="neutral">{getModuleLabel(log.module)}</Badge>,
+            },
+            {
+              key: "action",
+              header: "الإجراء",
+              align: "center",
+              nowrap: true,
+              sortable: true,
+              sortValue: (log) => getActionMeta(log.action).label,
+              mobileRole: "badge",
+              render: (log) => {
+                const actionMeta = getActionMeta(log.action);
+                return <Badge tone={actionMeta.tone}>{actionMeta.label}</Badge>;
+              },
+            },
+            {
+              key: "description",
+              header: "بيان العملية",
+              sortable: true,
+              sortValue: (log) => log.description,
+              mobileRole: "field",
+              render: (log) => (
+                <span className="block truncate max-w-[280px] text-ink-soft" title={log.description}>
+                  {log.description}
+                </span>
+              ),
+            },
+          ] as DataTableColumn<ActivityLogItem>[]
+        }
+        renderRowActions={(log) => ({
+          primary: log.details
+            ? {
+                id: "inspect",
+                label: "التفاصيل",
+                icon: <Eye className="w-3.5 h-3.5" />,
+                onClick: () => setInspectingLog(log),
+              }
+            : undefined,
+        })}
+      />
 
       <Drawer
         open={Boolean(inspectingLog)}

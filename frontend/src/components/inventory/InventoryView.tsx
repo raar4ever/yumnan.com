@@ -1,5 +1,7 @@
 "use client";
-import { todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
+import { formatArabicDate, todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -678,250 +680,253 @@ export function InventoryView() {
               }
             />
           ) : (
-            <SurfaceCard className="p-0 overflow-hidden">
-              {/* Mobile Card View (< md) */}
-              <div className="md:hidden divide-y divide-line">
-                {filteredItems.map((item) => {
-                  const isLowStock = item.current_quantity <= item.min_reorder_level;
-                  const val = Number(item.current_quantity) * Number(item.cost_per_unit);
-                  return (
-                    <div key={item.id} className="p-4 space-y-2.5 text-xs">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-ink">{item.item_name}</p>
-                          <p className="font-mono text-2xs text-ink-muted mt-0.5">{item.item_code}</p>
-                        </div>
-                        {isLowStock ? (
-                          <Badge tone="danger">
-                            <AlertTriangle className="w-3 h-3" />
-                            <span>{tr("منخفض", "Low")}</span>
-                          </Badge>
-                        ) : (
-                          <Badge tone="neutral">{item.category || tr("عام", "General")}</Badge>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-ink-soft">
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("inventory.current_qty")}</span>
-                          <span className="font-mono font-bold text-ink tabular-nums">
-                            {item.current_quantity} {item.unit_of_measure}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-2xs text-ink-muted block">{t("common.amount")}</span>
-                          <span className="font-mono font-semibold text-success tabular-nums">
-                            <bdi dir="ltr">{val.toLocaleString()}</bdi> {currency}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line/70">
-                        <span className="text-2xs text-ink-muted truncate">{item.warehouse_location || "—"}</span>
-                        <Button variant="secondary" size="sm" onClick={() => handleOpenEditItem(item)}>
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>{t("common.edit") || tr("تعديل", "Edit")}</span>
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Desktop Table View (>= md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-start text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
-                      <th className="py-3 px-4 text-start">{t("inventory.item_code")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.item_name")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.category")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.warehouse_location")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.current_qty")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.cost_per_unit")}</th>
-                      <th className="py-3 px-4 text-start">{t("common.amount")}</th>
-                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {filteredItems.map((item) => {
-                      const isLowStock = item.current_quantity <= item.min_reorder_level;
-                      const val = Number(item.current_quantity) * Number(item.cost_per_unit);
+            <DataTable<InventoryItem>
+              data={filteredItems}
+              loading={loading}
+              getRowId={(item) => item.id}
+              isAr={isAr}
+              searchable
+              searchPlaceholder={tr("بحث باسم الصنف أو الكود أو المستودع...", "Search item name, code, or warehouse...")}
+              searchFilter={(item, q) =>
+                item.item_name.toLowerCase().includes(q) ||
+                (item.item_code || "").toLowerCase().includes(q) ||
+                (item.warehouse_location || "").toLowerCase().includes(q)
+              }
+              defaultSort={{ key: "item_name", dir: "asc" }}
+              pageSize={15}
+              columns={
+                [
+                  {
+                    key: "item_name",
+                    header: t("inventory.item_name"),
+                    sticky: "start",
+                    sortable: true,
+                    sortValue: (i) => i.item_name,
+                    mobileRole: "title",
+                    render: (i) => (
+                      <span className="font-semibold text-ink block truncate max-w-[200px]" title={i.item_name}>
+                        {i.item_name}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "item_code",
+                    header: t("inventory.item_code"),
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (i) => i.item_code,
+                    mobileRole: "subtitle",
+                    render: (i) => <span className="font-mono text-ink-muted">{i.item_code}</span>,
+                  },
+                  {
+                    key: "warehouse_location",
+                    header: t("inventory.warehouse_location"),
+                    sortable: true,
+                    sortValue: (i) => i.warehouse_location || "",
+                    mobileRole: "field",
+                    render: (i) => (
+                      <span className="text-ink-soft block truncate max-w-[150px]" title={i.warehouse_location || ""}>
+                        {i.warehouse_location || "—"}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "current_quantity",
+                    header: t("inventory.current_qty"),
+                    align: "center",
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (i) => Number(i.current_quantity ?? 0),
+                    mobileRole: "field",
+                    render: (i) => {
+                      const isLow = i.current_quantity <= i.min_reorder_level;
                       return (
-                        <tr key={item.id} className="hover:bg-surface-muted/60 transition-colors">
-                          <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                            {item.item_code}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-ink">{item.item_name}</div>
-                            {item.is_in_kind_donation && (
-                              <span className="text-2xs text-success inline-flex items-center gap-1 mt-0.5 font-medium">
-                                <BadgeCheck className="w-3 h-3" />
-                                <span>{t("inventory.type_donation_in")}</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4">
-                            <Badge tone="neutral">{item.category || tr("عام", "General")}</Badge>
-                          </td>
-                          <td className="py-3 px-4 text-ink-soft text-xs">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-                              <span>{item.warehouse_location}</span>
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-ink font-mono tabular-nums">
-                                {item.current_quantity}
-                              </span>
-                              <span className="text-xs text-ink-muted">{item.unit_of_measure}</span>
-                              {isLowStock && (
-                                <Badge tone="danger" title={t("inventory.low_stock_warning")}>
-                                  <AlertTriangle className="w-3 h-3" />
-                                  <span>{tr("منخفض", "Low")}</span>
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="text-2xs text-ink-muted mt-0.5 tabular-nums">
-                              {t("inventory.min_reorder")}: {item.min_reorder_level}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-ink-soft tabular-nums">
-                            {Number(item.cost_per_unit).toLocaleString()} {currency}
-                          </td>
-                          <td className="py-3 px-4 font-semibold text-success font-mono tabular-nums">
-                            {val.toLocaleString()}{" "}
-                            <span className="text-xs font-normal text-ink-muted">{currency}</span>
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleOpenEditItem(item)}
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>{t("common.edit") || tr("تعديل", "Edit")}</span>
-                            </Button>
-                          </td>
-                        </tr>
+                        <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-ink">
+                          <span>{i.current_quantity}</span>
+                          <span className="text-ink-muted font-sans text-[11px]">{i.unit_of_measure}</span>
+                          {isLow && <Badge tone="danger">{tr("منخفض", "Low")}</Badge>}
+                        </span>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
+                    },
+                  },
+                  {
+                    key: "cost_per_unit",
+                    header: t("inventory.cost_per_unit"),
+                    align: "end",
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (i) => Number(i.cost_per_unit ?? 0),
+                    mobileRole: "field",
+                    render: (i) => <SarAmount value={i.cost_per_unit} isAr={isAr} className="text-ink-soft" />,
+                  },
+                  {
+                    key: "total_value",
+                    header: t("common.amount"),
+                    align: "end",
+                    nowrap: true,
+                    sortable: true,
+                    sortValue: (i) => Number(i.current_quantity) * Number(i.cost_per_unit),
+                    mobileRole: "field",
+                    render: (i) => (
+                      <SarAmount
+                        value={Number(i.current_quantity) * Number(i.cost_per_unit)}
+                        isAr={isAr}
+                        className="font-semibold text-success"
+                      />
+                    ),
+                  },
+                ] as DataTableColumn<InventoryItem>[]
+              }
+              renderRowActions={(item) => ({
+                primary: {
+                  id: "edit",
+                  label: t("common.edit") || tr("تعديل", "Edit"),
+                  icon: <Pencil className="w-3.5 h-3.5" />,
+                  onClick: () => handleOpenEditItem(item),
+                },
+              })}
+            />
           )}
         </div>
       )}
 
-      {/* Tab 2: Transactions */}
+      {/* Tab 2: Transactions (Unified DataTable) */}
       {activeTab === "transactions" && (
         <div>
-          {loading ? (
-            <SurfaceCard className="py-14 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-            </SurfaceCard>
-          ) : (data?.transactions || []).length === 0 ? (
-            <EmptyState
-              icon={FileText}
-              title={tr("لا توجد حركات مستودعية", "No warehouse movements yet")}
-              description={tr(
-                "سجّل أول حركة توريد أو صرف للمستودع.",
-                "Record your first stock receipt or distribution movement."
-              )}
-              action={
-                <Button onClick={() => setIsTxModalOpen(true)}>
-                  <ArrowDownLeft className="w-4 h-4" />
-                  <span>{t("inventory.record_movement")}</span>
-                </Button>
-              }
-            />
-          ) : (
-            <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-start text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
-                      <th className="py-3 px-4 text-start">{t("inventory.movement_type")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.item_name")}</th>
-                      <th className="py-3 px-4 text-start">{t("inventory.current_qty")}</th>
-                      <th className="py-3 px-4 text-start">{t("common.amount")}</th>
-                      <th className="py-3 px-4 text-start">
-                        {t("inventory.donor_party")} / {t("inventory.beneficiary_party")}
-                      </th>
-                      <th className="py-3 px-4 text-start">{t("inventory.ref_document")}</th>
-                      <th className="py-3 px-4 text-start">{t("common.date")}</th>
-                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {(data?.transactions || []).map((tx) => (
-                      <tr key={tx.id} className="hover:bg-surface-muted/60 transition-colors">
-                        <td className="py-3 px-4">{renderTxTypeBadge(tx.transaction_type)}</td>
-                        <td className="py-3 px-4 font-semibold text-ink">
-                          {tx.item?.item_name || `${tr("صنف", "Item")} #${tx.id}`}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-ink tabular-nums">
-                          {tx.quantity} {tx.item?.unit_of_measure}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-success font-semibold tabular-nums">
-                          {(
-                            Number.isFinite(Number(tx.total_cost)) && Number(tx.total_cost) > 0
-                              ? Number(tx.total_cost)
-                              : Number(tx.quantity || 0) * Number(tx.unit_cost || 0)
-                          ).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
-                          {currency}
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          {tx.donor_name ? (
-                            <span className="text-success font-medium">{tx.donor_name}</span>
-                          ) : tx.beneficiary_name ? (
-                            <span className="text-info font-medium">{tx.beneficiary_name}</span>
-                          ) : (
-                            <span className="text-ink-muted">—</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-semibold text-ink">
-                              {tx.reference_document || `INV-TX-${String(tx.id).padStart(4, "0")}`}
-                            </span>
-                            {tx.journal_entry?.entry_number ? (
-                              <Badge tone="success" className="w-fit font-mono text-[10px]">
-                                {tx.journal_entry.entry_number}
-                              </Badge>
-                            ) : (
-                              <Badge tone="warning" className="w-fit text-[10px]">
-                                {tr("غير مرحّل", "Unposted")}
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-xs text-ink-muted tabular-nums">
-                          {tx.created_at ? toRiyadhIsoDate(tx.created_at) : "—"}
-                        </td>
-                        <td className="py-3 px-4 text-center">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedTxForVoucher(tx);
-                              setShowVoucherModal(true);
-                            }}
-                          >
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>{t("inventory.view_voucher")}</span>
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
-          )}
+          <DataTable<InventoryTransactionItem>
+            data={data?.transactions || []}
+            loading={loading}
+            getRowId={(tx) => tx.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={tr("بحث بالصنف أو رقم السند أو القيد أو الطرف...", "Search item, voucher, entry, or party...")}
+            searchFilter={(tx, q) =>
+              (tx.item?.item_name || "").toLowerCase().includes(q) ||
+              (tx.reference_document || "").toLowerCase().includes(q) ||
+              (tx.journal_entry?.entry_number || "").toLowerCase().includes(q) ||
+              (tx.donor_name || "").toLowerCase().includes(q) ||
+              (tx.beneficiary_name || "").toLowerCase().includes(q)
+            }
+            defaultSort={{ key: "created_at", dir: "desc" }}
+            pageSize={15}
+            emptyState={
+              <EmptyState
+                icon={FileText}
+                title={tr("لا توجد حركات مستودعية", "No warehouse movements yet")}
+                description={tr("سجّل أول حركة توريد أو صرف للمستودع.", "Record your first stock receipt or distribution movement.")}
+                action={
+                  <Button onClick={() => setIsTxModalOpen(true)}>
+                    <ArrowDownLeft className="w-4 h-4" />
+                    <span>{t("inventory.record_movement")}</span>
+                  </Button>
+                }
+              />
+            }
+            columns={
+              [
+                {
+                  key: "item",
+                  header: t("inventory.item_name"),
+                  sticky: "start",
+                  sortable: true,
+                  sortValue: (tx) => tx.item?.item_name || "",
+                  mobileRole: "title",
+                  render: (tx) => (
+                    <span className="font-semibold text-ink block truncate max-w-[190px]" title={tx.item?.item_name || ""}>
+                      {tx.item?.item_name || `${tr("صنف", "Item")} #${tx.id}`}
+                    </span>
+                  ),
+                },
+                {
+                  key: "transaction_type",
+                  header: t("inventory.movement_type"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (tx) => tx.transaction_type,
+                  mobileRole: "badge",
+                  render: (tx) => renderTxTypeBadge(tx.transaction_type),
+                },
+                {
+                  key: "quantity",
+                  header: t("inventory.current_qty"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (tx) => Number(tx.quantity ?? 0),
+                  mobileRole: "field",
+                  render: (tx) => (
+                    <span className="font-mono text-ink">
+                      {tx.quantity} {tx.item?.unit_of_measure}
+                    </span>
+                  ),
+                },
+                {
+                  key: "total_cost",
+                  header: t("common.amount"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (tx) =>
+                    Number.isFinite(Number(tx.total_cost)) && Number(tx.total_cost) > 0
+                      ? Number(tx.total_cost)
+                      : Number(tx.quantity || 0) * Number(tx.unit_cost || 0),
+                  mobileRole: "field",
+                  render: (tx) => {
+                    const amt =
+                      Number.isFinite(Number(tx.total_cost)) && Number(tx.total_cost) > 0
+                        ? Number(tx.total_cost)
+                        : Number(tx.quantity || 0) * Number(tx.unit_cost || 0);
+                    return <SarAmount value={amt} decimals={2} isAr={isAr} className="font-semibold text-success" />;
+                  },
+                },
+                {
+                  key: "reference_document",
+                  header: t("inventory.ref_document"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (tx) => tx.reference_document || "",
+                  mobileRole: "subtitle",
+                  render: (tx) => (
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="font-mono text-ink">
+                        {tx.reference_document || `INV-TX-${String(tx.id).padStart(4, "0")}`}
+                      </span>
+                      {tx.journal_entry?.entry_number && (
+                        <Badge tone="success" className="font-mono text-[10px]">
+                          {tx.journal_entry.entry_number}
+                        </Badge>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "created_at",
+                  header: t("common.date"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (tx) => tx.created_at || "",
+                  mobileRole: "field",
+                  render: (tx) => (
+                    <span className="font-mono text-ink-muted">
+                      {tx.created_at ? (isAr ? formatArabicDate(tx.created_at) : toRiyadhIsoDate(tx.created_at)) : "—"}
+                    </span>
+                  ),
+                },
+              ] as DataTableColumn<InventoryTransactionItem>[]
+            }
+            renderRowActions={(tx) => ({
+              primary: {
+                id: "voucher",
+                label: t("inventory.view_voucher"),
+                icon: <FileText className="w-3.5 h-3.5" />,
+                onClick: () => {
+                  setSelectedTxForVoucher(tx);
+                  setShowVoucherModal(true);
+                },
+              },
+            })}
+          />
         </div>
       )}
 

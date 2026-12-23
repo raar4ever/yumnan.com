@@ -3,7 +3,10 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDate, todayRiyadhIso } from "../../lib/formatDate";
+import { formatArabicDate, todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn } from "../ui/DataTable";
+import { type RowActionItem } from "../ui/RowActionsMenu";
 import { PageHeader } from "../ui/PageHeader";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
@@ -352,238 +355,310 @@ export function ContractsAndReceiptsView() {
             </select>
           </div>
 
-          {filteredContracts.length === 0 ? (
-            <div className="py-12 text-center text-xs text-ink-muted">
-              {isAr ? "لا توجد عقود مسجلة بعد. عند تفعيل أي جمعية بمبلغ متفق عليه يُنشأ العقد تلقائياً." : "No contracts recorded yet."}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-start">
-                <thead>
-                  <tr className="border-b border-line text-ink-muted font-semibold">
-                    <th className="py-3 px-2 text-start">{isAr ? "رقم العقد" : "Contract #"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "المنظمة" : "Organization"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "الفترة والاستحقاق القادم" : "Period & Next Due"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "القيمة (شامل الضريبة) / المدفوع / المتبقي" : "Total (incl. VAT) / Paid / Due"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "الحالة" : "Status"}</th>
-                    <th className="py-3 px-2 text-end">{isAr ? "إجراءات" : "Actions"}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {filteredContracts.map((c) => {
-                    const isExpanded = expandedContractId === c.id;
-                    const installments = Array.isArray(c.installments) ? c.installments : [];
-                    return (
-                      <React.Fragment key={c.id}>
-                        <tr className="hover:bg-surface-muted/50">
-                          <td className="py-3 px-2 font-mono font-bold text-brand">
-                            <button
-                              type="button"
-                              onClick={() => setExpandedContractId(isExpanded ? null : c.id)}
-                              className="inline-flex items-center gap-1 hover:underline cursor-pointer"
-                            >
-                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                              <span>{c.contract_number}</span>
-                            </button>
-                            <div className="text-[10px] text-ink-muted font-normal">
-                              {c.contract_type === "renewal"
-                                ? isAr ? "تجديد" : "Renewal"
-                                : c.contract_type === "addendum"
-                                ? isAr ? "ملحق" : "Addendum"
-                                : isAr ? "جديد" : "New"}
-                              {` · ${installments.length} ${isAr ? "دفعات" : "inst."}`}
-                            </div>
-                          </td>
-                          <td className="py-3 px-2">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-ink">{c.tenant?.ngo_name || "—"}</span>
-                              {c.tenant?.is_demo && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
-                                  {isAr ? "اختبارية" : "Demo"}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-ink-muted">{c.plan?.name || (isAr ? "اتفاق مخصص" : "Custom")}</div>
-                          </td>
-                          <td className="py-3 px-2 font-mono text-[11px] text-ink-soft">
-                            <div>
-                              {formatArabicDate(c.start_date)} ← {formatArabicDate(c.end_date)}
-                            </div>
-                            {c.next_installment?.due_date && (
-                              <div className="text-[10px] text-amber-700 font-sans mt-0.5">
-                                {isAr
-                                  ? `الدفعة القادمة: ${formatArabicDate(c.next_installment.due_date)}`
-                                  : `Next due: ${String(c.next_installment.due_date).slice(0, 10)}`}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-2 font-mono">
-                            <div className="font-bold text-ink">{Number(c.total_amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}</div>
-                            <div className="text-[11px] text-success">
-                              {isAr ? "مدفوع:" : "Paid:"} {Number(c.paid_sar).toLocaleString()} |{" "}
-                              <span className="text-warning">{isAr ? "متبقي:" : "Due:"} {Number(c.remaining_sar).toLocaleString()}</span>
-                            </div>
-                          </td>
-                          <td className="py-3 px-2">
-                            <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${statusMeta[c.status]?.cls || ""}`}>
-                              {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
+          <DataTable<any>
+            data={filteredContracts}
+            loading={loading}
+            getRowId={(c) => c.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={isAr ? "بحث برقم العقد أو اسم المنظمة..." : "Search contract # or org..."}
+            searchFilter={(c, q) =>
+              c.contract_number.toLowerCase().includes(q) ||
+              (c.tenant?.ngo_name || "").toLowerCase().includes(q)
+            }
+            defaultSort={{ key: "start_date", dir: "desc" }}
+            pageSize={15}
+            columns={
+              [
+                {
+                  key: "contract_number",
+                  header: isAr ? "رقم العقد" : "Contract #",
+                  sticky: "start",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (c) => c.contract_number,
+                  mobileRole: "subtitle",
+                  render: (c) => <span className="font-mono font-semibold text-brand">{c.contract_number}</span>,
+                },
+                {
+                  key: "tenant",
+                  header: isAr ? "المنظمة" : "Organization",
+                  sortable: true,
+                  sortValue: (c) => c.tenant?.ngo_name || "",
+                  mobileRole: "title",
+                  render: (c) => (
+                    <div className="flex items-center gap-1.5 max-w-[200px]">
+                      <span className="font-semibold text-ink truncate" title={c.tenant?.ngo_name || ""}>
+                        {c.tenant?.ngo_name || "—"}
+                      </span>
+                      {c.tenant?.is_demo && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold shrink-0">
+                          {isAr ? "اختبارية" : "Demo"}
+                        </span>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "start_date",
+                  header: isAr ? "الفترة" : "Period",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (c) => c.start_date,
+                  mobileRole: "field",
+                  render: (c) => (
+                    <span className="font-mono text-ink-soft">
+                      {formatArabicDate(c.start_date)} ← {formatArabicDate(c.end_date)}
+                    </span>
+                  ),
+                },
+                {
+                  key: "total_amount_sar",
+                  header: isAr ? "الإجمالي (شامل الضريبة)" : "Total (incl. VAT)",
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (c) => Number(c.total_amount_sar ?? 0),
+                  mobileRole: "field",
+                  render: (c) => <SarAmount value={c.total_amount_sar} isAr={isAr} className="font-semibold text-ink" />,
+                },
+                {
+                  key: "remaining_sar",
+                  header: isAr ? "المتبقي" : "Remaining",
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (c) => Number(c.remaining_sar ?? 0),
+                  mobileRole: "field",
+                  render: (c) => (
+                    <SarAmount
+                      value={c.remaining_sar}
+                      isAr={isAr}
+                      className={Number(c.remaining_sar) > 0 ? "font-semibold text-warning" : "text-success"}
+                    />
+                  ),
+                },
+                {
+                  key: "status",
+                  header: isAr ? "الحالة" : "Status",
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (c) => c.status,
+                  mobileRole: "badge",
+                  render: (c) => (
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusMeta[c.status]?.cls || ""}`}>
+                      {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
+                    </span>
+                  ),
+                },
+              ] as DataTableColumn<any>[]
+            }
+            renderRowActions={(c) => {
+              const secondary: RowActionItem[] = [
+                ...(c.status !== "active" && c.status !== "cancelled"
+                  ? [
+                      {
+                        id: "activate",
+                        label: isAr ? "اعتماد وتفعيل" : "Activate",
+                        tone: "success" as const,
+                        onClick: () => handleContractStatus(c.id, "active"),
+                      },
+                    ]
+                  : []),
+                {
+                  id: "print",
+                  label: isAr ? "طباعة العقد والدفعات" : "Print Contract",
+                  icon: <Printer className="w-3.5 h-3.5" />,
+                  onClick: () => setPrintContract(c),
+                },
+              ];
+              return {
+                primary:
+                  c.remaining_sar > 0 && c.status !== "cancelled"
+                    ? {
+                        id: "receipt",
+                        label: isAr ? "سند قبض" : "Receipt",
+                        tone: "brand",
+                        onClick: () => {
+                          setReceiptContract(c);
+                          setReceiptForm((prev) => ({
+                            ...prev,
+                            installment_id: c.next_installment ? String(c.next_installment.id) : "",
+                            amount_sar: String(
+                              c.next_installment
+                                ? c.next_installment.amount_sar - c.next_installment.paid_amount_sar
+                                : c.remaining_sar
+                            ),
+                          }));
+                        },
+                      }
+                    : {
+                        id: "print",
+                        label: isAr ? "طباعة" : "Print",
+                        icon: <Printer className="w-3.5 h-3.5" />,
+                        onClick: () => setPrintContract(c),
+                      },
+                secondary,
+              };
+            }}
+            renderExpandedRow={(c) => {
+              const installments = Array.isArray(c.installments) ? c.installments : [];
+              if (installments.length === 0) {
+                return <p className="text-xs text-ink-muted">{isAr ? "لا توجد دفعات مجدولة لهذا العقد." : "No scheduled installments."}</p>;
+              }
+              return (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-ink">
+                      {isAr ? `جدول الدفعات والاستحقاقات (${installments.length})` : `Installments (${installments.length})`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrintContract(c);
+                        setTimeout(() => window.print(), 250);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control bg-brand text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{isAr ? "طباعة جدول الدفعات" : "Print Schedule"}</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {installments.map((inst: any) => {
+                      const dueStr = isAr ? formatArabicDate(inst.due_date) : toRiyadhIsoDate(inst.due_date);
+                      const rem = Math.max(0, Number(inst.amount_sar) - Number(inst.paid_amount_sar || 0));
+                      return (
+                        <div key={inst.id} className="p-2.5 rounded-control bg-surface border border-line text-[11px] space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-ink">{isAr ? `الدفعة #${inst.installment_number}` : `Inst #${inst.installment_number}`}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${inst.status === "paid" ? "bg-emerald-50 text-emerald-700" : inst.status === "partial" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-800"}`}>
+                              {inst.status === "paid" ? (isAr ? "مدفوعة" : "Paid") : inst.status === "partial" ? (isAr ? "جزئية" : "Partial") : (isAr ? "مستحقة" : "Due")}
                             </span>
-                          </td>
-                          <td className="py-3 px-2 text-end">
-                            <div className="inline-flex items-center gap-1.5">
-                              {c.status !== "active" && c.status !== "cancelled" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleContractStatus(c.id, "active")}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer"
-                                >
-                                  {isAr ? "اعتماد وتفعيل" : "Activate"}
-                                </button>
-                              )}
-                              {c.remaining_sar > 0 && c.status !== "cancelled" && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReceiptContract(c);
-                                    setReceiptForm((prev) => ({
-                                      ...prev,
-                                      installment_id: c.next_installment ? String(c.next_installment.id) : "",
-                                      amount_sar: String(c.next_installment ? c.next_installment.amount_sar - c.next_installment.paid_amount_sar : c.remaining_sar),
-                                    }));
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg bg-brand hover:bg-brand-hover text-white text-[11px] font-bold cursor-pointer"
-                                >
-                                  {isAr ? "سند قبض" : "Issue Receipt"}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setPrintContract(c)}
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-line bg-white hover:bg-surface-muted text-ink-soft text-[11px] font-semibold cursor-pointer"
-                                title={isAr ? "طباعة العقد وجدول الدفعات" : "Print Contract & Schedule"}
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                <span>{isAr ? "طباعة الدفعات" : "Print"}</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                        {isExpanded && installments.length > 0 && (
-                          <tr className="bg-surface-muted/40">
-                            <td colSpan={6} className="p-3">
-                              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                <div className="text-[11px] font-bold text-ink">
-                                  {isAr ? `جدول الدفعات والاستحقاقات (${installments.length})` : `Installments Schedule (${installments.length})`}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPrintContract(c);
-                                    setTimeout(() => window.print(), 250);
-                                  }}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand text-white text-[11px] font-bold hover:opacity-90 cursor-pointer"
-                                >
-                                  <Printer className="w-3.5 h-3.5" />
-                                  <span>{isAr ? "طباعة جدول الدفعات" : "Print Schedule"}</span>
-                                </button>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                                {installments.map((inst: any) => {
-                                  const dueStr = isAr ? formatArabicDate(inst.due_date) : String(inst.due_date || "").slice(0, 10);
-                                  const rem = Math.max(0, Number(inst.amount_sar) - Number(inst.paid_amount_sar || 0));
-                                  return (
-                                    <div key={inst.id} className="p-2.5 rounded-xl bg-white border border-line text-[11px] space-y-1">
-                                      <div className="flex items-center justify-between">
-                                        <span className="font-bold text-ink">{isAr ? `الدفعة #${inst.installment_number}` : `Inst #${inst.installment_number}`}</span>
-                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${inst.status === "paid" ? "bg-emerald-50 text-emerald-700" : inst.status === "partial" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-800"}`}>
-                                          {inst.status === "paid" ? (isAr ? "مدفوعة" : "Paid") : inst.status === "partial" ? (isAr ? "جزئية" : "Partial") : (isAr ? "مستحقة" : "Due")}
-                                        </span>
-                                      </div>
-                                      <div dir="ltr" className="font-mono text-ink-muted text-start">{isAr ? `الاستحقاق: ${dueStr}` : `Due: ${dueStr}`}</div>
-                                      <div className="font-mono font-bold text-ink">
-                                        {Number(inst.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}{" "}
-                                        {rem > 0 && <span className="text-warning font-normal">({isAr ? "متبقي" : "rem"}: {rem.toLocaleString()})</span>}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                          </div>
+                          <div className="font-mono text-ink-muted">{isAr ? `الاستحقاق: ${dueStr}` : `Due: ${dueStr}`}</div>
+                          <div className="flex items-center justify-between">
+                            <SarAmount value={inst.amount_sar} isAr={isAr} className="font-semibold text-ink" />
+                            {rem > 0 && <span className="text-warning">{isAr ? "متبقي" : "rem"}: {rem.toLocaleString()}</span>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }}
+          />
         </SurfaceCard>
       )}
 
-      {/* TAB 2: IMMUTABLE PAYMENT RECEIPTS */}
+      {/* TAB 2: IMMUTABLE PAYMENT RECEIPTS (Unified DataTable) */}
       {tab === "receipts" && (
-        <SurfaceCard>
-          {receipts.length === 0 ? (
-            <div className="py-12 text-center text-xs text-ink-muted">
-              {isAr ? "لا توجد سندات قبض مسجلة بعد." : "No payment receipts recorded yet."}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-start">
-                <thead>
-                  <tr className="border-b border-line text-ink-muted font-semibold">
-                    <th className="py-3 px-2 text-start">{isAr ? "رقم السند" : "Receipt #"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "المنظمة / العقد" : "Org / Contract"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "المبلغ" : "Amount"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "الطريقة والمرجع" : "Method / Ref"}</th>
-                    <th className="py-3 px-2 text-start">{isAr ? "التاريخ" : "Date"}</th>
-                    <th className="py-3 px-2 text-end">{isAr ? "إجراء" : "Action"}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {receipts.map((r) => {
-                    const isRev = r.receipt_type === "reversal";
-                    return (
-                      <tr key={r.id} className={isRev ? "bg-rose-50/40" : ""}>
-                        <td className="py-3 px-2 font-mono font-bold text-brand">
-                          {r.receipt_number}
-                          <div className="text-[10px] font-sans text-ink-muted">
-                            {isRev ? (isAr ? "سند عكسي" : "Reversal") : (isAr ? "سند قبض" : "Receipt")}
-                          </div>
-                        </td>
-                        <td className="py-3 px-2">
-                          <div className="font-bold text-ink">{r.tenant?.ngo_name || "—"}</div>
-                          <div className="text-[11px] font-mono text-ink-muted">{r.contract?.contract_number || "—"}</div>
-                        </td>
-                        <td className={`py-3 px-2 font-mono font-semibold ${isRev ? "text-danger" : "text-success"}`}>
-                          {isRev ? "-" : "+"}{Number(r.amount_sar).toLocaleString()} {isAr ? "ر.س" : "SAR"}
-                        </td>
-                        <td className="py-3 px-2 text-ink-soft">
-                          <div>{r.payment_method}</div>
-                          <div className="text-[11px] font-mono text-ink-muted">{r.reference_number || "—"}</div>
-                        </td>
-                        <td className="py-3 px-2 font-mono text-ink-muted">{String(r.payment_date).slice(0, 10)}</td>
-                        <td className="py-3 px-2 text-end">
-                          {!isRev && (
-                            <button
-                              type="button"
-                              onClick={() => setReverseTarget(r)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              <span>{isAr ? "سند عكسي" : "Reverse"}</span>
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </SurfaceCard>
+        <DataTable<any>
+          data={receipts}
+          loading={loading}
+          getRowId={(r) => r.id}
+          isAr={isAr}
+          searchable
+          searchPlaceholder={isAr ? "بحث برقم السند أو المنظمة أو العقد أو المرجع..." : "Search receipt #, org, contract, ref..."}
+          searchFilter={(r, q) =>
+            r.receipt_number.toLowerCase().includes(q) ||
+            (r.tenant?.ngo_name || "").toLowerCase().includes(q) ||
+            (r.contract?.contract_number || "").toLowerCase().includes(q) ||
+            (r.reference_number || "").toLowerCase().includes(q)
+          }
+          defaultSort={{ key: "payment_date", dir: "desc" }}
+          pageSize={15}
+          columns={
+            [
+              {
+                key: "receipt_number",
+                header: isAr ? "رقم السند" : "Receipt #",
+                sticky: "start",
+                nowrap: true,
+                sortable: true,
+                sortValue: (r) => r.receipt_number,
+                mobileRole: "subtitle",
+                render: (r) => <span className="font-mono font-semibold text-brand">{r.receipt_number}</span>,
+              },
+              {
+                key: "tenant",
+                header: isAr ? "المنظمة" : "Organization",
+                sortable: true,
+                sortValue: (r) => r.tenant?.ngo_name || "",
+                mobileRole: "title",
+                render: (r) => (
+                  <span className="font-semibold text-ink block truncate max-w-[200px]" title={r.tenant?.ngo_name || ""}>
+                    {r.tenant?.ngo_name || "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "contract",
+                header: isAr ? "العقد" : "Contract",
+                nowrap: true,
+                mobileRole: "field",
+                render: (r) => <span className="font-mono text-ink-muted">{r.contract?.contract_number || "—"}</span>,
+              },
+              {
+                key: "amount_sar",
+                header: isAr ? "المبلغ" : "Amount",
+                align: "end",
+                nowrap: true,
+                sortable: true,
+                sortValue: (r) => Number(r.amount_sar ?? 0),
+                mobileRole: "field",
+                render: (r) => {
+                  const isRev = r.receipt_type === "reversal";
+                  return (
+                    <SarAmount
+                      value={isRev ? -Number(r.amount_sar) : Number(r.amount_sar)}
+                      isAr={isAr}
+                      className={isRev ? "font-semibold text-danger" : "font-semibold text-success"}
+                    />
+                  );
+                },
+              },
+              {
+                key: "payment_method",
+                header: isAr ? "الطريقة / المرجع" : "Method / Ref",
+                nowrap: true,
+                mobileRole: "field",
+                render: (r) => (
+                  <span className="text-ink-soft">
+                    {r.payment_method} {r.reference_number ? `· ${r.reference_number}` : ""}
+                  </span>
+                ),
+              },
+              {
+                key: "payment_date",
+                header: isAr ? "التاريخ" : "Date",
+                nowrap: true,
+                sortable: true,
+                sortValue: (r) => r.payment_date,
+                mobileRole: "field",
+                render: (r) => (
+                  <span className="font-mono text-ink-muted">
+                    {isAr ? formatArabicDate(r.payment_date) : toRiyadhIsoDate(r.payment_date)}
+                  </span>
+                ),
+              },
+            ] as DataTableColumn<any>[]
+          }
+          renderRowActions={(r) => ({
+            primary:
+              r.receipt_type !== "reversal"
+                ? {
+                    id: "reverse",
+                    label: isAr ? "سند عكسي" : "Reverse",
+                    icon: <RotateCcw className="w-3 h-3" />,
+                    tone: "danger",
+                    onClick: () => setReverseTarget(r),
+                  }
+                : undefined,
+          })}
+        />
       )}
 
       {/* Modal: Create Contract */}

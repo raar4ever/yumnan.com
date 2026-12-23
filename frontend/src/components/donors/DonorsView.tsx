@@ -1,5 +1,7 @@
 "use client";
 import { formatArabicDate, toRiyadhIsoDate } from "../../lib/formatDate";
+import { SarAmount } from "../../lib/formatMoney";
+import { DataTable, type DataTableColumn, type DataTableFilter } from "../ui/DataTable";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -996,83 +998,128 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
               }
             />
           ) : (
-            <SurfaceCard className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-start text-sm border-collapse">
-                  <thead>
-                    <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
-                      <th className="py-3 px-4 text-start">{t("donors.donor_name")}</th>
-                      <th className="py-3 px-4 text-start">{t("donors.donor_type")}</th>
-                      <th className="py-3 px-4 text-start">{t("donors.donor_tier")}</th>
-                      <th className="py-3 px-4 text-start">{t("donors.phone")}</th>
-                      <th className="py-3 px-4 text-end">{t("donors.contributions")}</th>
-                      <th className="py-3 px-4 text-center">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {filteredDonors.map((d) => {
-                      const typeMeta = getDonorTypeMeta(d.donor_type);
-                      const tierMeta = getDonorTierMeta(d.donor_tier);
-                      return (
-                        <tr key={d.id} className="hover:bg-surface-muted/60 transition-colors">
-                          <td className="py-3 px-4 font-semibold text-ink">
-                            <span className="block">{d.name}</span>
-                            <span className="font-mono text-2xs text-brand font-bold">
-                              {(d as any).donor_number || `DNR-${d.id}`}
-                              {(d as any).city ? ` · ${(d as any).city}` : ""}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4">
-                            <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
-                          </td>
-                          <td className="py-3 px-4">
-                            <Badge tone={tierMeta.tone}>
-                              <Award className="w-3 h-3" />
-                              <span>{tierMeta.label}</span>
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-4 font-mono text-xs text-ink-muted" dir="ltr">
-                            {d.phone || "—"}
-                          </td>
-                          <td className="py-3 px-4 text-end font-mono font-bold text-success tabular-nums">
-                            {Number(d.total_contributions).toLocaleString()} {currency}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <div className="inline-flex items-center justify-center gap-1.5">
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => handleOpenEditDonor(d)}
-                                title={tr("تعديل بيانات الداعم", "Edit donor")}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>{t("common.edit")}</span>
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => handleOpenStatement(d)}
-                              >
-                                <FileText className="w-3.5 h-3.5 text-brand" />
-                                <span>{t("donors.view_statement")}</span>
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => void handleSendThankYou(d.id)}
-                                title={tr("إرسال وتوثيق رسالة شكر للمتبرع", "Send thank-you message")}
-                              >
-                                <span>{tr("رسالة شكر", "Thank You")}</span>
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </SurfaceCard>
+          <DataTable<DonorItem>
+            data={filteredDonors}
+            loading={loading}
+            getRowId={(d) => d.id}
+            isAr={isAr}
+            searchable
+            searchPlaceholder={tr("بحث باسم المتبرع أو الرقم أو الجوال أو المدينة...", "Search donor name, #, phone, city...")}
+            searchFilter={(d, q) =>
+              d.name.toLowerCase().includes(q) ||
+              ((d as any).donor_number || "").toLowerCase().includes(q) ||
+              (d.phone || "").includes(q) ||
+              ((d as any).city || "").toLowerCase().includes(q)
+            }
+            filters={
+              [
+                {
+                  key: "donor_tier",
+                  label: tr("كل الفئات", "All tiers"),
+                  options: [
+                    { value: "platinum", label: tr("بلاتيني", "Platinum") },
+                    { value: "gold", label: tr("ذهبي", "Gold") },
+                    { value: "silver", label: tr("فضي", "Silver") },
+                    { value: "regular", label: tr("عادي", "Regular") },
+                  ],
+                  predicate: (d, val) => d.donor_tier === val,
+                },
+              ] as DataTableFilter<DonorItem>[]
+            }
+            defaultSort={{ key: "total_contributions", dir: "desc" }}
+            pageSize={15}
+            onRowClick={(d) => handleOpenStatement(d)}
+            columns={
+              [
+                {
+                  key: "name",
+                  header: t("donors.donor_name"),
+                  sticky: "start",
+                  sortable: true,
+                  sortValue: (d) => d.name,
+                  mobileRole: "title",
+                  render: (d) => (
+                    <div className="max-w-[210px]">
+                      <span className="font-semibold text-ink block truncate" title={d.name}>{d.name}</span>
+                      <span className="font-mono text-[10px] text-brand">
+                        {(d as any).donor_number || `DNR-${d.id}`}
+                        {(d as any).city ? ` · ${(d as any).city}` : ""}
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "donor_type",
+                  header: t("donors.donor_type"),
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (d) => d.donor_type,
+                  mobileRole: "subtitle",
+                  render: (d) => {
+                    const typeMeta = getDonorTypeMeta(d.donor_type);
+                    return <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>;
+                  },
+                },
+                {
+                  key: "donor_tier",
+                  header: t("donors.donor_tier"),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (d) => d.donor_tier,
+                  mobileRole: "badge",
+                  render: (d) => {
+                    const tierMeta = getDonorTierMeta(d.donor_tier);
+                    return (
+                      <Badge tone={tierMeta.tone}>
+                        <Award className="w-3 h-3" />
+                        <span>{tierMeta.label}</span>
+                      </Badge>
+                    );
+                  },
+                },
+                {
+                  key: "phone",
+                  header: t("donors.phone"),
+                  nowrap: true,
+                  mobileRole: "field",
+                  render: (d) => <bdi dir="ltr" className="font-mono text-ink-muted">{d.phone || "—"}</bdi>,
+                },
+                {
+                  key: "total_contributions",
+                  header: t("donors.contributions"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (d) => Number(d.total_contributions ?? 0),
+                  mobileRole: "field",
+                  render: (d) => <SarAmount value={d.total_contributions} isAr={isAr} className="font-semibold text-success" />,
+                },
+              ] as DataTableColumn<DonorItem>[]
+            }
+            renderRowActions={(d) => ({
+              primary: {
+                id: "statement",
+                label: tr("كشف الحساب", "Statement"),
+                icon: <FileText className="w-3.5 h-3.5" />,
+                onClick: () => handleOpenStatement(d),
+              },
+              secondary: [
+                {
+                  id: "edit",
+                  label: t("common.edit"),
+                  icon: <Pencil className="w-3.5 h-3.5 text-brand" />,
+                  onClick: () => handleOpenEditDonor(d),
+                },
+                {
+                  id: "thank",
+                  label: tr("إرسال رسالة شكر", "Send Thank You"),
+                  icon: <Send className="w-3.5 h-3.5 text-success" />,
+                  onClick: () => void handleSendThankYou(d.id),
+                },
+              ],
+            })}
+          />
           )}
         </div>
       )}
