@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
-import { formatArabicDate } from "../../lib/formatDate";
+import { formatArabicDate, formatArabicMonth } from "../../lib/formatDate";
 import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
@@ -412,6 +412,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
                   <XAxis
                     dataKey="month"
+                    tickFormatter={(v: string | number) => (isAr ? formatArabicMonth(v) : String(v))}
                     tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
                     tickLine={false}
                     axisLine={false}
@@ -422,6 +423,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                     axisLine={false}
                   />
                   <Tooltip
+                    labelFormatter={(label) => (isAr ? formatArabicMonth(String(label ?? "")) : String(label ?? ""))}
                     formatter={(value, name) => [
                       `${Number(value ?? 0).toLocaleString()} ${t("common.sar")}`,
                       name === "donations"

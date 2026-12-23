@@ -26,3 +26,51 @@ export function formatArabicDateTime(raw?: string | null): string {
     calendar: "gregory",
   }).format(d);
 }
+
+const AR_MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
+const EN_MONTH_INDEX: Record<string, number> = {
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
+  may: 4,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
+};
+
+export function formatArabicMonth(raw?: string | number | null): string {
+  if (raw === null || raw === undefined) return "";
+  const str = String(raw).trim();
+  const ym = str.match(/^(\d{4})-(\d{2})/);
+  if (ym) {
+    const idx = parseInt(ym[2], 10) - 1;
+    if (idx >= 0 && idx < 12) return `${AR_MONTHS[idx]} ${ym[1]}`;
+  }
+  const enMatch = str.match(/^([A-Za-z]+)(?:\s+(\d{4}))?$/);
+  if (enMatch) {
+    const idx = EN_MONTH_INDEX[enMatch[1].toLowerCase()];
+    if (idx !== undefined) {
+      return enMatch[2] ? `${AR_MONTHS[idx]} ${enMatch[2]}` : AR_MONTHS[idx];
+    }
+  }
+  return str;
+}

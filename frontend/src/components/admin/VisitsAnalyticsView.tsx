@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -290,7 +291,7 @@ export function VisitsAnalyticsView() {
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
-                  tickFormatter={(v: string | number) => String(v).slice(5)}
+                  tickFormatter={(v: string | number) => (isAr ? formatArabicDate(String(v)) : String(v).slice(5))}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -301,6 +302,7 @@ export function VisitsAnalyticsView() {
                   allowDecimals={false}
                 />
                 <Tooltip
+                  labelFormatter={(label) => (isAr ? formatArabicDate(String(label ?? "")) : String(label ?? ""))}
                   contentStyle={{
                     backgroundColor: "var(--color-surface)",
                     border: "1px solid var(--color-line)",

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { apiRequest } from "../../lib/api";
+import { formatArabicMonth } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
 import { KpiCard } from "../ui/KpiCard";
 import { SurfaceCard } from "../ui/SurfaceCard";
@@ -255,6 +256,7 @@ export function ExecutiveOverviewView({
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
                 <XAxis
                   dataKey="month"
+                  tickFormatter={(v: string | number) => (isAr ? formatArabicMonth(v) : String(v))}
                   tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }}
                   axisLine={false}
                   tickLine={false}
@@ -266,6 +268,7 @@ export function ExecutiveOverviewView({
                   allowDecimals={false}
                 />
                 <Tooltip
+                  labelFormatter={(label) => (isAr ? formatArabicMonth(String(label ?? "")) : String(label ?? ""))}
                   contentStyle={{
                     backgroundColor: "var(--color-surface)",
                     border: "1px solid var(--color-line)",
