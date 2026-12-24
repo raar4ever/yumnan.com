@@ -14,6 +14,7 @@ import { Field, Input, Select, Textarea } from "../ui/Field";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Mail,
   Inbox,
@@ -188,6 +189,7 @@ function createInitialReferForm(rec?: CorrespondenceItem): ReferFormState {
 }
 
 export function CorrespondenceView() {
+  const activeOrg = useActiveOrg();
   const { locale, t } = useLanguage();
   const isAr = locale === "ar";
   const tr = useCallback((ar: string, en: string) => (isAr ? ar : en), [isAr]);
@@ -759,18 +761,25 @@ export function CorrespondenceView() {
                     <div className="text-xs font-bold text-brand">
                       {t("volunteers.ncnp_center_name")}
                     </div>
-                    <div className="text-sm font-bold text-ink mt-1">{t("brand.name")}</div>
+                    <div className="text-sm font-bold text-ink mt-1">
+                      {activeOrg?.ngo_name || t("brand.name")}
+                    </div>
                     <div className="text-xs font-medium text-ink-muted">
                       {t("volunteers.license_prefix")}{" "}
-                      <span className="font-mono font-bold text-ink">1042</span>
+                      <span className="font-mono font-bold text-ink">
+                        {activeOrg?.license_number || "—"}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Center: Emblem / Barcode */}
+                  {/* Center: Organization Logo & Barcode */}
                   <div className="flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-12 h-12 rounded-full border-2 border-brand flex items-center justify-center bg-brand/10 mb-1 text-brand font-bold text-base">
-                      {t("brand.name")}
-                    </div>
+                    <OrgLogo
+                      logoUrl={activeOrg?.portal_logo_url}
+                      name={activeOrg?.ngo_name || t("brand.name")}
+                      size="lg"
+                      className="mb-1"
+                    />
                     <div className="font-mono text-2xs text-ink-muted mt-1 font-bold">
                       ||| | ||||| || |||| || |||
                     </div>

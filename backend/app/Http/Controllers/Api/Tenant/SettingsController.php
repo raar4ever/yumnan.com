@@ -148,6 +148,89 @@ class SettingsController extends Controller
     }
 
     /**
+     * Upload or replace the organization's official logo (PNG, JPG, WEBP, SVG — max 2MB).
+     */
+    public function uploadLogo(Request $request): JsonResponse
+    {
+        $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
+        $request->validate([
+            'logo' => 'required|file|mimes:png,jpg,jpeg,webp,svg|max:2048',
+        ]);
+
+        // Clean up previous uploaded logo if stored locally
+        if (!empty($tenant->portal_logo_url)) {
+            $oldPath = parse_url((string) $tenant->portal_logo_url, PHP_URL_PATH) ?: (string) $tenant->portal_logo_url;
+            if (str_starts_with($oldPath, '/storage/')) {
+                $rel = substr($oldPath, strlen('/storage/'));
+                if ($rel && \Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($rel);
+                }
+            }
+        }
+
+        $file = $request->file('logo');
+        $storedPath = $file->store("tenants/{$tenant->id}/logo", 'public');
+        $publicUrl = url('/storage/' . $storedPath);
+
+        $tenant->portal_logo_url = $publicUrl;
+        $tenant->save();
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenant->id,
+                'settings',
+                'update',
+                "تحديث شعار الجهة ({$tenant->ngo_name})",
+                ['portal_logo_url' => $publicUrl]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم رفع شعار الجهة بنجاح.',
+            'portal_logo_url' => $publicUrl,
+            'data' => $tenant,
+        ]);
+    }
+
+    /**
+     * Delete the organization's uploaded logo (falls back to first letter of organization name).
+     */
+    public function deleteLogo(Request $request): JsonResponse
+    {
+        $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
+
+        if (!empty($tenant->portal_logo_url)) {
+            $oldPath = parse_url((string) $tenant->portal_logo_url, PHP_URL_PATH) ?: (string) $tenant->portal_logo_url;
+            if (str_starts_with($oldPath, '/storage/')) {
+                $rel = substr($oldPath, strlen('/storage/'));
+                if ($rel && \Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($rel);
+                }
+            }
+        }
+
+        $tenant->portal_logo_url = null;
+        $tenant->save();
+
+        try {
+            \App\Models\ActivityLog::record(
+                $tenant->id,
+                'settings',
+                'delete',
+                "حذف شعار الجهة ({$tenant->ngo_name})"
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف شعار الجهة بنجاح.',
+            'portal_logo_url' => null,
+            'data' => $tenant,
+        ]);
+    }
+
+    /**
      * Store new transparency disclosure document.
      */
     public function storeDisclosure(Request $request): JsonResponse

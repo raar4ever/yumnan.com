@@ -291,6 +291,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware(EnsureUserRole::class . ':admin');
             Route::middleware(EnsureUserRole::class . ':admin')->group(function () {
                 Route::post('/settings/profile', [SettingsController::class, 'updateProfile']);
+                Route::post('/settings/logo', [SettingsController::class, 'uploadLogo']);
+                Route::delete('/settings/logo', [SettingsController::class, 'deleteLogo']);
                 Route::post('/settings/email-test', [SettingsController::class, 'sendEmailTest']);
                 Route::post('/settings/whatsapp-test', [SettingsController::class, 'sendWhatsAppTest']);
                 Route::post('/settings/whatsapp-logs/{id}/resend', [SettingsController::class, 'resendWhatsAppLog']);

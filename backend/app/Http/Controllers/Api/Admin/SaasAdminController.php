@@ -265,7 +265,7 @@ class SaasAdminController extends Controller
             'success' => true,
             'data' => [
                 'plans' => SubscriptionPlan::orderBy('sort_order')->get(),
-                'invoices' => SubscriptionInvoice::with(['tenant:id,ngo_name,license_number', 'plan:id,name'])
+                'invoices' => SubscriptionInvoice::with(['tenant:id,ngo_name,license_number,portal_logo_url', 'plan:id,name'])
                     ->orderByDesc('issued_at')
                     ->limit(100)
                     ->get(),
@@ -379,7 +379,7 @@ class SaasAdminController extends Controller
 
         AdminAuditLog::record('invoice_created', "إصدار فاتورة اشتراك {$invoiceNumber} بمبلغ {$total} ر.س", 'invoice', $invoice->id);
 
-        return response()->json(['success' => true, 'data' => $invoice->load(['tenant:id,ngo_name,license_number', 'plan:id,name'])], 201);
+        return response()->json(['success' => true, 'data' => $invoice->load(['tenant:id,ngo_name,license_number,portal_logo_url', 'plan:id,name'])], 201);
     }
 
     public function updateInvoiceStatus(Request $request, int $id): JsonResponse

@@ -46,6 +46,7 @@ export interface TenantData {
   ngo_name: string;
   license_number: string;
   domain_subdomain: string | null;
+  portal_logo_url?: string | null;
   national_address?: string | null;
   tax_number?: string | null;
   plan_id?: number | null;

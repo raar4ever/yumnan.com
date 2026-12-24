@@ -555,4 +555,53 @@ class BeneficiaryPortalTest extends TestCase
         $this->assertSame('failed', $failedRow['status']);
         $this->assertNotEmpty($failedRow['error_message']);
     }
+
+    public function test_organization_logo_upload_replace_and_delete(): void
+    {
+        [$tenant, $admin] = $this->createNgoAndStaff('logo');
+        $slug = $tenant->domain_subdomain;
+        Storage::fake('public');
+
+        // 1. Upload initial PNG logo
+        $file1 = UploadedFile::fake()->image('org-logo-1.png', 200, 200);
+        $up1 = $this->actingAs($admin)
+            ->post('/api/v1/tenant/settings/logo', ['logo' => $file1], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $url1 = (string) $up1->json('data.portal_logo_url');
+        $this->assertStringContainsString("/storage/tenants/{$tenant->id}/logo/", $url1);
+
+        // Reflected in /auth/me and public beneficiary portal NGO info
+        $admin->unsetRelation('tenant');
+        $this->actingAs($admin)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('tenant.portal_logo_url', $url1);
+
+        $this->getJson("/api/v1/public/ngo/{$slug}/beneficiary")
+            ->assertOk()
+            ->assertJsonPath('data.portal_logo_url', $url1);
+
+        // 2. Replace logo with a new file
+        $file2 = UploadedFile::fake()->image('org-logo-2.png', 240, 240);
+        $up2 = $this->actingAs($admin)
+            ->post('/api/v1/tenant/settings/logo', ['logo' => $file2], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $url2 = (string) $up2->json('data.portal_logo_url');
+        $this->assertNotSame($url1, $url2);
+
+        // 3. Delete logo -> returns null and clears tenant.portal_logo_url
+        $this->actingAs($admin)
+            ->deleteJson('/api/v1/tenant/settings/logo')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.portal_logo_url', null);
+
+        $admin->unsetRelation('tenant');
+        $this->actingAs($admin)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('tenant.portal_logo_url', null);
+    }
 }

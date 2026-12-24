@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../context/LanguageContext";
+import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
 import { formatArabicDateTime, todayRiyadhIso, toRiyadhIsoDate } from "../../lib/formatDate";
 import { PageHeader } from "../ui/PageHeader";
@@ -12,6 +13,7 @@ import { Field, Input, Select, Textarea } from "../ui/Field";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
+import { OrgLogo } from "../ui/OrgLogo";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
 import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
@@ -33,6 +35,9 @@ import {
   UserCheck,
   Lock,
   Mail,
+  Upload,
+  Trash2,
+  AlertCircle,
 } from "lucide-react";
 
 type SettingsTab = "profile" | "email-logs" | "transparency" | "users";
@@ -51,6 +56,7 @@ interface TenantData {
   ngo_name: string;
   license_number: string;
   domain_subdomain: string | null;
+  portal_logo_url?: string | null;
   national_address: string | null;
   tax_number: string | null;
   subscription_status: string;
@@ -195,7 +201,11 @@ function createInitialUserForm(): UserFormState {
 
 export function SettingsView({ initialTab = "profile" }: { initialTab?: SettingsTab } = {}) {
   const { locale, t } = useLanguage();
+  const { refreshProfile } = useAuth();
   const isAr = locale === "ar";
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoFeedback, setLogoFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   useEffect(() => {
@@ -281,10 +291,78 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
       setProfileSavedSuccess(true);
       setTimeout(() => setProfileSavedSuccess(false), 3000);
       await fetchData();
+      await refreshProfile();
     } catch (err) {
       console.error("Failed to update profile:", err);
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setLogoFeedback({
+        ok: false,
+        text: isAr ? "الحد الأقصى لحجم الشعار 2 ميجابايت." : "Logo file size must not exceed 2 MB.",
+      });
+      e.target.value = "";
+      return;
+    }
+    setLogoBusy(true);
+    setLogoFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append("logo", file);
+      const res = await apiRequest<{ success?: boolean; message?: string; data?: { portal_logo_url?: string | null } }>(
+        "/tenant/settings/logo",
+        { method: "POST", body: fd }
+      );
+      const newUrl = res?.data?.portal_logo_url ?? null;
+      setLogoFeedback({
+        ok: true,
+        text: res?.message || (isAr ? "تم تحديث شعار الجهة بنجاح." : "Logo updated."),
+      });
+      await fetchData();
+      await refreshProfile();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: newUrl } }));
+      }
+    } catch (err: unknown) {
+      setLogoFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : (isAr ? "تعذّر رفع الشعار." : "Failed to upload logo."),
+      });
+    } finally {
+      setLogoBusy(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleDeleteLogo = async () => {
+    setLogoBusy(true);
+    setLogoFeedback(null);
+    try {
+      const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/settings/logo", {
+        method: "DELETE",
+      });
+      setLogoFeedback({
+        ok: true,
+        text: res?.message || (isAr ? "تم حذف الشعار بنجاح." : "Logo removed."),
+      });
+      await fetchData();
+      await refreshProfile();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: null } }));
+      }
+    } catch (err: unknown) {
+      setLogoFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : (isAr ? "تعذّر حذف الشعار." : "Failed to delete logo."),
+      });
+    } finally {
+      setLogoBusy(false);
     }
   };
 
@@ -470,6 +548,88 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               <div className="p-3 bg-success-soft border border-success/20 rounded-control text-success text-sm font-medium flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{t("common.success")}</span>
+              </div>
+            )}
+
+            {/* Organization Logo Uploader */}
+            <div className="p-4 rounded-card bg-surface-muted border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <OrgLogo
+                  logoUrl={data?.tenant.portal_logo_url}
+                  name={profileForm.ngo_name || data?.tenant.ngo_name}
+                  size="xl"
+                />
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm font-bold text-ink">
+                    {isAr ? "شعار الجمعية / الوقف" : "Organization Logo"}
+                  </h3>
+                  <p className="text-xs text-ink-muted">
+                    {isAr
+                      ? "يظهر في لوحة التحكم وبوابة المستفيدين وبطاقة QR والملصقات والعقود والفواتير والسندات والتقارير والمراسلات."
+                      : "Shown in the dashboard, beneficiary portal, QR poster, contracts, invoices, vouchers, reports, and letters."}
+                  </p>
+                  <p className="text-[11px] text-ink-muted">
+                    {isAr
+                      ? "الصيغ المدعومة: PNG، JPG، WEBP، SVG (الحد الأقصى 2 ميجابايت). عند عدم وجود شعار يظهر الحرف الأول من اسم الجهة."
+                      : "Supported: PNG, JPG, WEBP, SVG (max 2 MB). Defaults to the first letter of the organization name."}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  onChange={handleLogoFileChange}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={logoBusy}
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>
+                    {logoBusy
+                      ? isAr ? "جاري الحفظ..." : "Saving..."
+                      : data?.tenant.portal_logo_url
+                      ? isAr ? "استبدال الشعار" : "Replace"
+                      : isAr ? "رفع الشعار" : "Upload Logo"}
+                  </span>
+                </Button>
+                {data?.tenant.portal_logo_url && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={logoBusy}
+                    onClick={handleDeleteLogo}
+                    className="text-danger hover:text-danger border-danger/30 hover:bg-danger-soft"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{isAr ? "حذف" : "Delete"}</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {logoFeedback && (
+              <div
+                className={cn(
+                  "p-3 rounded-control border text-xs font-medium flex items-center gap-2",
+                  logoFeedback.ok
+                    ? "bg-success-soft border-success/20 text-success"
+                    : "bg-danger-soft border-danger/20 text-danger"
+                )}
+              >
+                {logoFeedback.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{logoFeedback.text}</span>
               </div>
             )}
 

@@ -26,6 +26,7 @@ export interface TenantInfo {
   ngo_name: string;
   license_number: string;
   domain_subdomain?: string;
+  portal_logo_url?: string | null;
   subscription_status: "active" | "suspended" | "pending" | "expired";
   is_activated: boolean;
   subscription_start_at: string | null;

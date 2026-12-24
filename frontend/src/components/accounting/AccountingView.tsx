@@ -17,6 +17,7 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select } from "../ui/Field";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Download,
   FolderTree,
@@ -223,6 +224,7 @@ function accountMatchesQuery(acc: AccountItem, query: string): boolean {
 }
 
 export function AccountingView({ initialTab = "coa" }: { initialTab?: AccountingTab } = {}) {
+  const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
@@ -1380,6 +1382,34 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
 
             {/* Statements Sub-Tabs */}
             <SurfaceCard className="space-y-5">
+              {/* Official Organization Report Letterhead */}
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-line">
+                <div className="flex items-center gap-3 min-w-0">
+                  <OrgLogo
+                    logoUrl={activeOrg?.portal_logo_url}
+                    name={activeOrg?.ngo_name}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-ink truncate">
+                      {activeOrg?.ngo_name || t("brand.name")}
+                    </h3>
+                    <p className="text-xs text-ink-muted">
+                      {tr("التقارير والقوائم المالية المعتمدة", "Official Financial Statements & Reports")}
+                      {activeOrg?.license_number ? ` — ${tr("ترخيص", "License")}: ${activeOrg.license_number}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => window.print()}
+                  className="print:hidden shrink-0"
+                >
+                  <span>{tr("طباعة التقرير", "Print Report")}</span>
+                </Button>
+              </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
                 <Tabs<StatementsSubTab>
                   value={statementsSubTab}

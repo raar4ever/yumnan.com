@@ -139,7 +139,7 @@ class ContractManagementController extends Controller
     public function index(Request $request): JsonResponse
     {
         $contracts = SaasContract::with([
-            'tenant:id,ngo_name,license_number,is_demo,subscription_status',
+            'tenant:id,ngo_name,license_number,portal_logo_url,is_demo,subscription_status',
             'plan:id,name,code',
             'installments',
             'invoices',
@@ -191,7 +191,7 @@ class ContractManagementController extends Controller
         });
 
         $allReceipts = SaasPaymentReceipt::with([
-            'tenant:id,ngo_name,license_number,is_demo',
+            'tenant:id,ngo_name,license_number,portal_logo_url,is_demo',
             'contract:id,contract_number',
             'invoice:id,invoice_number',
             'recorder:id,name',

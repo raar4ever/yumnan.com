@@ -12,6 +12,7 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { KpiCard } from "../ui/KpiCard";
 import { DashboardSkeleton } from "../ui/DashboardSkeleton";
 import { useToast } from "../ui/ToastProvider";
+import { OrgLogo } from "../ui/OrgLogo";
 import {
   FileText,
   Receipt,
@@ -796,11 +797,18 @@ export function ContractsAndReceiptsView() {
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] w-full max-w-2xl p-8 space-y-5">
             <div className="flex items-center justify-between border-b border-line pb-4">
-              <div>
-                <h3 className="text-lg font-semibold text-brand">
-                  {isAr ? "عقد اشتراك واستضافة سحابية — منصة يمنان" : "Yumnan SaaS Subscription Contract"}
-                </h3>
-                <div className="text-xs font-mono text-ink-muted">{printContract.contract_number}</div>
+              <div className="flex items-center gap-3 min-w-0">
+                <OrgLogo
+                  logoUrl={printContract.tenant?.portal_logo_url}
+                  name={printContract.tenant?.ngo_name}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-lg font-semibold text-brand">
+                    {isAr ? "عقد اشتراك واستضافة سحابية — منصة يمنان" : "Yumnan SaaS Subscription Contract"}
+                  </h3>
+                  <div className="text-xs font-mono text-ink-muted">{printContract.contract_number}</div>
+                </div>
               </div>
               <div className="flex items-center gap-2 print:hidden">
                 <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold cursor-pointer">

@@ -17,6 +17,7 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { BeneficiaryProfileDrawer } from "./BeneficiaryProfileDrawer";
 import { BeneficiaryPickupPanel } from "./BeneficiaryPickupPanel";
+import { BeneficiaryQuickQrBar } from "./BeneficiaryQuickQrBar";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
 import { LocationPinPicker } from "../ui/LocationPinPicker";
@@ -841,6 +842,9 @@ export function BeneficiariesView() {
           tone="amber"
         />
       </div>
+
+      {/* Compact Registration Link & QR Card */}
+      <BeneficiaryQuickQrBar />
 
       {/* Navigation Tabs */}
       <Tabs items={tabs} value={activeTab} onChange={setActiveTab} className="w-fit" />

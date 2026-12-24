@@ -16,6 +16,7 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Package,
   Boxes,
@@ -182,6 +183,7 @@ function createInitialTxForm(firstItem?: InventoryItem): TransactionFormState {
 }
 
 export function InventoryView() {
+  const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const { showToast } = useToast();
   const isAr = locale === "ar";
@@ -1584,10 +1586,19 @@ export function InventoryView() {
           <div className="border border-line rounded-card p-6 bg-surface space-y-6 text-ink print:border-none print:p-0">
             {/* Document Letterhead */}
             <div className="flex items-start justify-between gap-4 border-b border-line pb-4 text-start">
-              <div>
-                <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
-                <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
-                <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
+              <div className="flex items-center gap-3 min-w-0">
+                <OrgLogo
+                  logoUrl={activeOrg?.portal_logo_url}
+                  name={activeOrg?.ngo_name || t("brand.name")}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
+                  <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
+                  <h2 className="text-base font-bold text-brand mt-0.5 truncate">
+                    {activeOrg?.ngo_name || t("brand.name")}
+                  </h2>
+                </div>
               </div>
               <div className="text-end shrink-0">
                 <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">
@@ -1743,10 +1754,19 @@ export function InventoryView() {
         <div className="border border-line rounded-card p-6 bg-surface space-y-6 text-ink print:border-none print:p-0">
           {/* Document Letterhead */}
           <div className="flex items-start justify-between gap-4 border-b border-line pb-4 text-start">
-            <div>
-              <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
-              <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
-              <h2 className="text-base font-bold text-brand mt-1">{t("brand.name")}</h2>
+            <div className="flex items-center gap-3 min-w-0">
+              <OrgLogo
+                logoUrl={activeOrg?.portal_logo_url}
+                name={activeOrg?.ngo_name || t("brand.name")}
+                size="md"
+              />
+              <div className="min-w-0">
+                <h4 className="text-xs font-bold text-ink">المملكة العربية السعودية</h4>
+                <p className="text-2xs text-ink-muted">المركز الوطني لتنمية القطاع غير الربحي</p>
+                <h2 className="text-base font-bold text-brand mt-0.5 truncate">
+                  {activeOrg?.ngo_name || t("brand.name")}
+                </h2>
+              </div>
             </div>
             <div className="text-end shrink-0">
               <div className="w-16 h-16 border border-line-strong rounded-control flex items-center justify-center bg-surface ms-auto">

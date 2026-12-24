@@ -18,6 +18,7 @@ import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { CampaignsAndDonationsTab } from "./CampaignsAndDonationsTab";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Heart,
   Building,
@@ -277,6 +278,7 @@ const INITIAL_WAQF_FORM: WaqfFormState = {
 };
 
 export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab } = {}) {
+  const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
@@ -1597,11 +1599,18 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
         {collectedVoucher && (
           <div className="p-5 border border-dashed border-brand/40 rounded-card bg-surface-muted/50 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-line">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-brand" />
-                <span className="font-mono font-bold text-sm text-ink">
-                  {collectedVoucher.voucher_number}
-                </span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <OrgLogo
+                  logoUrl={activeOrg?.portal_logo_url}
+                  name={activeOrg?.ngo_name}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-brand truncate">{activeOrg?.ngo_name || "—"}</div>
+                  <span className="font-mono font-bold text-sm text-ink">
+                    {collectedVoucher.voucher_number}
+                  </span>
+                </div>
               </div>
               <span className="font-mono text-xs text-ink-muted">
                 {collectedVoucher.voucher_date}
@@ -2222,6 +2231,17 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
       >
         {statementDonor && (
           <div className="space-y-4">
+            <div className="flex items-center gap-3 pb-3 border-b border-line">
+              <OrgLogo
+                logoUrl={activeOrg?.portal_logo_url}
+                name={activeOrg?.ngo_name}
+                size="md"
+              />
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-brand truncate">{activeOrg?.ngo_name || "—"}</div>
+                <div className="text-xs text-ink-muted">{tr("كشف حساب داعم رسمي", "Official donor statement")}</div>
+              </div>
+            </div>
             <div className="p-4 rounded-card bg-surface-muted border border-line flex items-start justify-between gap-3">
               <div>
                 <h4 className="text-base font-bold text-ink">{statementDonor.name}</h4>

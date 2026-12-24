@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { QrCodeImage } from "../ui/QrCodeImage";
+import { OrgLogo } from "../ui/OrgLogo";
 import { BarcodeSvg } from "../ui/BarcodeSvg";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
@@ -587,17 +588,12 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
         <div className="max-w-3xl mx-auto px-4 py-4 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {ngo.portal_logo_url ? (
-                <img
-                  src={ngo.portal_logo_url}
-                  alt={ngo.ngo_name}
-                  className="w-12 h-12 rounded-control border border-line object-contain bg-white p-1 shrink-0"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-control bg-brand text-brand-fg flex items-center justify-center text-base font-semibold shrink-0">
-                  {ngo.ngo_name.charAt(0)}
-                </div>
-              )}
+              <OrgLogo
+                logoUrl={ngo.portal_logo_url}
+                name={ngo.ngo_name}
+                size="md"
+                className="w-12 h-12 rounded-control"
+              />
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-semibold text-ink truncate">{ngo.ngo_name}</h1>
                 <p className="text-xs text-ink-muted font-mono">
@@ -1477,17 +1473,12 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   {/* Card Header: NGO Identity + Status */}
                   <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      {ngo.portal_logo_url ? (
-                        <img
-                          src={ngo.portal_logo_url}
-                          alt={ngo.ngo_name}
-                          className="w-9 h-9 rounded-control border border-line object-contain bg-white p-0.5 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-control bg-brand text-brand-fg flex items-center justify-center text-sm font-semibold shrink-0">
-                          {ngo.ngo_name.charAt(0)}
-                        </div>
-                      )}
+                      <OrgLogo
+                        logoUrl={ngo.portal_logo_url}
+                        name={ngo.ngo_name}
+                        size="sm"
+                        className="w-9 h-9 rounded-control"
+                      />
                       <div className="min-w-0">
                         <p className="text-[11px] text-ink-muted">بطاقة المستفيد الرقمية</p>
                         <h2 className="text-xs font-semibold text-brand truncate">{ngo.ngo_name}</h2>

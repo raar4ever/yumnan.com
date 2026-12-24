@@ -15,6 +15,7 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
+import { OrgLogo } from "../ui/OrgLogo";
 import { CreditCard, Receipt, Tag, Plus, RefreshCw, Trash2, Power, Users, Clock, Pencil } from "lucide-react";
 
 type SubTab = "plans" | "invoices" | "coupons";
@@ -426,6 +427,21 @@ export function BillingAndCouponsView() {
       >
         {selectedInvoice && (
           <div className="space-y-4 text-xs">
+            <div className="flex items-center gap-3 p-3.5 rounded-card bg-surface border border-line">
+              <OrgLogo
+                logoUrl={(selectedInvoice.tenant as { portal_logo_url?: string | null } | undefined)?.portal_logo_url}
+                name={selectedInvoice.tenant?.ngo_name}
+                size="md"
+              />
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-ink truncate">
+                  {selectedInvoice.tenant?.ngo_name || "—"}
+                </div>
+                <div className="text-xs text-ink-muted font-mono">
+                  {selectedInvoice.invoice_number}
+                </div>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-3 p-3.5 rounded-card bg-surface-muted border border-line">
               <div>
                 <span className="text-ink-muted block">{tr("رقم الفاتورة", "Invoice #")}</span>

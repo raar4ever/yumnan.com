@@ -4,6 +4,7 @@ import React from "react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { BrandLogo } from "../ui/BrandLogo";
+import { OrgLogo } from "../ui/OrgLogo";
 import {
   LayoutDashboard,
   Building2,
@@ -43,7 +44,7 @@ interface SidebarProps {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isInspecting?: boolean;
-  inspectedTenant?: { ngo_name: string; license_number: string } | null;
+  inspectedTenant?: { ngo_name: string; license_number: string; portal_logo_url?: string | null } | null;
   onExitInspect?: () => void;
   activeRole?: string;
   allowedTabs?: string[] | null;
@@ -199,7 +200,16 @@ export function Sidebar({
               className="w-10 h-10 rounded-xl bg-white border border-zinc-200 flex items-center justify-center shadow-xs hover:bg-zinc-50 transition-colors cursor-pointer group relative p-1"
               title={t("common.expand_sidebar")}
             >
-              <BrandLogo variant="icon" size="sm" />
+              {isSuperAdmin && !isInspecting ? (
+                <BrandLogo variant="icon" size="sm" />
+              ) : (
+                <OrgLogo
+                  logoUrl={activeTenant?.portal_logo_url}
+                  name={activeTenant?.ngo_name}
+                  size="sm"
+                  className="border-0"
+                />
+              )}
               <span className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"></span>
             </button>
             {onToggleCollapse && (
@@ -219,9 +229,12 @@ export function Sidebar({
                 <BrandLogo variant="wordmark" size="sm" />
               ) : (
                 <>
-                  <div className="w-8 h-8 rounded-lg bg-white border border-zinc-200 flex items-center justify-center shrink-0 shadow-xs p-0.5">
-                    <BrandLogo variant="icon" size="xs" />
-                  </div>
+                  <OrgLogo
+                    logoUrl={activeTenant?.portal_logo_url}
+                    name={activeTenant?.ngo_name}
+                    size="sm"
+                    className="shadow-xs"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-bold text-zinc-900 truncate">

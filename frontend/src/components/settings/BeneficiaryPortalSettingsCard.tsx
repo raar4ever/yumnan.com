@@ -6,6 +6,7 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
+import { OrgLogo, buildOrgLogoPrintHtml } from "../ui/OrgLogo";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
 import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
@@ -164,6 +165,7 @@ export function BeneficiaryPortalSettingsCard({
 </head>
 <body>
   <div class="poster">
+    <div style="margin-bottom:14px;">${buildOrgLogoPrintHtml(tenant.portal_logo_url, tenant.ngo_name, 76)}</div>
     <h1 class="org">${tenant.ngo_name}</h1>
     <p class="lic">رقم الترخيص: ${tenant.license_number || "—"}</p>
     <p class="title">بوابة المستفيدين الرقمية</p>
@@ -216,9 +218,9 @@ export function BeneficiaryPortalSettingsCard({
   return (
     <SurfaceCard className="space-y-5">
       <div className="flex items-start justify-between gap-3 pb-3 border-b border-line">
-        <div className="flex items-center gap-2.5">
-          <QrCode className="w-5 h-5 text-brand shrink-0" />
-          <div>
+        <div className="flex items-center gap-3 min-w-0">
+          <OrgLogo logoUrl={tenant.portal_logo_url} name={tenant.ngo_name} size="md" />
+          <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink">بوابة المستفيدين ورمز QR الخاص بالجهة</h3>
             <p className="text-xs text-ink-muted mt-0.5">
               رابط ثابت خاص بهذه الجهة لتسجيل المستفيدين ومتابعة ملفاتهم وأكواد الاستلام

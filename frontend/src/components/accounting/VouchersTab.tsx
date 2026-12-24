@@ -12,6 +12,7 @@ import { Drawer } from "../ui/Drawer";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   FileText,
   Plus,
@@ -101,6 +102,7 @@ interface ReceiptFormState {
 const RECEIPT_FORM_ID = "new-receipt-voucher-form";
 
 export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
+  const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
@@ -742,15 +744,19 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
             <div className="p-8 bg-surface text-ink space-y-6">
               {/* Header */}
               <div className="flex items-start justify-between gap-4 border-b-2 border-brand/25 pb-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-6 h-6 text-brand shrink-0" />
-                    <h2 className="text-lg font-semibold text-brand">
-                      {t("brand.name")}
+                <div className="flex items-center gap-3 min-w-0">
+                  <OrgLogo
+                    logoUrl={activeOrg?.portal_logo_url}
+                    name={activeOrg?.ngo_name || t("brand.name")}
+                    size="md"
+                  />
+                  <div className="space-y-0.5 min-w-0">
+                    <h2 className="text-lg font-semibold text-brand truncate">
+                      {activeOrg?.ngo_name || t("brand.name")}
                     </h2>
-                  </div>
-                  <div className="text-2xs text-ink-muted font-medium">
-                    {tr("سند محاسبي رسمي صادر عبر منصة يُمنان", "Official accounting voucher issued via Yumnan")}
+                    <div className="text-2xs text-ink-muted font-medium">
+                      {tr("سند محاسبي رسمي صادر عبر منصة يُمنان", "Official accounting voucher issued via Yumnan")}
+                    </div>
                   </div>
                 </div>
 

@@ -33,6 +33,7 @@ import { AuditTrailView } from "../../components/audit/AuditTrailView";
 import { SettingsView } from "../../components/settings/SettingsView";
 import { PublicPortalView } from "../../components/public/PublicPortalView";
 import { CommandPalette } from "../../components/ui/CommandPalette";
+import { OrgLogo } from "../../components/ui/OrgLogo";
 import { ForcePasswordChangeModal } from "../../components/auth/ForcePasswordChangeModal";
 import { RefreshCw, Building2, ArrowLeft, Home, QrCode, Users, Bell, Menu } from "lucide-react";
 
@@ -46,6 +47,26 @@ export default function DashboardPage() {
   const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
   const [roleOverride, setActiveRole] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleTenantUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ portal_logo_url?: string | null }>).detail;
+      if (!detail || !("portal_logo_url" in detail)) return;
+      setInspectedTenant((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, portal_logo_url: detail.portal_logo_url ?? null };
+        try {
+          localStorage.setItem("yumnan_inspected_tenant", JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    };
+    window.addEventListener("yumnan:tenant-updated", handleTenantUpdated);
+    return () => window.removeEventListener("yumnan:tenant-updated", handleTenantUpdated);
+  }, []);
 
   // Only super_admin may use preview role override; always clear stale preview role when user changes
   useEffect(() => {
@@ -369,9 +390,12 @@ export default function DashboardPage() {
           {isInspecting && (
             <div className="mb-6 p-4 rounded-2xl bg-sky-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg border border-sky-800">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-sky-900 border border-sky-700 flex items-center justify-center font-bold text-sky-200 shrink-0">
-                  <Building2 className="w-5 h-5" />
-                </div>
+                <OrgLogo
+                  logoUrl={inspectedTenant.portal_logo_url}
+                  name={inspectedTenant.ngo_name}
+                  size="md"
+                  className="border-sky-700"
+                />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-2xs px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold">
