@@ -72,8 +72,12 @@ class PublicPortalController extends Controller
                     'code' => $c->code,
                     'name' => $c->title,
                     'description' => $c->description,
+                    'image_url' => $c->image_url ?? null,
+                    'beneficiaries_count' => (int) ($c->beneficiaries_count ?? 0),
                     'allocated_budget' => (float) $c->goal_amount,
                     'spent_amount' => (float) $c->raised_amount,
+                    'raised_amount' => (float) $c->raised_amount,
+                    'goal_amount' => (float) $c->goal_amount,
                     'target_remaining' => (float) $c->remaining_amount,
                     'completion_percentage' => (float) $c->completion_percentage,
                     'cost_center_id' => $c->cost_center_id,
@@ -131,7 +135,12 @@ class PublicPortalController extends Controller
             'aid_disbursed_total' => $aidDisbursedTotal,
             'beneficiaries_count' => Beneficiary::where('tenant_id', $tenant->id)->where('status', 'active')->count(),
             'beneficiaries_served' => \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->distinct('beneficiary_id')->count('beneficiary_id'),
+            'updated_at' => Carbon::now('Asia/Riyadh')->format('d/m/Y'),
         ];
+
+        $logoUrl = $tenant->logo_url
+            ? url('/api/v1/public/tenants/' . $tenant->id . '/logo?v=' . substr(md5((string) $tenant->logo_url), 0, 8))
+            : null;
 
         return response()->json([
             'success' => true,
@@ -143,6 +152,7 @@ class PublicPortalController extends Controller
                     'domain_subdomain' => $tenant->domain_subdomain,
                     'tax_number' => $tenant->tax_number,
                     'national_address' => $tenant->national_address,
+                    'logo_url' => $logoUrl,
                     'governance_score' => $governanceScore,
                     'governance_evaluated_count' => $complianceCount,
                     'is_test_mode' => (bool) ($tenant->is_demo || filter_var(env('PAYMENT_TEST_MODE', true), FILTER_VALIDATE_BOOLEAN)),

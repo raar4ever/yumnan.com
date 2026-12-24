@@ -38,30 +38,30 @@ export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr
   };
 
   return (
-    <section className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <div className="bg-white rounded-2xl border border-zinc-200 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+    <section className="pt-4">
+      <div className="bg-white rounded-2xl border border-[#E7E2D8] p-6 sm:p-8 shadow-xs space-y-5">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#F5F1E8] text-[#102A43] border border-[#E5DEC9] flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-zinc-900">
+            <h3 className="text-base font-bold text-[#102A43]">
               {tr("التسجيل كمتطوع في الجمعية", "Register as a Volunteer")}
             </h3>
-            <p className="text-xs text-zinc-500">
-              {tr("انضم لفريق التطوع الميداني والإداري وساهم في الأثر المجتمعي.", "Join our volunteering team and contribute to community impact.")}
+            <p className="text-xs text-zinc-500 mt-0.5">
+              {tr("سجّل بياناتك للمشاركة في الفرص التطوعية الميدانية والإدارية.", "Join our field and administrative volunteering opportunities.")}
             </p>
           </div>
         </div>
 
         {doneMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-[#F5F1E8] border border-[#D9CCA8] text-[#102A43] text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-[#8F6B24] shrink-0" />
             <span>{doneMsg}</span>
           </div>
         )}
         {errMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
             {errMsg}
           </div>
         )}
@@ -73,7 +73,7 @@ export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr
             placeholder={tr("الاسم الكامل *", "Full Name *")}
             value={form.full_name}
             onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-            className="h-10 px-3 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-600"
+            className="h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-xs text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white transition-colors"
           />
           <input
             type="tel"
@@ -85,7 +85,7 @@ export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr
             inputMode="numeric"
             pattern="05[0-9]{8}"
             onChange={(e) => setForm({ ...form, phone: sanitizeSaudiPhone(e.target.value) })}
-            className="h-10 px-3 rounded-xl border border-zinc-200 text-xs font-mono text-zinc-900 focus:outline-none focus:border-emerald-600"
+            className="h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-xs tabular-nums text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white transition-colors"
           />
           <input
             type="email"
@@ -93,19 +93,19 @@ export function PublicVolunteerCard({ tenantId, isAr }: { tenantId: number; isAr
             placeholder={tr("البريد الإلكتروني", "Email")}
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
-            className="h-10 px-3 rounded-xl border border-zinc-200 text-xs font-mono text-zinc-900 focus:outline-none focus:border-emerald-600"
+            className="h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-xs text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white transition-colors"
           />
           <input
             type="text"
             placeholder={tr("مجال التطوع أو المهارات", "Skills / Area")}
             value={form.skills}
             onChange={(e) => setForm({ ...form, skills: e.target.value })}
-            className="h-10 px-3 rounded-xl border border-zinc-200 text-xs text-zinc-900 focus:outline-none focus:border-emerald-600"
+            className="h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-xs text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white transition-colors"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="h-10 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            className="h-11 px-5 rounded-xl bg-[#102A43] hover:bg-[#1B3A5C] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
           >
             {submitting ? tr("جاري الإرسال...", "Sending...") : tr("تسجيل متطوع", "Submit")}
           </button>
