@@ -41,7 +41,10 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, tenant, isLoading } = useAuth();
   const { t } = useLanguage();
-  const [tabOverride, setCurrentTab] = useState<string | null>(null);
+  const [tabOverride, setCurrentTab] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("section");
+  });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
@@ -283,18 +286,7 @@ export default function DashboardPage() {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, []);
 
-  // Push section to URL and update document.title dynamically
-  const selectTab = (nextTab: string) => {
-    setCurrentTab(nextTab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("section", nextTab);
-      window.history.pushState({}, "", url.toString());
-    }
-  };
-
-  useEffect(() => {
-    if (typeof document === "undefined") return;
+  const getTabTitle = (tab: string): string => {
     const tabTitleMap: Record<string, string> = {
       "admin-overview": t("nav.admin_overview"),
       "admin-organizations": t("nav.organizations"),
@@ -324,8 +316,46 @@ export default function DashboardPage() {
       "public-portal": t("public_portal.nav_portal"),
       settings: t("nav.settings"),
     };
-    const label = tabTitleMap[currentTab] || t("brand.name");
-    document.title = `${label} | ${t("brand.name")}`;
+    const label = tabTitleMap[tab] || t("nav.dashboard");
+    return `${label} | يُمنان`;
+  };
+
+  // Push section to URL and update document.title dynamically
+  const selectTab = (nextTab: string) => {
+    setCurrentTab(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("section", nextTab);
+      window.history.pushState({}, "", url.toString());
+      document.title = getTabTitle(nextTab);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const expectedTitle = getTabTitle(currentTab);
+    document.title = expectedTitle;
+
+    // Guard against Next.js metadata hydration resetting <title> on direct open / refresh / pushState
+    const rafId = window.requestAnimationFrame(() => {
+      if (document.title !== expectedTitle) {
+        document.title = expectedTitle;
+      }
+    });
+    const titleEl = document.querySelector("head > title");
+    let observer: MutationObserver | null = null;
+    if (titleEl) {
+      observer = new MutationObserver(() => {
+        if (document.title !== expectedTitle) {
+          document.title = expectedTitle;
+        }
+      });
+      observer.observe(titleEl, { childList: true, characterData: true, subtree: true });
+    }
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [currentTab, t, user, isLoading]);
 
   // Redirect unauthenticated users to /login
