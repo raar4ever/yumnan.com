@@ -630,7 +630,7 @@ export function PublicPortalView({
                 {/* Donation Category: Zakat / Sadaqah / Waqf */}
                 <div className="space-y-2">
                   <label className="block text-xs font-semibold text-zinc-700">
-                    {locale === "ar" ? "تصنيف التبرع (يُرحّل آلياً لحسابه المحاسبي)" : "Donation Category (Auto-routed to GL)"}
+                    {locale === "ar" ? "تصنيف التبرع" : "Donation Category (Auto-routed to GL)"}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
@@ -915,7 +915,7 @@ export function PublicPortalView({
                     <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <span>
                       {locale === "ar"
-                        ? "نموذج معاينة تجريبي: لن يُخصم أي مبلغ مالي ولن تُحفظ بياناتك في قاعدة البيانات."
+                        ? "وضع التجربة: لن يُخصم أي مبلغ ولن تُحفظ البيانات."
                         : "Demo preview form: no payment will be charged and no personal data is stored."}
                     </span>
                   </div>
@@ -1203,7 +1203,7 @@ export function PublicPortalView({
                   <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>
                     {locale === "ar"
-                      ? "نموذج معاينة تجريبي: لا تُدخل بياناتك الشخصية الحقيقية؛ هذا العرض مخصص لمعاينة مسار المستفيد فقط."
+                      ? "وضع التجربة: عرض تجريبي، لا تُدخل بيانات حقيقية."
                       : "Demo preview form: do not enter real personal information. Preview only."}
                   </span>
                 </div>
@@ -1291,7 +1291,7 @@ export function PublicPortalView({
           {portalData?.disclosures.length === 0 ? (
             <div className="bg-white p-6 rounded-2xl border border-zinc-200/80 text-center text-xs text-zinc-500">
               {locale === "ar"
-                ? "لم تُنشر مستندات إفصاح إضافية بعد؛ الأرقام أعلاه مستمدة مباشرة من السجلات الفعلية للجمعية."
+                ? "لا توجد مستندات منشورة بعد."
                 : "No additional disclosure documents published yet; the figures above are derived directly from live records."}
             </div>
           ) : (

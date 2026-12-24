@@ -583,7 +583,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
       setEntryError(
         err instanceof Error
           ? err.message
-          : tr("تعذّر حفظ القيد. تحقق من اختيار حسابات فرعية ومركز تكلفة لبنود الإيرادات والمصروفات.", "Failed to save journal entry.")
+          : tr("تعذّر الحفظ. اختر حسابات فرعية ومركز تكلفة.", "Failed to save journal entry.")
       );
     } finally {
       setSubmittingEntry(false);
@@ -1128,7 +1128,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
               <EmptyState
                 icon={FileSpreadsheet}
                 title={tr("لا توجد قيود يومية", "No journal entries yet")}
-                description={tr("أنشئ أول قيد يومية متوازن لتسجيل الحركات المالية.", "Create your first balanced journal entry to record transactions.")}
+                description={tr("أنشئ أول قيد يومية متوازن.", "Create your first balanced journal entry to record transactions.")}
                 action={
                   <Button onClick={() => setIsEntryModalOpen(true)}>
                     <Plus className="w-4 h-4" />
@@ -1344,7 +1344,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
           <EmptyState
             icon={BarChart3}
             title={tr("لا توجد بيانات مالية", "No financial data")}
-            description={tr("ستظهر القوائم المالية بعد ترحيل القيود المحاسبية.", "Financial statements will appear once journal entries are posted.")}
+            description={tr("ستظهر القوائم بعد ترحيل القيود.", "Financial statements will appear once journal entries are posted.")}
           />
         ) : (
           <div className="space-y-6">
@@ -1573,7 +1573,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
         open={isEntryModalOpen}
         onClose={() => setIsEntryModalOpen(false)}
         title={t("accounting.new_entry")}
-        description={tr("أدخل أطراف القيد مع ضمان توازن المدين والدائن.", "Enter journal lines ensuring debit equals credit.")}
+        description={tr("أدخل أطراف القيد بشكل متوازن.", "Enter journal lines ensuring debit equals credit.")}
         className="max-w-2xl"
         footer={
           <div className="flex gap-2">
