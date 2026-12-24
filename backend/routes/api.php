@@ -48,6 +48,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/public/leads', [SaasAdminController::class, 'captureLead']);
         Route::post('/public/volunteer-register', [PublicPortalController::class, 'registerVolunteer']);
         Route::get('/public/ngo/{slug_or_id}', [PublicPortalController::class, 'getPublicProfile']);
+        Route::get('/public/tenants/{tenantId}/logo', [\App\Http\Controllers\Api\Tenant\SettingsController::class, 'serveLogo']);
         Route::post('/public/donations', [PublicPortalController::class, 'storeDonation']);
         Route::post('/public/carts/track', [PublicPortalController::class, 'trackCart']);
         Route::post('/public/aid-requests', [PublicPortalController::class, 'submitAidRequest']);

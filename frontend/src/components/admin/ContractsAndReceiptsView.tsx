@@ -376,7 +376,8 @@ export function ContractsAndReceiptsView() {
                 sortValue: (c) => c.tenant?.ngo_name || "",
                 mobileRole: "title",
                 render: (c) => (
-                  <div className="flex items-center gap-1 max-w-[145px] xl:max-w-[190px]">
+                  <div className="flex items-center gap-2 max-w-[165px] xl:max-w-[210px]">
+                    <OrgLogo logoUrl={c.tenant?.portal_logo_url} name={c.tenant?.ngo_name} size="xs" />
                     <span className="font-semibold text-ink truncate" title={c.tenant?.ngo_name || ""}>
                       {c.tenant?.ngo_name || "—"}
                     </span>

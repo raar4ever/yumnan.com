@@ -31,16 +31,14 @@ export function OrgLogo({
   size?: OrgLogoSize;
   className?: string;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    setImgFailed(false);
-  }, [logoUrl]);
-
+  const normalizedUrl = logoUrl?.trim() || null;
+  const showImage = Boolean(normalizedUrl && failedUrl !== normalizedUrl);
   const initial = getOrgInitial(name);
   const sizeClass = SIZE_CLASSES[size];
 
-  if (logoUrl && !imgFailed) {
+  if (showImage && normalizedUrl) {
     return (
       <div
         className={cn(
@@ -51,9 +49,10 @@ export function OrgLogo({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={logoUrl}
+          key={normalizedUrl}
+          src={normalizedUrl}
           alt={name || "شعار الجهة"}
-          onError={() => setImgFailed(true)}
+          onError={() => setFailedUrl(normalizedUrl)}
           className="w-full h-full object-contain"
         />
       </div>
@@ -116,45 +115,51 @@ export interface ActiveOrgInfo {
   portal_logo_url?: string | null;
 }
 
+function readInspectedFromStorage(): ActiveOrgInfo | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("yumnan_inspected_tenant");
+    return raw ? (JSON.parse(raw) as ActiveOrgInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Resolves the currently active organization (either the logged-in NGO tenant
- * or the Super Admin's inspected tenant) and updates live on logo changes.
+ * or the Super Admin's inspected tenant) synchronously without flicker and updates live on logo changes.
  */
 export function useActiveOrg(): ActiveOrgInfo | null {
   const { user, tenant } = useAuth();
-  const [inspected, setInspected] = useState<ActiveOrgInfo | null>(null);
+  const [inspected, setInspected] = useState<ActiveOrgInfo | null>(() => readInspectedFromStorage());
+  const [liveLogoUrl, setLiveLogoUrl] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const readInspected = () => {
-      if (user?.user_type !== "super_admin") {
-        setInspected(null);
-        return;
-      }
-      try {
-        const raw = localStorage.getItem("yumnan_inspected_tenant");
-        setInspected(raw ? (JSON.parse(raw) as ActiveOrgInfo) : null);
-      } catch {
-        setInspected(null);
-      }
-    };
-    readInspected();
+    if (user?.user_type === "super_admin") {
+      setInspected(readInspectedFromStorage());
+    } else {
+      setInspected(null);
+    }
+
     const onUpdated = (e: Event) => {
       const detail = (e as CustomEvent<{ portal_logo_url?: string | null }>).detail;
       if (detail && "portal_logo_url" in detail) {
-        setInspected((prev) =>
-          prev ? { ...prev, portal_logo_url: detail.portal_logo_url ?? null } : prev
-        );
-      } else {
-        readInspected();
+        const nextUrl = detail.portal_logo_url ?? null;
+        setLiveLogoUrl(nextUrl);
+        setInspected((prev) => (prev ? { ...prev, portal_logo_url: nextUrl } : prev));
+      } else if (user?.user_type === "super_admin") {
+        setInspected(readInspectedFromStorage());
       }
     };
     window.addEventListener("yumnan:tenant-updated", onUpdated);
     return () => window.removeEventListener("yumnan:tenant-updated", onUpdated);
   }, [user]);
 
-  if (user?.user_type === "super_admin" && inspected) {
-    return inspected;
+  const base = user?.user_type === "super_admin" && inspected ? inspected : tenant;
+  if (!base) return null;
+  if (liveLogoUrl !== undefined) {
+    return { ...base, portal_logo_url: liveLogoUrl };
   }
-  return tenant;
+  return base;
 }

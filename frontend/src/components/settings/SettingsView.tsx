@@ -245,6 +245,13 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
       domain_subdomain: payload.tenant.domain_subdomain || "",
       notes: payload.tenant.notes || "",
     });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("yumnan:tenant-updated", {
+          detail: { portal_logo_url: payload.tenant.portal_logo_url ?? null },
+        })
+      );
+    }
   }, []);
 
   const fetchData = useCallback(async () => {
@@ -315,20 +322,25 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
     try {
       const fd = new FormData();
       fd.append("logo", file);
-      const res = await apiRequest<{ success?: boolean; message?: string; data?: { portal_logo_url?: string | null } }>(
-        "/tenant/settings/logo",
-        { method: "POST", body: fd }
+      const res = await apiRequest<{
+        success?: boolean;
+        message?: string;
+        portal_logo_url?: string | null;
+        data?: { portal_logo_url?: string | null };
+      }>("/tenant/settings/logo", { method: "POST", body: fd });
+      const newUrl = res?.portal_logo_url ?? res?.data?.portal_logo_url ?? null;
+      setData((prev) =>
+        prev ? { ...prev, tenant: { ...prev.tenant, portal_logo_url: newUrl } } : prev
       );
-      const newUrl = res?.data?.portal_logo_url ?? null;
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: newUrl } }));
+      }
       setLogoFeedback({
         ok: true,
         text: res?.message || (isAr ? "تم تحديث شعار الجهة بنجاح." : "Logo updated."),
       });
       await fetchData();
       await refreshProfile();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: newUrl } }));
-      }
     } catch (err: unknown) {
       setLogoFeedback({
         ok: false,
@@ -347,15 +359,18 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
       const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/settings/logo", {
         method: "DELETE",
       });
+      setData((prev) =>
+        prev ? { ...prev, tenant: { ...prev.tenant, portal_logo_url: null } } : prev
+      );
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: null } }));
+      }
       setLogoFeedback({
         ok: true,
         text: res?.message || (isAr ? "تم حذف الشعار بنجاح." : "Logo removed."),
       });
       await fetchData();
       await refreshProfile();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("yumnan:tenant-updated", { detail: { portal_logo_url: null } }));
-      }
     } catch (err: unknown) {
       setLogoFeedback({
         ok: false,

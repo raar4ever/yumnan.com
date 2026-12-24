@@ -148,6 +148,42 @@ class SettingsController extends Controller
     }
 
     /**
+     * Serve the organization's uploaded logo directly from public storage
+     * (independent of web server symlink config, with CORS & cache headers).
+     */
+    public function serveLogo(int $tenantId)
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $files = $disk->files("tenants/{$tenantId}/logo");
+        if (empty($files)) {
+            abort(404);
+        }
+
+        // Serve the most recently modified file in the tenant's logo directory
+        usort($files, fn ($a, $b) => $disk->lastModified($b) <=> $disk->lastModified($a));
+        $filePath = $disk->path($files[0]);
+        if (!is_file($filePath)) {
+            abort(404);
+        }
+
+        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+        $mimeMap = [
+            'png' => 'image/png',
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'svg' => 'image/svg+xml',
+        ];
+        $mime = $mimeMap[$ext] ?? ($disk->mimeType($files[0]) ?: 'application/octet-stream');
+
+        return response()->file($filePath, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400',
+            'Access-Control-Allow-Origin' => '*',
+        ]);
+    }
+
+    /**
      * Upload or replace the organization's official logo (PNG, JPG, WEBP, SVG — max 2MB).
      */
     public function uploadLogo(Request $request): JsonResponse
@@ -157,20 +193,16 @@ class SettingsController extends Controller
             'logo' => 'required|file|mimes:png,jpg,jpeg,webp,svg|max:2048',
         ]);
 
-        // Clean up previous uploaded logo if stored locally
-        if (!empty($tenant->portal_logo_url)) {
-            $oldPath = parse_url((string) $tenant->portal_logo_url, PHP_URL_PATH) ?: (string) $tenant->portal_logo_url;
-            if (str_starts_with($oldPath, '/storage/')) {
-                $rel = substr($oldPath, strlen('/storage/'));
-                if ($rel && \Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
-                    \Illuminate\Support\Facades\Storage::disk('public')->delete($rel);
-                }
-            }
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        // Clean up any previous uploaded logos for this tenant
+        foreach ($disk->files("tenants/{$tenant->id}/logo") as $oldFile) {
+            $disk->delete($oldFile);
         }
 
         $file = $request->file('logo');
-        $storedPath = $file->store("tenants/{$tenant->id}/logo", 'public');
-        $publicUrl = url('/storage/' . $storedPath);
+        $file->store("tenants/{$tenant->id}/logo", 'public');
+        $version = substr(md5((string) microtime(true) . random_bytes(4)), 0, 10);
+        $publicUrl = url("/api/v1/public/tenants/{$tenant->id}/logo") . '?v=' . $version;
 
         $tenant->portal_logo_url = $publicUrl;
         $tenant->save();
@@ -200,14 +232,9 @@ class SettingsController extends Controller
     {
         $tenant = Tenant::findOrFail((int) $request->user()->tenant_id);
 
-        if (!empty($tenant->portal_logo_url)) {
-            $oldPath = parse_url((string) $tenant->portal_logo_url, PHP_URL_PATH) ?: (string) $tenant->portal_logo_url;
-            if (str_starts_with($oldPath, '/storage/')) {
-                $rel = substr($oldPath, strlen('/storage/'));
-                if ($rel && \Illuminate\Support\Facades\Storage::disk('public')->exists($rel)) {
-                    \Illuminate\Support\Facades\Storage::disk('public')->delete($rel);
-                }
-            }
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        foreach ($disk->files("tenants/{$tenant->id}/logo") as $oldFile) {
+            $disk->delete($oldFile);
         }
 
         $tenant->portal_logo_url = null;

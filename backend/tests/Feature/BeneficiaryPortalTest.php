@@ -569,7 +569,12 @@ class BeneficiaryPortalTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true);
         $url1 = (string) $up1->json('data.portal_logo_url');
-        $this->assertStringContainsString("/storage/tenants/{$tenant->id}/logo/", $url1);
+        $this->assertStringContainsString("/api/v1/public/tenants/{$tenant->id}/logo?v=", $url1);
+
+        // Serving the logo endpoint directly returns HTTP 200 with image/png
+        $this->get("/api/v1/public/tenants/{$tenant->id}/logo")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
 
         // Reflected in /auth/me and public beneficiary portal NGO info
         $admin->unsetRelation('tenant');

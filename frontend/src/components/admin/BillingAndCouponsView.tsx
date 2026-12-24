@@ -16,7 +16,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { useToast } from "../ui/ToastProvider";
 import { OrgLogo } from "../ui/OrgLogo";
-import { CreditCard, Receipt, Tag, Plus, RefreshCw, Trash2, Power, Users, Clock, Pencil } from "lucide-react";
+import { CreditCard, Receipt, Tag, Plus, RefreshCw, Trash2, Power, Users, Clock, Pencil, Printer } from "lucide-react";
 
 type SubTab = "plans" | "invoices" | "coupons";
 type DrawerKind = "plan" | "invoice" | "coupon" | null;
@@ -357,9 +357,16 @@ export function BillingAndCouponsView() {
                 sortValue: (inv) => inv.tenant?.ngo_name || "",
                 mobileRole: "subtitle",
                 render: (inv) => (
-                  <span className="font-semibold text-ink block truncate max-w-[220px]" title={inv.tenant?.ngo_name || ""}>
-                    {inv.tenant?.ngo_name || "—"}
-                  </span>
+                  <div className="flex items-center gap-2 max-w-[230px]">
+                    <OrgLogo
+                      logoUrl={(inv.tenant as { portal_logo_url?: string | null } | undefined)?.portal_logo_url}
+                      name={inv.tenant?.ngo_name}
+                      size="xs"
+                    />
+                    <span className="font-semibold text-ink block truncate" title={inv.tenant?.ngo_name || ""}>
+                      {inv.tenant?.ngo_name || "—"}
+                    </span>
+                  </div>
                 ),
               },
               {
@@ -467,6 +474,12 @@ export function BillingAndCouponsView() {
                 <span className="text-ink-muted font-semibold">{tr("الإجمالي (شامل الضريبة 15%)", "Total (incl. 15% VAT)")}</span>
                 <SarAmount value={selectedInvoice.total_sar} decimals={2} isAr={isAr} className="text-base font-bold text-ink" />
               </div>
+            </div>
+            <div className="flex justify-end print:hidden">
+              <Button type="button" variant="primary" size="sm" onClick={() => window.print()}>
+                <Printer className="w-3.5 h-3.5" />
+                <span>{tr("طباعة الفاتورة", "Print Invoice")}</span>
+              </Button>
             </div>
           </div>
         )}

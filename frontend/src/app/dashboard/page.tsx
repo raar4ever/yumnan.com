@@ -68,6 +68,38 @@ export default function DashboardPage() {
     return () => window.removeEventListener("yumnan:tenant-updated", handleTenantUpdated);
   }, []);
 
+  // Keep inspectedTenant fresh (including portal_logo_url) when restored from localStorage
+  useEffect(() => {
+    if (user?.user_type !== "super_admin" || !inspectedTenant?.id) return;
+    let active = true;
+    apiRequest<{ success?: boolean; data?: Partial<TenantData> }>(`/admin/tenants/${inspectedTenant.id}`)
+      .then((res) => {
+        if (!active || !res?.data) return;
+        const freshLogo = res.data.portal_logo_url ?? null;
+        setInspectedTenant((prev) => {
+          if (!prev || prev.id !== inspectedTenant.id) return prev;
+          if (prev.portal_logo_url === freshLogo && prev.ngo_name === (res.data?.ngo_name || prev.ngo_name)) {
+            return prev;
+          }
+          const next = {
+            ...prev,
+            ngo_name: res.data?.ngo_name || prev.ngo_name,
+            portal_logo_url: freshLogo,
+          };
+          try {
+            localStorage.setItem("yumnan_inspected_tenant", JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.user_type, inspectedTenant?.id]);
+
   // Only super_admin may use preview role override; always clear stale preview role when user changes
   useEffect(() => {
     if (!user) return;
