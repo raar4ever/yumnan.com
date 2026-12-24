@@ -164,6 +164,7 @@ class PublicPortalController extends Controller
 
         $rawLogo = $tenant->portal_logo_url ?? $tenant->logo_url ?? null;
         $metaVersion = substr(md5(implode('|', [
+            'v2-rtl',
             (string) $tenant->ngo_name,
             (string) ($tenant->portal_bio ?? ''),
             (string) ($rawLogo ?? ''),

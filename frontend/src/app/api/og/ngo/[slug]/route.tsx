@@ -16,6 +16,51 @@ function loadAlexandriaFont(): Promise<ArrayBuffer> {
   return cachedFontPromise;
 }
 
+/**
+ * Satori (next/og) shapes individual Arabic words cleanly but lays out words LTR.
+ * Rendering each word inside a `row-reverse` flex container restores natural RTL
+ * reading order (right-to-left) including multi-line wrapping.
+ */
+function RtlWords({
+  text,
+  fontSize,
+  color,
+  maxWidth = 1000,
+  gap = 12,
+}: {
+  text: string;
+  fontSize: number;
+  color: string;
+  maxWidth?: number;
+  gap?: number;
+}) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "row-reverse",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        alignItems: "center",
+        maxWidth: `${maxWidth}px`,
+        columnGap: `${gap}px`,
+        rowGap: "8px",
+        fontSize: `${fontSize}px`,
+        fontWeight: 700,
+        color,
+        lineHeight: 1.35,
+      }}
+    >
+      {words.map((word, idx) => (
+        <span key={`${idx}-${word}`} style={{ display: "flex" }}>
+          {word}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> }
@@ -89,36 +134,23 @@ export async function GET(
           {initial}
         </div>
 
-        {/* Organization Name */}
-        <div
-          style={{
-            fontSize: "48px",
-            fontWeight: 700,
-            color: "#FFFFFF",
-            textAlign: "center",
-            maxWidth: "1000px",
-            lineHeight: 1.35,
-            display: "flex",
-          }}
-        >
-          {ngoName}
-        </div>
+        {/* Organization Name (Proper RTL word order) */}
+        <RtlWords text={ngoName} fontSize={48} color="#FFFFFF" maxWidth={1000} gap={14} />
 
-        {/* Subtitle */}
+        {/* Subtitle (Proper RTL word order) */}
         <div
           style={{
-            marginTop: "20px",
-            padding: "10px 30px",
+            marginTop: "22px",
+            padding: "10px 32px",
             borderRadius: "999px",
             background: "rgba(200, 164, 93, 0.16)",
             border: "1.5px solid rgba(200, 164, 93, 0.55)",
-            color: "#E5C67B",
-            fontSize: "26px",
-            fontWeight: 700,
             display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          {subtitle}
+          <RtlWords text={subtitle} fontSize={26} color="#E5C67B" maxWidth={600} gap={10} />
         </div>
 
         {license ? (
