@@ -162,8 +162,17 @@ class PublicPortalController extends Controller
             'updated_at' => $periodEnd,
         ];
 
-        $logoUrl = $tenant->logo_url
-            ? url('/api/v1/public/tenants/' . $tenant->id . '/logo?v=' . substr(md5((string) $tenant->logo_url), 0, 8))
+        $rawLogo = $tenant->portal_logo_url ?? $tenant->logo_url ?? null;
+        $metaVersion = substr(md5(implode('|', [
+            (string) $tenant->ngo_name,
+            (string) ($tenant->portal_bio ?? ''),
+            (string) ($rawLogo ?? ''),
+            (string) ($tenant->license_number ?? ''),
+            (string) ($tenant->updated_at ?? ''),
+        ])), 0, 12);
+
+        $logoUrl = $rawLogo
+            ? url('/api/v1/public/tenants/' . $tenant->id . '/logo?v=' . $metaVersion)
             : null;
 
         return response()->json([
@@ -177,7 +186,10 @@ class PublicPortalController extends Controller
                     'domain_subdomain' => $tenant->domain_subdomain,
                     'tax_number' => $tenant->tax_number,
                     'national_address' => $tenant->national_address,
+                    'portal_bio' => $tenant->portal_bio,
+                    'portal_logo_url' => $logoUrl,
                     'logo_url' => $logoUrl,
+                    'meta_version' => $metaVersion,
                     'is_demo' => (bool) $tenant->is_demo,
                     'governance_score' => $governanceScore,
                     'governance_evaluated_count' => $complianceCount,

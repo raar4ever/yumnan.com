@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { buildNgoRouteMetadata } from "../../../lib/ngoMetadata";
 
-export const metadata: Metadata = {
-  title: {
-    absolute: "بوابة الشفافية | يُمنان",
-  },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return buildNgoRouteMetadata(slug, "portal");
+}
 
 export default function NgoPortalLayout({
   children,
