@@ -149,4 +149,64 @@ class RbacEnforcementTest extends TestCase
             ->assertJsonPath('engine', 'spatie/laravel-permission')
             ->assertJsonMissing(['permissions' => ['donors.view']]);
     }
+
+    public function test_real_ngo_admin_created_by_super_admin_logs_in_with_full_permissions_and_zero_403(): void
+    {
+        $superAdmin = User::where('user_type', 'super_admin')->first() ?? User::create([
+            'tenant_id' => null,
+            'name' => 'Super Admin',
+            'email' => 'sa-' . rand(1000, 9999) . '@yumnan.test',
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        $email = 'real-ngo-' . rand(1000, 9999) . '@yumnan.test';
+        $password = 'NgoPass123!';
+
+        // 1. Super Admin creates a brand new NGO
+        $createRes = $this->actingAs($superAdmin)->postJson('/api/v1/admin/tenants', [
+            'ngo_name' => 'وقف اختبار الدخول الحقيقي',
+            'license_number' => 'NCNP-REAL-' . rand(1000, 9999),
+            'domain_subdomain' => 'real-ngo-' . rand(1000, 9999),
+            'admin_name' => 'المدير التنفيذي الحقيقي',
+            'admin_email' => $email,
+            'admin_phone' => '0551234567',
+            'admin_password' => $password,
+            'period_months' => 12,
+            'agreed_amount_sar' => 0,
+            'is_demo' => true,
+        ])->assertStatus(201);
+
+        $tenantId = (int) $createRes->json('tenant_id');
+        $ngoAdmin = User::where('email', $email)->firstOrFail();
+
+        // 2. Verify Spatie role 'admin' was bound automatically on creation
+        app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId($tenantId);
+        $this->assertTrue($ngoAdmin->hasRole('admin'));
+
+        // 3. Log in via real /api/v1/auth/login (NOT Super Admin preview!)
+        $this->app['auth']->forgetGuards();
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'email' => $email,
+            'password' => $password,
+        ])->assertOk()
+            ->assertJsonPath('user.user_type', 'admin')
+            ->assertJsonPath('user.tenant_id', $tenantId)
+            ->assertJsonPath('user.roles.0', 'admin');
+
+        $token = (string) $loginRes->json('token');
+        $this->assertNotEmpty($token);
+        $this->assertContains('accounting.view', $loginRes->json('user.permissions'));
+        $this->assertContains('beneficiaries.view', $loginRes->json('user.permissions'));
+        $this->assertContains('settings.view', $loginRes->json('user.permissions'));
+
+        // 4. Call real tenant endpoints with real NGO admin token -> ALL 200 OK (zero 403!)
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.roles.0', 'admin');
+        $this->withToken($token)->getJson('/api/v1/tenant/my-permissions')->assertOk()->assertJsonPath('role', 'admin');
+        $this->withToken($token)->getJson('/api/v1/tenant/dashboard')->assertOk();
+        $this->withToken($token)->getJson('/api/v1/tenant/beneficiaries')->assertOk();
+        $this->withToken($token)->getJson('/api/v1/tenant/settings')->assertOk();
+    }
 }

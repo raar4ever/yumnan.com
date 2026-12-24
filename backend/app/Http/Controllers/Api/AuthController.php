@@ -40,7 +40,18 @@ class AuthController extends Controller
             ], 403);
         }
 
+        if ($user->tenant_id && !$user->isSuperAdmin()) {
+            \App\Services\RolePermissionService::ensureTenantSpatieSetup((int) $user->tenant_id);
+            app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId((int) $user->tenant_id);
+            if ($user->roles()->count() === 0) {
+                \App\Services\RolePermissionService::syncUserRole($user);
+            }
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
+        $permissions = $user->isSuperAdmin()
+            ? []
+            : \App\Services\RolePermissionService::effectivePermissions($user);
 
         return response()->json([
             'success' => true,
@@ -52,6 +63,8 @@ class AuthController extends Controller
                 'user_type' => $user->user_type,
                 'tenant_id' => $user->tenant_id,
                 'must_change_password' => (bool) ($user->must_change_password ?? false),
+                'roles' => $user->isSuperAdmin() ? ['super_admin'] : $user->getRoleNames()->values()->all(),
+                'permissions' => $permissions,
             ],
             'tenant' => $user->tenant ? [
                 'id' => $user->tenant->id,
@@ -74,7 +87,17 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+        if ($user->tenant_id && !$user->isSuperAdmin()) {
+            \App\Services\RolePermissionService::ensureTenantSpatieSetup((int) $user->tenant_id);
+            app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId((int) $user->tenant_id);
+            if ($user->roles()->count() === 0) {
+                \App\Services\RolePermissionService::syncUserRole($user);
+            }
+        }
         $tenant = $user->tenant ?: ($user->isSuperAdmin() ? $user->getEffectiveTenant() : null);
+        $permissions = $user->isSuperAdmin()
+            ? []
+            : \App\Services\RolePermissionService::effectivePermissions($user);
 
         return response()->json([
             'success' => true,
@@ -85,6 +108,8 @@ class AuthController extends Controller
                 'user_type' => $user->user_type,
                 'tenant_id' => $user->tenant_id,
                 'must_change_password' => (bool) ($user->must_change_password ?? false),
+                'roles' => $user->isSuperAdmin() ? ['super_admin'] : $user->getRoleNames()->values()->all(),
+                'permissions' => $permissions,
             ],
             'tenant' => $tenant ? [
                 'id' => $tenant->id,

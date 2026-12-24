@@ -10,6 +10,15 @@ export interface UserProfile {
   user_type: "super_admin" | "admin" | "distributor" | "accountant" | "auditor" | "employee" | "researcher" | "board_member" | "hr_manager" | "fleet_officer" | "donor";
   tenant_id: number | null;
   must_change_password?: boolean;
+  roles?: string[];
+  permissions?: string[];
+}
+
+function clearTransientTenantStorage() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("yumnan_preview_role");
+  localStorage.removeItem("yumnan_active_tenant_id");
+  localStorage.removeItem("yumnan_inspected_tenant");
 }
 
 export interface TenantInfo {
@@ -47,12 +56,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await apiRequest("/auth/me");
       if (res.success) {
+        if (res.user?.user_type !== "super_admin") {
+          localStorage.removeItem("yumnan_active_tenant_id");
+          localStorage.removeItem("yumnan_inspected_tenant");
+          localStorage.removeItem("yumnan_preview_role");
+        }
         setUser(res.user);
         setTenant(res.tenant);
       }
     } catch (err) {
       console.error("Failed to load user session", err);
       localStorage.removeItem("yumnan_token");
+      clearTransientTenantStorage();
       setToken(null);
       setUser(null);
       setTenant(null);
@@ -73,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string = "password123") => {
     setIsLoading(true);
+    clearTransientTenantStorage();
     try {
       const res = await apiRequest("/auth/login", {
         method: "POST",
@@ -80,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (res.success && res.token) {
+        clearTransientTenantStorage();
         localStorage.setItem("yumnan_token", res.token);
         setToken(res.token);
         setUser(res.user);
@@ -97,6 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // ignore
     } finally {
       localStorage.removeItem("yumnan_token");
+      clearTransientTenantStorage();
       setToken(null);
       setUser(null);
       setTenant(null);

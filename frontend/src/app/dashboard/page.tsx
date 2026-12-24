@@ -44,51 +44,47 @@ export default function DashboardPage() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [inspectedTenant, setInspectedTenant] = useState<TenantData | null>(null);
-  const [roleOverride, setActiveRole] = useState<string | null>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("yumnan_preview_role");
-    }
-    return null;
-  });
+  const [roleOverride, setActiveRole] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
 
+  // Only super_admin may use preview role override; always clear stale preview role when user changes
+  useEffect(() => {
+    if (!user) return;
+    if (user.user_type === "super_admin") {
+      if (typeof window !== "undefined") {
+        const saved = localStorage.getItem("yumnan_preview_role");
+        setActiveRole(saved && saved !== "admin" ? saved : null);
+      }
+    } else {
+      setActiveRole(null);
+      setInspectedTenant(null);
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("yumnan_preview_role");
+        localStorage.removeItem("yumnan_active_tenant_id");
+        localStorage.removeItem("yumnan_inspected_tenant");
+        const sec = new URLSearchParams(window.location.search).get("section");
+        if (!sec) {
+          setCurrentTab(null);
+        }
+      }
+    }
+  }, [user?.id, user?.user_type]);
+
   const defaultRole = user?.user_type === "super_admin" ? "admin" : (user?.user_type || "admin");
-  const defaultTab =
-    user?.user_type === "super_admin" && !inspectedTenant
-      ? "admin-overview"
-      : defaultRole === "distributor"
-      ? "distribution"
-      : "dashboard";
-  const ROLE_LABELS_AR: Record<string, string> = {
-    admin: "المدير التنفيذي (صلاحيات كاملة)",
-    distributor: "مسؤول التوزيع والتسليمات",
-    accountant: "المحاسب المالي",
-    auditor: "المدقق الداخلي / المالي (قراءة فقط)",
-    researcher: "الباحث الاجتماعي (مستفيدون وتطوع ومراسلات فقط)",
-    social_worker: "الباحث الاجتماعي",
-    hr_manager: "مدير الموارد البشرية",
-    fleet_officer: "مسؤول الحركة والأسطول",
-    board_member: "عضو مجلس الإدارة",
-    employee: "موظف تشغيلي",
-  };
-
   const [livePermissions, setLivePermissions] = useState<string[] | null>(null);
-
-  const handleSelectRole = (nextRole: string) => {
-    setLivePermissions(null);
-    setActiveRole(nextRole);
-  };
-  const activeRole = roleOverride ?? defaultRole;
-  const rawTab = tabOverride ?? defaultTab;
-  const currentTab =
-    user?.user_type === "super_admin" && inspectedTenant && rawTab.startsWith("admin-")
-      ? "dashboard"
-      : rawTab;
+  const effectivePermissions = livePermissions ?? (Array.isArray(user?.permissions) && user.permissions.length > 0 ? user.permissions : null);
 
   const spatieAllowedTabs: string[] | null = (() => {
-    if (!livePermissions) return null;
-    const permSet = new Set(livePermissions);
-    const tabs = ["dashboard", "approvals", "public-portal"];
+    if (!effectivePermissions) return null;
+    const permSet = new Set(effectivePermissions);
+    const tabs: string[] = [];
+    if (defaultRole === "distributor") {
+      if (permSet.has("distribution.view")) tabs.push("distribution");
+      if (permSet.has("beneficiaries.view")) tabs.push("beneficiaries");
+      tabs.push("dashboard", "approvals");
+      return tabs;
+    }
+    tabs.push("dashboard", "approvals", "public-portal");
     const modToTab: Array<[string, string]> = [
       ["accounting", "accounting"],
       ["beneficiaries", "beneficiaries"],
@@ -119,6 +115,43 @@ export default function DashboardPage() {
     }
     return tabs;
   })();
+
+  // Auto-select first permitted home tab according to user's actual role & Spatie permissions
+  const defaultTab = (() => {
+    if (user?.user_type === "super_admin" && !inspectedTenant) return "admin-overview";
+    const effRole = (user?.user_type === "super_admin" ? roleOverride : null) ?? defaultRole;
+    if (effRole === "admin") return "dashboard";
+    if (effRole === "distributor") return "distribution";
+    if (spatieAllowedTabs && spatieAllowedTabs.length > 0) {
+      // Open first permitted operational tab (or dashboard if permitted)
+      return spatieAllowedTabs[0];
+    }
+    return "dashboard";
+  })();
+
+  const ROLE_LABELS_AR: Record<string, string> = {
+    admin: "المدير التنفيذي (صلاحيات كاملة)",
+    distributor: "مسؤول التوزيع والتسليمات",
+    accountant: "المحاسب المالي",
+    auditor: "المدقق الداخلي / المالي (قراءة فقط)",
+    researcher: "الباحث الاجتماعي (مستفيدون وتطوع ومراسلات فقط)",
+    social_worker: "الباحث الاجتماعي",
+    hr_manager: "مدير الموارد البشرية",
+    fleet_officer: "مسؤول الحركة والأسطول",
+    board_member: "عضو مجلس الإدارة",
+    employee: "موظف تشغيلي",
+  };
+
+  const handleSelectRole = (nextRole: string) => {
+    setLivePermissions(null);
+    setActiveRole(nextRole);
+  };
+  const activeRole = (user?.user_type === "super_admin" ? roleOverride : null) ?? defaultRole;
+  const rawTab = tabOverride ?? defaultTab;
+  const currentTab =
+    user?.user_type === "super_admin" && inspectedTenant && rawTab.startsWith("admin-")
+      ? "dashboard"
+      : rawTab;
 
   const isAdminRouteBlocked = user?.user_type !== "super_admin" && currentTab.startsWith("admin-");
   const isDistributorBlockedTab =

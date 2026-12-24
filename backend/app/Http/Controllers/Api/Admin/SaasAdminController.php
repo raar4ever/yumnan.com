@@ -235,6 +235,8 @@ class SaasAdminController extends Controller
                 'is_active' => true,
             ]);
 
+            \App\Services\RolePermissionService::syncUserRole($user);
+
             TenantProvisioningService::provisionStandardOrganization($tenant);
 
             $lead->update([

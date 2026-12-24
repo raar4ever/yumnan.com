@@ -169,7 +169,7 @@ class TenantManagementController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            User::create([
+            $adminUser = User::create([
                 'tenant_id' => $tenant->id,
                 'name' => $validated['admin_name'],
                 'email' => $validated['admin_email'],
@@ -178,6 +178,8 @@ class TenantManagementController extends Controller
                 'user_type' => 'admin',
                 'is_active' => true,
             ]);
+
+            \App\Services\RolePermissionService::syncUserRole($adminUser);
 
             TenantSubscriptionLog::create([
                 'tenant_id' => $tenant->id,
