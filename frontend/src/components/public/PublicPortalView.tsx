@@ -878,8 +878,8 @@ export function PublicPortalView({
                     <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <span>
                       {locale === "ar"
-                        ? "وضع اختبار معلّم (Test Mode): هذه البوابة في بيئة اختبار ولا يتم خصم أي مبالغ مالية حقيقية."
-                        : "Test Mode Active: No live financial charges will be processed."}
+                        ? "وضع التجربة: لا يتم خصم أي مبالغ مالية حقيقية."
+                        : "Test Mode: No live financial charges will be processed."}
                     </span>
                   </div>
                 )}

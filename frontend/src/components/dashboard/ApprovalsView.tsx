@@ -122,7 +122,7 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
       <PageHeader
         icon={<ClipboardCheck className="w-5 h-5" />}
         title="مهامي والموافقات"
-        subtitle="الطلبات والمهام التشغيلية المعلقة من قاعدة البيانات المباشرة"
+        subtitle="الطلبات والمهام المعلقة"
         actions={
           <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />

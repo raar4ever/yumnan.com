@@ -446,7 +446,7 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-xs text-sky-300 mt-0.5">
                     {activeRole !== "admin"
-                      ? `تُفرض صلاحيات (${ROLE_LABELS_AR[activeRole] || activeRole}) فعلياً على الخادم عبر Spatie RBAC وتُحجب البيانات غير المصرح بها.`
+                      ? `معاينة بصلاحيات (${ROLE_LABELS_AR[activeRole] || activeRole}).`
                       : t("admin.inspecting_desc")}
                   </p>
                 </div>

@@ -50,25 +50,53 @@ interface AuditResponse {
 
 const MODULE_LABELS: Record<string, string> = {
   all: "كافة العمليات",
-  financial: "الإدارة المالية",
-  beneficiaries: "المستفيدون والمساعدات",
-  governance: "الحوكمة والمجالس",
-  volunteers: "التطوع والشراكات",
-  correspondence: "المراسلات والاتصالات",
-  fleet: "الحركة والأسطول",
+  financial: "المالية",
+  accounting: "المالية",
+  beneficiaries: "المستفيدون",
+  donors: "التبرعات",
+  awqaf: "الأوقاف",
+  governance: "الحوكمة",
+  volunteers: "التطوع",
+  correspondence: "المراسلات",
+  fleet: "الأسطول",
   hr: "الموارد البشرية",
-  inventory: "المخازن والمستودعات",
-  auth: "الأمان والوصول",
+  payroll: "الرواتب",
+  inventory: "المستودعات",
+  distribution: "التوزيع",
+  settings: "إعدادات",
+  auth: "الأمان",
 };
 
 const ACTION_META: Record<string, { label: string; csvLabel: string; tone: Tone }> = {
-  approve: { label: "اعتماد", csvLabel: "اعتماد وموافقة", tone: "success" },
-  create: { label: "إنشاء", csvLabel: "إنشاء وإصدار", tone: "info" },
-  update: { label: "تعديل", csvLabel: "تحديث وتعديل", tone: "warning" },
+  approve: { label: "اعتماد", csvLabel: "اعتماد", tone: "success" },
+  full_approval: { label: "اعتماد كامل", csvLabel: "اعتماد كامل", tone: "success" },
+  partial_approval: { label: "اعتماد جزئي", csvLabel: "اعتماد جزئي", tone: "warning" },
+  reject: { label: "رفض", csvLabel: "رفض", tone: "danger" },
+  create: { label: "إنشاء", csvLabel: "إنشاء", tone: "info" },
+  update: { label: "تعديل", csvLabel: "تعديل", tone: "warning" },
   delete: { label: "حذف", csvLabel: "حذف", tone: "danger" },
-  export: { label: "تصدير", csvLabel: "تصدير بيانات", tone: "brand" },
+  export: { label: "تصدير", csvLabel: "تصدير", tone: "brand" },
   login: { label: "دخول", csvLabel: "تسجيل دخول", tone: "neutral" },
+  donation: { label: "تبرع", csvLabel: "تبرع", tone: "success" },
+  aid_payout: { label: "صرف مساعدة", csvLabel: "صرف مساعدة", tone: "info" },
+  reverse: { label: "عكس قيد", csvLabel: "عكس قيد", tone: "warning" },
+  manual: { label: "يدوي", csvLabel: "يدوي", tone: "neutral" },
+  salary: { label: "راتب", csvLabel: "راتب", tone: "info" },
+  post: { label: "ترحيل", csvLabel: "ترحيل", tone: "success" },
+  deliver: { label: "تسليم", csvLabel: "تسليم", tone: "success" },
+  invite: { label: "دعوة", csvLabel: "دعوة", tone: "info" },
+  close_period: { label: "إغلاق فترة", csvLabel: "إغلاق فترة", tone: "warning" },
+  reopen_period: { label: "إعادة فتح فترة", csvLabel: "إعادة فتح فترة", tone: "info" },
 };
+
+function getActorName(name?: string | null): string {
+  const cleaned = (name || "").trim();
+  const lower = cleaned.toLowerCase();
+  if (!cleaned || lower.includes("system engine") || lower === "system") {
+    return "النظام";
+  }
+  return cleaned;
+}
 
 function getModuleLabel(mod: string, fallback?: string): string {
   return MODULE_LABELS[mod] ?? fallback ?? mod;
@@ -147,6 +175,7 @@ export function AuditTrailView() {
     return (
       log.description.toLowerCase().includes(q) ||
       log.user_name.toLowerCase().includes(q) ||
+      getActorName(log.user_name).toLowerCase().includes(q) ||
       log.module.toLowerCase().includes(q) ||
       log.action.toLowerCase().includes(q) ||
       getModuleLabel(log.module).toLowerCase().includes(q) ||
@@ -167,7 +196,7 @@ export function AuditTrailView() {
     const rows = filteredLogs.map((l) => [
       l.id,
       formatTimestamp(l.created_at),
-      l.user_name,
+      getActorName(l.user_name),
       getModuleLabel(l.module),
       getActionMeta(l.action).csvLabel,
       l.description,
@@ -319,8 +348,8 @@ export function AuditTrailView() {
               sortValue: (log) => log.user_name,
               mobileRole: "title",
               render: (log) => (
-                <span className="font-semibold text-ink truncate block max-w-[160px]" title={log.user_name}>
-                  {log.user_name}
+                <span className="font-semibold text-ink truncate block max-w-[160px]" title={getActorName(log.user_name)}>
+                  {getActorName(log.user_name)}
                 </span>
               ),
             },
@@ -406,7 +435,7 @@ export function AuditTrailView() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-muted">المنفّذ</span>
-                <span className="font-semibold text-ink">{inspectingLog.user_name}</span>
+                <span className="font-semibold text-ink">{getActorName(inspectingLog.user_name)}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-muted">التوقيت</span>

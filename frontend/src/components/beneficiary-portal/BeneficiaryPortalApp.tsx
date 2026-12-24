@@ -568,11 +568,19 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
   if (notFound || !ngo) {
     return (
-      <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+      <div dir="rtl" className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-surface rounded-card border border-line p-8 text-center space-y-3">
           <Building2 className="w-8 h-8 text-ink-muted mx-auto" />
-          <h1 className="text-lg font-semibold text-ink">الجهة غير موجودة</h1>
-          <p className="text-sm text-ink-muted">تأكد من صحة رابط بوابة المستفيدين أو رمز QR الخاص بالجمعية.</p>
+          <h1 className="text-lg font-semibold text-ink">الصفحة غير موجودة</h1>
+          <p className="text-sm text-ink-muted">تحقق من الرابط أو تواصل مع الجمعية</p>
+          <div className="pt-2">
+            <a
+              href="/"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-control bg-brand text-brand-fg text-xs font-semibold hover:opacity-95"
+            >
+              العودة للرئيسية
+            </a>
+          </div>
         </div>
       </div>
     );

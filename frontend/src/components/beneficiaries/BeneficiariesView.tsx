@@ -837,7 +837,7 @@ export function BeneficiariesView() {
           label={tr("بانتظار القرار", "Pending review")}
           value={pendingAidCount}
           loading={loading}
-          subtext={tr("تحت الإجراء", "In review")}
+          subtext={tr("قيد المراجعة", "In review")}
           icon={<Clock className="w-5 h-5" />}
           tone="amber"
         />

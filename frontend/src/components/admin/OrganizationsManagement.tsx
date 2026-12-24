@@ -939,7 +939,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               />
             </Field>
 
-            <Field label={tr("رقم الترخيص (NCNP)", "License number")} required>
+            <Field label={tr("رقم الترخيص", "License number")} required>
               <Input
                 type="text"
                 name="license_number"
@@ -1153,7 +1153,7 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               />
             </Field>
 
-            <Field label={tr("رقم الترخيص (NCNP)", "License number")} required>
+            <Field label={tr("رقم الترخيص", "License number")} required>
               <Input
                 type="text"
                 dir="ltr"

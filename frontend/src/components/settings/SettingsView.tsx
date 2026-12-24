@@ -14,6 +14,7 @@ import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { OrgLogo } from "../ui/OrgLogo";
+import { HelpTip } from "../ui/HelpTip";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
 import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
@@ -574,20 +575,13 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   name={profileForm.ngo_name || data?.tenant.ngo_name}
                   size="xl"
                 />
-                <div className="min-w-0 space-y-1">
-                  <h3 className="text-sm font-bold text-ink">
-                    {isAr ? "شعار الجمعية / الوقف" : "Organization Logo"}
-                  </h3>
-                  <p className="text-xs text-ink-muted">
-                    {isAr
-                      ? "يظهر في لوحة التحكم وبوابة المستفيدين وبطاقة QR والملصقات والعقود والفواتير والسندات والتقارير والمراسلات."
-                      : "Shown in the dashboard, beneficiary portal, QR poster, contracts, invoices, vouchers, reports, and letters."}
-                  </p>
-                  <p className="text-[11px] text-ink-muted">
-                    {isAr
-                      ? "الصيغ المدعومة: PNG، JPG، WEBP، SVG (الحد الأقصى 2 ميجابايت). عند عدم وجود شعار يظهر الحرف الأول من اسم الجهة."
-                      : "Supported: PNG, JPG, WEBP, SVG (max 2 MB). Defaults to the first letter of the organization name."}
-                  </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-ink">
+                      {isAr ? "شعار الجمعية / الوقف" : "Organization Logo"}
+                    </h3>
+                    <HelpTip text="يظهر في اللوحة والبوابة والملصقات والمستندات. صورة حتى 2 ميجابايت." />
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -685,7 +679,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
 
                 <Field
                   label={t("settings.subdomain")}
-                  hint={isAr ? "مثال: example.yumnan.com" : "e.g. example.yumnan.com"}
+                  hint={isAr ? "معرّف قصير مثل: albir" : "Short slug e.g. albir"}
                 >
                   <Input
                     type="text"

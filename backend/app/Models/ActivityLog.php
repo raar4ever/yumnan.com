@@ -50,7 +50,7 @@ class ActivityLog extends Model
         return self::create([
             'tenant_id' => $tenantId,
             'user_id' => $currentUser?->id,
-            'user_name' => $currentUser?->name ?? 'النظام الآلي (System Engine)',
+            'user_name' => $currentUser?->name ?? 'النظام',
             'module' => $module,
             'action' => $action,
             'description' => $description,

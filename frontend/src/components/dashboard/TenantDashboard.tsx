@@ -13,6 +13,7 @@ import { Badge } from "../ui/Badge";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { EmptyState } from "../ui/EmptyState";
 import { OnboardingWizardDrawer } from "./OnboardingWizardDrawer";
+import { HelpTip } from "../ui/HelpTip";
 import {
   TrendingUp,
   HeartHandshake,
@@ -249,7 +250,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
               onClick={() => setWizardOpen(true)}
             >
               <CheckCircle2 className="w-4 h-4 text-brand" />
-              <span>{tr("معالج التهيئة", "Setup Wizard")}</span>
+              <span>{tr("إعداد الجمعية", "Organization Setup")}</span>
             </Button>
             <Tabs
               items={timeRangeTabs}
@@ -274,8 +275,8 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
       {!canViewFinancials && (
         <div className="p-3 rounded-card bg-sky-50 border border-sky-200 text-sky-900 text-xs font-semibold">
           {tr(
-            "عرض مخصص وفق صلاحيات دورك الحالي (Spatie RBAC): تم إخفاء المؤشرات والبيانات المالية المقيدة بصلاحية المحاسبة.",
-            "Role-scoped view (Spatie RBAC): financial KPIs and ledgers are hidden for your current role."
+            "عرض مخصص وفق صلاحيات دورك الحالي: تم إخفاء البيانات المالية المقيدة.",
+            "Role-scoped view: financial KPIs and ledgers are hidden for your current role."
           )}
         </div>
       )}
@@ -481,7 +482,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Button size="sm" variant="primary" onClick={() => setWizardOpen(true)}>
-                  <span>{tr("تشغيل معالج التهيئة", "Launch Setup Wizard")}</span>
+                  <span>{tr("إعداد الجمعية", "Organization Setup")}</span>
                 </Button>
                 <Badge tone="brand" className="font-mono shrink-0 w-fit">
                   {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
@@ -617,10 +618,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         <SurfaceCard className="flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-line mb-4">
-              <h2 className="text-sm font-bold text-ink">{t("governance.overall_score")}</h2>
-              <Badge tone={govEvaluated ? "success" : "neutral"}>
-                {govEvaluated ? "NCNP" : tr("غير مُقيّم", "Unassessed")}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-sm font-bold text-ink">{tr("جاهزية الحوكمة", "Governance Readiness")}</h2>
+                <HelpTip text="نسبة استكمال معايير الحوكمة المعتمدة من المركز الوطني لتنمية القطاع غير الربحي (NCNP)." />
+              </div>
+              {!govEvaluated && (
+                <Badge tone="neutral">{tr("غير مُقيّم", "Unassessed")}</Badge>
+              )}
             </div>
 
             <div className="flex flex-col items-center justify-center my-3">
@@ -762,10 +766,6 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 {tr("آخر سندات القبض والصرف", "Latest receipt & payment vouchers")}
               </p>
             </div>
-            <Badge tone="success" className="shrink-0">
-              <CheckCircle2 className="w-3 h-3" />
-              {tr("مزامنة لحظية", "Live Sync")}
-            </Badge>
           </div>
 
           {!data?.recent_transactions?.length ? (

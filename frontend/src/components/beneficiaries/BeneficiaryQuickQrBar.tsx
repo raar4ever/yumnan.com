@@ -5,7 +5,19 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { OrgLogo, buildOrgLogoPrintHtml, useActiveOrg } from "../ui/OrgLogo";
+import { HelpTip } from "../ui/HelpTip";
 import { Check, Copy, Download, ExternalLink, Printer } from "lucide-react";
+
+function normalizePortalSlug(raw?: string | null, fallbackId?: number): string {
+  const cleaned = (raw || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\.yumnan\.com.*$/i, "")
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")[0]
+    ?.trim();
+  return cleaned || (fallbackId ? String(fallbackId) : "");
+}
 
 export function BeneficiaryQuickQrBar() {
   const activeOrg = useActiveOrg();
@@ -13,10 +25,10 @@ export function BeneficiaryQuickQrBar() {
 
   if (!activeOrg) return null;
 
-  const slug = activeOrg.domain_subdomain || String(activeOrg.id || "");
+  const slug = normalizePortalSlug(activeOrg.domain_subdomain, activeOrg.id);
   if (!slug) return null;
 
-  const portalUrl = `https://yumnan.com/ngo/${slug}/beneficiary`;
+  const portalUrl = `https://yumnan.com/ngo/${encodeURIComponent(slug)}/beneficiary`;
 
   const handleCopy = async () => {
     try {
@@ -80,8 +92,9 @@ export function BeneficiaryQuickQrBar() {
                 size="xs"
               />
               <span className="text-xs sm:text-sm font-bold text-ink truncate">
-                رابط تسجيل المستفيدين ورمز QR
+                رابط تسجيل المستفيدين وQR
               </span>
+              <HelpTip text="رابط خاص بالجمعية لتسجيل المستفيدين ومتابعة ملفاتهم وأكواد الاستلام." />
             </div>
             <div className="flex items-center gap-1.5 min-w-0">
               <span
@@ -92,7 +105,7 @@ export function BeneficiaryQuickQrBar() {
                 {portalUrl}
               </span>
               <a
-                href={`/ngo/${slug}/beneficiary`}
+                href={`/ngo/${encodeURIComponent(slug)}/beneficiary`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-ink-muted hover:text-brand transition-colors shrink-0"

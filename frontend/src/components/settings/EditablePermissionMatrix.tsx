@@ -204,7 +204,7 @@ export function EditablePermissionMatrix({
             dir="ltr"
             value={newRoleName}
             onChange={(e) => setNewRoleName(e.target.value)}
-            placeholder={isAr ? "دور مخصص (مثال: zakat_officer)" : "Custom role (e.g. zakat_officer)"}
+            placeholder={isAr ? "اسم الدور (مثل: مسؤول الزكاة)" : "Custom role name"}
             className="h-8 px-2.5 rounded-control border border-line bg-surface-muted text-xs font-mono text-ink focus:outline-none focus:border-brand w-48"
           />
           <Button type="submit" size="sm" variant="secondary" disabled={creatingRole || !newRoleName.trim()}>

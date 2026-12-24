@@ -48,7 +48,7 @@ interface EmailLogItem {
 }
 
 const EMAIL_PURPOSE_LABELS: Record<string, string> = {
-  beneficiary_otp: "رمز تحقق المستفيد (OTP)",
+  beneficiary_otp: "رمز تحقق المستفيد",
   entitlement_issued: "إشعار مستحق استلام",
   pickup_confirmed: "تأكيد تسليم مستحق",
   invite: "دعوة موظف",
@@ -57,6 +57,17 @@ const EMAIL_PURPOSE_LABELS: Record<string, string> = {
   notification: "إشعار",
 };
 
+function normalizePortalSlug(raw?: string | null, fallbackId?: number): string {
+  const cleaned = (raw || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\.yumnan\.com.*$/i, "")
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")[0]
+    ?.trim();
+  return cleaned || (fallbackId ? String(fallbackId) : "");
+}
+
 export function BeneficiaryPortalSettingsCard({
   tenant,
   onSaved,
@@ -64,8 +75,8 @@ export function BeneficiaryPortalSettingsCard({
   tenant: TenantPortalFields;
   onSaved?: () => void;
 }) {
-  const slug = tenant.domain_subdomain || String(tenant.id);
-  const portalUrl = `https://yumnan.com/ngo/${slug}/beneficiary`;
+  const slug = normalizePortalSlug(tenant.domain_subdomain, tenant.id);
+  const portalUrl = `https://yumnan.com/ngo/${encodeURIComponent(slug)}/beneficiary`;
 
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -228,7 +239,7 @@ export function BeneficiaryPortalSettingsCard({
           </div>
         </div>
         <a
-          href={`/ngo/${slug}/beneficiary`}
+          href={`/ngo/${encodeURIComponent(slug)}/beneficiary`}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control border border-line bg-surface-muted hover:bg-line/50 text-xs font-medium text-ink shrink-0"

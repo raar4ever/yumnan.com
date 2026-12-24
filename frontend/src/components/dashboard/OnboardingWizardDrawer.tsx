@@ -66,7 +66,7 @@ export function OnboardingWizardDrawer({
     tr("2. الحساب البنكي بالآيبان والرصيد الافتتاحي", "2. Bank Account & IBAN"),
     tr("3. السنة المالية وقالب دليل الحسابات ومراكز التكلفة", "3. Fiscal Year, NCNP COA & Cost Centers"),
     tr("4. دعوة المحاسب أو المدقق بالبريد", "4. Invite Team Member"),
-    tr("5. معايير الحوكمة (المركز الوطني NCNP)", "5. NCNP Governance Standards"),
+    tr("5. معايير الحوكمة (المركز الوطني)", "5. Governance Standards"),
   ];
 
   return (
@@ -256,7 +256,7 @@ export function OnboardingWizardDrawer({
           <div className="space-y-4">
             <div className="p-3 rounded-card border border-line bg-surface-muted/40 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink">{tr("قالب دليل الحسابات القياسي (NCNP)", "Standard NCNP Chart of Accounts")}</span>
+                <span className="text-xs font-bold text-ink">{tr("قالب دليل الحسابات القياسي", "Standard Chart of Accounts")}</span>
                 <Button
                   size="sm"
                   variant="accent"
@@ -267,7 +267,7 @@ export function OnboardingWizardDrawer({
                         method: "POST",
                         body: JSON.stringify({}),
                       });
-                      return res?.message || tr("تم تطبيق قالب دليل الحسابات (NCNP).", "NCNP COA template applied.");
+                      return res?.message || tr("تم تطبيق قالب دليل الحسابات.", "COA template applied.");
                     })
                   }
                 >
@@ -469,7 +469,7 @@ export function OnboardingWizardDrawer({
               }
             >
               <ShieldCheck className="w-4 h-4" />
-              <span>{busy ? tr("جارٍ التحميل...", "Loading...") : tr("تحميل معايير المركز الوطني (NCNP)", "Load NCNP Standards")}</span>
+              <span>{busy ? tr("جارٍ التحميل...", "Loading...") : tr("تحميل معايير المركز الوطني", "Load Governance Standards")}</span>
             </Button>
           </div>
         )}

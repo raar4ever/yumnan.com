@@ -258,29 +258,29 @@ export function LandingPage() {
       countEn: "3 Modules",
       titleAr: "المالية والرقابة المحاسبية",
       titleEn: "Finance & Accounting Control",
-      outcomeAr: "النتيجة العملية: ينتهي ترحيل القيود يدوياً ومراجعة ملفات Excel المتفرقة؛ كل تبرع أو صرف يُرحّل تلقائياً إلى دليل الحسابات.",
-      outcomeEn: "Outcome: Eliminate manual journal posting and scattered spreadsheets with automated double-entry posting.",
+      outcomeAr: "كل تبرع أو صرف يُرحّل تلقائياً إلى الحسابات دون إدخال مكرر.",
+      outcomeEn: "Automated double-entry posting without manual spreadsheets.",
       items: [
         {
           icon: Receipt,
           ar: "دليل الحسابات ومراكز التكلفة",
           en: "Chart of Accounts & Cost Centers",
-          descAr: "دليل محاسبي مهيأ للقطاع غير الربحي يفصل الأصول المقيدة عن غير المقيدة ويراقب موازنة كل مشروع.",
-          descEn: "Non-profit chart separating restricted/unrestricted net assets and project budgets.",
+          descAr: "فصل الأصول المقيدة عن غير المقيدة ومراقبة موازنة كل مشروع.",
+          descEn: "Separate restricted/unrestricted net assets and project budgets.",
         },
         {
           icon: FileCheck2,
-          ar: "القوائم المالية والقيود الآلية",
-          en: "Financial Statements & Auto-Posting",
-          descAr: "ميزان المراجعة، قائمة الأنشطة، وقائمة المركز المالي تُحدّث لحظياً مع منع ترحيل أي قيد غير متوازن.",
-          descEn: "Live trial balance, statement of activities, and financial position with balance validation.",
+          ar: "القوائم المالية والمطابقة",
+          en: "Financial Statements & Reconciliation",
+          descAr: "مطابقة بنكية تلقائية وتنبيه بالفروقات مع منع أي قيد غير متوازن.",
+          descEn: "Automated bank reconciliation, variance alerts, and balance validation.",
         },
         {
           icon: CheckCircle2,
           ar: "سندات القبض والصرف بـ QR",
           en: "QR-Verified Official Vouchers",
-          descAr: "سندات رسمية جاهزة للطباعة والتوثيق تحمل رمز تحقق QR ومصفوفة التواقيع المعتمدة.",
-          descEn: "Printable official vouchers with QR verification codes and signature blocks.",
+          descAr: "سندات رسمية جاهزة للطباعة برمز QR وتواقيع معتمدة.",
+          descEn: "Printable official vouchers with QR verification codes.",
         },
       ],
     },
@@ -288,31 +288,31 @@ export function LandingPage() {
       num: "02",
       countAr: "3 وحدات",
       countEn: "3 Modules",
-      titleAr: "الحوكمة والامتثال والجمعية العمومية",
+      titleAr: "الحوكمة والجمعية العمومية",
       titleEn: "Governance & General Assembly",
-      outcomeAr: "النتيجة العملية: لا حاجة لجمع المحاضر والوثائق في اللحظة الأخيرة قبل تقييم المركز الوطني لتنمية القطاع غير الربحي (NCNP).",
-      outcomeEn: "Outcome: Stay audit-ready year-round instead of scrambling to assemble board records.",
+      outcomeAr: "جاهزية مستمرة لمعايير المركز الوطني طوال العام.",
+      outcomeEn: "Stay audit-ready year-round.",
       items: [
         {
           icon: ShieldCheck,
-          ar: "مصفوفة متابعة الحوكمة",
-          en: "Governance Readiness Matrix",
-          descAr: "متابعة مستمرة لمتطلبات الالتزام والشفافية والسلامة المالية مع توثيق الشواهد لكل معيار.",
-          descEn: "Continuous tracking of compliance, transparency, and financial safety evidence.",
+          ar: "جاهزية الحوكمة",
+          en: "Governance Readiness",
+          descAr: "متابعة الالتزام والشفافية والسلامة المالية وتوثيق الشواهد.",
+          descEn: "Track compliance, transparency, and financial safety evidence.",
         },
         {
           icon: Building2,
-          ar: "اجتماعات مجلس الإدارة والمحاضر",
+          ar: "اجتماعات المجلس والمحاضر",
           en: "Board Meetings & Minutes",
-          descAr: "إدارة جداول الأعمال، التحقق من النصاب، التصويت الإلكتروني على القرارات، وحفظ المحاضر المقفلة.",
-          descEn: "Agendas, quorum checks, digital voting, and locked official minutes.",
+          descAr: "جداول الأعمال والنصاب والتصويت الإلكتروني وحفظ المحاضر.",
+          descEn: "Agendas, quorum checks, digital voting, and locked minutes.",
         },
         {
           icon: Users,
           ar: "الجمعية العمومية والعضويات",
           en: "General Assembly & Memberships",
-          descAr: "سجل الأعضاء، تصنيف العضويات، متابعة الرسوم السنوية، وحصر أهلية التصويت آلياً.",
-          descEn: "Member registry, membership tiers, annual fees, and voting eligibility.",
+          descAr: "سجل الأعضاء والرسوم السنوية وأهلية التصويت آلياً.",
+          descEn: "Member registry, annual fees, and voting eligibility.",
         },
       ],
     },
@@ -320,38 +320,38 @@ export function LandingPage() {
       num: "03",
       countAr: "4 وحدات",
       countEn: "4 Modules",
-      titleAr: "المستفيدون وتنمية الموارد والأوقاف",
+      titleAr: "المستفيدون والتبرعات والأوقاف",
       titleEn: "Beneficiaries, Donors & Awqaf",
-      outcomeAr: "النتيجة العملية: مسار واحد واضح من استقبال حالة الأسرة أو صك الوقف حتى الاعتماد والصرف البنكي الموثّق.",
-      outcomeEn: "Outcome: One connected workflow from family intake or Waqf deed to documented disbursement.",
+      outcomeAr: "مسار واحد من استقبال الحالة أو صك الوقف حتى الصرف الموثّق.",
+      outcomeEn: "One connected workflow from intake to documented disbursement.",
       items: [
         {
           icon: Users,
           ar: "ملف المستفيد ولجنة المساعدات",
-          en: "Beneficiary Dossier & Aid Committee",
-          descAr: "دراسة الحالة، حساب خط الفقر، قرار اللجنة، وتصدير مسير الصرف البنكي بصيغ نظام المدفوعات الفورية (سريع / SARIE).",
-          descEn: "Family dossiers, eligibility scoring, approvals, and SARIE bank batch export.",
+          en: "Beneficiary File & Aid Committee",
+          descAr: "دراسة الحالة، حساب خط الفقر، قرار اللجنة، وتصدير مسير الصرف البنكي.",
+          descEn: "Family dossiers, eligibility scoring, approvals, and bank batch export.",
         },
         {
           icon: Heart,
-          ar: "إدارة الداعمين والسلال المتروكة",
-          en: "Donor CRM & Cart Recovery",
-          descAr: "سجل الداعمين، شهادات التبرع الرسمية، وتذكير تلقائي للسلال غير المكتملة لرفع التحصيل.",
-          descEn: "Donor records, verified donation certificates, and abandoned cart follow-up.",
+          ar: "إدارة المتبرعين",
+          en: "Donor Management",
+          descAr: "سجل المتبرعين، شهادات التبرع، وتذكير بالتبرعات التي لم تكتمل.",
+          descEn: "Donor records, verified certificates, and incomplete donation follow-up.",
         },
         {
           icon: Landmark,
-          ar: "إدارة الأوقاف وعقود الإيجار",
-          en: "Awqaf Deeds & Lease Collection",
-          descAr: "حفظ الصكوك ونص شرط الواقف، جدولة الأقساط الإيجارية، وربط الريع بمصارفه المحددة.",
-          descEn: "Endowment deeds, Sharia conditions, rent installments, and yield allocation.",
+          ar: "الأوقاف وعقود الإيجار",
+          en: "Awqaf & Lease Collection",
+          descAr: "حفظ الصكوك وشرط الواقف وجدولة الإيجارات وربط الريع بمصارفه.",
+          descEn: "Endowment deeds, conditions, rent installments, and yield allocation.",
         },
         {
           icon: HandHeart,
-          ar: "العمل التطوعي والعائد الاقتصادي",
-          en: "Volunteering & Economic Impact",
-          descAr: "تنظيم الفرص التطوعية، احتساب الساعات والعائد الاقتصادي، وإصدار شهادات المتطوعين.",
-          descEn: "Volunteer opportunities, logged hours, economic impact, and certificates.",
+          ar: "التطوع والعائد الاقتصادي",
+          en: "Volunteering & Impact",
+          descAr: "تنظيم الفرص التطوعية وحساب الساعات وإصدار الشهادات.",
+          descEn: "Volunteer opportunities, logged hours, and certificates.",
         },
       ],
     },
@@ -359,38 +359,38 @@ export function LandingPage() {
       num: "04",
       countAr: "4 وحدات",
       countEn: "4 Modules",
-      titleAr: "العمليات المساندة والبوابة العامة",
+      titleAr: "العمليات والبوابة العامة",
       titleEn: "Operations & Public Portal",
-      outcomeAr: "النتيجة العملية: يرتبط الموظف والمستودع والمركبة والخطاب الرسمي بالنظام المالي والرقابي بدلاً من بقائها معزولة في ملفات متفرقة.",
-      outcomeEn: "Outcome: Connect HR, warehouse, fleet, and correspondence directly to finance and audit controls.",
+      outcomeAr: "ربط الموظفين والمستودعات والأسطول والمراسلات بالمالية مباشرة.",
+      outcomeEn: "Connect HR, warehouse, fleet, and correspondence to finance.",
       items: [
         {
           icon: UserCog,
-          ar: "الموارد البشرية والرواتب (مدد / WPS)",
-          en: "HR & WPS Payroll",
-          descAr: "ملفات الموظفين، الحضور والإجازات، العهد، وتصدير ملفات الرواتب المتوافقة مع نظام حماية الأجور (مدد).",
-          descEn: "Employee records, attendance, leaves, custodies, and WPS SIF payroll export.",
+          ar: "الموارد البشرية والرواتب",
+          en: "HR & Payroll",
+          descAr: "ملفات الموظفين والإجازات والعهد وتصدير ملفات حماية الأجور.",
+          descEn: "Employee records, leaves, custodies, and payroll export.",
         },
         {
           icon: Boxes,
           ar: "المستودعات والتبرعات العينية",
-          en: "In-Kind Warehouse & Audits",
-          descAr: "متابعة الأصناف، تنبيهات حد إعادة الطلب، سندات الصرف العيني، ومحاضر الجرد الدوري.",
-          descEn: "Stock tracking, reorder alerts, distribution vouchers, and audit logs.",
+          en: "Warehouse & In-Kind",
+          descAr: "متابعة الأصناف وتنبيهات النقص وسندات الصرف ومحاضر الجرد.",
+          descEn: "Stock tracking, reorder alerts, vouchers, and audits.",
         },
         {
           icon: Mail,
-          ar: "الاتصالات الإدارية والأسطول",
+          ar: "المراسلات والأسطول",
           en: "Correspondence & Fleet",
-          descAr: "أرشفة الصادر والوارد والإحالات، ومتابعة المركبات والرحلات والصيانة الدورية.",
-          descEn: "Official letters, internal referrals, vehicle trips, and maintenance.",
+          descAr: "أرشفة الصادر والوارد ومتابعة المركبات والصيانة.",
+          descEn: "Official letters, vehicle trips, and maintenance.",
         },
         {
           icon: Globe,
-          ar: "البوابة العامة وسجل التدقيق",
-          en: "Public Portal & Audit Log",
-          descAr: "بوابة مستقلة للجمعية للتبرع الإلكتروني وتقديم طلبات الإعانة، مع سجل تدقيق داخلي لكل حركة.",
-          descEn: "Standalone giving & aid application portal backed by a full internal audit trail.",
+          ar: "البوابة العامة وسجل النشاط",
+          en: "Public Portal & Activity Log",
+          descAr: "بوابة للجمعية للتبرع وطلب المساعدة مع سجل كامل لكل عملية.",
+          descEn: "Standalone giving & aid portal with a full activity log.",
         },
       ],
     },
@@ -787,50 +787,27 @@ export function LandingPage() {
         <section className="relative pt-10 pb-10 sm:pt-16 sm:pb-14 bg-gradient-to-b from-[#EFF4FA] via-canvas to-canvas">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5 sm:space-y-6">
             <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-black text-ink leading-[1.22]">
-              {isAr ? (
-                <>
-                  {"النظام السحابي المتكامل لإدارة "}
-                  <span className="inline-block px-3.5 py-0.5 rounded-2xl bg-brand/10 text-brand">
-                    الجمعيات والأوقاف
-                  </span>
-                </>
-              ) : (
-                <>
-                  {"The Complete Cloud System for "}
-                  <span className="inline-block px-3.5 py-0.5 rounded-2xl bg-brand/10 text-brand">
-                    Non-Profits &amp; Awqaf
-                  </span>
-                </>
-              )}
+              {isAr ? "إدارة جمعيتك في مكان واحد" : "Manage Your Organization in One Place"}
             </h1>
 
             <p className="text-base sm:text-lg text-ink-soft max-w-2xl mx-auto leading-relaxed">
               {isAr
-                ? "14 وحدة مترابطة تدير المحاسبة والحوكمة والمستفيدين والأوقاف من مكان واحد، دون إدخال مكرر أو ملفات متفرقة."
-                : "14 connected modules to manage accounting, governance, beneficiaries, and Awqaf in one place — without duplicate entry or scattered spreadsheets."}
+                ? "مستفيدون، تبرعات، مالية وحوكمة"
+                : "Beneficiaries, donations, finance, and governance"}
             </p>
 
-            {/* Primary & Secondary CTA */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
+            {/* Primary CTA */}
+            <div className="flex items-center justify-center pt-2">
               <a
                 href="#request"
                 onClick={() => trackEvent("cta_click", { cta_location: "hero" })}
-                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 ps-6 pe-2.5 py-2.5 rounded-full bg-brand hover:bg-brand-hover text-white text-sm sm:text-base font-bold shadow-md shadow-brand/15 transition-colors ${focusRing}`}
+                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 ps-7 pe-3 py-2.5 rounded-full bg-brand hover:bg-brand-hover text-white text-sm sm:text-base font-bold shadow-md shadow-brand/15 transition-colors ${focusRing}`}
               >
-                <span>{isAr ? "اطلب تفعيل جمعيتك أو وقفك" : "Activate Your Organization"}</span>
+                <span>{isAr ? "ابدأ الآن" : "Get Started"}</span>
                 <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center" aria-hidden="true">
                   <DiagArrow className="w-4 h-4" />
                 </span>
               </a>
-
-              <Link
-                href="/ngo/yumnan-demo"
-                onClick={() => trackEvent("demo_portal_click", { location: "hero" })}
-                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-line-strong bg-white hover:bg-surface-muted text-sm font-bold text-brand transition-colors ${focusRing}`}
-              >
-                <span>{isAr ? "استعرض البوابة النموذجية" : "Explore Demo Portal"}</span>
-                <ArrowIcon className="w-4 h-4" aria-hidden="true" />
-              </Link>
             </div>
 
             {/* Pricing & No-Obligation Reassurance Line */}
@@ -883,8 +860,8 @@ export function LandingPage() {
                   </div>
                   <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
                     {isAr
-                      ? "دليل حسابات غير ربحي جاهز ومتابعة شواهد المركز الوطني (NCNP)."
-                      : "Pre-built non-profit chart of accounts & NCNP compliance tracking."}
+                      ? "دليل حسابات جاهز ومتابعة شواهد المركز الوطني."
+                      : "Pre-built non-profit chart of accounts & compliance tracking."}
                   </p>
                 </div>
               </div>
@@ -1189,7 +1166,7 @@ export function LandingPage() {
             <div className="bg-white rounded-3xl border-2 border-accent/35 shadow-sm p-6 sm:p-8 space-y-5">
               <div className="flex items-center justify-between pb-4 border-b border-emerald-100">
                 <h3 className="text-base font-bold text-brand">
-                  {isAr ? "منصة يمنان السحابية المترابطة" : "Yumnan Unified Cloud"}
+                  {isAr ? "منصة يمنان المترابطة" : "Yumnan Unified Platform"}
                 </h3>
                 <span className="text-xs font-bold text-success bg-success-soft px-3 py-1 rounded-full border border-emerald-200">
                   {isAr ? "مع يمنان" : "With Yumnan"}
@@ -1893,7 +1870,7 @@ export function LandingPage() {
               </Link>
               <p className="text-sm text-ink-soft leading-relaxed max-w-sm">
                 {isAr
-                  ? "نظام التشغيل السحابي المتكامل لإدارة الجمعيات الأهلية والأوقاف في المملكة العربية السعودية."
+                  ? "نظام إدارة متكامل للجمعيات الأهلية والأوقاف في المملكة العربية السعودية."
                   : "Unified cloud operating system for non-profit associations and Awqaf in Saudi Arabia."}
               </p>
             </div>
