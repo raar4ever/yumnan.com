@@ -75,7 +75,7 @@ function PublicNgoContent() {
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
               <span>
                 {isAr
-                  ? "بيئة معاينة تجريبية — هذه بوابة افتراضية لاستعراض واجهة الجمعيات على يُمْنان، ولا تمثّل تبرعاً أو طلباً حقيقياً."
+                  ? "بيئة معاينة تجريبية — هذه بوابة افتراضية لاستعراض واجهة الجمعيات على يُمنان، ولا تمثّل تبرعاً أو طلباً حقيقياً."
                   : "Demo Preview — Virtual showcase portal for Yumnan NGOs. No real payments or applications are processed here."}
               </span>
             </div>

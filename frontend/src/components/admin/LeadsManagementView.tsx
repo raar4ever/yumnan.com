@@ -223,7 +223,7 @@ export function LeadsManagementView() {
           renderRowActions={(lead) => {
             const clean = lead.phone.replace(/[^\d]/g, "");
             const wa = clean.startsWith("0") ? `966${clean.slice(1)}` : clean;
-            const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يمنان بخصوص طلب تفعيل ${lead.organization_name}.`)}`;
+            const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent(`السلام عليكم أ. ${lead.contact_name}، نتواصل معكم من منصة يُمنان بخصوص طلب تفعيل ${lead.organization_name}.`)}`;
             return {
               primary:
                 lead.status !== "converted"

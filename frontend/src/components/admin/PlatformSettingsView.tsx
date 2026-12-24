@@ -147,7 +147,7 @@ export function PlatformSettingsView() {
   const [hasMailPassword, setHasMailPassword] = useState(false);
   const [showMailPass, setShowMailPass] = useState(false);
   const [mailFromAddress, setMailFromAddress] = useState("info@yumnan.com");
-  const [mailFromName, setMailFromName] = useState("منصة يمنان");
+  const [mailFromName, setMailFromName] = useState("منصة يُمنان");
   const [testEmailTo, setTestEmailTo] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
 
@@ -215,7 +215,7 @@ export function PlatformSettingsView() {
     setMailUsername(d.mail_username || "info@yumnan.com");
     setHasMailPassword(Boolean(d.has_mail_password));
     setMailFromAddress(d.mail_from_address || "info@yumnan.com");
-    setMailFromName(d.mail_from_name || "منصة يمنان");
+    setMailFromName(d.mail_from_name || "منصة يُمنان");
 
     setSeoTitle(d.seo_title || "");
     setSeoDescription(d.seo_description || "");

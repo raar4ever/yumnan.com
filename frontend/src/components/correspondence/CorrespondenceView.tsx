@@ -948,7 +948,7 @@ export function CorrespondenceView() {
                     <span>{t("correspondence.digital_verification_notice")}</span>
                   </div>
                   <div className="font-mono font-bold text-ink-soft shrink-0">
-                    {tr("وثيقة يُمْنان الموثّقة", "YUMNAN-VERIFIED-DOC")}
+                    {tr("وثيقة يُمنان الموثّقة", "YUMNAN-VERIFIED-DOC")}
                   </div>
                 </div>
               </div>

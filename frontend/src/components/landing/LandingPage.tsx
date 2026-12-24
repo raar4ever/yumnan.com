@@ -1166,7 +1166,7 @@ export function LandingPage() {
             <div className="bg-white rounded-3xl border-2 border-accent/35 shadow-sm p-6 sm:p-8 space-y-5">
               <div className="flex items-center justify-between pb-4 border-b border-emerald-100">
                 <h3 className="text-base font-bold text-brand">
-                  {isAr ? "منصة يمنان المترابطة" : "Yumnan Unified Platform"}
+                  {isAr ? "منصة يُمنان المترابطة" : "Yumnan Unified Platform"}
                 </h3>
                 <span className="text-xs font-bold text-success bg-success-soft px-3 py-1 rounded-full border border-emerald-200">
                   {isAr ? "مع يمنان" : "With Yumnan"}
@@ -1950,7 +1950,7 @@ export function LandingPage() {
       <a
         href={`https://wa.me/966510018156?text=${encodeURIComponent(
           isAr
-            ? "السلام عليكم، أتواصل معكم عبر منصة يمنان للاستفسار عن تفعيل المنصة لجمعيتنا/وقفنا."
+            ? "السلام عليكم، أتواصل معكم عبر منصة يُمنان للاستفسار عن تفعيل المنصة لجمعيتنا/وقفنا."
             : "Hello, I am reaching out from Yumnan Platform to inquire about activating the platform for our organization."
         )}`}
         target="_blank"

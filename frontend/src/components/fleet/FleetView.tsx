@@ -1712,7 +1712,7 @@ export function FleetView() {
             {/* Official Header */}
             <div className="flex items-center justify-between border-b-2 border-ink pb-4">
               <div>
-                <h2 className="text-lg font-bold text-ink">منصة يُمْنان</h2>
+                <h2 className="text-lg font-bold text-ink">منصة يُمنان</h2>
                 <p className="text-xs text-ink-muted mt-1">
                   إدارة الخدمات المساندة — وحدة الحركة والأسطول
                 </p>

@@ -4,7 +4,7 @@ import { BrandLogo } from "../../components/ui/BrandLogo";
 
 export const metadata: Metadata = {
   title: "الشروط والأحكام",
-  description: "الشروط والأحكام المنظمة لاستخدام منصة يمنان السحابية للجمعيات الأهلية والأوقاف.",
+  description: "الشروط والأحكام المنظمة لاستخدام منصة يُمنان السحابية للجمعيات الأهلية والأوقاف.",
 };
 
 export default function TermsPage() {
@@ -28,7 +28,7 @@ export default function TermsPage() {
         <div className="space-y-2 border-b border-line pb-6">
           <h1 className="text-3xl font-black text-ink">الشروط والأحكام</h1>
           <p className="text-sm text-ink-muted">
-            تنظّم هذه الشروط استخدام الموقع الإلكتروني ومنصة يمنان السحابية المقدّمة من شركة فلك القوت (الرقم الموحد: 7055666817).
+            تنظّم هذه الشروط استخدام الموقع الإلكتروني ومنصة يُمنان السحابية المقدّمة من شركة فلك القوت (الرقم الموحد: 7055666817).
           </p>
         </div>
 

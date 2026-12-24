@@ -1451,7 +1451,7 @@ export function PublicPortalView({
                   </span>
                 </div>
                 <div className="text-end">
-                  <span className="font-semibold text-amber-200 block">منصة يُمْنان للقطاع غير الربحي</span>
+                  <span className="font-semibold text-amber-200 block">منصة يُمنان للقطاع غير الربحي</span>
                   <span className="text-2xs text-white/60">موثق ومعتمد رسمياً</span>
                 </div>
               </div>

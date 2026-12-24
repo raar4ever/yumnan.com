@@ -11,7 +11,7 @@ const alexandria = Alexandria({
 });
 
 const SITE_URL = "https://yumnan.com";
-const MARKETING_TITLE = "منصة يمنان | إدارة جمعيتك في مكان واحد";
+const MARKETING_TITLE = "منصة يُمنان | إدارة جمعيتك في مكان واحد";
 const MARKETING_DESC =
   "مستفيدون، تبرعات، مالية وحوكمة في مكان واحد للجمعيات الأهلية والأوقاف في المملكة العربية السعودية.";
 
@@ -25,12 +25,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: MARKETING_TITLE,
-    template: "%s | منصة يمنان",
+    template: "%s | منصة يُمنان",
   },
   description: MARKETING_DESC,
-  applicationName: "منصة يمنان",
+  applicationName: "منصة يُمنان",
   keywords: [
-    "منصة يمنان",
+    "منصة يُمنان",
     "يمنان",
     "نظام إدارة الجمعيات الخيرية",
     "برنامج محاسبة للجمعيات الأهلية",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ar_SA",
     url: SITE_URL,
-    siteName: "منصة يمنان",
+    siteName: "منصة يُمنان",
     title: MARKETING_TITLE,
     description: MARKETING_DESC,
     images: [
@@ -95,7 +95,7 @@ const jsonLd = {
   "@graph": [
     {
       "@type": "Organization",
-      name: "منصة يمنان",
+      name: "منصة يُمنان",
       alternateName: "Yumnan Platform",
       url: SITE_URL,
       logo: `${SITE_URL}/yumnan-logo.png`,
@@ -108,7 +108,7 @@ const jsonLd = {
     },
     {
       "@type": "SoftwareApplication",
-      name: "منصة يمنان",
+      name: "منصة يُمنان",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web",
       inLanguage: "ar-SA",

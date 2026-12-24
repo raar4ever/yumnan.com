@@ -4,7 +4,7 @@ import { BrandLogo } from "../../components/ui/BrandLogo";
 
 export const metadata: Metadata = {
   title: "سياسة الخصوصية",
-  description: "سياسة الخصوصية وحماية البيانات في منصة يمنان لإدارة الجمعيات الأهلية والأوقاف.",
+  description: "سياسة الخصوصية وحماية البيانات في منصة يُمنان لإدارة الجمعيات الأهلية والأوقاف.",
 };
 
 export default function PrivacyPage() {
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
         <div className="space-y-2 border-b border-line pb-6">
           <h1 className="text-3xl font-black text-ink">سياسة الخصوصية وحماية البيانات</h1>
           <p className="text-sm text-ink-muted">
-            تلتزم منصة يمنان (إحدى مبادرات شركة فلك القوت — الرقم الموحد: 7055666817) بحماية خصوصية بيانات الجمعيات الأهلية والأوقاف والزوار.
+            تلتزم منصة يُمنان (إحدى مبادرات شركة فلك القوت — الرقم الموحد: 7055666817) بحماية خصوصية بيانات الجمعيات الأهلية والأوقاف والزوار.
           </p>
         </div>
 
