@@ -876,7 +876,7 @@ export function ContractsAndReceiptsView() {
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-800 pt-2 border-t border-line">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>{isAr ? "نسخة موثّقة آلياً ومرتبطة بسجل الإدارة وجدول الدفعات." : "Automatically documented and linked to admin audit log."}</span>
+              <span>{isAr ? "نسخة إلكترونية مرتبطة بسجل الإدارة وجدول الدفعات." : "Electronic copy linked to admin audit log and payment schedule."}</span>
             </div>
           </div>
         </div>

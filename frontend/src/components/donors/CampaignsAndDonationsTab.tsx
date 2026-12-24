@@ -199,53 +199,60 @@ export function CampaignsAndDonationsTab({
         </div>
       )}
 
-      {/* Recent Linked Vouchers */}
-      <SurfaceCard className="p-0 overflow-hidden">
-        <div className="px-4 py-3 border-b border-line flex items-center justify-between">
-          <h4 className="text-xs font-bold text-ink">{tr("سندات قبض التبرعات والقيود المرحّلة", "Donation Receipts & Auto-Posted Journal Entries")}</h4>
-          <span className="text-2xs font-mono text-ink-muted">{vouchers.length}</span>
-        </div>
-        {vouchers.length === 0 ? (
-          <div className="p-8 text-center text-xs text-ink-muted">{tr("لا توجد سندات تبرعات مسجلة بعد.", "No donation vouchers recorded yet.")}</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-start">
-              <thead>
-                <tr className="bg-surface-muted text-ink-muted font-semibold border-b border-line">
-                  <th className="py-2.5 px-4 text-start">{tr("رقم السند", "Voucher #")}</th>
-                  <th className="py-2.5 px-4 text-start">{tr("المتبرع", "Donor")}</th>
-                  <th className="py-2.5 px-4 text-start">{tr("الحملة / المركز", "Campaign / Cost Center")}</th>
-                  <th className="py-2.5 px-4 text-start">{tr("المبلغ", "Amount")}</th>
-                  <th className="py-2.5 px-4 text-end">{tr("القيد المحاسبي", "Journal Entry")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {vouchers.map((v: any) => (
-                  <tr key={v.id} className="hover:bg-surface-muted/50">
-                    <td className="py-2.5 px-4 font-mono font-bold text-brand">{v.voucher_number}</td>
-                    <td className="py-2.5 px-4 font-semibold text-ink">{v.donor?.name || v.donor_name}</td>
-                    <td className="py-2.5 px-4 text-ink-soft">
-                      <div>{v.campaign?.title || "—"}</div>
-                      <div className="text-2xs text-ink-muted">{v.cost_center?.center_name || ""}</div>
-                    </td>
-                    <td className="py-2.5 px-4 font-mono font-bold text-success">{Number(v.amount).toLocaleString()} {currency}</td>
-                    <td className="py-2.5 px-4 text-end">
-                      {v.journal_entry?.entry_number ? (
-                        <Badge tone="success" className="font-mono">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>{v.journal_entry.entry_number}</span>
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral">{tr("غير مرحّل", "Unposted")}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SurfaceCard>
+      {/* Recent Linked Vouchers (Pure donations only — Waqf rent receipts are kept separate) */}
+      {(() => {
+        const donationVouchers = vouchers.filter(
+          (v: any) => !String(v.voucher_number || "").startsWith("RV-WQF")
+        );
+        return (
+          <SurfaceCard className="p-0 overflow-hidden">
+            <div className="px-4 py-3 border-b border-line flex items-center justify-between">
+              <h4 className="text-xs font-bold text-ink">{tr("سندات قبض التبرعات والقيود المرحّلة", "Donation Receipts & Auto-Posted Journal Entries")}</h4>
+              <span className="text-2xs font-mono text-ink-muted">{donationVouchers.length}</span>
+            </div>
+            {donationVouchers.length === 0 ? (
+              <div className="p-8 text-center text-xs text-ink-muted">{tr("لا توجد سندات تبرعات مسجلة بعد.", "No donation vouchers recorded yet.")}</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-start">
+                  <thead>
+                    <tr className="bg-surface-muted text-ink-muted font-semibold border-b border-line">
+                      <th className="py-2.5 px-4 text-start">{tr("رقم السند", "Voucher #")}</th>
+                      <th className="py-2.5 px-4 text-start">{tr("المتبرع", "Donor")}</th>
+                      <th className="py-2.5 px-4 text-start">{tr("الحملة / المركز", "Campaign / Cost Center")}</th>
+                      <th className="py-2.5 px-4 text-start">{tr("المبلغ", "Amount")}</th>
+                      <th className="py-2.5 px-4 text-end">{tr("القيد المحاسبي", "Journal Entry")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {donationVouchers.map((v: any) => (
+                      <tr key={v.id} className="hover:bg-surface-muted/50">
+                        <td className="py-2.5 px-4 font-mono font-bold text-brand">{v.voucher_number}</td>
+                        <td className="py-2.5 px-4 font-semibold text-ink">{v.donor?.name || v.donor_name}</td>
+                        <td className="py-2.5 px-4 text-ink-soft">
+                          <div>{v.campaign?.title || "—"}</div>
+                          <div className="text-2xs text-ink-muted">{v.cost_center?.center_name || ""}</div>
+                        </td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-success">{Number(v.amount).toLocaleString()} {currency}</td>
+                        <td className="py-2.5 px-4 text-end">
+                          {v.journal_entry?.entry_number ? (
+                            <Badge tone="success" className="font-mono">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>{v.journal_entry.entry_number}</span>
+                            </Badge>
+                          ) : (
+                            <Badge tone="neutral">{tr("غير مرحّل", "Unposted")}</Badge>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        );
+      })()}
 
       {/* Drawer: New Campaign */}
       <Drawer

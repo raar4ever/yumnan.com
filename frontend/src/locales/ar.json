@@ -274,7 +274,7 @@
     "quorum_failed": "غير مكتمل النصاب",
     "location": "مقر الاجتماع",
     "attendees": "أعضاء المجلس الحاضرون",
-    "signed": "توقيع إلكتروني موثق",
+    "signed": "توقيع إلكتروني",
     "not_signed": "بانتظار التوقيع",
     "resolutions": "القرارات المعتمدة الصادرة عن المجلس",
     "resolution_no": "رقم القرار",
@@ -324,7 +324,7 @@
     "tab_awqaf": "الأوقاف",
     "metric_total_donors": "إجمالي المانحين والشركاء",
     "metric_total_contributions": "إجمالي المساهمات المحصلة",
-    "metric_awqaf_count": "أصول الأوقاف المعتمدة",
+    "metric_awqaf_count": "أصول الأوقاف المسجلة",
     "metric_annual_rental": "العائد السنوي للأوقاف",
     "donor_name": "اسم الداعم / المؤسسة",
     "donor_type": "نوع الكيان",
@@ -432,7 +432,7 @@
     "add_opportunity": "طرح فرصة تطوعية جديدة",
     "status_open": "متاحة للتسجيل",
     "status_in_progress": "قيد التنفيذ",
-    "status_completed": "مكتملة وموثقة",
+    "status_completed": "مكتملة",
     "status_canceled": "ملغاة",
     "issue_certificate": "شهادة تطوع معتمدة",
     "certificate_title": "شهادة ساعات تطوعية",
@@ -907,8 +907,8 @@
     "print_gift_card": "طباعة / تصدير البطاقة",
     "gift_card_dedication": "إهداء من:",
     "gift_card_to": "إلى العزيز/ة:",
-    "gift_card_seal": "صدقة موثقة عبر منصة يُمنان",
-    "gift_card_barcode_note": "رمز التوثيق الإلكتروني المباشر للسند المالي"
+    "gift_card_seal": "بطاقة إهداء عبر منصة يُمنان",
+    "gift_card_barcode_note": "رمز التحقق الإلكتروني للسند المالي"
   },
   "fleet": {
     "title": "الأسطول",

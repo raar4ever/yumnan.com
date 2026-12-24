@@ -279,7 +279,7 @@ export function LandingPage() {
           icon: CheckCircle2,
           ar: "سندات القبض والصرف بـ QR",
           en: "QR-Verified Official Vouchers",
-          descAr: "سندات رسمية جاهزة للطباعة برمز QR وتواقيع معتمدة.",
+          descAr: "سندات قابلة للطباعة برمز QR من سجلات الجمعية.",
           descEn: "Printable official vouchers with QR verification codes.",
         },
       ],
@@ -290,7 +290,7 @@ export function LandingPage() {
       countEn: "3 Modules",
       titleAr: "الحوكمة والجمعية العمومية",
       titleEn: "Governance & General Assembly",
-      outcomeAr: "جاهزية مستمرة لمعايير المركز الوطني طوال العام.",
+      outcomeAr: "تنظيم تقييم الحوكمة وحفظ الشواهد طوال العام.",
       outcomeEn: "Stay audit-ready year-round.",
       items: [
         {
@@ -576,7 +576,7 @@ export function LandingPage() {
       qAr: "كيف تضمن المنصة سرية وعزل بيانات كل جمعية أو وقف؟",
       qEn: "How is each organization's data isolated and secured?",
       aAr: "لكل جمعية أو وقف حساب مستقل بصلاحيات دقيقة لكل دور وتشفير لاتصال الموقع.",
-      aEn: "Every organization operates in a logically isolated workspace with strict server-enforced role permissions, HTTPS encryption, and scheduled backups.",
+      aEn: "Every organization operates in a separate tenant account with role-based permissions and HTTPS encryption.",
     },
     {
       qAr: "هل تساعدون في نقل البيانات من ملفات Excel أو نظام سابق؟",
@@ -856,7 +856,7 @@ export function LandingPage() {
                   </div>
                   <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
                     {isAr
-                      ? "دليل حسابات جاهز ومتابعة شواهد المركز الوطني."
+                      ? "دليل حسابات منظم ومتابعة شواهد الحوكمة."
                       : "Pre-built non-profit chart of accounts & compliance tracking."}
                   </p>
                 </div>

@@ -860,7 +860,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
                     {doc.description ||
                       (isAr
-                        ? "وثيقة مفصح عنها وفق معايير المركز الوطني."
+                        ? "وثيقة منشورة ضمن إفصاح الجمعية."
                         : "Disclosed in compliance with NCNP standards.")}
                   </p>
 

@@ -166,7 +166,7 @@ function createInitialForm(): CreateFormState {
     subject: "",
     external_party: "",
     confidentiality_level: "normal",
-    urgency_level: "urgent",
+    urgency_level: "normal",
     correspondence_date: getDateOffset(0),
     due_date: getDateOffset(7),
     action_required: "",
@@ -680,6 +680,22 @@ export function CorrespondenceView() {
                     <span className="font-mono text-ink-muted">
                       {isAr ? formatArabicDate(rec.correspondence_date) : rec.correspondence_date}
                     </span>
+                  ),
+                },
+                {
+                  key: "priority",
+                  header: tr("الأسبقية / السرية", "Priority / Sec."),
+                  align: "center",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (rec) => `${rec.urgency_level}-${rec.confidentiality_level}`,
+                  mobileRole: "field",
+                  render: (rec) => (
+                    <div className="inline-flex items-center gap-1">
+                      {renderUrgencyBadge(rec.urgency_level)}
+                      {rec.confidentiality_level !== "normal" &&
+                        renderConfidentialityBadge(rec.confidentiality_level)}
+                    </div>
                   ),
                 },
                 {

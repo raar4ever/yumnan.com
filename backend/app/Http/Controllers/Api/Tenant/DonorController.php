@@ -56,6 +56,7 @@ class DonorController extends Controller
 
         $vouchers = ReceiptVoucher::with(['donor:id,name', 'campaign:id,code,title', 'costCenter:id,center_name', 'journalEntry:id,entry_number'])
             ->where('tenant_id', $tenantId)
+            ->where('voucher_number', 'not like', 'RV-WQF%')
             ->orderByDesc('id')
             ->limit(50)
             ->get();
