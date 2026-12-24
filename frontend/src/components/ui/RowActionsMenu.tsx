@@ -64,7 +64,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
     e.stopPropagation();
     if (!open && btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      const menuW = 196;
+      const menuW = 228;
       const estimatedH = visibleSecondary.length * 40 + 16;
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
@@ -130,7 +130,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
                 )}
               >
                 {item.icon && <span className="shrink-0">{item.icon}</span>}
-                <span className="truncate">{item.label}</span>
+                <span className="whitespace-nowrap">{item.label}</span>
               </button>
             ))}
           </div>,

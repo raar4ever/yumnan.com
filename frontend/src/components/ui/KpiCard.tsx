@@ -30,6 +30,17 @@ export function KpiCard({
   tone = "navy",
   loading = false,
 }: KpiCardProps) {
+  // Normalize values that accidentally embed "ر.س" or "SAR" inside the value string
+  let displayVal: string | number = value;
+  let resolvedUnit = unit;
+  if (typeof value === "string" && !unit) {
+    const m = value.trim().match(/^([\d,.\-+%]+)\s*(ر\.س|SAR)$/);
+    if (m) {
+      displayVal = m[1];
+      resolvedUnit = m[2];
+    }
+  }
+
   return (
     <div className="bg-surface rounded-card border border-line p-5 shadow-card hover:border-line-strong transition-colors">
       <div className="flex items-center justify-between gap-2">
@@ -40,16 +51,20 @@ export function KpiCard({
           </span>
         )}
       </div>
-      <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap">
+      <div className="mt-2.5 flex items-baseline gap-1.5 flex-wrap" dir="rtl">
         {loading ? (
           <div className="h-7 w-24 rounded-control bg-surface-muted animate-pulse" aria-busy="true" />
         ) : (
-          <>
-            <bdi dir="ltr" className={`text-2xl font-semibold tabular-nums leading-tight ${accentTextMap[tone]}`}>
-              {value}
-            </bdi>
-            {unit && <span className="text-xs font-medium text-ink-muted">{unit}</span>}
-          </>
+          <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+            <span
+              dir="ltr"
+              style={{ unicodeBidi: "isolate", fontVariantNumeric: "tabular-nums" }}
+              className={`text-2xl font-semibold font-sans tracking-normal leading-tight ${accentTextMap[tone]}`}
+            >
+              {displayVal}
+            </span>
+            {resolvedUnit && <span className="text-xs font-medium text-ink-muted">{resolvedUnit}</span>}
+          </span>
         )}
       </div>
       {subtext && (

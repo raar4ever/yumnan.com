@@ -882,9 +882,10 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
           </div>
 
           {loading ? (
-            <SurfaceCard className="py-14 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            <SurfaceCard className="p-4 space-y-2.5" aria-busy="true">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="h-11 rounded-control bg-surface-muted animate-pulse" />
+              ))}
             </SurfaceCard>
           ) : !hasVisibleAccounts ? (
             <EmptyState
@@ -956,9 +957,10 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
           </div>
 
           {loading ? (
-            <div className="py-12 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-44 rounded-card border border-line bg-surface-muted/70 animate-pulse" />
+              ))}
             </div>
           ) : costCenters.length === 0 ? (
             <EmptyState
@@ -1018,27 +1020,27 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                             <div className="grid grid-cols-2 gap-2 text-2xs">
                               <div>
                                 <span className="text-ink-muted block">{tr("الإيرادات المحصّلة", "Revenues")}</span>
-                                <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                                  {revenue.toLocaleString()} {currency}
-                                </span>
+                                <SarAmount value={revenue} isAr={isAr} className="font-bold text-emerald-700" />
                               </div>
                               <div>
                                 <span className="text-ink-muted block">{tr("الموازنة المعتمدة", "Budget")}</span>
-                                <span className="font-mono font-bold text-ink tabular-nums">
-                                  {budget.toLocaleString()} {currency}
-                                </span>
+                                <SarAmount value={budget} isAr={isAr} className="font-bold text-ink" />
                               </div>
                               <div>
                                 <span className="text-ink-muted block">{tr("الفعلي المنصرف", "Actual")}</span>
-                                <span className="font-mono font-bold text-rose-700 tabular-nums">
-                                  {spent.toLocaleString()} {currency}
-                                </span>
+                                <SarAmount value={spent} isAr={isAr} className="font-bold text-rose-700" />
                               </div>
                               <div>
                                 <span className="text-ink-muted block">{tr("المتبقي من الموازنة", "Remaining")}</span>
-                                <span className={`font-mono font-bold tabular-nums ${hasBudget && remaining < 0 ? "text-danger" : "text-success"}`}>
-                                  {hasBudget ? `${remaining.toLocaleString()} ${currency}` : tr("بدون موازنة", "No budget")}
-                                </span>
+                                {hasBudget ? (
+                                  <SarAmount
+                                    value={remaining}
+                                    isAr={isAr}
+                                    className={remaining < 0 ? "font-bold text-danger" : "font-bold text-success"}
+                                  />
+                                ) : (
+                                  <span className="font-bold text-ink-muted">{tr("بدون موازنة", "No budget")}</span>
+                                )}
                               </div>
                             </div>
                             <div className="flex items-center justify-between text-2xs">
@@ -1324,10 +1326,18 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
       {/* TAB 4: Regulatory Financial Statements & Trial Balance */}
       {activeTab === "reports" && (
         loading ? (
-          <SurfaceCard className="py-14 text-center">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-            <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-          </SurfaceCard>
+          <div className="space-y-4" aria-busy="true">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-28 rounded-card border border-line bg-surface-muted/70 animate-pulse" />
+              ))}
+            </div>
+            <SurfaceCard className="p-4 space-y-2.5">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-11 rounded-control bg-surface-muted animate-pulse" />
+              ))}
+            </SurfaceCard>
+          </div>
         ) : !statements ? (
           <EmptyState
             icon={BarChart3}
@@ -1419,14 +1429,14 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                             <td className="py-2.5 px-4">
                               <Badge tone={rowTypeMeta.tone}>{rowTypeMeta.label}</Badge>
                             </td>
-                            <td className="py-2.5 px-4 text-end font-mono font-bold text-ink tabular-nums text-xs">
-                              {row.debit > 0 ? Number(row.debit).toLocaleString() : "—"}
+                            <td className="py-2.5 px-4 text-end text-xs">
+                              {row.debit > 0 ? <SarAmount value={row.debit} decimals={2} isAr={isAr} className="font-semibold text-ink" /> : "—"}
                             </td>
-                            <td className="py-2.5 px-4 text-end font-mono font-bold text-ink tabular-nums text-xs">
-                              {row.credit > 0 ? Number(row.credit).toLocaleString() : "—"}
+                            <td className="py-2.5 px-4 text-end text-xs">
+                              {row.credit > 0 ? <SarAmount value={row.credit} decimals={2} isAr={isAr} className="font-semibold text-ink" /> : "—"}
                             </td>
-                            <td className="py-2.5 px-4 text-end font-mono font-bold text-success tabular-nums text-xs">
-                              {Number(row.balance).toLocaleString()} {currency}
+                            <td className="py-2.5 px-4 text-end text-xs">
+                              <SarAmount value={row.balance} decimals={2} isAr={isAr} className="font-semibold text-success" />
                             </td>
                           </tr>
                         );
@@ -1435,14 +1445,14 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                         <td colSpan={3} className="py-3 px-4 text-ink">
                           {t("reports.balanced_trial_notice")}
                         </td>
-                        <td className="py-3 px-4 text-end font-mono text-ink tabular-nums">
-                          {Number(statements.trial_balance.total_debit).toLocaleString()} {currency}
+                        <td className="py-3 px-4 text-end">
+                          <SarAmount value={statements.trial_balance.total_debit} decimals={2} isAr={isAr} className="font-bold text-ink" />
                         </td>
-                        <td className="py-3 px-4 text-end font-mono text-ink tabular-nums">
-                          {Number(statements.trial_balance.total_credit).toLocaleString()} {currency}
+                        <td className="py-3 px-4 text-end">
+                          <SarAmount value={statements.trial_balance.total_credit} decimals={2} isAr={isAr} className="font-bold text-ink" />
                         </td>
-                        <td className="py-3 px-4 text-end font-mono text-success tabular-nums">
-                          0.00 {currency}
+                        <td className="py-3 px-4 text-end">
+                          <SarAmount value={0} decimals={2} isAr={isAr} className="font-bold text-success" />
                         </td>
                       </tr>
                     </tbody>
@@ -1458,31 +1468,24 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                       <span className="font-semibold text-ink-soft text-sm">
                         {t("reports.metric_total_revenues")}
                       </span>
-                      <span className="font-mono font-bold text-sm text-success tabular-nums">
-                        {Number(statements.statement_of_activities.total_revenues).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount value={statements.statement_of_activities.total_revenues} decimals={2} isAr={isAr} className="font-bold text-sm text-success" />
                     </div>
                     <div className="flex items-center justify-between py-2 border-b border-line">
                       <span className="font-semibold text-ink-soft text-sm">
                         {t("accounting.Expenses")}
                       </span>
-                      <span className="font-mono font-bold text-sm text-danger tabular-nums">
-                        {Number(statements.statement_of_activities.total_expenses).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount value={statements.statement_of_activities.total_expenses} decimals={2} isAr={isAr} className="font-bold text-sm text-danger" />
                     </div>
                     <div className="flex items-center justify-between py-3 px-4 bg-surface rounded-control border border-line shadow-card">
                       <span className="font-bold text-ink text-base">
                         {t("reports.metric_net_surplus")}
                       </span>
-                      <span
-                        className={`font-mono font-bold text-base tabular-nums ${
-                          statements.statement_of_activities.net_surplus_deficit >= 0
-                            ? "text-success"
-                            : "text-danger"
-                        }`}
-                      >
-                        {Number(statements.statement_of_activities.net_surplus_deficit).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount
+                        value={statements.statement_of_activities.net_surplus_deficit}
+                        decimals={2}
+                        isAr={isAr}
+                        className={`font-bold text-base ${statements.statement_of_activities.net_surplus_deficit >= 0 ? "text-success" : "text-danger"}`}
+                      />
                     </div>
                   </div>
                 </div>
@@ -1496,37 +1499,33 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                       <span className="font-semibold text-ink-soft text-sm">
                         {t("reports.metric_total_assets")}
                       </span>
-                      <span className="font-mono font-bold text-sm text-info tabular-nums">
-                        {Number(statements.statement_of_financial_position.total_assets).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount value={statements.statement_of_financial_position.total_assets} decimals={2} isAr={isAr} className="font-bold text-sm text-info" />
                     </div>
                     <div className="flex items-center justify-between py-2 border-b border-line">
                       <span className="font-semibold text-ink-soft text-sm">
                         {t("accounting.Liabilities")}
                       </span>
-                      <span className="font-mono font-bold text-sm text-ink-soft tabular-nums">
-                        {Number(statements.statement_of_financial_position.total_liabilities).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount value={statements.statement_of_financial_position.total_liabilities} decimals={2} isAr={isAr} className="font-bold text-sm text-ink-soft" />
                     </div>
                     <div className="flex items-center justify-between py-2 border-b border-line">
                       <span className="font-semibold text-ink-soft text-sm">
                         {t("reports.metric_net_assets")}
                       </span>
-                      <span className="font-mono font-bold text-sm text-brand tabular-nums">
-                        {Number(statements.statement_of_financial_position.net_assets).toLocaleString()} {currency}
-                      </span>
+                      <SarAmount value={statements.statement_of_financial_position.net_assets} decimals={2} isAr={isAr} className="font-bold text-sm text-brand" />
                     </div>
                     <div className="flex items-center justify-between py-3 px-4 bg-surface rounded-control border border-line shadow-card">
                       <span className="font-bold text-ink text-base">
                         {tr("إجمالي الالتزامات وصافي الأصول", "Total liabilities & net assets")}
                       </span>
-                      <span className="font-mono font-bold text-base text-ink tabular-nums">
-                        {Number(
+                      <SarAmount
+                        value={
                           statements.statement_of_financial_position.total_liabilities +
-                            statements.statement_of_financial_position.net_assets
-                        ).toLocaleString()}{" "}
-                        {currency}
-                      </span>
+                          statements.statement_of_financial_position.net_assets
+                        }
+                        decimals={2}
+                        isAr={isAr}
+                        className="font-bold text-base text-ink"
+                      />
                     </div>
                   </div>
                 </div>

@@ -87,7 +87,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
       sortValue: (r) => r.recipient_email_masked,
       mobileRole: "title",
       render: (r) => (
-        <span dir="ltr" className="font-mono font-medium text-ink block truncate max-w-[145px]" title={r.recipient_email_masked}>
+        <span dir="ltr" className="font-mono font-medium text-ink whitespace-nowrap">
           {r.recipient_email_masked}
         </span>
       ),
