@@ -482,7 +482,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
     { id: "profile", label: t("settings.tab_profile"), icon: Building2 },
     {
       id: "email-logs",
-      label: isAr ? "سجل تسليم البريد" : "Email Delivery Log",
+      label: isAr ? "سجل إرسال البريد" : "Email Send Log",
       icon: Mail,
     },
     {
@@ -977,11 +977,6 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                                 {isAr ? "أُرسلت:" : "Sent:"} {formatArabicDateTime(u.invite_sent_at)}
                               </span>
                             )}
-                            {u.invite_delivered_at && (
-                              <span className="text-[10px] font-mono text-emerald-700 block">
-                                {isAr ? "وصلت:" : "Delivered:"} {formatArabicDateTime(u.invite_delivered_at)}
-                              </span>
-                            )}
                             {u.invite_accepted_at && (
                               <span className="text-[10px] font-mono text-brand font-bold block">
                                 {isAr ? "قُبلت:" : "Accepted:"} {formatArabicDateTime(u.invite_accepted_at)}
@@ -1020,13 +1015,19 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <Badge tone={u.is_active ? "success" : "neutral"}>
-                            {u.is_active
-                              ? t("hr.status_active")
-                              : isAr
-                              ? "غير نشط"
-                              : "Inactive"}
-                          </Badge>
+                          {u.invite_status === "sent" && !u.invite_accepted_at ? (
+                            <Badge tone="warning">
+                              {isAr ? "بانتظار قبول الدعوة" : "Pending Invite"}
+                            </Badge>
+                          ) : (
+                            <Badge tone={u.is_active ? "success" : "neutral"}>
+                              {u.is_active
+                                ? t("hr.status_active")
+                                : isAr
+                                ? "غير نشط"
+                                : "Inactive"}
+                            </Badge>
+                          )}
                         </td>
                       </tr>
                     ))}

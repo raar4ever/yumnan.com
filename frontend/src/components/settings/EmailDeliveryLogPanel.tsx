@@ -150,7 +150,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
       key: "status",
       label: "كل الحالات",
       options: [
-        { value: "sent", label: "تم الإرسال" },
+        { value: "sent", label: "مُرسل للخادم" },
         { value: "failed", label: "فشل الإرسال" },
       ],
       predicate: (r, val) => r.status === val,
@@ -163,12 +163,20 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
     },
   ];
 
+  const sentCount = logs.filter((r) => r.status === "sent").length;
+  const failedCount = logs.filter((r) => r.status === "failed").length;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Mail className="w-4 h-4 text-brand shrink-0" />
-          <h3 className="text-sm font-semibold text-ink">سجل تسليم البريد الإلكتروني</h3>
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <Mail className="w-4 h-4 text-brand shrink-0" />
+            <h3 className="text-sm font-semibold text-ink">سجل إرسال البريد الإلكتروني</h3>
+          </div>
+          <p className="text-[11px] text-ink-muted">
+            «مُرسل للخادم» يعني قبول خادم البريد للرسالة ولا يؤكد التسليم النهائي لصندوق المستلم.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
@@ -187,6 +195,12 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <Badge tone="info">مُرسل للخادم: {sentCount}</Badge>
+        <Badge tone="neutral">مُسلّم (مؤكد): 0</Badge>
+        <Badge tone="danger">فاشل: {failedCount}</Badge>
       </div>
 
       {feedback && (

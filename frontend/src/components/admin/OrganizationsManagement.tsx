@@ -461,10 +461,12 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
     return matchesSearch;
   });
 
-  const totalCount = tenants.length;
-  const activeCount = tenants.filter((item) => item.subscription_status === "active" && item.is_activated).length;
-  const pendingCount = tenants.filter((item) => item.subscription_status === "pending" || !item.is_activated).length;
-  const suspendedCount = tenants.filter((item) => item.subscription_status === "suspended").length;
+  const realTenants = tenants.filter((item) => !item.is_demo);
+  const demoTenantsCount = tenants.length - realTenants.length;
+  const totalCount = realTenants.length;
+  const activeCount = realTenants.filter((item) => item.subscription_status === "active" && item.is_activated).length;
+  const pendingCount = realTenants.filter((item) => item.subscription_status === "pending" || !item.is_activated).length;
+  const suspendedCount = realTenants.filter((item) => item.subscription_status === "suspended").length;
 
   const getTenantStatusMeta = (item: TenantData): { label: string; tone: BadgeTone } => {
     if (item.subscription_status === "suspended") {

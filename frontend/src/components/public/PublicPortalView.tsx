@@ -183,7 +183,7 @@ export function PublicPortalView({
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [donationAmount, setDonationAmount] = useState<string>("300");
   const [donationCategory, setDonationCategory] = useState<"sadaqah" | "zakat" | "waqf">("sadaqah");
-  const [acceptedTerms, setAcceptedTerms] = useState<boolean>(true);
+  const [acceptedTerms, setAcceptedTerms] = useState<boolean>(false);
   const [donorName, setDonorName] = useState("");
   const [donorPhone, setDonorPhone] = useState("");
   const [donorEmail, setDonorEmail] = useState("");
@@ -1264,6 +1264,14 @@ export function PublicPortalView({
                 </p>
                 <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
                   {Number(portalData.transparency.aid_disbursed_total || 0).toLocaleString()} {t("common.sar")}
+                </p>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
+                <p className="text-2xs text-zinc-500 font-semibold">
+                  {locale === "ar" ? "إيرادات الأوقاف (منفصلة عن التبرعات)" : "Waqf Revenue (separate)"}
+                </p>
+                <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
+                  {Number((portalData.transparency as { waqf_rent_collected?: number }).waqf_rent_collected || 0).toLocaleString()} {t("common.sar")}
                 </p>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">

@@ -46,10 +46,11 @@ class DashboardController extends Controller
             ->where('is_active', true)
             ->sum('allocated_budget');
 
-        // Cash balance derived strictly from Cash & Bank leaf accounts (1101, 1102, 1103) — excluding 1104 Inventory
+        // Cash balance derived strictly from POSTED Cash & Bank leaf accounts (1101, 1102, 1103) — excluding 1104 Inventory
         $availableCashBalance = (float) \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('journal_entries.tenant_id', $tenantId)
+            ->where('journal_entries.status', 'posted')
             ->where('chart_of_accounts.account_type', 'asset')
             ->where(function ($q) {
                 $q->where('chart_of_accounts.account_code', 'like', '1101%')
@@ -107,32 +108,75 @@ class DashboardController extends Controller
             'financial' => $dimAvg(['financial', 'financial_safety', 'financial_integrity']),
         ];
 
-        // Real 6-month cashflow series from ReceiptVoucher & PaymentVoucher (2 grouped queries instead of 12)
-        $windowStart = \Carbon\Carbon::now()->subMonths(5)->startOfMonth()->toDateString();
-        $windowEnd = \Carbon\Carbon::now()->endOfMonth()->toDateString();
-
-        $donationsByMonth = ReceiptVoucher::where('tenant_id', $tenantId)
-            ->where('status', 'confirmed')
-            ->whereBetween('voucher_date', [$windowStart, $windowEnd])
-            ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
-            ->groupBy('ym')
-            ->pluck('total', 'ym');
-
-        $aidByMonth = PaymentVoucher::where('tenant_id', $tenantId)
-            ->whereIn('status', ['approved', 'paid'])
-            ->whereBetween('voucher_date', [$windowStart, $windowEnd])
-            ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
-            ->groupBy('ym')
-            ->pluck('total', 'ym');
-
+        // Real time-range cashflow series from ReceiptVoucher (donations) & PaymentVoucher + AidDisbursement
+        $range = (string) $request->query('range', '30d');
         $monthlySeries = [];
-        for ($i = 5; $i >= 0; $i--) {
-            $ym = \Carbon\Carbon::now()->subMonths($i)->format('Y-m');
-            $monthlySeries[] = [
-                'month' => $ym,
-                'donations' => round((float) ($donationsByMonth[$ym] ?? 0), 2),
-                'aid' => round((float) ($aidByMonth[$ym] ?? 0), 2),
-            ];
+        if ($range === '30d') {
+            $start30 = \Carbon\Carbon::now()->subDays(29)->startOfDay()->toDateString();
+            $end30 = \Carbon\Carbon::now()->endOfDay()->toDateString();
+            $donByDay = ReceiptVoucher::where('tenant_id', $tenantId)
+                ->where('status', 'confirmed')
+                ->where('voucher_number', 'not like', 'RV-WQF%')
+                ->whereBetween('voucher_date', [$start30, $end30])
+                ->selectRaw("DATE(voucher_date) as d, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('d')
+                ->pluck('total', 'd');
+            $pvByDay = PaymentVoucher::where('tenant_id', $tenantId)
+                ->whereIn('status', ['approved', 'paid'])
+                ->whereBetween('voucher_date', [$start30, $end30])
+                ->selectRaw("DATE(voucher_date) as d, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('d')
+                ->pluck('total', 'd');
+            $disbByDay = AidDisbursement::where('tenant_id', $tenantId)
+                ->where('status', 'disbursed')
+                ->whereBetween(\Illuminate\Support\Facades\DB::raw('DATE(COALESCE(disbursed_at, created_at))'), [$start30, $end30])
+                ->selectRaw("DATE(COALESCE(disbursed_at, created_at)) as d, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('d')
+                ->pluck('total', 'd');
+            for ($i = 29; $i >= 0; $i--) {
+                $dayIso = \Carbon\Carbon::now()->subDays($i)->toDateString();
+                $parts = explode('-', $dayIso);
+                $monthlySeries[] = [
+                    'month' => "{$parts[2]}/{$parts[1]}",
+                    'donations' => round((float) ($donByDay[$dayIso] ?? 0), 2),
+                    'aid' => round((float) ($pvByDay[$dayIso] ?? 0) + (float) ($disbByDay[$dayIso] ?? 0), 2),
+                ];
+            }
+        } else {
+            $monthsCount = $range === 'year' ? 12 : ($range === 'quarter' ? 3 : 6);
+            $windowStart = \Carbon\Carbon::now()->subMonths($monthsCount - 1)->startOfMonth()->toDateString();
+            $windowEnd = \Carbon\Carbon::now()->endOfMonth()->toDateString();
+
+            $donationsByMonth = ReceiptVoucher::where('tenant_id', $tenantId)
+                ->where('status', 'confirmed')
+                ->where('voucher_number', 'not like', 'RV-WQF%')
+                ->whereBetween('voucher_date', [$windowStart, $windowEnd])
+                ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+
+            $aidByMonth = PaymentVoucher::where('tenant_id', $tenantId)
+                ->whereIn('status', ['approved', 'paid'])
+                ->whereBetween('voucher_date', [$windowStart, $windowEnd])
+                ->selectRaw("DATE_FORMAT(voucher_date, '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+
+            $disbByMonth = AidDisbursement::where('tenant_id', $tenantId)
+                ->where('status', 'disbursed')
+                ->whereBetween(\Illuminate\Support\Facades\DB::raw('DATE(COALESCE(disbursed_at, created_at))'), [$windowStart, $windowEnd])
+                ->selectRaw("DATE_FORMAT(COALESCE(disbursed_at, created_at), '%Y-%m') as ym, COALESCE(SUM(amount), 0) as total")
+                ->groupBy('ym')
+                ->pluck('total', 'ym');
+
+            for ($i = $monthsCount - 1; $i >= 0; $i--) {
+                $ym = \Carbon\Carbon::now()->subMonths($i)->format('Y-m');
+                $monthlySeries[] = [
+                    'month' => $ym,
+                    'donations' => round((float) ($donationsByMonth[$ym] ?? 0), 2),
+                    'aid' => round((float) ($aidByMonth[$ym] ?? 0) + (float) ($disbByMonth[$ym] ?? 0), 2),
+                ];
+            }
         }
 
         $nextMeeting = GovernanceMeeting::where('tenant_id', $tenantId)
@@ -147,6 +191,9 @@ class DashboardController extends Controller
 
         $spentByCostCenter = $costCenters->isNotEmpty()
             ? \App\Models\JournalEntryLine::join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_entry_lines.account_id')
+                ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+                ->where('journal_entries.tenant_id', $tenantId)
+                ->where('journal_entries.status', 'posted')
                 ->whereIn('journal_entry_lines.cost_center_id', $costCenters->pluck('id'))
                 ->where('chart_of_accounts.account_type', 'expense')
                 ->selectRaw('journal_entry_lines.cost_center_id, COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as s')
@@ -226,7 +273,10 @@ class DashboardController extends Controller
             [
                 'key' => 'profile',
                 'label' => 'استكمال ملف الجمعية (الترخيص والعنوان الوطني والرقم الضريبي)',
-                'done' => !empty($tenant->ngo_name) && (!empty($tenant->license_number) || !empty($tenant->national_address) || !empty($tenant->tax_number)),
+                'done' => !empty($tenant->ngo_name)
+                    && !empty($tenant->license_number)
+                    && !empty($tenant->national_address)
+                    && !empty(trim((string) $tenant->tax_number)),
                 'target_tab' => 'settings',
             ],
             [
@@ -239,17 +289,17 @@ class DashboardController extends Controller
                 'key' => 'budgets',
                 'label' => 'تعيين موازنات مراكز التكلفة والسنة المالية',
                 'done' => $hasBudgetedCc,
-                'target_tab' => 'accounting',
+                'target_tab' => 'accounting:cost_centers',
             ],
             [
                 'key' => 'team',
                 'label' => 'دعوة فريق العمل (محاسب، مدقق، باحث اجتماعي)',
                 'done' => $usersCount > 1,
-                'target_tab' => 'settings',
+                'target_tab' => 'users-permissions',
             ],
             [
                 'key' => 'governance',
-                'label' => 'تحميل وتقييم معايير الحوكمة (المركز الوطني NCNP)',
+                'label' => 'تحميل وتقييم معايير الحوكمة',
                 'done' => $governanceEvaluatedCount > 0,
                 'target_tab' => 'governance',
             ],

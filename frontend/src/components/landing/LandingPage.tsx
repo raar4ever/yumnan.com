@@ -575,7 +575,7 @@ export function LandingPage() {
     {
       qAr: "كيف تضمن المنصة سرية وعزل بيانات كل جمعية أو وقف؟",
       qEn: "How is each organization's data isolated and secured?",
-      aAr: "لكل جمعية أو وقف مساحة مستقلة ومعزولة تماماً، مع نظام صلاحيات دقيق لكل دور وتشفير كامل ونسخ احتياطي دوري.",
+      aAr: "لكل جمعية أو وقف حساب مستقل بصلاحيات دقيقة لكل دور وتشفير لاتصال الموقع.",
       aEn: "Every organization operates in a logically isolated workspace with strict server-enforced role permissions, HTTPS encryption, and scheduled backups.",
     },
     {
@@ -817,19 +817,15 @@ export function LandingPage() {
                 : "Pricing is agreed upon after discussing your organization's needs. Submitting a request carries zero obligation."}
             </p>
 
-            {/* Verifiable Technical Trust Indicators */}
+            {/* Trust Indicators */}
             <div className="pt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm font-semibold text-ink-soft">
               <span className="inline-flex items-center gap-1.5">
                 <Database className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                {isAr ? "عزل بيانات مستقل لكل منظمة" : "Isolated data per organization"}
+                {isAr ? "حساب مستقل لكل منظمة" : "Dedicated workspace per organization"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Lock className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                {isAr ? "صلاحيات أدوار محمية على الخادم" : "Server-enforced role permissions"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Server className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                {isAr ? "نسخ احتياطي دوري وتشفير HTTPS" : "Scheduled backups & HTTPS encryption"}
+                {isAr ? "صلاحيات دقيقة حسب الدور" : "Role-based access control"}
               </span>
             </div>
           </div>

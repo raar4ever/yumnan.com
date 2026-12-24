@@ -39,10 +39,14 @@ class AuditAndNotificationController extends Controller
             });
         }
 
-        $logs = $query->limit(100)->get();
+        $totalCount = (clone $query)->count();
+        $limit = 200;
+        $logs = $query->limit($limit)->get();
 
         return response()->json([
             'logs' => $logs,
+            'total_count' => $totalCount,
+            'limit' => $limit,
             'modules' => [
                 ['id' => 'all', 'label' => 'كافة العمليات'],
                 ['id' => 'financial', 'label' => 'الإدارة المالية'],

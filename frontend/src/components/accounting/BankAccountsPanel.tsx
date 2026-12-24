@@ -195,6 +195,8 @@ export function BankAccountsPanel({
               </div>
               {acc.is_negative ? (
                 <Badge tone="danger">{tr("رصيد سالب", "Negative")}</Badge>
+              ) : !acc.iban || !isValidSaudiIban(acc.iban) ? (
+                <Badge tone="warning">{tr("ناقص آيبان", "Missing IBAN")}</Badge>
               ) : (
                 <Badge tone="success">{tr("سليم", "Healthy")}</Badge>
               )}

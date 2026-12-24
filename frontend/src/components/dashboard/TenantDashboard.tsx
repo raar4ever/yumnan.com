@@ -129,10 +129,10 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
   const [loadError, setLoadError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
 
-  const fetchDashboard = useCallback(async () => {
-    const res = await apiRequest<DashboardResponse>("/tenant/dashboard");
+  const fetchDashboard = useCallback(async (range: TimeRange = timeRange) => {
+    const res = await apiRequest<DashboardResponse>(`/tenant/dashboard?range=${encodeURIComponent(range)}`);
     return res.success && res.data ? res.data : null;
-  }, []);
+  }, [timeRange]);
 
   const handleRefresh = useCallback(async () => {
     setLoading(true);
@@ -428,9 +428,9 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             value={stats ? stats.available_cash_balance.toLocaleString() : "0"}
             unit={t("common.sar")}
             subtext={
-              stats && stats.available_cash_balance > 0
-                ? tr("الفرق بين المقبوضات والمصروفات", "Net receipts minus payouts")
-                : tr("الرصيد النقدي الحالي صفر", "Current cash balance is zero")
+              stats && stats.available_cash_balance < 0
+                ? tr("تنبيه: رصيد نقدي سالب", "Warning: negative cash balance")
+                : tr("صافي أرصدة البنوك والصناديق من القيود المرحّلة", "Posted bank & cash balances")
             }
             icon={<Wallet className="w-4 h-4" />}
             tone="navy"

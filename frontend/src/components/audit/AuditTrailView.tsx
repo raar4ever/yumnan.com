@@ -45,6 +45,8 @@ interface ModuleOption {
 
 interface AuditResponse {
   logs: ActivityLogItem[];
+  total_count?: number;
+  limit?: number;
   modules: ModuleOption[];
 }
 
@@ -142,6 +144,7 @@ function formatTimestamp(value: string): string {
 export function AuditTrailView() {
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
   const [modules, setModules] = useState<ModuleOption[]>([]);
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -161,6 +164,7 @@ export function AuditTrailView() {
       .then((res) => {
         if (cancelled) return;
         setLogs(res.logs || []);
+        setTotalCount(typeof res.total_count === "number" ? res.total_count : (res.logs || []).length);
         if (res.modules && res.modules.length > 0) {
           setModules(res.modules);
         }
@@ -249,7 +253,11 @@ export function AuditTrailView() {
     <div className="space-y-6">
       <PageHeader
         title="سجل النشاط"
-        subtitle="سجل العمليات والتعديلات"
+        subtitle={
+          totalCount !== null && totalCount > logs.length
+            ? `يعرض أحدث ${logs.length} من أصل ${totalCount} سجل`
+            : "سجل العمليات والتعديلات"
+        }
         icon={<ShieldAlert className="w-5 h-5" />}
         actions={
           <>

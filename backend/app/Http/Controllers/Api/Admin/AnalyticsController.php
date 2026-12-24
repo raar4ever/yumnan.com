@@ -200,6 +200,15 @@ class AnalyticsController extends Controller
 
         $setting = PlatformSetting::current();
 
+        $internalViews = (clone $baseQuery)
+            ->where(function ($q) {
+                $q->where('path', 'like', '/dashboard%')
+                  ->orWhere('path', 'like', '/admin%')
+                  ->orWhere('path', 'like', '/login%');
+            })
+            ->count();
+        $publicViews = max(0, $totalViews - $internalViews);
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -208,6 +217,8 @@ class AnalyticsController extends Controller
                 'google_analytics_id' => $setting->google_analytics_id,
                 'kpis' => [
                     'total_views' => $totalViews,
+                    'public_views' => $publicViews,
+                    'internal_views' => $internalViews,
                     'unique_visitors' => $uniqueVisitors,
                     'today_views' => $todayViews,
                     'today_unique' => $todayUnique,

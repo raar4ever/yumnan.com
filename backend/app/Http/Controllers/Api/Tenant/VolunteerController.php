@@ -50,12 +50,15 @@ class VolunteerController extends Controller
                 ->get()
             : collect();
 
+        $oppRates = $opportunities->pluck('economic_value_per_hour', 'id');
         $totalVolunteers = (int) $opportunities->sum('target_volunteers');
-        $totalHours = (int) $opportunities->sum('allocated_hours');
         $loggedHours = round((float) $attendanceLogs->sum('hours_logged'), 2);
-        $totalEconomicImpact = (float) $opportunities->sum(function ($opp) {
-            return $opp->target_volunteers * $opp->allocated_hours * $opp->economic_value_per_hour;
-        });
+        // Hours & economic value strictly from verified actual attendance logs (zero planned estimates)
+        $totalHours = $loggedHours;
+        $totalEconomicImpact = round((float) $attendanceLogs->sum(function ($log) use ($oppRates) {
+            $rate = (float) ($oppRates[$log->opportunity_id] ?? 35.0);
+            return ((float) $log->hours_logged) * $rate;
+        }), 2);
 
         return response()->json([
             'success' => true,
@@ -72,6 +75,7 @@ class VolunteerController extends Controller
                     'pending_registrations' => $registrations->where('status', 'pending')->count(),
                     'active_partnerships' => $partnerships->where('status', 'active')->count(),
                     'total_economic_impact' => $totalEconomicImpact,
+                    'hourly_value_source' => '35 ر.س/ساعة — معيار القيمة الاقتصادية لوزارة الموارد البشرية',
                 ],
             ],
         ]);

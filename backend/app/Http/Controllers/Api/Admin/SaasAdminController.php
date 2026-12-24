@@ -265,7 +265,7 @@ class SaasAdminController extends Controller
             'success' => true,
             'data' => [
                 'plans' => SubscriptionPlan::orderBy('sort_order')->get(),
-                'invoices' => SubscriptionInvoice::with(['tenant:id,ngo_name,license_number,portal_logo_url', 'plan:id,name'])
+                'invoices' => SubscriptionInvoice::with(['tenant:id,ngo_name,license_number,portal_logo_url,is_demo', 'plan:id,name'])
                     ->orderByDesc('issued_at')
                     ->limit(100)
                     ->get(),

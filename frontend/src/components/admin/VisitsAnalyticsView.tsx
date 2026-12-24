@@ -40,6 +40,8 @@ type PeriodKey = "7" | "30" | "90";
 
 interface VisitsKpis {
   total_views: number;
+  public_views?: number;
+  internal_views?: number;
   unique_visitors: number;
   today_views: number;
   today_unique: number;
@@ -198,9 +200,9 @@ export function VisitsAnalyticsView() {
     const clean = (path || "/").split("?")[0];
     if (!isAr) return clean;
     if (clean === "/" || clean === "") return "الصفحة الرئيسية";
-    if (clean === "/login") return "تسجيل الدخول";
-    if (clean === "/dashboard") return "لوحة التحكم";
-    if (clean === "/admin" || clean.startsWith("/admin/")) return "إدارة المنصة";
+    if (clean === "/login") return "تسجيل الدخول (زيارة داخلية)";
+    if (clean === "/dashboard") return "لوحة التحكم (زيارة داخلية)";
+    if (clean === "/admin" || clean.startsWith("/admin/")) return "إدارة المنصة (زيارة داخلية)";
     if (clean === "/privacy") return "سياسة الخصوصية";
     if (clean === "/terms") return "الشروط والأحكام";
     if (clean.startsWith("/portal/beneficiary") || /^\/ngo\/[^/]+\/beneficiary/.test(clean)) return "بوابة المستفيدين";
@@ -249,6 +251,14 @@ export function VisitsAnalyticsView() {
         <KpiCard
           label={tr(`إجمالي الزيارات (${days} يوم)`, `Total Views (${days}d)`)}
           value={(data?.kpis.total_views ?? 0).toLocaleString()}
+          subtext={
+            data?.kpis.internal_views !== undefined
+              ? tr(
+                  `${data.kpis.public_views ?? 0} عامة · ${data.kpis.internal_views} داخلية`,
+                  `${data.kpis.public_views ?? 0} public · ${data.kpis.internal_views} internal`
+                )
+              : undefined
+          }
           icon={<Eye className="w-4 h-4" />}
           tone="navy"
         />

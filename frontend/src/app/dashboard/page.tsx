@@ -320,8 +320,24 @@ export default function DashboardPage() {
     return `${label} | يُمنان`;
   };
 
+  const [accountingSubTab, setAccountingSubTab] = useState<"coa" | "cost_centers">("coa");
+
   // Push section to URL and update document.title dynamically
   const selectTab = (nextTab: string) => {
+    if (nextTab === "accounting:cost_centers") {
+      setAccountingSubTab("cost_centers");
+      setCurrentTab("accounting");
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("section", "accounting");
+        window.history.pushState({}, "", url.toString());
+        document.title = getTabTitle("accounting");
+      }
+      return;
+    }
+    if (nextTab === "accounting") {
+      setAccountingSubTab("coa");
+    }
     setCurrentTab(nextTab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -549,7 +565,7 @@ export default function DashboardPage() {
               {currentTab === "approvals" && <ApprovalsView onNavigate={selectTab} />}
               {currentTab === "accounting" && (
                 <AccountingView
-                  initialTab="coa"
+                  initialTab={accountingSubTab}
                   onSectionSync={(sub) => {
                     if (sub === "reports") selectTab("reports");
                   }}

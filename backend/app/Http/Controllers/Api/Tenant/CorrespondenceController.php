@@ -59,11 +59,14 @@ class CorrespondenceController extends Controller
                     'total_correspondence' => $allRecords->count(),
                     'inward_count' => $allRecords->whereIn('type', ['incoming', 'inward'])->count(),
                     'outward_count' => $allRecords->whereIn('type', ['outgoing', 'outward'])->count(),
+                    'internal_count' => $allRecords->where('type', 'internal')->count(),
                     'urgent_count' => $allRecords->filter(function ($r) {
-                        return in_array($r->urgency_level, ['urgent', 'immediate']) || 
+                        return in_array($r->urgency_level, ['urgent', 'immediate']) ||
                                in_array($r->security_level, ['top_secret', 'confidential']);
                     })->count(),
-                    'pending_action_count' => $allRecords->whereIn('status', ['under_review', 'registered', 'referred'])->count(),
+                    'pending_action_count' => $allRecords->filter(function ($r) {
+                        return !in_array($r->status, ['completed', 'closed', 'archived'], true);
+                    })->count(),
                 ],
             ],
         ]);
