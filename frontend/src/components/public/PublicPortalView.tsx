@@ -35,6 +35,7 @@ interface ProjectItem {
   code: string;
   name: string;
   description?: string | null;
+  cost_center_name?: string | null;
   image_url?: string | null;
   beneficiaries_count?: number;
   allocated_budget: number;
@@ -44,6 +45,8 @@ interface ProjectItem {
   is_campaign?: boolean;
   raised_amount?: number;
   goal_amount?: number;
+  start_date?: string | null;
+  end_date?: string | null;
 }
 
 interface WaqfItem {
@@ -82,6 +85,8 @@ interface PortalData {
   awqaf: WaqfItem[];
   transparency?: {
     donations_total: number;
+    campaigns_donations_total?: number;
+    general_donations_total?: number;
     donations_count: number;
     waqf_rent_collected: number;
     aid_disbursed_total: number;
@@ -195,10 +200,10 @@ export function PublicPortalView({
   slugOrId?: string;
   isDemo?: boolean;
 }) {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const { user } = useAuth();
-  const isAr = locale === "ar";
-  const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const isAr = true;
+  const tr = (ar: string, _en: string) => ar;
 
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const demoMode =
@@ -622,8 +627,10 @@ export function PublicPortalView({
                 {Number(portalData.transparency.donations_total || 0).toLocaleString("en-US")}{" "}
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
               </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
-                {tr("يشمل التبرعات العامة وتبرعات الحملات", "Includes general & campaign donations")}
+              <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums leading-relaxed">
+                {portalData.transparency.general_donations_total !== undefined
+                  ? `منها ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} ر.س تبرعات عامة و${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} ر.س للحملات`
+                  : "يشمل التبرعات العامة وتبرعات الحملات"}
               </p>
             </div>
 
@@ -634,6 +641,9 @@ export function PublicPortalView({
               <p className="text-lg sm:text-xl font-bold text-[#8F6B24] mt-1 tabular-nums">
                 {Number(portalData.transparency.waqf_rent_collected || 0).toLocaleString("en-US")}{" "}
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
+                إيجارات وعوائد الأوقاف المحصّلة (منفصلة عن التبرعات)
               </p>
             </div>
 
@@ -740,7 +750,7 @@ export function PublicPortalView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {portalData.projects.map((proj) => {
+                {portalData.projects.map((proj, idx) => {
                   const isSelected = selectedCampaignId === proj.id;
                   const goal = Number(proj.goal_amount ?? proj.allocated_budget ?? 0);
                   const raised = Number(proj.raised_amount ?? proj.spent_amount ?? 0);
@@ -750,6 +760,23 @@ export function PublicPortalView({
                       : Math.max(0, goal - raised);
                   const pct = Math.min(100, Math.max(0, Number(proj.completion_percentage) || 0));
                   const benCount = Number(proj.beneficiaries_count || 0);
+
+                  const fallbackCovers = [
+                    "/images/campaigns/family-care.jpg",
+                    "/images/campaigns/community-support.jpg",
+                  ];
+                  const titleText = proj.name || "";
+                  const coverSrc =
+                    proj.image_url ||
+                    (titleText.includes("تعليم") || titleText.includes("يتيم") || titleText.includes("أيتام") || titleText.includes("تأهيل")
+                      ? "/images/campaigns/community-support.jpg"
+                      : fallbackCovers[idx % fallbackCovers.length]);
+
+                  const campaignDesc =
+                    proj.description?.trim() ||
+                    (proj.cost_center_name
+                      ? `حملة مخصصة لدعم برنامج «${proj.cost_center_name}» ومستفيدي الجمعية.`
+                      : "حملة خيرية لدعم برامج الجمعية وتغطية احتياجات المستفيدين.");
 
                   return (
                     <article
@@ -761,62 +788,28 @@ export function PublicPortalView({
                       }`}
                     >
                       <div>
-                        {/* Campaign Image / Refined Visual Cover (Zero duplicate title text) */}
-                        <div className="h-36 relative overflow-hidden bg-gradient-to-br from-[#102A43] via-[#1A3B5C] to-[#0D2238]">
-                          {proj.image_url ? (
-                            <img
-                              src={proj.image_url}
-                              alt={proj.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full relative flex items-center justify-center">
-                              <svg
-                                viewBox="0 0 400 160"
-                                className="w-full h-full object-cover opacity-35"
-                                aria-hidden="true"
-                              >
-                                <defs>
-                                  <pattern
-                                    id={`geo-${proj.id}`}
-                                    width="40"
-                                    height="40"
-                                    patternUnits="userSpaceOnUse"
-                                  >
-                                    <path
-                                      d="M20 0 L40 20 L20 40 L0 20 Z"
-                                      fill="none"
-                                      stroke="#C8A45D"
-                                      strokeWidth="0.8"
-                                    />
-                                  </pattern>
-                                </defs>
-                                <rect width="400" height="160" fill={`url(#geo-${proj.id})`} />
-                                <circle cx="200" cy="80" r="46" fill="none" stroke="#C8A45D" strokeWidth="1.2" />
-                                <circle cx="200" cy="80" r="28" fill="none" stroke="#E5D5B0" strokeWidth="0.9" />
-                              </svg>
-                              <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-[#C8A45D]/50 flex items-center justify-center backdrop-blur-xs">
-                                  <Heart className="w-6 h-6 text-[#E5C67B]" />
-                                </div>
-                              </div>
-                              <span className="absolute top-3 start-3 px-2.5 py-0.5 rounded-full bg-white/10 border border-[#C8A45D]/40 text-[#E5D5B0] text-[11px] font-semibold">
-                                {proj.code}
-                              </span>
-                            </div>
-                          )}
+                        {/* Real Editorial Campaign Photo */}
+                        <div className="h-44 relative overflow-hidden bg-[#102A43]">
+                          <img
+                            src={coverSrc}
+                            alt={proj.name}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#102A43]/45 via-transparent to-transparent pointer-events-none" />
+                          <span className="absolute top-3 start-3 px-2.5 py-0.5 rounded-full bg-[#102A43]/85 border border-[#C8A45D]/50 text-[#E5D5B0] text-[11px] font-semibold backdrop-blur-xs">
+                            {proj.code}
+                          </span>
                         </div>
 
                         <div className="p-5 space-y-4">
-                          <div className="space-y-1">
+                          <div className="space-y-1.5">
                             <h3 className="text-sm font-bold text-[#102A43] leading-snug">
                               {proj.name}
                             </h3>
-                            {proj.description && (
-                              <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
-                                {proj.description}
-                              </p>
-                            )}
+                            <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
+                              {campaignDesc}
+                            </p>
                           </div>
 
                           {/* Progress bar */}
@@ -838,22 +831,32 @@ export function PublicPortalView({
                             </div>
                           </div>
 
-                          {/* Collected & Campaign-Specific Beneficiaries */}
-                          <div className="flex items-center justify-between text-xs pt-1 border-t border-[#F2EFE8] tabular-nums">
-                            <span className="text-zinc-600">
-                              {tr("تم جمع:", "Raised:")}{" "}
-                              <strong className="text-[#102A43]">
-                                {raised.toLocaleString("en-US")} {t("common.sar")}
-                              </strong>
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-zinc-600 font-medium">
-                              <Users className="w-3.5 h-3.5 text-[#8F6B24]" />
-                              <span>
-                                {benCount > 0
-                                  ? `${benCount.toLocaleString("en-US")} ${tr("مستفيد", "beneficiaries")}`
-                                  : tr("غير محدد للحملة", "Not specified")}
+                          {/* Collected, Beneficiaries & End Date */}
+                          <div className="space-y-2 pt-2 border-t border-[#F2EFE8] text-xs tabular-nums">
+                            <div className="flex items-center justify-between">
+                              <span className="text-zinc-600">
+                                {tr("تم جمع:", "Raised:")}{" "}
+                                <strong className="text-[#102A43]">
+                                  {raised.toLocaleString("en-US")} {t("common.sar")}
+                                </strong>
                               </span>
-                            </span>
+                              <span className="inline-flex items-center gap-1 text-zinc-600 font-medium">
+                                <Users className="w-3.5 h-3.5 text-[#8F6B24]" />
+                                <span>
+                                  {benCount > 0
+                                    ? `${benCount.toLocaleString("en-US")} مستفيد`
+                                    : "غير محدد للحملة"}
+                                </span>
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                              <Calendar className="w-3.5 h-3.5 text-[#8F6B24] shrink-0" />
+                              <span>
+                                {proj.end_date
+                                  ? `موعد الانتهاء: ${formatArabicDate(proj.end_date)}`
+                                  : "موعد الانتهاء: حملة مفتوحة"}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1950,8 +1953,8 @@ export function PublicPortalView({
         </div>
       )}
 
-      {/* 8. VOLUNTEERING SECTION ONLY ONCE AT THE BOTTOM OF THE PAGE */}
-      {portalData && portalData.tenant.id > 0 && (
+      {/* 8. VOLUNTEERING SECTION ONLY ONCE AT THE BOTTOM OF THE MAIN VIEW (NOT REPEATED UNDER OTHER TABS) */}
+      {activeTab === "donate" && portalData && portalData.tenant.id > 0 && (
         <PublicVolunteerCard tenantId={portalData.tenant.id} isAr={isAr} />
       )}
     </div>

@@ -72,6 +72,7 @@ class PublicPortalController extends Controller
                     'code' => $c->code,
                     'name' => $c->title,
                     'description' => $c->description,
+                    'cost_center_name' => $c->costCenter?->center_name,
                     'image_url' => $c->image_url ?? null,
                     'beneficiaries_count' => (int) ($c->beneficiaries_count ?? 0),
                     'allocated_budget' => (float) $c->goal_amount,
@@ -128,8 +129,14 @@ class PublicPortalController extends Controller
             + (float) \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->sum('amount'),
             2
         );
+        $donationsTotal = round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->sum('amount'), 2);
+        $campaignsDonationsTotal = round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->whereNotNull('campaign_id')->sum('amount'), 2);
+        $generalDonationsTotal = round(max(0, $donationsTotal - $campaignsDonationsTotal), 2);
+
         $transparency = [
-            'donations_total' => round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->sum('amount'), 2),
+            'donations_total' => $donationsTotal,
+            'campaigns_donations_total' => $campaignsDonationsTotal,
+            'general_donations_total' => $generalDonationsTotal,
             'donations_count' => ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->count(),
             'waqf_rent_collected' => round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'like', 'RV-WQF%')->sum('amount'), 2),
             'aid_disbursed_total' => $aidDisbursedTotal,

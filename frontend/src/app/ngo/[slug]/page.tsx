@@ -14,7 +14,7 @@ function PublicNgoContent() {
   const router = useRouter();
   const { locale } = useLanguage();
   const { user } = useAuth();
-  const isAr = locale === "ar";
+  const isAr = true;
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug || "1");
