@@ -94,6 +94,10 @@ export function Header({
   const { user, tenant, logout } = useAuth();
   const isSuperAdmin = user?.user_type === "super_admin";
   const isTenantContext = !isSuperAdmin || Boolean(tenant) || !currentTab.startsWith("admin-");
+  const displayUserName =
+    locale === "ar" && user?.name?.trim().toLowerCase() === "super admin platform"
+      ? "مدير المنصة"
+      : user?.name;
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -207,7 +211,7 @@ export function Header({
           type="button"
           onClick={onToggleSidebar}
           className="lg:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 transition-colors cursor-pointer"
-          aria-label="Toggle menu"
+          aria-label={locale === "ar" ? "فتح القائمة" : "Toggle menu"}
         >
           <Menu className="w-4 h-4" />
         </button>
@@ -333,14 +337,14 @@ export function Header({
             type="button"
             onClick={() => setIsAccountMenuOpen((prev) => !prev)}
             className="flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 transition-colors cursor-pointer"
-            aria-label="Account menu"
+            aria-label={locale === "ar" ? "قائمة الحساب" : "Account menu"}
           >
             <div className="w-7 h-7 rounded-lg bg-brand text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {user?.name?.charAt(0)?.toUpperCase() || (locale === "ar" ? "ي" : "Y")}
+              {displayUserName?.charAt(0)?.toUpperCase() || (locale === "ar" ? "ي" : "Y")}
             </div>
             <div className="hidden md:flex flex-col text-start min-w-0">
               <span dir="auto" className="text-xs font-semibold text-ink truncate max-w-40 leading-tight text-start">
-                {user?.name}
+                {displayUserName}
               </span>
               <span dir="ltr" className="text-2xs text-ink-muted truncate max-w-40 leading-tight text-start">
                 {user?.email}
@@ -353,7 +357,7 @@ export function Header({
             <div className="absolute end-0 mt-2 w-64 bg-surface rounded-card border border-line shadow-[var(--shadow-pop)] py-2 z-50">
               {/* User Info */}
               <div className="px-3.5 py-2 border-b border-zinc-100">
-                <p className="text-xs font-bold text-zinc-900 truncate">{user?.name}</p>
+                <p className="text-xs font-bold text-zinc-900 truncate">{displayUserName}</p>
                 <p className="text-2xs text-zinc-500 truncate">{user?.email}</p>
                 {tenant && !isSuperAdmin && (
                   <div className="mt-2 flex items-center gap-1.5 text-2xs font-medium">

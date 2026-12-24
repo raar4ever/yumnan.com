@@ -25,7 +25,7 @@ class TenantProvisioningService
             $assets = ChartOfAccount::create([
                 'tenant_id' => $tenant->id,
                 'account_code' => '1000',
-                'account_name' => 'الأصول (Assets)',
+                'account_name' => 'الأصول',
                 'account_type' => 'asset',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,
@@ -35,7 +35,7 @@ class TenantProvisioningService
             $liabilities = ChartOfAccount::create([
                 'tenant_id' => $tenant->id,
                 'account_code' => '2000',
-                'account_name' => 'الخصوم والالتزامات (Liabilities)',
+                'account_name' => 'الخصوم والالتزامات',
                 'account_type' => 'liability',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,
@@ -45,7 +45,7 @@ class TenantProvisioningService
             $netAssets = ChartOfAccount::create([
                 'tenant_id' => $tenant->id,
                 'account_code' => '3000',
-                'account_name' => 'صافي الأصول (Net Assets)',
+                'account_name' => 'صافي الأصول',
                 'account_type' => 'net_asset',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,
@@ -55,7 +55,7 @@ class TenantProvisioningService
             $revenues = ChartOfAccount::create([
                 'tenant_id' => $tenant->id,
                 'account_code' => '4000',
-                'account_name' => 'التبرعات والإيرادات (Revenues)',
+                'account_name' => 'التبرعات والإيرادات',
                 'account_type' => 'revenue',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,
@@ -65,7 +65,7 @@ class TenantProvisioningService
             $expenses = ChartOfAccount::create([
                 'tenant_id' => $tenant->id,
                 'account_code' => '5000',
-                'account_name' => 'المصروفات والبرامج (Expenses)',
+                'account_name' => 'المصروفات والبرامج',
                 'account_type' => 'expense',
                 'restriction_type' => 'unrestricted',
                 'level' => 1,

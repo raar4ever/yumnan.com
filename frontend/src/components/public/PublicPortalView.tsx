@@ -1323,8 +1323,18 @@ export function PublicPortalView({
                   </div>
 
                   <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
-                    <span className="text-2xs text-zinc-400 uppercase font-mono">
-                      {doc.document_type}
+                    <span className="text-2xs text-zinc-500 font-medium">
+                      {locale === "ar"
+                        ? ({
+                            financial_report: "تقرير مالي",
+                            governance_policy: "سياسة الحوكمة",
+                            annual_report: "تقرير سنوي",
+                            financial_audit: "مراجعة مالية",
+                            bylaws: "اللائحة الأساسية",
+                            board_formation: "تشكيل المجلس",
+                            ncnp_license: "شهادة الترخيص",
+                          } as Record<string, string>)[doc.document_type] || "مستند"
+                        : doc.document_type}
                     </span>
                     <a
                       href={doc.file_url || "#"}
@@ -1467,7 +1477,7 @@ export function PublicPortalView({
           </div>
         </div>
       )}
-      {portalData?.tenant?.id && (
+      {portalData && portalData.tenant.id > 0 && (
         <PublicVolunteerCard tenantId={portalData.tenant.id} isAr={locale === "ar"} />
       )}
     </div>

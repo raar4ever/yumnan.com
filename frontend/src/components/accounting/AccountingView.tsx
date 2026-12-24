@@ -662,7 +662,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
               <span>{acc.account_code}</span>
             </span>
           </td>
-          <td className="py-3 px-4 font-semibold text-ink text-sm">{acc.account_name}</td>
+          <td className="py-3 px-4 font-semibold text-ink text-sm">{cleanAccName(acc.account_name)}</td>
           <td className="py-3 px-4">
             <Badge tone={typeMeta.tone}>{typeMeta.label}</Badge>
           </td>
@@ -690,12 +690,19 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
     );
   };
 
+  const cleanAccName = (name?: string | null) =>
+    isAr
+      ? String(name || "").replace(/\s*\((Assets|Liabilities|Net Assets|Revenues|Expenses)\)/gi, "").trim()
+      : String(name || "");
+
+  const isReportsView = activeTab === "reports";
+
   return (
     <div className="space-y-6">
       {/* Header & Main Actions */}
       <PageHeader
-        title={t("accounting.title")}
-        subtitle={t("accounting.subtitle")}
+        title={isReportsView ? t("reports.title") : t("accounting.title")}
+        subtitle={isReportsView ? t("reports.subtitle") : t("accounting.subtitle")}
         icon={<BookOpen className="w-5 h-5" />}
         actions={
           <>
@@ -706,10 +713,10 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
             <Button
               variant="secondary"
               onClick={handleExportCsv}
-              title={tr("تصدير Excel", "Export Excel")}
+              title={tr("تصدير جدول", "Export table")}
             >
               <Download className="w-4 h-4 text-brand" />
-              <span className="hidden sm:inline">{tr("تصدير Excel", "Export Excel")}</span>
+              <span className="hidden sm:inline">{tr("تصدير جدول", "Export table")}</span>
             </Button>
             <Button
               variant="secondary"
@@ -741,6 +748,9 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
+              lang={isAr ? "ar-SA" : "en-US"}
+              title={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
+              placeholder={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
               aria-label={tr("تاريخ إقفال الفترة المالية", "Fiscal lock date")}
               value={fiscalLockDate}
               onChange={(e) => setFiscalLockDate(e.target.value || "")}
@@ -1300,7 +1310,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                         <tr key={line.id ?? idx} className="hover:bg-surface-muted/40">
                           <td className="py-2 px-3 font-semibold text-ink whitespace-nowrap">
                             {line.account_code ? `${line.account_code} - ` : ""}
-                            {line.account_name}
+                            {cleanAccName(line.account_name)}
                           </td>
                           <td className="py-2 px-3 text-ink-soft whitespace-nowrap">
                             {line.cost_center_name || "—"}
@@ -1455,7 +1465,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                             <td className="py-2.5 px-4 font-mono font-bold text-ink text-xs">
                               {row.account_code}
                             </td>
-                            <td className="py-2.5 px-4 font-medium text-ink">{row.account_name}</td>
+                            <td className="py-2.5 px-4 font-medium text-ink">{cleanAccName(row.account_name)}</td>
                             <td className="py-2.5 px-4">
                               <Badge tone={rowTypeMeta.tone}>{rowTypeMeta.label}</Badge>
                             </td>
@@ -1601,6 +1611,9 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
             <Field label={t("accounting.entry_date")} required>
               <Input
                 type="date"
+              lang={isAr ? "ar-SA" : "en-US"}
+              title={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
+              placeholder={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
                 required
                 className="font-mono"
                 value={entryForm.entry_date}
@@ -1663,7 +1676,7 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                           const isParent = (acc.children && acc.children.length > 0) || acc.level < 2;
                           return (
                             <option key={acc.id} value={acc.id} disabled={isParent}>
-                              {acc.account_code} - {acc.account_name}
+                              {acc.account_code} - {cleanAccName(acc.account_name)}
                               {isParent ? tr(" (رئيسي — غير قابل للترحيل)", " (Header — non-postable)") : ""}
                             </option>
                           );

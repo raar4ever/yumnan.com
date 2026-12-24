@@ -176,8 +176,29 @@ export function VisitsAnalyticsView() {
   };
 
   const sourceLabel = (s: string) => {
-    if (s.toLowerCase() === "direct") return tr("مباشر", "Direct");
+    const low = (s || "").trim().toLowerCase();
+    if (!low || low === "direct") return tr("زيارة مباشرة", "Direct");
+    if (low === "other" || low === "unknown") return tr("أخرى", "Other");
     return s;
+  };
+
+  const browserLabel = (b?: string | null) => {
+    const low = (b || "").trim().toLowerCase();
+    if (!low || low === "other" || low === "unknown") return tr("أخرى", "Other");
+    return b as string;
+  };
+
+  const pageLabel = (path: string) => {
+    const clean = (path || "/").split("?")[0];
+    if (!isAr) return clean;
+    if (clean === "/" || clean === "") return "الصفحة الرئيسية";
+    if (clean === "/login") return "تسجيل الدخول";
+    if (clean === "/dashboard") return "لوحة التحكم";
+    if (clean === "/privacy") return "سياسة الخصوصية";
+    if (clean === "/terms") return "الشروط والأحكام";
+    if (/^\/ngo\/[^/]+\/beneficiary/.test(clean)) return "بوابة المستفيدين";
+    if (/^\/ngo\/[^/]+/.test(clean)) return "بوابة الشفافية";
+    return clean;
   };
 
   const hasDevicesOrBrowsers = (data?.devices?.length ?? 0) > 0 || (data?.browsers?.length ?? 0) > 0;
@@ -340,8 +361,8 @@ export function VisitsAnalyticsView() {
               {data.top_pages.map((p) => (
                 <div key={p.path} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-mono font-semibold text-ink truncate" dir="ltr">
-                      {p.path}
+                    <span className="font-semibold text-ink truncate" title={p.path}>
+                      {pageLabel(p.path)}
                     </span>
                     <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
                       <span className="font-bold text-brand">{p.views}</span>
@@ -422,7 +443,7 @@ export function VisitsAnalyticsView() {
                 <div className="flex flex-wrap gap-2">
                   {(data?.browsers || []).map((b) => (
                     <Badge key={b.browser} tone="neutral">
-                      <span>{b.browser}</span>
+                      <span>{browserLabel(b.browser)}</span>
                       <span className="font-mono text-ink-muted tabular-nums">{b.views}</span>
                     </Badge>
                   ))}
@@ -468,8 +489,8 @@ export function VisitsAnalyticsView() {
               <tbody className="divide-y divide-line">
                 {recentVisits.map((v) => (
                   <tr key={v.id} className="hover:bg-surface-muted/60">
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-brand" dir="ltr">
-                      {v.path}
+                    <td className="py-3 px-4 text-xs font-semibold text-brand" title={v.path}>
+                      {pageLabel(v.path)}
                     </td>
                     <td className="py-3 px-4 text-xs text-ink-soft">
                       {sourceLabel(v.utm_source || v.referrer_host || "direct")}
@@ -480,8 +501,8 @@ export function VisitsAnalyticsView() {
                         {deviceLabel(v.device_type)}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-xs text-ink-muted font-mono">
-                      {[v.browser, v.os].filter(Boolean).join(" / ") || "—"}
+                    <td className="py-3 px-4 text-xs text-ink-muted">
+                      {[browserLabel(v.browser), browserLabel(v.os)].filter(Boolean).join(" / ") || "—"}
                     </td>
                     <td className="py-3 px-4 text-end text-xs font-mono text-ink-muted tabular-nums" dir="ltr">
                       {formatRiyadhDateTime(v.created_at, isAr ? "ar-SA" : "en-US")}
