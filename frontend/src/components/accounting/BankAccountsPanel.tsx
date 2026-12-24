@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../../lib/api";
+import { SarAmount } from "../../lib/formatMoney";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
@@ -197,17 +198,12 @@ export function BankAccountsPanel({
             </div>
             <div className="flex items-baseline justify-between pt-2 border-t border-line text-xs">
               <span className="text-ink-muted">{tr("الرصيد الدفتري", "GL Balance")}</span>
-              <span
-                className={`font-mono font-bold tabular-nums ${
-                  acc.is_negative ? "text-danger" : "text-ink"
-                }`}
-              >
-                {Number(acc.current_balance).toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{" "}
-                {currency}
-              </span>
+              <SarAmount
+                value={acc.current_balance}
+                decimals={2}
+                isAr={isAr}
+                className={acc.is_negative ? "font-bold text-danger" : "font-bold text-ink"}
+              />
             </div>
           </div>
         ))}

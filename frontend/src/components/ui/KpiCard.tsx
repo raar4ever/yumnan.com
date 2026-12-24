@@ -55,11 +55,15 @@ export function KpiCard({
         {loading ? (
           <div className="h-7 w-24 rounded-control bg-surface-muted animate-pulse" aria-busy="true" />
         ) : (
-          <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+          <span dir="rtl" className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
             <span
               dir="ltr"
-              style={{ unicodeBidi: "isolate", fontVariantNumeric: "tabular-nums" }}
-              className={`text-2xl font-semibold font-sans tracking-normal leading-tight ${accentTextMap[tone]}`}
+              style={{
+                unicodeBidi: "isolate",
+                fontVariantNumeric: "tabular-nums",
+                fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+              }}
+              className={`text-2xl font-semibold tracking-normal leading-tight ${accentTextMap[tone]}`}
             >
               {displayVal}
             </span>

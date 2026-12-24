@@ -87,19 +87,10 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
       sortValue: (r) => r.recipient_email_masked,
       mobileRole: "title",
       render: (r) => (
-        <span dir="ltr" className="font-mono font-medium text-ink whitespace-nowrap">
+        <span dir="ltr" className="font-mono text-[11px] font-medium text-ink whitespace-nowrap">
           {r.recipient_email_masked}
         </span>
       ),
-    },
-    {
-      key: "purpose",
-      header: "الغرض",
-      nowrap: true,
-      sortable: true,
-      sortValue: (r) => EMAIL_PURPOSE_LABELS[r.purpose] || r.purpose,
-      mobileRole: "subtitle",
-      render: (r) => <span className="text-ink-soft">{EMAIL_PURPOSE_LABELS[r.purpose] || r.purpose}</span>,
     },
     {
       key: "status",
@@ -117,20 +108,23 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
     },
     {
       key: "subject",
-      header: "الموضوع / سبب الفشل",
+      header: "الغرض والموضوع",
       sortable: true,
       sortValue: (r) => r.error_message || r.subject,
-      mobileRole: "field",
-      mobileLabel: "التفاصيل",
+      mobileRole: "subtitle",
       render: (r) => {
         const text = r.status === "failed" && r.error_message ? r.error_message : r.subject;
+        const purposeText = EMAIL_PURPOSE_LABELS[r.purpose] || r.purpose;
         return (
-          <span
-            className={`block truncate max-w-[140px] xl:max-w-[200px] ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
-            title={text}
-          >
-            {text}
-          </span>
+          <div className="max-w-[165px] xl:max-w-[230px] leading-tight">
+            <span className="text-[10px] font-semibold text-brand block">{purposeText}</span>
+            <span
+              className={`block truncate ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
+              title={text}
+            >
+              {text}
+            </span>
+          </div>
         );
       },
     },
@@ -143,7 +137,11 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
       sortValue: (r) => r.created_at,
       mobileRole: "field",
       mobileLabel: "الوقت",
-      render: (r) => <span className="font-mono text-ink-muted">{formatArabicDateTime(r.created_at)}</span>,
+      render: (r) => (
+        <span dir="ltr" className="font-mono text-[11px] text-ink-muted whitespace-nowrap">
+          {formatArabicDateTime(r.created_at)}
+        </span>
+      ),
     },
   ];
 

@@ -43,8 +43,12 @@ export function SarAmount({
     >
       <span
         dir="ltr"
-        style={{ unicodeBidi: "isolate", fontVariantNumeric: "tabular-nums" }}
-        className="font-sans tracking-normal"
+        style={{
+          unicodeBidi: "isolate",
+          fontVariantNumeric: "tabular-nums",
+          fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}
+        className="tracking-normal"
       >
         {formatNumber(value, decimals)}
       </span>
