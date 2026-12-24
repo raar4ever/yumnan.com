@@ -1,27 +1,21 @@
 "use client";
 
-import React, { Suspense, useEffect } from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { PublicPortalView } from "../../../components/public/PublicPortalView";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useAuth } from "../../../context/AuthContext";
 import { BrandLogo } from "../../../components/ui/BrandLogo";
-import { AlertTriangle, ArrowUpLeft, ArrowUpRight } from "lucide-react";
+import { AlertTriangle, ArrowUpLeft, ArrowUpRight, Globe } from "lucide-react";
 
 function PublicNgoContent() {
   const params = useParams();
   const router = useRouter();
-  const { locale, setLocale } = useLanguage();
+  const { locale, toggleLocale } = useLanguage();
   const { user } = useAuth();
-  const isAr = true;
+  const isAr = locale === "ar";
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
-
-  useEffect(() => {
-    if (locale !== "ar") {
-      setLocale("ar");
-    }
-  }, [locale, setLocale]);
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug || "1");
   const isDemo = slug === "yumnan-demo" || slug.startsWith("demo");
@@ -42,6 +36,15 @@ function PublicNgoContent() {
             >
               {isAr ? "الرئيسية" : "Home"}
             </Link>
+
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E2DDD2] bg-[#FAF9F6] hover:bg-[#F1EDE5] text-xs font-bold text-[#102A43] transition-colors cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#8F6B24]" />
+              <span>{isAr ? "EN" : "العربية"}</span>
+            </button>
 
             <Link
               href={user ? "/dashboard" : "/login"}

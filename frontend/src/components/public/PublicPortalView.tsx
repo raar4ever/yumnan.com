@@ -4,7 +4,6 @@ import React, { useEffect, useState, useRef } from "react";
 import { todayRiyadhIso, formatArabicDate } from "../../lib/formatDate";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import arTranslations from "../../locales/ar.json";
 import { apiRequest } from "../../lib/api";
 import { PublicVolunteerCard } from "./PublicVolunteerCard";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
@@ -77,6 +76,7 @@ interface PortalData {
     tax_number: string;
     national_address: string;
     logo_url?: string | null;
+    is_demo?: boolean;
     governance_score: number | null;
     governance_evaluated_count?: number;
     is_test_mode?: boolean;
@@ -93,6 +93,8 @@ interface PortalData {
     aid_disbursed_total: number;
     beneficiaries_count?: number;
     beneficiaries_served: number;
+    period_start?: string;
+    period_end?: string;
     updated_at?: string;
   };
 }
@@ -201,30 +203,10 @@ export function PublicPortalView({
   slugOrId?: string;
   isDemo?: boolean;
 }) {
-  const { locale, setLocale } = useLanguage();
+  const { t, locale } = useLanguage();
   const { user } = useAuth();
-  const isAr = true;
-  const tr = (ar: string, _en: string) => ar;
-
-  // Always resolve portal copy strictly from Arabic translations so no English strings ever mix in
-  const t = (path: string): string => {
-    const keys = path.split(".");
-    let cur: any = arTranslations;
-    for (const k of keys) {
-      if (cur && typeof cur === "object" && k in cur) {
-        cur = cur[k];
-      } else {
-        return path;
-      }
-    }
-    return typeof cur === "string" ? cur : path;
-  };
-
-  useEffect(() => {
-    if (locale !== "ar") {
-      setLocale("ar");
-    }
-  }, [locale, setLocale]);
+  const isAr = locale === "ar";
+  const tr = (ar: string, en: string) => (isAr ? ar : en);
 
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const demoMode =
@@ -564,6 +546,14 @@ export function PublicPortalView({
   }[giftTheme];
 
   const isTestMode = Boolean(demoMode || portalData?.tenant?.is_test_mode);
+  const rawLicense = String(portalData?.tenant.license_number || "").trim();
+  const isTestLicense =
+    Boolean(demoMode || portalData?.tenant?.is_demo) ||
+    /^(TEST|DEMO|VER|نموذجي)/i.test(rawLicense);
+  const transparencyPeriodStart =
+    portalData?.transparency?.period_start || `01/01/${new Date().getFullYear()}`;
+  const transparencyPeriodEnd =
+    portalData?.transparency?.period_end || transparencyUpdatedDate;
 
   return (
     <div className="space-y-8 font-sans">
@@ -599,7 +589,10 @@ export function PublicPortalView({
               </h1>
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#E5D5B0]">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#C8A45D]/35 font-medium tabular-nums">
-                  {tr("ترخيص رقم:", "License:")} {portalData?.tenant.license_number}
+                  {isTestLicense
+                    ? tr("ترخيص اختباري (غير رسمي):", "Test License (Unofficial):")
+                    : tr("ترخيص رقم:", "License:")}{" "}
+                  {rawLicense || "—"}
                 </span>
                 {onBackToDashboard && user && (
                   <button
@@ -650,8 +643,11 @@ export function PublicPortalView({
               </p>
               <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums leading-relaxed">
                 {portalData.transparency.general_donations_total !== undefined
-                  ? `منها ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} ر.س تبرعات عامة و${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} ر.س للحملات`
-                  : "يشمل التبرعات العامة وتبرعات الحملات"}
+                  ? tr(
+                      `منها ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} ر.س تبرعات عامة و${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} ر.س للحملات`,
+                      `Includes ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} SAR general & ${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} SAR campaign donations`
+                    )
+                  : tr("يشمل التبرعات العامة وتبرعات الحملات", "Includes general & campaign donations")}
               </p>
             </div>
 
@@ -664,7 +660,10 @@ export function PublicPortalView({
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
               </p>
               <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
-                إيجارات وعوائد الأوقاف المحصّلة (منفصلة عن التبرعات)
+                {tr(
+                  "إيجارات وعوائد الأوقاف المحصّلة (منفصلة عن التبرعات)",
+                  "Collected Waqf rental revenue (separate from donations)"
+                )}
               </p>
             </div>
 
@@ -692,16 +691,25 @@ export function PublicPortalView({
             </div>
           </div>
 
-          <div className="mt-3.5 pt-3 border-t border-[#F1EDE5] flex items-center justify-between text-xs text-zinc-500">
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#8F6B24]" />
+          <div className="mt-3.5 pt-3 border-t border-[#F1EDE5] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#8F6B24]" />
+                <span>
+                  {tr("الفترة:", "Period:")}{" "}
+                  <bdi dir="ltr" className="font-semibold text-[#102A43] tabular-nums">
+                    {transparencyPeriodStart} – {transparencyPeriodEnd}
+                  </bdi>
+                </span>
+              </span>
+              <span className="text-zinc-300 hidden sm:inline">•</span>
               <span>
-                {tr("تاريخ التحديث:", "Last updated:")}{" "}
+                {tr("تاريخ التحديث:", "Updated:")}{" "}
                 <bdi dir="ltr" className="font-semibold text-[#102A43] tabular-nums">
                   {transparencyUpdatedDate}
                 </bdi>
               </span>
-            </span>
+            </div>
             <button
               type="button"
               onClick={() => setActiveTab("transparency")}
@@ -782,22 +790,26 @@ export function PublicPortalView({
                   const pct = Math.min(100, Math.max(0, Number(proj.completion_percentage) || 0));
                   const benCount = Number(proj.beneficiaries_count || 0);
 
-                  const fallbackCovers = [
-                    "/images/campaigns/family-care.jpg",
-                    "/images/campaigns/community-support.jpg",
-                  ];
-                  const titleText = proj.name || "";
+                  const titleText = (proj.name || "").toLowerCase();
                   const coverSrc =
                     proj.image_url ||
-                    (titleText.includes("تعليم") || titleText.includes("يتيم") || titleText.includes("أيتام") || titleText.includes("تأهيل")
+                    (titleText.includes("كسوة") ||
+                    titleText.includes("شتاء") ||
+                    titleText.includes("بطاني") ||
+                    titleText.includes("ملابس") ||
+                    titleText.includes("winter") ||
+                    titleText.includes("cloth")
+                      ? "/images/campaigns/winter-clothing.jpg"
+                      : titleText.includes("تعليم") ||
+                        titleText.includes("يتيم") ||
+                        titleText.includes("أيتام") ||
+                        titleText.includes("تأهيل") ||
+                        titleText.includes("educat") ||
+                        titleText.includes("orphan")
                       ? "/images/campaigns/community-support.jpg"
-                      : fallbackCovers[idx % fallbackCovers.length]);
+                      : "/images/campaigns/family-care.jpg");
 
-                  const campaignDesc =
-                    proj.description?.trim() ||
-                    (proj.cost_center_name
-                      ? `تهدف حملة «${proj.name}» إلى جمع ${goal.toLocaleString("en-US")} ر.س لصالح ${proj.cost_center_name}.`
-                      : `تهدف حملة «${proj.name}» إلى جمع ${goal.toLocaleString("en-US")} ر.س لدعم مستفيدي الجمعية.`);
+                  const campaignDesc = proj.description?.trim() || null;
 
                   return (
                     <article
@@ -828,9 +840,15 @@ export function PublicPortalView({
                             <h3 className="text-sm font-bold text-[#102A43] leading-snug">
                               {proj.name}
                             </h3>
-                            <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
-                              {campaignDesc}
-                            </p>
+                            {campaignDesc ? (
+                              <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
+                                {campaignDesc}
+                              </p>
+                            ) : proj.cost_center_name ? (
+                              <p className="text-xs text-zinc-500 leading-relaxed">
+                                {tr("البرنامج:", "Program:")} {proj.cost_center_name}
+                              </p>
+                            ) : null}
                           </div>
 
                           {/* Progress bar */}
@@ -865,8 +883,8 @@ export function PublicPortalView({
                                 <Users className="w-3.5 h-3.5 text-[#8F6B24]" />
                                 <span>
                                   {benCount > 0
-                                    ? `${benCount.toLocaleString("en-US")} مستفيد`
-                                    : "غير محدد للحملة"}
+                                    ? `${benCount.toLocaleString("en-US")} ${tr("مستفيد", "beneficiaries")}`
+                                    : tr("غير محدد للحملة", "Not specified")}
                                 </span>
                               </span>
                             </div>
@@ -874,8 +892,8 @@ export function PublicPortalView({
                               <Calendar className="w-3.5 h-3.5 text-[#8F6B24] shrink-0" />
                               <span>
                                 {proj.end_date
-                                  ? `موعد الانتهاء: ${formatArabicDate(proj.end_date)}`
-                                  : "موعد الانتهاء: حملة مفتوحة"}
+                                  ? `${tr("موعد الانتهاء:", "Ends:")} ${formatArabicDate(proj.end_date)}`
+                                  : tr("موعد الانتهاء: حملة مفتوحة", "End date: Open campaign")}
                               </span>
                             </div>
                           </div>

@@ -133,6 +133,15 @@ class PublicPortalController extends Controller
         $campaignsDonationsTotal = round((float) ReceiptVoucher::where('tenant_id', $tenant->id)->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%')->whereNotNull('campaign_id')->sum('amount'), 2);
         $generalDonationsTotal = round(max(0, $donationsTotal - $campaignsDonationsTotal), 2);
 
+        $earliestVoucherDate = ReceiptVoucher::where('tenant_id', $tenant->id)
+            ->where('status', 'confirmed')
+            ->min('voucher_date');
+        $todayRiyadh = Carbon::now('Asia/Riyadh');
+        $periodStart = $earliestVoucherDate
+            ? Carbon::parse($earliestVoucherDate)->format('d/m/Y')
+            : $todayRiyadh->copy()->startOfYear()->format('d/m/Y');
+        $periodEnd = $todayRiyadh->format('d/m/Y');
+
         $transparency = [
             'donations_total' => $donationsTotal,
             'campaigns_donations_total' => $campaignsDonationsTotal,
@@ -142,7 +151,9 @@ class PublicPortalController extends Controller
             'aid_disbursed_total' => $aidDisbursedTotal,
             'beneficiaries_count' => Beneficiary::where('tenant_id', $tenant->id)->where('status', 'active')->count(),
             'beneficiaries_served' => \App\Models\AidDisbursement::where('tenant_id', $tenant->id)->where('status', 'disbursed')->distinct('beneficiary_id')->count('beneficiary_id'),
-            'updated_at' => Carbon::now('Asia/Riyadh')->format('d/m/Y'),
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'updated_at' => $periodEnd,
         ];
 
         $logoUrl = $tenant->logo_url
@@ -160,6 +171,7 @@ class PublicPortalController extends Controller
                     'tax_number' => $tenant->tax_number,
                     'national_address' => $tenant->national_address,
                     'logo_url' => $logoUrl,
+                    'is_demo' => (bool) $tenant->is_demo,
                     'governance_score' => $governanceScore,
                     'governance_evaluated_count' => $complianceCount,
                     'is_test_mode' => (bool) ($tenant->is_demo || filter_var(env('PAYMENT_TEST_MODE', true), FILTER_VALIDATE_BOOLEAN)),
