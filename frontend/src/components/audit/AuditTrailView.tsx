@@ -98,6 +98,34 @@ function getActorName(name?: string | null): string {
   return cleaned;
 }
 
+const AUDIT_TOKEN_MAP: Record<string, string> = {
+  donation: "تبرع",
+  aid_payout: "صرف مساعدة",
+  reverse: "عكس قيد",
+  manual: "يدوي",
+  salary: "راتب",
+  payroll: "رواتب",
+  full_approval: "اعتماد كامل",
+  partial_approval: "اعتماد جزئي",
+  settings: "إعدادات",
+  in_kind: "عيني",
+  endowment_rent: "إيجار وقف",
+  "system engine": "النظام",
+  ncnp: "المركز الوطني",
+  gosi: "التأمينات الاجتماعية",
+  wps: "حماية الأجور",
+  otp: "رمز تحقق",
+  smtp: "البريد",
+};
+
+function sanitizeAuditDescription(desc?: string | null): string {
+  if (!desc) return "—";
+  return desc.replace(/\(([A-Za-z0-9_ -]+)\)/g, (match, token: string) => {
+    const mapped = AUDIT_TOKEN_MAP[token.trim().toLowerCase()];
+    return mapped ? `(${mapped})` : "";
+  }).replace(/\s{2,}/g, " ").trim();
+}
+
 function getModuleLabel(mod: string, fallback?: string): string {
   return MODULE_LABELS[mod] ?? fallback ?? mod;
 }
@@ -199,7 +227,7 @@ export function AuditTrailView() {
       getActorName(l.user_name),
       getModuleLabel(l.module),
       getActionMeta(l.action).csvLabel,
-      l.description,
+      sanitizeAuditDescription(l.description),
       l.ip_address || "127.0.0.1",
     ]);
     exportToCsv("سجل_التدقيق_والرقابة_الداخلية_يمنان", headers, rows);
@@ -381,11 +409,14 @@ export function AuditTrailView() {
               sortable: true,
               sortValue: (log) => log.description,
               mobileRole: "field",
-              render: (log) => (
-                <span className="block truncate max-w-[280px] text-ink-soft" title={log.description}>
-                  {log.description}
-                </span>
-              ),
+              render: (log) => {
+                const cleanDesc = sanitizeAuditDescription(log.description);
+                return (
+                  <span className="block truncate max-w-[280px] text-ink-soft" title={cleanDesc}>
+                    {cleanDesc}
+                  </span>
+                );
+              },
             },
           ] as DataTableColumn<ActivityLogItem>[]
         }

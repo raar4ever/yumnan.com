@@ -92,7 +92,7 @@ export function BeneficiaryQuickQrBar() {
                 size="xs"
               />
               <span className="text-xs sm:text-sm font-bold text-ink truncate">
-                رابط تسجيل المستفيدين وQR
+                رابط تسجيل المستفيدين
               </span>
               <HelpTip text="رابط خاص بالجمعية لتسجيل المستفيدين ومتابعة ملفاتهم وأكواد الاستلام." />
             </div>

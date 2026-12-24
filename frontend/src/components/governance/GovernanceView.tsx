@@ -829,7 +829,7 @@ export function GovernanceView() {
                   }}
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{tr("تحميل معايير المركز الوطني (NCNP)", "Load NCNP Standards")}</span>
+                  <span>{tr("تحميل معايير المركز الوطني", "Load Governance Standards")}</span>
                 </Button>
               }
             />

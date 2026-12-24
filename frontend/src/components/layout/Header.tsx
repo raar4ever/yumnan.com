@@ -335,7 +335,7 @@ export function Header({
             aria-label="Account menu"
           >
             <div className="w-7 h-7 rounded-lg bg-brand text-white flex items-center justify-center text-xs font-bold shrink-0">
-              {user?.name?.charAt(0)?.toUpperCase() || "Y"}
+              {user?.name?.charAt(0)?.toUpperCase() || (locale === "ar" ? "ي" : "Y")}
             </div>
             <div className="hidden md:flex flex-col text-start min-w-0">
               <span dir="auto" className="text-xs font-semibold text-ink truncate max-w-40 leading-tight text-start">

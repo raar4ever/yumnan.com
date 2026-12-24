@@ -118,7 +118,7 @@ export function ComplianceCalendarPanel({
         <div>
           <h3 className="text-sm font-bold text-ink flex items-center gap-2">
             <Calendar className="w-4 h-4 text-brand" />
-            <span>{tr("تقويم الامتثال والالتزامات التنظيمية (NCNP)", "NCNP Compliance & Obligations Calendar")}</span>
+            <span>{tr("تقويم الالتزامات", "Compliance Calendar")}</span>
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
             {tr("متابعة مواعيد الترخيص، الجمعية العمومية، القوائم المالية، وتقارير المركز الوطني.", "Track license renewals, general assembly, audited financials, and NCNP filings.")}

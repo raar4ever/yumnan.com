@@ -444,11 +444,6 @@ export default function DashboardPage() {
                       {ROLE_LABELS_AR[activeRole] || activeRole}
                     </span>
                   </div>
-                  <p className="text-xs text-sky-300 mt-0.5">
-                    {activeRole !== "admin"
-                      ? `معاينة بصلاحيات (${ROLE_LABELS_AR[activeRole] || activeRole}).`
-                      : t("admin.inspecting_desc")}
-                  </p>
                 </div>
               </div>
 
