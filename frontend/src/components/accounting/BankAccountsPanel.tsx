@@ -143,7 +143,13 @@ export function BankAccountsPanel({
             <Plus className="w-3.5 h-3.5" />
             <span>{tr("إضافة حساب بنكي", "Add Bank Account")}</span>
           </Button>
-          <Button size="icon" variant="secondary" onClick={load} aria-label="refresh">
+          <Button
+            size="icon"
+            variant="secondary"
+            onClick={load}
+            aria-label={tr("تحديث البيانات", "Refresh data")}
+            title={tr("تحديث البيانات", "Refresh data")}
+          >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
