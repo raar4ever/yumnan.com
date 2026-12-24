@@ -1251,16 +1251,23 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
                   },
                 };
               } else if (je.status === "posted" && je.entry_type !== "reversing") {
-                secondary.push({
+                primary = {
                   id: "reverse",
                   label: tr("عكس القيد", "Reverse"),
-                  icon: <RotateCcw className="w-3.5 h-3.5 text-danger" />,
+                  icon: <RotateCcw className="w-3.5 h-3.5" />,
                   tone: "danger",
                   onClick: () => {
                     setReverseError(null);
                     setReverseModal({ id: je.id, entry_number: je.entry_number, reason: "" });
                   },
-                });
+                };
+              } else {
+                primary = {
+                  id: "details",
+                  label: tr("مرحّل", "Posted"),
+                  disabled: true,
+                  onClick: () => {},
+                };
               }
 
               return { primary, secondary };

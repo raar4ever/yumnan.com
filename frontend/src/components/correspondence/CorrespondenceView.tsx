@@ -508,105 +508,92 @@ export function CorrespondenceView() {
         />
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <KpiCard
             label={t("correspondence.metric_total")}
             value={data?.metrics.total_correspondence ?? 0}
+            loading={loading}
             icon={<FileText className="w-5 h-5" />}
             tone="navy"
           />
           <KpiCard
             label={t("correspondence.metric_inward")}
             value={data?.metrics.inward_count ?? 0}
+            loading={loading}
             icon={<Inbox className="w-5 h-5" />}
             tone="sky"
           />
           <KpiCard
             label={t("correspondence.metric_outward")}
             value={data?.metrics.outward_count ?? 0}
+            loading={loading}
             icon={<Send className="w-5 h-5" />}
             tone="emerald"
           />
           <KpiCard
             label={t("correspondence.metric_urgent")}
             value={data?.metrics.urgent_count ?? 0}
+            loading={loading}
             icon={<ShieldAlert className="w-5 h-5" />}
             tone="rose"
           />
           <KpiCard
             label={t("correspondence.metric_pending")}
             value={data?.metrics.pending_action_count ?? 0}
+            loading={loading}
             icon={<Clock className="w-5 h-5" />}
             tone="amber"
           />
         </div>
 
-        {/* Filter & Search Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <Tabs
-            items={tabItems}
-            value={directionFilter}
-            onChange={setDirectionFilter}
-          />
-          <div className="relative w-full lg:w-80">
-            <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              type="search"
-              aria-label={t("common.search")}
-              placeholder={t("common.search")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="ps-9"
-            />
-          </div>
-        </div>
+        {/* Direction Tabs (Single unified search inside DataTable) */}
+        <Tabs
+          items={tabItems}
+          value={directionFilter}
+          onChange={setDirectionFilter}
+        />
 
-        {/* Correspondence Table / States */}
-        {loading ? (
-          <SurfaceCard className="py-14 flex flex-col items-center justify-center text-ink-muted">
-            <RefreshCw className="w-6 h-6 animate-spin mb-2 text-brand" />
-            <span className="text-sm">{t("common.loading")}</span>
-          </SurfaceCard>
-        ) : filteredRecords.length === 0 ? (
-          <EmptyState
-            icon={Mail}
-            title={
-              hasActiveFilters
-                ? tr("لا توجد معاملات مطابقة", "No matching correspondence")
-                : tr("لا توجد معاملات بعد", "No correspondence yet")
-            }
-            description={
-              hasActiveFilters
-                ? tr("جرّب تعديل كلمات البحث أو التصنيف.", "Try adjusting your search or filter.")
-                : tr("ابدأ بقيد أول معاملة واردة أو صادرة.", "Log your first inward or outward letter.")
-            }
-            action={
-              hasActiveFilters ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setDirectionFilter("all");
-                  }}
-                >
-                  {tr("مسح التصفية", "Clear filters")}
-                </Button>
-              ) : (
-                <Button onClick={() => setIsModalOpen(true)}>
-                  <Plus className="w-4 h-4" />
-                  {t("correspondence.add_record")}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <DataTable<CorrespondenceItem>
-            data={filteredRecords}
-            loading={loading}
-            getRowId={(rec) => rec.id}
-            isAr={isAr}
-            searchable
-            searchPlaceholder={tr("بحث برقم القيد أو الموضوع أو الجهة الخارجية...", "Search ref #, subject, or external party...")}
+        {/* Correspondence Unified DataTable */}
+        <DataTable<CorrespondenceItem>
+          data={filteredRecords}
+          loading={loading}
+          getRowId={(rec) => rec.id}
+          isAr={isAr}
+          searchable
+          searchPlaceholder={tr("بحث برقم القيد أو الموضوع أو الجهة الخارجية...", "Search ref #, subject, or external party...")}
+          emptyState={
+            <EmptyState
+              icon={Mail}
+              title={
+                hasActiveFilters
+                  ? tr("لا توجد معاملات مطابقة", "No matching correspondence")
+                  : tr("لا توجد معاملات بعد", "No correspondence yet")
+              }
+              description={
+                hasActiveFilters
+                  ? tr("جرّب تعديل كلمات البحث أو التصنيف.", "Try adjusting your search or filter.")
+                  : tr("ابدأ بقيد أول معاملة واردة أو صادرة.", "Log your first inward or outward letter.")
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDirectionFilter("all");
+                    }}
+                  >
+                    {tr("مسح التصفية", "Clear filters")}
+                  </Button>
+                ) : (
+                  <Button onClick={() => setIsModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    {t("correspondence.add_record")}
+                  </Button>
+                )
+              }
+            />
+          }
             searchFilter={(rec, q) =>
               String(rec.reference_number || rec.tracking_number || "").toLowerCase().includes(q) ||
               (rec.subject || "").toLowerCase().includes(q) ||
@@ -717,7 +704,6 @@ export function CorrespondenceView() {
               ],
             })}
           />
-        )}
       </div>
 
       {/* Printable Official Administrative Letter & Referral Minutes */}

@@ -179,10 +179,10 @@ export function DataTable<T>({
     <div className={cn("rounded-card border border-line bg-surface overflow-hidden", className)}>
       {/* Compact Search + Filters + Toolbar */}
       {(searchable || filters.length > 0 || toolbarExtra) && (
-        <div className="p-3 border-b border-line bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+        <div className="p-3 border-b border-line bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 flex-1 min-w-0">
             {searchable && (
-              <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+              <div className="relative w-full sm:flex-1 sm:max-w-xs min-w-0">
                 <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
@@ -206,7 +206,7 @@ export function DataTable<T>({
                   setFilterValues((prev) => ({ ...prev, [f.key]: e.target.value }));
                   setPage(1);
                 }}
-                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-control border border-line bg-surface text-xs text-ink font-medium"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3 rounded-control border border-line bg-surface text-xs text-ink font-medium"
               >
                 <option value="all">{f.label}</option>
                 {f.options.map((opt) => (
@@ -341,7 +341,7 @@ export function DataTable<T>({
                         key={col.key}
                         onClick={() => handleSort(col)}
                         className={cn(
-                          "px-2.5 py-2 font-semibold whitespace-nowrap select-none",
+                          "px-2 lg:px-2.5 py-2 font-semibold whitespace-nowrap select-none",
                           alignClass(col.align),
                           col.sortable && "cursor-pointer hover:text-ink transition-colors",
                           col.sticky === "start" && "sticky start-0 z-20 bg-surface-muted shadow-[inset_-1px_0_0_var(--color-line)]",
@@ -366,7 +366,7 @@ export function DataTable<T>({
                     );
                   })}
                   {renderRowActions && (
-                    <th className="px-2.5 py-2 font-semibold text-end whitespace-nowrap sticky end-0 z-20 bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
+                    <th className="px-2 lg:px-2.5 py-2 font-semibold text-end whitespace-nowrap sticky end-0 z-20 bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
                       {isAr ? "الإجراءات" : "Actions"}
                     </th>
                   )}
@@ -412,7 +412,7 @@ export function DataTable<T>({
                           <td
                             key={col.key}
                             className={cn(
-                              "px-2.5 py-2 align-middle",
+                              "px-2 lg:px-2.5 py-2 align-middle",
                               alignClass(col.align),
                               col.nowrap && "whitespace-nowrap tabular-nums",
                               col.sticky === "start" &&
@@ -426,7 +426,7 @@ export function DataTable<T>({
                           </td>
                         ))}
                         {renderRowActions && (
-                          <td className="px-2.5 py-2 text-end whitespace-nowrap sticky end-0 z-10 bg-surface group-hover:bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
+                          <td className="px-2 lg:px-2.5 py-2 text-end whitespace-nowrap sticky end-0 z-10 bg-surface group-hover:bg-surface-muted shadow-[inset_1px_0_0_var(--color-line)]">
                             {actions && (
                               <RowActionsMenu primary={actions.primary} secondary={actions.secondary} />
                             )}

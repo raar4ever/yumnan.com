@@ -39,9 +39,15 @@ export function SarAmount({
   return (
     <span
       dir={isAr ? "rtl" : "ltr"}
-      className={cn("inline-flex items-baseline justify-end gap-1 font-mono tabular-nums whitespace-nowrap", className)}
+      className={cn("inline-flex items-baseline justify-end gap-1 whitespace-nowrap", className)}
     >
-      <bdi dir="ltr">{formatNumber(value, decimals)}</bdi>
+      <span
+        dir="ltr"
+        style={{ unicodeBidi: "isolate", fontVariantNumeric: "tabular-nums" }}
+        className="font-sans tracking-normal"
+      >
+        {formatNumber(value, decimals)}
+      </span>
       <span className="text-[11px] font-sans font-medium text-ink-muted">{isAr ? "ر.س" : "SAR"}</span>
     </span>
   );

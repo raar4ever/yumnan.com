@@ -87,7 +87,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
       sortValue: (r) => r.recipient_email_masked,
       mobileRole: "title",
       render: (r) => (
-        <span dir="ltr" className="font-mono font-medium text-ink">
+        <span dir="ltr" className="font-mono font-medium text-ink block truncate max-w-[145px]" title={r.recipient_email_masked}>
           {r.recipient_email_masked}
         </span>
       ),
@@ -126,7 +126,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
         const text = r.status === "failed" && r.error_message ? r.error_message : r.subject;
         return (
           <span
-            className={`block truncate max-w-[170px] xl:max-w-[230px] ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
+            className={`block truncate max-w-[140px] xl:max-w-[200px] ${r.status === "failed" ? "text-danger font-medium" : "text-ink-soft"}`}
             title={text}
           >
             {text}

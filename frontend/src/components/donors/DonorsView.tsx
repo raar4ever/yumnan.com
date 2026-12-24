@@ -871,26 +871,30 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
           <KpiCard
             label={t("donors.metric_total_donors")}
             value={data?.metrics.total_donors || 0}
+            loading={loading}
             icon={<Users className="w-5 h-5" />}
             tone="navy"
           />
           <KpiCard
             label={t("donors.metric_total_contributions")}
-            value={Number(data?.metrics.total_contributions || 0).toLocaleString()}
+            value={Number(data?.metrics.total_contributions || 0).toLocaleString("en-US")}
             unit={currency}
+            loading={loading}
             icon={<Heart className="w-5 h-5" />}
             tone="emerald"
           />
           <KpiCard
             label={t("donors.metric_awqaf_count")}
             value={data?.metrics.total_awqaf_assets || 0}
+            loading={loading}
             icon={<Building className="w-5 h-5" />}
             tone="sky"
           />
           <KpiCard
             label={t("donors.metric_annual_rental")}
-            value={Number(data?.metrics.total_annual_rental || 0).toLocaleString()}
+            value={Number(data?.metrics.total_annual_rental || 0).toLocaleString("en-US")}
             unit={currency}
+            loading={loading}
             icon={<Landmark className="w-5 h-5" />}
             tone="amber"
           />
@@ -906,31 +910,31 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             id: "donors",
             label: t("donors.tab_donors"),
             icon: Heart,
-            count: donorsList.length,
+            count: loading ? undefined : donorsList.length,
           },
           {
             id: "campaigns",
             label: tr("الحملات والتبرعات", "Campaigns & Donations"),
             icon: TrendingUp,
-            count: ((data as any)?.campaigns || []).length,
+            count: loading ? undefined : ((data as any)?.campaigns || []).length,
           },
           {
             id: "awqaf",
             label: t("donors.tab_awqaf"),
             icon: Building,
-            count: awqafList.length,
+            count: loading ? undefined : awqafList.length,
           },
           {
             id: "leases",
             label: t("donors.tab_leases"),
             icon: FileText,
-            count: leases.length,
+            count: loading ? undefined : leases.length,
           },
           {
             id: "carts",
             label: t("donors.tab_abandoned_carts"),
             icon: ShoppingBag,
-            count: abandonedCartsCount,
+            count: loading ? undefined : abandonedCartsCount,
           },
         ]}
       />
@@ -949,62 +953,29 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
         />
       )}
 
-      {/* TAB 1: Donors List */}
+      {/* TAB 1: Donors List (Single unified search inside DataTable, skeleton loading) */}
       {activeTab === "donors" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <Field label={t("common.search")} className="w-full sm:w-72">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-ink-muted pointer-events-none" />
-                <Input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="ps-9"
-                />
-              </div>
-            </Field>
-          </div>
-
-          {loading ? (
-            <SurfaceCard className="py-14 text-center">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-              <p className="text-xs text-ink-muted font-medium">{t("common.loading")}</p>
-            </SurfaceCard>
-          ) : filteredDonors.length === 0 ? (
-            <EmptyState
-              icon={Heart}
-              title={
-                donorsList.length === 0
-                  ? tr("لا يوجد داعمون مسجلون", "No donors yet")
-                  : tr("لا توجد نتائج مطابقة", "No matching donors")
-              }
-              description={
-                donorsList.length === 0
-                  ? tr("أضف أول داعم لبدء سجل المساهمات.", "Add your first donor to start tracking contributions.")
-                  : tr("جرّب تعديل عبارة البحث.", "Try adjusting your search query.")
-              }
-              action={
-                donorsList.length === 0 ? (
-                  <Button onClick={() => setIsDonorModalOpen(true)}>
-                    <Plus className="w-4 h-4" />
-                    <span>{t("donors.add_donor")}</span>
-                  </Button>
-                ) : (
-                  <Button variant="secondary" onClick={() => setSearchQuery("")}>
-                    {tr("عرض الكل", "Show all")}
-                  </Button>
-                )
-              }
-            />
-          ) : (
           <DataTable<DonorItem>
-            data={filteredDonors}
+            data={donorsList}
             loading={loading}
             getRowId={(d) => d.id}
             isAr={isAr}
             searchable
             searchPlaceholder={tr("بحث باسم المتبرع أو الرقم أو الجوال أو المدينة...", "Search donor name, #, phone, city...")}
+            emptyState={
+              <EmptyState
+                icon={Heart}
+                title={tr("لا يوجد داعمون مسجلون", "No donors yet")}
+                description={tr("أضف أول داعم لبدء سجل المساهمات.", "Add your first donor to start tracking contributions.")}
+                action={
+                  <Button onClick={() => setIsDonorModalOpen(true)}>
+                    <Plus className="w-4 h-4" />
+                    <span>{t("donors.add_donor")}</span>
+                  </Button>
+                }
+              />
+            }
             searchFilter={(d, q) =>
               d.name.toLowerCase().includes(q) ||
               ((d as any).donor_number || "").toLowerCase().includes(q) ||
@@ -1120,7 +1091,6 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
               ],
             })}
           />
-          )}
         </div>
       )}
 

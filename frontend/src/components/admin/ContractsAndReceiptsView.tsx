@@ -333,127 +333,104 @@ export function ContractsAndReceiptsView() {
         </button>
       </div>
 
-      {/* TAB 1: CONTRACTS */}
+      {/* TAB 1: CONTRACTS (Single search + filter inside DataTable, 5 compact columns so Remaining & Status never hide behind Actions) */}
       {tab === "contracts" && (
-        <SurfaceCard>
-          <div className="flex flex-col sm:flex-row gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={isAr ? "بحث برقم العقد أو اسم الجمعية..." : "Search contract # or organization..."}
-                className={`${inputClass} ps-9`}
-              />
-            </div>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} sm:w-48`}>
-              <option value="all">{isAr ? "كل الحالات" : "All Statuses"}</option>
-              {Object.entries(statusMeta).map(([k, v]) => (
-                <option key={k} value={k}>{isAr ? v.ar : v.en}</option>
-              ))}
-            </select>
-          </div>
-
-          <DataTable<any>
-            data={filteredContracts}
-            loading={loading}
-            getRowId={(c) => c.id}
-            isAr={isAr}
-            searchable
-            searchPlaceholder={isAr ? "بحث برقم العقد أو اسم المنظمة..." : "Search contract # or org..."}
-            searchFilter={(c, q) =>
-              c.contract_number.toLowerCase().includes(q) ||
-              (c.tenant?.ngo_name || "").toLowerCase().includes(q)
-            }
-            defaultSort={{ key: "start_date", dir: "desc" }}
-            pageSize={15}
-            columns={
-              [
-                {
-                  key: "contract_number",
-                  header: isAr ? "رقم العقد" : "Contract #",
-                  sticky: "start",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (c) => c.contract_number,
-                  mobileRole: "subtitle",
-                  render: (c) => <span className="font-mono font-semibold text-brand">{c.contract_number}</span>,
-                },
-                {
-                  key: "tenant",
-                  header: isAr ? "المنظمة" : "Organization",
-                  sortable: true,
-                  sortValue: (c) => c.tenant?.ngo_name || "",
-                  mobileRole: "title",
-                  render: (c) => (
-                    <div className="flex items-center gap-1.5 max-w-[200px]">
-                      <span className="font-semibold text-ink truncate" title={c.tenant?.ngo_name || ""}>
-                        {c.tenant?.ngo_name || "—"}
+        <DataTable<any>
+          data={contracts}
+          loading={loading}
+          getRowId={(c) => c.id}
+          isAr={isAr}
+          searchable
+          searchPlaceholder={isAr ? "بحث برقم العقد أو اسم المنظمة..." : "Search contract # or org..."}
+          searchFilter={(c, q) =>
+            c.contract_number.toLowerCase().includes(q) ||
+            (c.tenant?.ngo_name || "").toLowerCase().includes(q)
+          }
+          filters={[
+            {
+              key: "status",
+              label: isAr ? "كل الحالات" : "All Statuses",
+              options: Object.entries(statusMeta).map(([value, v]) => ({ value, label: isAr ? v.ar : v.en })),
+              predicate: (c, val) => c.status === val,
+            },
+          ]}
+          defaultSort={{ key: "end_date", dir: "desc" }}
+          pageSize={15}
+          columns={
+            [
+              {
+                key: "contract_number",
+                header: isAr ? "رقم العقد" : "Contract #",
+                sticky: "start",
+                nowrap: true,
+                sortable: true,
+                sortValue: (c) => c.contract_number,
+                mobileRole: "subtitle",
+                render: (c) => <span className="font-mono font-semibold text-brand">{c.contract_number}</span>,
+              },
+              {
+                key: "tenant",
+                header: isAr ? "المنظمة" : "Organization",
+                sortable: true,
+                sortValue: (c) => c.tenant?.ngo_name || "",
+                mobileRole: "title",
+                render: (c) => (
+                  <div className="flex items-center gap-1 max-w-[145px] xl:max-w-[190px]">
+                    <span className="font-semibold text-ink truncate" title={c.tenant?.ngo_name || ""}>
+                      {c.tenant?.ngo_name || "—"}
+                    </span>
+                    {c.tenant?.is_demo && (
+                      <span className="px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold shrink-0">
+                        {isAr ? "اختبارية" : "Demo"}
                       </span>
-                      {c.tenant?.is_demo && (
-                        <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold shrink-0">
-                          {isAr ? "اختبارية" : "Demo"}
-                        </span>
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  key: "start_date",
-                  header: isAr ? "الفترة" : "Period",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (c) => c.start_date,
-                  mobileRole: "field",
-                  render: (c) => (
-                    <span className="font-mono text-ink-soft">
-                      {formatArabicDate(c.start_date)} ← {formatArabicDate(c.end_date)}
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: "end_date",
+                header: isAr ? "تاريخ الانتهاء" : "End Date",
+                nowrap: true,
+                sortable: true,
+                sortValue: (c) => c.end_date,
+                mobileRole: "field",
+                render: (c) => (
+                  <span className="font-mono text-ink-soft">{formatArabicDate(c.end_date)}</span>
+                ),
+              },
+              {
+                key: "remaining_sar",
+                header: isAr ? "الإجمالي / المتبقي" : "Total / Due",
+                align: "end",
+                nowrap: true,
+                sortable: true,
+                sortValue: (c) => Number(c.remaining_sar ?? 0),
+                mobileRole: "field",
+                render: (c) => (
+                  <div className="inline-flex flex-col items-end leading-tight">
+                    <SarAmount value={c.total_amount_sar} isAr={isAr} className="font-semibold text-ink" />
+                    <span className={`text-[10px] ${Number(c.remaining_sar) > 0 ? "text-warning font-medium" : "text-success"}`}>
+                      {isAr ? "متبقي:" : "Due:"} {Number(c.remaining_sar).toLocaleString("en-US")}
                     </span>
-                  ),
-                },
-                {
-                  key: "total_amount_sar",
-                  header: isAr ? "الإجمالي (شامل الضريبة)" : "Total (incl. VAT)",
-                  align: "end",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (c) => Number(c.total_amount_sar ?? 0),
-                  mobileRole: "field",
-                  render: (c) => <SarAmount value={c.total_amount_sar} isAr={isAr} className="font-semibold text-ink" />,
-                },
-                {
-                  key: "remaining_sar",
-                  header: isAr ? "المتبقي" : "Remaining",
-                  align: "end",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (c) => Number(c.remaining_sar ?? 0),
-                  mobileRole: "field",
-                  render: (c) => (
-                    <SarAmount
-                      value={c.remaining_sar}
-                      isAr={isAr}
-                      className={Number(c.remaining_sar) > 0 ? "font-semibold text-warning" : "text-success"}
-                    />
-                  ),
-                },
-                {
-                  key: "status",
-                  header: isAr ? "الحالة" : "Status",
-                  align: "center",
-                  nowrap: true,
-                  sortable: true,
-                  sortValue: (c) => c.status,
-                  mobileRole: "badge",
-                  render: (c) => (
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusMeta[c.status]?.cls || ""}`}>
-                      {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
-                    </span>
-                  ),
-                },
-              ] as DataTableColumn<any>[]
-            }
+                  </div>
+                ),
+              },
+              {
+                key: "status",
+                header: isAr ? "الحالة" : "Status",
+                align: "center",
+                nowrap: true,
+                sortable: true,
+                sortValue: (c) => c.status,
+                mobileRole: "badge",
+                render: (c) => (
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusMeta[c.status]?.cls || ""}`}>
+                    {isAr ? statusMeta[c.status]?.ar || c.status : statusMeta[c.status]?.en || c.status}
+                  </span>
+                ),
+              },
+            ] as DataTableColumn<any>[]
+          }
             renderRowActions={(c) => {
               const secondary: RowActionItem[] = [
                 ...(c.status !== "active" && c.status !== "cancelled"
@@ -550,7 +527,6 @@ export function ContractsAndReceiptsView() {
               );
             }}
           />
-        </SurfaceCard>
       )}
 
       {/* TAB 2: IMMUTABLE PAYMENT RECEIPTS (Unified DataTable) */}

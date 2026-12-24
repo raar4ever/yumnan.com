@@ -68,6 +68,7 @@ export function BillingAndCouponsView() {
 
   const [tab, setTab] = useState<SubTab>("plans");
   const [drawer, setDrawer] = useState<DrawerKind>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -406,8 +407,54 @@ export function BillingAndCouponsView() {
               },
             ] as DataTableColumn<any>[]
           }
+          onRowClick={(inv) => setSelectedInvoice(inv)}
+          renderRowActions={(inv) => ({
+            primary: {
+              id: "view",
+              label: tr("عرض", "View"),
+              onClick: () => setSelectedInvoice(inv),
+            },
+          })}
         />
       )}
+
+      <Drawer
+        open={selectedInvoice !== null}
+        onClose={() => setSelectedInvoice(null)}
+        title={selectedInvoice ? `${tr("تفاصيل الفاتورة", "Invoice Details")} ${selectedInvoice.invoice_number}` : ""}
+        description={selectedInvoice?.tenant?.ngo_name || undefined}
+      >
+        {selectedInvoice && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-card bg-surface-muted border border-line">
+              <div>
+                <span className="text-ink-muted block">{tr("رقم الفاتورة", "Invoice #")}</span>
+                <span className="font-mono font-semibold text-brand">{selectedInvoice.invoice_number}</span>
+              </div>
+              <div>
+                <span className="text-ink-muted block">{tr("الحالة", "Status")}</span>
+                <Badge tone={selectedInvoice.status === "paid" ? "success" : "warning"} className="mt-0.5">
+                  {selectedInvoice.status === "paid" ? tr("مدفوعة", "Paid") : tr("مستحقة", "Pending")}
+                </Badge>
+              </div>
+              <div>
+                <span className="text-ink-muted block">{tr("الجهة", "Organization")}</span>
+                <span className="font-semibold text-ink">{selectedInvoice.tenant?.ngo_name || "—"}</span>
+              </div>
+              <div>
+                <span className="text-ink-muted block">{tr("تاريخ الاستحقاق", "Due Date")}</span>
+                <span className="font-mono text-ink">
+                  {selectedInvoice.due_date ? formatArabicDate(selectedInvoice.due_date) : "—"}
+                </span>
+              </div>
+              <div className="col-span-2 pt-2 border-t border-line flex items-center justify-between">
+                <span className="text-ink-muted font-semibold">{tr("الإجمالي (شامل الضريبة 15%)", "Total (incl. 15% VAT)")}</span>
+                <SarAmount value={selectedInvoice.total_sar} decimals={2} isAr={isAr} className="text-base font-bold text-ink" />
+              </div>
+            </div>
+          </div>
+        )}
+      </Drawer>
 
       {/* COUPONS */}
       {tab === "coupons" &&

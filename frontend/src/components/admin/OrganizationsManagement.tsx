@@ -764,29 +764,21 @@ export function OrganizationsManagement({ onInspectTenant }: OrganizationsManage
               sortValue: (item) => item.ngo_name,
               mobileRole: "title",
               render: (item) => (
-                <div className="flex items-center gap-1.5 max-w-[170px] xl:max-w-[220px]">
-                  <span className="font-semibold text-ink truncate" title={item.ngo_name}>
-                    {item.ngo_name}
+                <div className="max-w-[165px] xl:max-w-[215px]">
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-ink truncate" title={item.ngo_name}>
+                      {item.ngo_name}
+                    </span>
+                    {item.is_demo && (
+                      <Badge tone="warning" className="text-[10px] shrink-0">
+                        {tr("اختبارية", "Demo")}
+                      </Badge>
+                    )}
+                  </div>
+                  <span dir="ltr" className="font-mono text-[10px] text-ink-muted block truncate">
+                    {item.license_number || "—"}
                   </span>
-                  {item.is_demo && (
-                    <Badge tone="warning" className="text-[10px] shrink-0">
-                      {tr("اختبارية", "Demo")}
-                    </Badge>
-                  )}
                 </div>
-              ),
-            },
-            {
-              key: "license_number",
-              header: t("admin.license_no"),
-              nowrap: true,
-              sortable: true,
-              sortValue: (item) => item.license_number || "",
-              mobileRole: "subtitle",
-              render: (item) => (
-                <span dir="ltr" className="font-mono text-ink-soft">
-                  {item.license_number || "—"}
-                </span>
               ),
             },
             {
