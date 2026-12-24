@@ -8,6 +8,9 @@
  * ============================================================
  */
 @theme {
+  /* Typography */
+  --font-sans: var(--font-alexandria), "Alexandria", system-ui, -apple-system, sans-serif;
+
   /* Brand */
   --color-brand: #1a365d;
   --color-brand-hover: #122645;
@@ -75,6 +78,7 @@ html,
 body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
+  font-family: var(--font-alexandria), "Alexandria", system-ui, -apple-system, sans-serif;
   line-height: 1.6;
   font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
   -webkit-font-smoothing: antialiased;

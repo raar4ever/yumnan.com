@@ -149,8 +149,9 @@ export function BeneficiaryPortalSettingsCard({
 <head>
 <meta charset="utf-8" />
 <title>ملصق بوابة المستفيدين — ${tenant.ngo_name}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700&display=swap" />
 <style>
-  body { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; margin: 0; padding: 40px; color: #0f172a; background: #fff; text-align: center; }
+  body { font-family: 'Alexandria', system-ui, sans-serif; margin: 0; padding: 40px; color: #0f172a; background: #fff; text-align: center; }
   .poster { max-width: 640px; margin: 0 auto; border: 2px solid #1a365d; border-radius: 20px; padding: 40px 32px; }
   .org { font-size: 26px; font-weight: 700; color: #1a365d; margin: 0 0 6px; }
   .lic { font-size: 14px; color: #475569; margin: 0 0 24px; }

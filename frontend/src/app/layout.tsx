@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { Alexandria } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "../components/providers/AppProviders";
+
+const alexandria = Alexandria({
+  subsets: ["arabic", "latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-alexandria",
+  display: "swap",
+});
 
 const SITE_URL = "https://yumnan.com";
 const MARKETING_TITLE = "منصة يمنان | نظام إدارة الجمعيات الأهلية والأوقاف السحابي";
@@ -159,13 +167,7 @@ export default function RootLayout({
     <html
       lang="ar"
       dir="rtl"
-      className="h-full"
-      style={
-        {
-          "--font-arabic": "'IBM Plex Sans Arabic'",
-          "--font-sans": "'Plus Jakarta Sans'",
-        } as React.CSSProperties
-      }
+      className={`h-full ${alexandria.variable}`}
     >
       <head>
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NWQ2BK6X" />
@@ -174,18 +176,12 @@ export default function RootLayout({
             __html: `window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date());`,
           }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-canvas text-slate-900 antialiased font-[family-name:var(--font-arabic),var(--font-sans),system-ui,sans-serif]">
+      <body className="min-h-full flex flex-col bg-canvas text-slate-900 antialiased font-sans">
         <noscript>
           <iframe
             src="https://www.googletagmanager.com/ns.html?id=GTM-NWQ2BK6X"
