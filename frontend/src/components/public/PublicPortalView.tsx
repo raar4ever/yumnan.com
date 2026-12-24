@@ -833,33 +833,35 @@ export function PublicPortalView({
                   )}
                 </div>
 
-                {/* Payment Method Selector */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-zinc-700">
-                    {t("public_portal.payment_method")}
-                  </label>
-                  <div className="grid grid-cols-3 gap-3">
-                    {[
-                      { id: "mada", label: t("public_portal.pay_mada") },
-                      { id: "apple_pay", label: t("public_portal.pay_apple") },
-                      { id: "credit_card", label: t("public_portal.pay_credit") },
-                    ].map((method) => (
-                      <button
-                        key={method.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(method.id as any)}
-                        className={`py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          paymentMethod === method.id
-                            ? "border-brand bg-brand/10 text-brand"
-                            : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
-                        }`}
-                      >
-                        <CreditCard className="w-3.5 h-3.5" />
-                        <span>{method.label}</span>
-                      </button>
-                    ))}
+                {/* Payment Method Selector (hidden in Test Mode so live payment logos are not displayed next to test disclaimer) */}
+                {!(demoMode || portalData?.tenant?.is_test_mode) && (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-zinc-700">
+                      {t("public_portal.payment_method")}
+                    </label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { id: "mada", label: t("public_portal.pay_mada") },
+                        { id: "apple_pay", label: t("public_portal.pay_apple") },
+                        { id: "credit_card", label: t("public_portal.pay_credit") },
+                      ].map((method) => (
+                        <button
+                          key={method.id}
+                          type="button"
+                          onClick={() => setPaymentMethod(method.id as any)}
+                          className={`py-2 px-3 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                            paymentMethod === method.id
+                              ? "border-brand bg-brand/10 text-brand"
+                              : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                          }`}
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>{method.label}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Test Mode Notice + Terms & Privacy Acceptance */}
                 {(demoMode || portalData?.tenant?.is_test_mode) && (
@@ -892,7 +894,7 @@ export function PublicPortalView({
                         <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-emerald-700 underline">
                           سياسة الخصوصية
                         </a>{" "}
-                        المعتمدة للتبرع الإلكتروني.
+                        للتبرع الإلكتروني.
                       </>
                     ) : (
                       <>

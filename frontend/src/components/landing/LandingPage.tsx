@@ -209,7 +209,7 @@ export function LandingPage() {
       });
       showToast(
         isAr
-          ? "تم استلام طلب التواصل بنجاح. سنتواصل معك خلال يوم عمل واحد."
+          ? "تم استلام طلب التواصل بنجاح، وسيتواصل معك فريقنا قريباً."
           : "Request received. Our team will contact you within one business day.",
         "success"
       );
@@ -593,7 +593,7 @@ export function LandingPage() {
     {
       qAr: "كم يستغرق الرد على الطلب وتجهيز حساب الجمعية؟",
       qEn: "How fast do you respond and provision the workspace?",
-      aAr: "يتواصل معك فريقنا خلال يوم عمل واحد، وبعد الاتفاق يتم تجهيز حساب الجمعية ودليل الحسابات والبوابة العامة.",
+      aAr: "يتواصل معك فريقنا بعد مراجعة الطلب، وبعد الاتفاق يتم تجهيز حساب الجمعية ودليل الحسابات والبوابة العامة.",
       aEn: "Our team responds within one business day, and provisions your workspace, initial chart of accounts, and public portal immediately upon agreement.",
     },
   ];
@@ -880,7 +880,7 @@ export function LandingPage() {
                 <Clock className="w-5 h-5 text-brand shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <div className="text-sm font-bold text-ink">
-                    {isAr ? "تواصل مباشر خلال يوم عمل" : "Direct Response in 1 Business Day"}
+                    {isAr ? "تواصل مباشر مع فريق التفعيل" : "Direct Onboarding Contact"}
                   </div>
                   <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
                     {isAr
@@ -1549,7 +1549,7 @@ export function LandingPage() {
                 </div>
                 <div>
                   <div className="text-sm font-black text-success">
-                    {isAr ? "نتواصل معك خلال يوم عمل واحد" : "Response within 1 business day"}
+                    {isAr ? "نتواصل معك بعد استلام الطلب" : "We'll follow up after receiving your request"}
                   </div>
                   <div className="text-xs text-ink-soft">
                     {isAr ? "عبر فريق التفعيل المباشر في المملكة" : "Directly from our onboarding team"}
@@ -1596,7 +1596,7 @@ export function LandingPage() {
                   </h3>
                   <p className="text-sm text-ink-soft max-w-md mx-auto leading-relaxed">
                     {isAr
-                      ? "سيتواصل معك فريق يمنان خلال يوم عمل واحد لفهم احتياج منظمتك ومناقشة خطة التفعيل المناسبة."
+                      ? "سيتواصل معك فريق يُمنان لفهم احتياج منظمتك ومناقشة خطة التفعيل المناسبة."
                       : "Our team will reach out within one business day to discuss your organization's needs."}
                   </p>
                   <div className="pt-2">

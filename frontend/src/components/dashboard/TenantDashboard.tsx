@@ -475,7 +475,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 </h2>
                 <p className="text-xs text-ink-muted mt-0.5">
                   {tr(
-                    "أكمل خطوات التهيئة الأساسية لتشغيل جمعيتك وفق ضوابط المركز الوطني.",
+                    "أكمل خطوات التهيئة الأساسية لبدء تشغيل جمعيتك.",
                     "Complete the essential setup steps to launch your organization."
                   )}
                 </p>

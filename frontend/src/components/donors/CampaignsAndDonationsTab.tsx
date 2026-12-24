@@ -129,7 +129,7 @@ export function CampaignsAndDonationsTab({
         <div>
           <h3 className="text-sm font-bold text-ink">{tr("حملات جمع التبرعات والتبرعات المرتبطة", "Fundraising Campaigns & Linked Donations")}</h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            {tr("كل تبرع مرتبط بمتبرع وحملة ومركز تكلفة وحساب بنكي ويولّد سند قبض وقيداً محاسبياً متوازناً تلقائياً.", "Every donation links to donor, campaign, cost center, bank account, and posts a balanced journal entry.")}
+            {tr("كل تبرع يرتبط بمتبرع وحساب بنكي ومركز تكلفة (وحملة اختيارياً) ويولّد سند قبض وقيداً محاسبياً.", "Every donation links to donor, bank account, cost center (and optional campaign), and posts a journal entry.")}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -300,7 +300,7 @@ export function CampaignsAndDonationsTab({
       <Drawer
         open={showDonationDrawer}
         onClose={() => setShowDonationDrawer(false)}
-        title={tr("تسجيل تبرع مرتبط بمتبرع وحملة وقيد محاسبي", "Record Linked Donation")}
+        title={tr("تسجيل تبرع وسند قبض", "Record Donation & Receipt")}
         footer={
           <div className="flex gap-2">
             <Button type="submit" form="donation-record-form" variant="accent" disabled={submitting} className="flex-1">
