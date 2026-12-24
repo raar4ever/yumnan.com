@@ -117,7 +117,7 @@ export function LeadsManagementView() {
         title={tr("طلبات التفعيل", "Activation requests")}
         subtitle={tr("طلبات التفعيل الواردة وتحويلها إلى حسابات نشطة", "Incoming activation requests and conversion")}
         actions={
-          <Button variant="secondary" size="icon" onClick={loadLeads} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+          <Button variant="secondary" size="icon" onClick={loadLeads} aria-label={tr("تحديث البيانات", "Refresh data")} title={tr("تحديث البيانات", "Refresh data")}>
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
         }

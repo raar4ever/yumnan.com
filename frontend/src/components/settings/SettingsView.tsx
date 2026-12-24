@@ -540,8 +540,8 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               variant="secondary"
               size="icon"
               onClick={fetchData}
-              aria-label={isAr ? "تحديث" : "Refresh"}
-              title={isAr ? "تحديث" : "Refresh"}
+              aria-label={isAr ? "تحديث البيانات" : "Refresh data"}
+              title={isAr ? "تحديث البيانات" : "Refresh data"}
             >
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
             </Button>

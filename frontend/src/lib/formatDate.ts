@@ -111,53 +111,41 @@ export function formatRiyadhGregorian(
   }).format(d);
 }
 
-/** Locale-aware date display anchored to Asia/Riyadh with unified Western digits. */
-export function formatRiyadhDate(raw?: string | Date | null, locale: string = "ar-SA"): string {
+/** Format any Date or date/datetime string as DD/MM/YYYY in Asia/Riyadh (Western digits only). */
+export function formatDdMmYyyy(raw?: string | Date | null): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 10);
-  const loc = locale.startsWith("ar") ? "ar-SA-u-nu-latn" : locale;
-  return new Intl.DateTimeFormat(loc, {
-    timeZone: RIYADH_TIMEZONE,
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    calendar: "gregory",
-  }).format(d);
+  const iso = toRiyadhIsoDate(d); // YYYY-MM-DD
+  const [y, m, day] = iso.split("-");
+  return y && m && day ? `${day}/${m}/${y}` : iso;
 }
 
-/** Locale-aware date & time display anchored to Asia/Riyadh with unified Western digits. */
-export function formatRiyadhDateTime(raw?: string | Date | null, locale: string = "ar-SA"): string {
+/** Locale-aware date display anchored to Asia/Riyadh in DD/MM/YYYY format with Western digits only. */
+export function formatRiyadhDate(raw?: string | Date | null, _locale: string = "ar-SA"): string {
+  return formatDdMmYyyy(raw);
+}
+
+/** Locale-aware date & time display anchored to Asia/Riyadh in DD/MM/YYYY HH:mm format with Western digits only. */
+export function formatRiyadhDateTime(raw?: string | Date | null, _locale: string = "ar-SA"): string {
   if (!raw) return "—";
   const d = parseRiyadhDate(raw);
   if (!d) return String(raw).slice(0, 16).replace("T", " ");
-  const loc = locale.startsWith("ar") ? "ar-SA-u-nu-latn" : locale;
-  return new Intl.DateTimeFormat(loc, {
-    timeZone: RIYADH_TIMEZONE,
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    calendar: "gregory",
-  }).format(d);
+  const sql = formatRiyadhSqlDateTime(d); // YYYY-MM-DD HH:mm:ss
+  const [datePart, timePart] = sql.split(" ");
+  const [y, m, day] = (datePart || "").split("-");
+  const hm = (timePart || "").slice(0, 5);
+  return y && m && day ? `${day}/${m}/${y} ${hm}` : sql.slice(0, 16);
 }
 
-/** Unified YYYY-MM-DD date in Asia/Riyadh (Western digits, consistent across every table). */
+/** Unified DD/MM/YYYY date in Asia/Riyadh (Western digits only, consistent across the entire platform). */
 export function formatArabicDate(raw?: string | Date | null): string {
-  if (!raw) return "—";
-  const d = parseRiyadhDate(raw);
-  if (!d) return String(raw).slice(0, 10);
-  return toRiyadhIsoDate(d);
+  return formatDdMmYyyy(raw);
 }
 
-/** Unified YYYY-MM-DD HH:mm date & time in Asia/Riyadh (Western digits, consistent across every table). */
+/** Unified DD/MM/YYYY HH:mm date & time in Asia/Riyadh (Western digits only, consistent across the entire platform). */
 export function formatArabicDateTime(raw?: string | Date | null): string {
-  if (!raw) return "—";
-  const d = parseRiyadhDate(raw);
-  if (!d) return String(raw).slice(0, 16).replace("T", " ");
-  return formatRiyadhSqlDateTime(d).slice(0, 16);
+  return formatRiyadhDateTime(raw);
 }
 
 /** SQL-style YYYY-MM-DD HH:mm:ss in Asia/Riyadh (for Audit Trail & CSV exports). */

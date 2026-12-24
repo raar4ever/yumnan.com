@@ -261,7 +261,7 @@ export function AuditTrailView() {
               variant="secondary"
               size="icon"
               onClick={handleRefresh}
-              aria-label="تحديث"
+              aria-label="تحديث البيانات"
               title="تحديث"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />

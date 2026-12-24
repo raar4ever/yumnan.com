@@ -223,7 +223,13 @@ function accountMatchesQuery(acc: AccountItem, query: string): boolean {
   return false;
 }
 
-export function AccountingView({ initialTab = "coa" }: { initialTab?: AccountingTab } = {}) {
+export function AccountingView({
+  initialTab = "coa",
+  onSectionSync,
+}: {
+  initialTab?: AccountingTab;
+  onSectionSync?: (tab: AccountingTab) => void;
+} = {}) {
   const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const isAr = locale === "ar";
@@ -748,7 +754,8 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
-              lang={isAr ? "ar-SA" : "en-US"}
+              lang="en-GB"
+              dir="ltr"
               title={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
               placeholder={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
               aria-label={tr("تاريخ إقفال الفترة المالية", "Fiscal lock date")}
@@ -834,7 +841,10 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
       {/* Main Navigation Tabs */}
       <Tabs<AccountingTab>
         value={activeTab}
-        onChange={setActiveTab}
+        onChange={(next) => {
+          setActiveTab(next);
+          onSectionSync?.(next);
+        }}
         items={[
           {
             id: "coa",
@@ -1611,7 +1621,8 @@ export function AccountingView({ initialTab = "coa" }: { initialTab?: Accounting
             <Field label={t("accounting.entry_date")} required>
               <Input
                 type="date"
-              lang={isAr ? "ar-SA" : "en-US"}
+              lang="en-GB"
+              dir="ltr"
               title={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
               placeholder={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
                 required

@@ -272,7 +272,7 @@ export function BeneficiaryPickupPanel({
             <QrCode className="w-4 h-4 text-brand" />
             <h3 className="text-sm font-semibold text-ink">مسح باركود / إدخال كود الاستلام لتأكيد التسليم</h3>
           </div>
-          <Button variant="secondary" size="icon" onClick={loadAll} aria-label="تحديث">
+          <Button variant="secondary" size="icon" onClick={loadAll} aria-label="تحديث البيانات">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>

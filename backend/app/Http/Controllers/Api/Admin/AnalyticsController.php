@@ -157,7 +157,7 @@ class AnalyticsController extends Controller
         // Traffic sources (Referrers / UTM)
         $sources = (clone $baseQuery)
             ->select(
-                DB::raw("COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_host, ''), 'زيارة مباشرة (Direct)') as source"),
+                DB::raw("COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_host, ''), 'زيارة مباشرة') as source"),
                 DB::raw('COUNT(*) as views')
             )
             ->groupBy('source')

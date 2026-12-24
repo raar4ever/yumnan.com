@@ -228,7 +228,7 @@ export function BillingAndCouponsView() {
         subtitle={tr("خطط الاشتراك والفواتير الضريبية وأكواد الخصم", "Subscription plans, VAT invoices and coupons")}
         actions={
           <>
-            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث البيانات", "Refresh data")} title={tr("تحديث البيانات", "Refresh data")}>
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </Button>
             <Button onClick={primaryAction.onClick}>

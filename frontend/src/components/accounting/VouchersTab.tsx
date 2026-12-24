@@ -385,8 +385,8 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
             variant="secondary"
             size="icon"
             onClick={fetchVouchers}
-            aria-label={tr("تحديث", "Refresh")}
-            title={tr("تحديث", "Refresh")}
+            aria-label={tr("تحديث البيانات", "Refresh data")}
+            title={tr("تحديث البيانات", "Refresh data")}
             className="h-10 w-10"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />

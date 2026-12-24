@@ -176,10 +176,16 @@ export function VisitsAnalyticsView() {
   };
 
   const sourceLabel = (s: string) => {
-    const low = (s || "").trim().toLowerCase();
-    if (!low || low === "direct") return tr("زيارة مباشرة", "Direct");
+    const raw = (s || "").trim();
+    const low = raw.toLowerCase();
+    if (!low || low === "direct" || low.includes("زيارة مباشرة")) return tr("زيارة مباشرة", "Direct");
     if (low === "other" || low === "unknown") return tr("أخرى", "Other");
-    return s;
+    if (low.includes("googlequicksearchbox") || low.includes("google.")) return tr("بحث جوجل", "Google Search");
+    if (low.includes("whatsapp")) return tr("واتساب", "WhatsApp");
+    if (low === "t.co" || low.includes("twitter") || low === "x.com") return tr("منصة X", "X");
+    if (low.includes("instagram")) return tr("إنستغرام", "Instagram");
+    if (low.includes("facebook") || low.includes("fb.com")) return tr("فيسبوك", "Facebook");
+    return raw;
   };
 
   const browserLabel = (b?: string | null) => {
@@ -194,11 +200,13 @@ export function VisitsAnalyticsView() {
     if (clean === "/" || clean === "") return "الصفحة الرئيسية";
     if (clean === "/login") return "تسجيل الدخول";
     if (clean === "/dashboard") return "لوحة التحكم";
+    if (clean === "/admin" || clean.startsWith("/admin/")) return "إدارة المنصة";
     if (clean === "/privacy") return "سياسة الخصوصية";
     if (clean === "/terms") return "الشروط والأحكام";
-    if (/^\/ngo\/[^/]+\/beneficiary/.test(clean)) return "بوابة المستفيدين";
+    if (clean.startsWith("/portal/beneficiary") || /^\/ngo\/[^/]+\/beneficiary/.test(clean)) return "بوابة المستفيدين";
+    if (clean === "/ngo/yumnan-demo") return "بوابة الشفافية التجريبية";
     if (/^\/ngo\/[^/]+/.test(clean)) return "بوابة الشفافية";
-    return clean;
+    return "صفحة أخرى";
   };
 
   const hasDevicesOrBrowsers = (data?.devices?.length ?? 0) > 0 || (data?.browsers?.length ?? 0) > 0;
@@ -218,8 +226,8 @@ export function VisitsAnalyticsView() {
             variant="secondary"
             size="icon"
             onClick={handleRefresh}
-            aria-label={tr("تحديث", "Refresh")}
-            title={tr("تحديث", "Refresh")}
+            aria-label={tr("تحديث البيانات", "Refresh data")}
+            title={tr("تحديث البيانات", "Refresh data")}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>

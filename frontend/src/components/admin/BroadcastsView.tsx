@@ -85,7 +85,7 @@ export function BroadcastsView() {
         subtitle={tr("تنبيهات داخلية ورسائل بريدية لمديري الجمعيات", "In-app banners and emails to organizations")}
         actions={
           <>
-            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+            <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث البيانات", "Refresh data")} title={tr("تحديث البيانات", "Refresh data")}>
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </Button>
             <Button onClick={() => setOpen(true)}>

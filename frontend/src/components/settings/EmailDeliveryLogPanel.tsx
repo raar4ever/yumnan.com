@@ -183,7 +183,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
             <Send className="w-3.5 h-3.5" />
             <span>اختبار إرسال</span>
           </Button>
-          <Button type="button" variant="secondary" size="icon" onClick={loadLogs} aria-label="تحديث" className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]">
+          <Button type="button" variant="secondary" size="icon" onClick={loadLogs} aria-label="تحديث البيانات" className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>

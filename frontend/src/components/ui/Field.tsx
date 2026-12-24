@@ -28,8 +28,17 @@ export function Field({ label, hint, required, className, children }: FieldProps
   );
 }
 
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(controlClass, className)} {...props} />;
+export function Input({ className, type, lang, dir, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+  const isDate = type === "date" || type === "datetime-local";
+  return (
+    <input
+      type={type}
+      lang={lang ?? (isDate ? "en-GB" : undefined)}
+      dir={dir ?? (isDate ? "ltr" : undefined)}
+      className={cn(controlClass, isDate && "font-mono tabular-nums", className)}
+      {...props}
+    />
+  );
 }
 
 export function Select({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {

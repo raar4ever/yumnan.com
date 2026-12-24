@@ -236,7 +236,7 @@ export function ContractsAndReceiptsView() {
               type="button"
               onClick={load}
               className="p-2 rounded-xl bg-white border border-line hover:bg-surface-muted text-ink-soft cursor-pointer"
-              title={isAr ? "تحديث" : "Refresh"}
+              title={isAr ? "تحديث البيانات" : "Refresh data"}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>

@@ -517,8 +517,22 @@ export default function DashboardPage() {
                 />
               )}
               {currentTab === "approvals" && <ApprovalsView onNavigate={selectTab} />}
-              {currentTab === "accounting" && <AccountingView initialTab="coa" />}
-              {currentTab === "reports" && <AccountingView initialTab="reports" />}
+              {currentTab === "accounting" && (
+                <AccountingView
+                  initialTab="coa"
+                  onSectionSync={(sub) => {
+                    if (sub === "reports") selectTab("reports");
+                  }}
+                />
+              )}
+              {currentTab === "reports" && (
+                <AccountingView
+                  initialTab="reports"
+                  onSectionSync={(sub) => {
+                    if (sub !== "reports") selectTab("accounting");
+                  }}
+                />
+              )}
               {currentTab === "beneficiaries" && <BeneficiariesView />}
               {currentTab === "distribution" && <DistributionScannerView />}
               {currentTab === "governance" && <GovernanceView />}

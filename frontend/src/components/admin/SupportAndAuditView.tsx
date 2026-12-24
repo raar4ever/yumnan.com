@@ -111,7 +111,7 @@ export function SupportAndAuditView() {
         title={tr("الدعم الفني والتدقيق", "Support & Audit")}
         subtitle={tr("تذاكر الجمعيات وسجل الإدارة وصحة الخادم", "Tenant tickets, admin activity and system health")}
         actions={
-          <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث", "Refresh")} title={tr("تحديث", "Refresh")}>
+          <Button variant="secondary" size="icon" onClick={load} aria-label={tr("تحديث البيانات", "Refresh data")} title={tr("تحديث البيانات", "Refresh data")}>
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
         }

@@ -165,8 +165,8 @@ export function ExecutiveOverviewView({
             variant="secondary"
             size="icon"
             onClick={load}
-            aria-label={tr("تحديث", "Refresh")}
-            title={tr("تحديث", "Refresh")}
+            aria-label={tr("تحديث البيانات", "Refresh data")}
+            title={tr("تحديث البيانات", "Refresh data")}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </Button>
