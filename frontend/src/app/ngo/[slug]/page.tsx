@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { PublicPortalView } from "../../../components/public/PublicPortalView";
@@ -12,10 +12,16 @@ import { AlertTriangle, ArrowUpLeft, ArrowUpRight } from "lucide-react";
 function PublicNgoContent() {
   const params = useParams();
   const router = useRouter();
-  const { locale } = useLanguage();
+  const { locale, setLocale } = useLanguage();
   const { user } = useAuth();
   const isAr = true;
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
+
+  useEffect(() => {
+    if (locale !== "ar") {
+      setLocale("ar");
+    }
+  }, [locale, setLocale]);
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug || "1");
   const isDemo = slug === "yumnan-demo" || slug.startsWith("demo");

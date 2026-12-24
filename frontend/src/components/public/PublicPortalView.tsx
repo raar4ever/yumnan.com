@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { todayRiyadhIso, formatArabicDate } from "../../lib/formatDate";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
+import arTranslations from "../../locales/ar.json";
 import { apiRequest } from "../../lib/api";
 import { PublicVolunteerCard } from "./PublicVolunteerCard";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
@@ -200,10 +201,30 @@ export function PublicPortalView({
   slugOrId?: string;
   isDemo?: boolean;
 }) {
-  const { t } = useLanguage();
+  const { locale, setLocale } = useLanguage();
   const { user } = useAuth();
   const isAr = true;
   const tr = (ar: string, _en: string) => ar;
+
+  // Always resolve portal copy strictly from Arabic translations so no English strings ever mix in
+  const t = (path: string): string => {
+    const keys = path.split(".");
+    let cur: any = arTranslations;
+    for (const k of keys) {
+      if (cur && typeof cur === "object" && k in cur) {
+        cur = cur[k];
+      } else {
+        return path;
+      }
+    }
+    return typeof cur === "string" ? cur : path;
+  };
+
+  useEffect(() => {
+    if (locale !== "ar") {
+      setLocale("ar");
+    }
+  }, [locale, setLocale]);
 
   const [portalData, setPortalData] = useState<PortalData | null>(null);
   const demoMode =
@@ -775,8 +796,8 @@ export function PublicPortalView({
                   const campaignDesc =
                     proj.description?.trim() ||
                     (proj.cost_center_name
-                      ? `حملة مخصصة لدعم برنامج «${proj.cost_center_name}» ومستفيدي الجمعية.`
-                      : "حملة خيرية لدعم برامج الجمعية وتغطية احتياجات المستفيدين.");
+                      ? `تهدف حملة «${proj.name}» إلى جمع ${goal.toLocaleString("en-US")} ر.س لصالح ${proj.cost_center_name}.`
+                      : `تهدف حملة «${proj.name}» إلى جمع ${goal.toLocaleString("en-US")} ر.س لدعم مستفيدي الجمعية.`);
 
                   return (
                     <article
