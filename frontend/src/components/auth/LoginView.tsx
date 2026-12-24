@@ -448,7 +448,7 @@ export function LoginView() {
           </h2>
           <p className="text-sm text-sky-100/75 max-w-lg leading-relaxed">
             {isAr
-              ? "مساحة عمل معزولة بالكامل تجمع المحاسبة ومراكز التكلفة، امتثال المركز الوطني NCNP، المستفيدين، والأوقاف في تجربة واحدة."
+              ? "لوحة عمل موحدة تجمع المحاسبة ومراكز التكلفة والحوكمة والمستفيدين والأوقاف في مكان واحد."
               : "A fully isolated workspace uniting accounting, NCNP compliance, beneficiaries, and endowment stewardship."}
           </p>
         </div>

@@ -977,7 +977,7 @@ export function PublicPortalView({
                 <span>إهداء الأثر لروح من تحب</span>
               </div>
               <p className="text-2xs text-ink-soft leading-relaxed">
-                كل تبرع أو مساهمة تصدر لها شهادة إهداء رقمية فاخرة موثقة رسمياً برمز تحقق QR وفاءً وعرفاناً لأحبابك.
+                لكل تبرع بطاقة إهداء رقمية برمز تحقق QR لمشاركتها مع من تحب.
               </p>
             </div>
           </div>
@@ -1264,14 +1264,6 @@ export function PublicPortalView({
                 </p>
                 <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
                   {Number(portalData.transparency.aid_disbursed_total || 0).toLocaleString()} {t("common.sar")}
-                </p>
-              </div>
-              <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
-                <p className="text-2xs text-zinc-500 font-semibold">
-                  {locale === "ar" ? "إيرادات الأوقاف (منفصلة عن التبرعات)" : "Waqf Revenue (separate)"}
-                </p>
-                <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
-                  {Number((portalData.transparency as { waqf_rent_collected?: number }).waqf_rent_collected || 0).toLocaleString()} {t("common.sar")}
                 </p>
               </div>
               <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">

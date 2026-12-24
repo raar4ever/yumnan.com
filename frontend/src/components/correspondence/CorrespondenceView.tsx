@@ -138,12 +138,13 @@ const CATEGORY_KEYS = [
   "financial_report",
 ] as const;
 
-const STATUS_TONES: Record<CorrespondenceStatus, NonNullable<BadgeProps["tone"]>> = {
+const STATUS_TONES: Record<string, NonNullable<BadgeProps["tone"]>> = {
   completed: "success",
   replied: "success",
   referred: "brand",
   sent: "info",
   received: "info",
+  registered: "warning",
   under_review: "warning",
   draft: "neutral",
   archived: "neutral",
@@ -349,12 +350,26 @@ export function CorrespondenceView() {
     let inward = 0;
     let outward = 0;
     let internal = 0;
+    let urgent = 0;
+    let pending = 0;
     for (const rec of records) {
       if (rec.direction === "inward") inward += 1;
       else if (rec.direction === "outward") outward += 1;
       else internal += 1;
+
+      if (
+        rec.urgency_level === "urgent" ||
+        rec.urgency_level === "immediate" ||
+        rec.confidentiality_level === "top_secret" ||
+        rec.confidentiality_level === "secret"
+      ) {
+        urgent += 1;
+      }
+      if (!["completed", "closed", "archived"].includes(rec.status)) {
+        pending += 1;
+      }
     }
-    return { all: records.length, inward, outward, internal };
+    return { all: records.length, inward, outward, internal, urgent, pending };
   }, [records]);
 
   const filteredRecords = useMemo(() => {
@@ -402,6 +417,7 @@ export function CorrespondenceView() {
       draft: tr("مسودة", "Draft"),
       sent: tr("مرسلة", "Sent"),
       received: tr("مستلمة", "Received"),
+      registered: tr("مسجلة (قيد الإجراء)", "Registered"),
       under_review: tr("قيد الإجراء", "Under Review"),
       referred: tr("محالة", "Referred"),
       replied: tr("تم الرد", "Replied"),
@@ -513,35 +529,35 @@ export function CorrespondenceView() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           <KpiCard
             label={t("correspondence.metric_total")}
-            value={data?.metrics.total_correspondence ?? 0}
+            value={directionCounts.all}
             loading={loading}
             icon={<FileText className="w-5 h-5" />}
             tone="navy"
           />
           <KpiCard
             label={t("correspondence.metric_inward")}
-            value={data?.metrics.inward_count ?? 0}
+            value={directionCounts.inward}
             loading={loading}
             icon={<Inbox className="w-5 h-5" />}
             tone="sky"
           />
           <KpiCard
             label={t("correspondence.metric_outward")}
-            value={data?.metrics.outward_count ?? 0}
+            value={directionCounts.outward}
             loading={loading}
             icon={<Send className="w-5 h-5" />}
             tone="emerald"
           />
           <KpiCard
             label={t("correspondence.metric_urgent")}
-            value={data?.metrics.urgent_count ?? 0}
+            value={directionCounts.urgent}
             loading={loading}
             icon={<ShieldAlert className="w-5 h-5" />}
             tone="rose"
           />
           <KpiCard
             label={t("correspondence.metric_pending")}
-            value={data?.metrics.pending_action_count ?? 0}
+            value={directionCounts.pending}
             loading={loading}
             icon={<Clock className="w-5 h-5" />}
             tone="amber"

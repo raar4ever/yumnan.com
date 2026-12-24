@@ -1010,18 +1010,30 @@ export function HrView() {
                     align: "end",
                     nowrap: true,
                     sortable: true,
-                    sortValue: (e) =>
-                      Number(e.basic_salary) +
-                      Number(e.housing_allowance) +
-                      Number(e.transport_allowance) -
-                      Number(e.gosi_deduction ?? 0),
+                    sortValue: (e) => {
+                      if (typeof (e as any).net_salary === "number") return (e as any).net_salary;
+                      return Math.max(
+                        0,
+                        Number(e.basic_salary) +
+                          Number(e.housing_allowance) +
+                          Number(e.transport_allowance) -
+                          Number(e.gosi_deduction ?? 0) -
+                          Number((e as any).absence_deduction_this_month ?? 0)
+                      );
+                    },
                     mobileRole: "field",
                     render: (e) => {
                       const net =
-                        Number(e.basic_salary) +
-                        Number(e.housing_allowance) +
-                        Number(e.transport_allowance) -
-                        Number(e.gosi_deduction ?? 0);
+                        typeof (e as any).net_salary === "number"
+                          ? (e as any).net_salary
+                          : Math.max(
+                              0,
+                              Number(e.basic_salary) +
+                                Number(e.housing_allowance) +
+                                Number(e.transport_allowance) -
+                                Number(e.gosi_deduction ?? 0) -
+                                Number((e as any).absence_deduction_this_month ?? 0)
+                            );
                       return <SarAmount value={net} isAr={isAr} className="font-semibold text-success" />;
                     },
                   },
@@ -2502,7 +2514,10 @@ export function HrView() {
                   <h4 className="text-xs font-bold text-ink-soft border-b border-line pb-2 mb-2 flex items-center justify-between">
                     <span>{t("hr.total_deductions")}</span>
                     <span className="text-danger font-mono tabular-nums">
-                      -{Number(selectedEmpForPayslip.gosi_deduction ?? 0).toLocaleString()} {currency}
+                      -{(
+                        Number(selectedEmpForPayslip.gosi_deduction ?? 0) +
+                        Number((selectedEmpForPayslip as any).absence_deduction_this_month ?? 0)
+                      ).toLocaleString()} {currency}
                     </span>
                   </h4>
                   <div className="space-y-1.5 text-xs text-ink-soft">
@@ -2512,6 +2527,14 @@ export function HrView() {
                         -{Number(selectedEmpForPayslip.gosi_deduction ?? 0).toLocaleString()} {currency}
                       </span>
                     </div>
+                    {Number((selectedEmpForPayslip as any).absence_deduction_this_month ?? 0) > 0 && (
+                      <div className="flex justify-between py-1">
+                        <span>{tr("خصم الغياب والإجازات بدون راتب", "Absence / unpaid leave deduction")}</span>
+                        <span className="font-mono font-semibold text-danger tabular-nums">
+                          -{Number((selectedEmpForPayslip as any).absence_deduction_this_month ?? 0).toLocaleString()} {currency}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2521,10 +2544,16 @@ export function HrView() {
                   <span className="text-xs font-bold text-success">{t("hr.net_payable")}</span>
                   <p className="text-2xl font-semibold font-mono text-success mt-0.5 tabular-nums">
                     {(
-                      Number(selectedEmpForPayslip.basic_salary) +
-                      Number(selectedEmpForPayslip.housing_allowance) +
-                      Number(selectedEmpForPayslip.transport_allowance) -
-                      Number(selectedEmpForPayslip.gosi_deduction ?? 0)
+                      typeof (selectedEmpForPayslip as any).net_salary === "number"
+                        ? (selectedEmpForPayslip as any).net_salary
+                        : Math.max(
+                            0,
+                            Number(selectedEmpForPayslip.basic_salary) +
+                              Number(selectedEmpForPayslip.housing_allowance) +
+                              Number(selectedEmpForPayslip.transport_allowance) -
+                              Number(selectedEmpForPayslip.gosi_deduction ?? 0) -
+                              Number((selectedEmpForPayslip as any).absence_deduction_this_month ?? 0)
+                          )
                     ).toLocaleString()}{" "}
                     <span className="text-sm font-semibold">{currency}</span>
                   </p>

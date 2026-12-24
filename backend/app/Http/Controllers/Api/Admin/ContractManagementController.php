@@ -75,7 +75,7 @@ class ContractManagementController extends Controller
                 'client_name' => $tenant->ngo_name,
                 'client_license' => $tenant->license_number,
                 'plan_name' => $plan?->name ?? 'اتفاق مخصص',
-                'scope' => 'إتاحة المساحة السحابية المعزولة وكافة الوحدات التشغيلية المعتمدة (14 وحدة) مع الدعم الفني والنسخ الاحتياطي الدوري.',
+                'scope' => 'إتاحة حساب المنصة وكافة الوحدات التشغيلية المتفق عليها مع الدعم الفني.',
                 'vat_percentage' => $vatRate,
                 'generated_at' => now()->toIso8601String(),
             ],

@@ -268,8 +268,10 @@ class DashboardController extends Controller
             && $bankAccounts->every(fn ($a) => (bool) preg_match('/^SA\d{22}$/', strtoupper(preg_replace('/\s+/', '', (string) ($a->iban ?? '')))));
         $hasBudgetedCc = $costCenters->isNotEmpty()
             && $costCenters->every(fn ($cc) => (float) $cc->allocated_budget > 0);
-        $usersCount = \App\Models\User::where('tenant_id', $tenantId)
+        $acceptedTeamCount = \App\Models\User::where('tenant_id', $tenantId)
             ->where('is_active', true)
+            ->where('user_type', '!=', 'admin')
+            ->where('must_change_password', false)
             ->where(function ($q) {
                 $q->whereNotNull('invite_accepted_at')->orWhereNull('invited_at');
             })
@@ -300,7 +302,7 @@ class DashboardController extends Controller
             [
                 'key' => 'team',
                 'label' => 'دعوة فريق العمل (محاسب، مدقق، باحث اجتماعي)',
-                'done' => $usersCount > 1,
+                'done' => $acceptedTeamCount > 0,
                 'target_tab' => 'users-permissions',
             ],
             [

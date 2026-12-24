@@ -86,7 +86,7 @@ interface VouchersData {
   };
 }
 
-type VoucherSubTab = "receipts" | "payments";
+type VoucherSubTab = "receipts" | "waqf_receipts" | "payments";
 type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
 
 interface ReceiptFormState {
@@ -291,15 +291,22 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const filteredReceipts =
-    data?.receipt_vouchers.filter((rv) => {
+  const allReceipts = data?.receipt_vouchers || [];
+  const donationReceipts = allReceipts.filter((rv) => !rv.voucher_number.startsWith("RV-WQF"));
+  const waqfReceipts = allReceipts.filter((rv) => rv.voucher_number.startsWith("RV-WQF"));
+
+  const filterReceiptList = (list: ReceiptVoucher[]) =>
+    list.filter((rv) => {
       if (!normalizedQuery) return true;
       return (
         rv.voucher_number.toLowerCase().includes(normalizedQuery) ||
         rv.donor_name.toLowerCase().includes(normalizedQuery) ||
         Boolean(rv.cost_center && rv.cost_center.center_name.toLowerCase().includes(normalizedQuery))
       );
-    }) || [];
+    });
+
+  const filteredReceipts = filterReceiptList(donationReceipts);
+  const filteredWaqfReceipts = filterReceiptList(waqfReceipts);
 
   const filteredPayments =
     data?.payment_vouchers.filter((pv) => {
@@ -315,13 +322,8 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
     ? voucherStatusMeta(selectedVoucherForPrint.voucher.status)
     : null;
 
-  const allReceipts = data?.receipt_vouchers || [];
-  const donationReceiptsTotal = allReceipts
-    .filter((rv) => !rv.voucher_number.startsWith("RV-WQF"))
-    .reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
-  const waqfReceiptsTotal = allReceipts
-    .filter((rv) => rv.voucher_number.startsWith("RV-WQF"))
-    .reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
+  const donationReceiptsTotal = donationReceipts.reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
+  const waqfReceiptsTotal = waqfReceipts.reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -331,13 +333,17 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
           label={tr("سندات التبرع", "Donation receipts")}
           value={donationReceiptsTotal.toLocaleString("en-US")}
           unit={currency}
-          subtext={
-            waqfReceiptsTotal > 0
-              ? tr(`+ ${waqfReceiptsTotal.toLocaleString("en-US")} ر.س إيراد وقف (منفصل)`, `+ ${waqfReceiptsTotal.toLocaleString("en-US")} SAR Waqf rent`)
-              : undefined
-          }
+          subtext={tr(`${donationReceipts.length} سند تبرع`, `${donationReceipts.length} donation vouchers`)}
           tone="emerald"
           icon={<TrendingUp className="w-5 h-5" />}
+        />
+        <KpiCard
+          label={tr("إيرادات الأوقاف", "Waqf rent receipts")}
+          value={waqfReceiptsTotal.toLocaleString("en-US")}
+          unit={currency}
+          subtext={tr(`${waqfReceipts.length} سند وقف — منفصل عن التبرعات`, `${waqfReceipts.length} Waqf vouchers`)}
+          tone="sky"
+          icon={<FileText className="w-5 h-5" />}
         />
         <KpiCard
           label={tr("إجمالي أوامر الصرف", "Total payments")}
@@ -345,12 +351,6 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
           unit={currency}
           tone="rose"
           icon={<TrendingDown className="w-5 h-5" />}
-        />
-        <KpiCard
-          label={tr("سندات القبض", "Receipts count")}
-          value={data?.stats.receipts_count || 0}
-          tone="sky"
-          icon={<FileText className="w-5 h-5" />}
         />
         <KpiCard
           label={tr("أوامر الصرف", "Payments count")}
@@ -368,9 +368,15 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
           items={[
             {
               id: "receipts",
-              label: tr("سندات القبض", "Receipt vouchers"),
+              label: tr("سندات التبرع", "Donation vouchers"),
               icon: TrendingUp,
-              count: data?.stats.receipts_count || 0,
+              count: donationReceipts.length,
+            },
+            {
+              id: "waqf_receipts",
+              label: tr("سندات الأوقاف", "Waqf receipts"),
+              icon: FileText,
+              count: waqfReceipts.length,
             },
             {
               id: "payments",
@@ -447,18 +453,24 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
         <SurfaceCard className="flex items-center justify-center py-14">
           <RefreshCw className="w-6 h-6 animate-spin text-brand" />
         </SurfaceCard>
-      ) : activeSubTab === "receipts" ? (
-        filteredReceipts.length === 0 ? (
+      ) : activeSubTab === "receipts" || activeSubTab === "waqf_receipts" ? (
+        (activeSubTab === "waqf_receipts" ? filteredWaqfReceipts : filteredReceipts).length === 0 ? (
           <EmptyState
             icon={FileText}
-            title={tr("لا توجد سندات قبض", "No receipt vouchers")}
+            title={
+              activeSubTab === "waqf_receipts"
+                ? tr("لا توجد سندات أوقاف", "No Waqf receipts")
+                : tr("لا توجد سندات تبرع", "No donation vouchers")
+            }
             description={
               normalizedQuery
                 ? tr("لم نعثر على نتائج مطابقة لبحثك.", "No matching vouchers found.")
+                : activeSubTab === "waqf_receipts"
+                ? tr("تظهر هنا سندات تحصيل إيجارات الأوقاف منفصلة عن التبرعات.", "Waqf rent receipts appear here separately from donations.")
                 : tr("أصدر أول سند قبض لتوثيق التبرعات.", "Issue your first receipt voucher to record donations.")
             }
             action={
-              !normalizedQuery ? (
+              !normalizedQuery && activeSubTab === "receipts" ? (
                 <Button onClick={() => setIsNewReceiptOpen(true)}>
                   <Plus className="w-4 h-4" />
                   <span>{tr("سند قبض جديد", "New receipt")}</span>
@@ -474,7 +486,9 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                   <tr className="bg-surface-muted border-b border-line text-ink-muted text-xs font-semibold">
                     <th className="py-3 px-4 text-start">{tr("رقم السند", "Voucher #")}</th>
                     <th className="py-3 px-4 text-start">{tr("التاريخ", "Date")}</th>
-                    <th className="py-3 px-4 text-start">{tr("المتبرع", "Donor")}</th>
+                    <th className="py-3 px-4 text-start">
+                      {activeSubTab === "waqf_receipts" ? tr("المستأجر / الجهة", "Tenant / Party") : tr("المتبرع", "Donor")}
+                    </th>
                     <th className="py-3 px-4 text-start">{tr("مركز التكلفة", "Cost center")}</th>
                     <th className="py-3 px-4 text-start">{tr("طريقة الدفع", "Method")}</th>
                     <th className="py-3 px-4 text-start">{tr("الترحيل", "GL Status")}</th>
@@ -483,7 +497,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {filteredReceipts.map((rv) => (
+                  {(activeSubTab === "waqf_receipts" ? filteredWaqfReceipts : filteredReceipts).map((rv) => (
                     <tr key={rv.id} className="hover:bg-surface-muted/60 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-success">
                         {rv.voucher_number}

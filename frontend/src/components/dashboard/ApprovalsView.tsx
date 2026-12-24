@@ -123,14 +123,18 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
     },
   ];
 
-  const activeQueues = queues.filter((q) => q.count > 0);
+  const totalPendingItems = queues.reduce((sum, q) => sum + q.count, 0);
 
   return (
     <div className="space-y-6">
       <PageHeader
         icon={<ClipboardCheck className="w-5 h-5" />}
         title="مهامي والموافقات"
-        subtitle="الطلبات والمهام المعلقة"
+        subtitle={
+          totalPendingItems > 0
+            ? `إجمالي ${totalPendingItems} مهمة وموافقة معلقة`
+            : "الطلبات والمهام المعلقة"
+        }
         actions={
           <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -169,8 +173,8 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
       <SurfaceCard className="space-y-3">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
           <h2 className="text-sm font-semibold text-ink">أحدث التنبيهات والإشعارات التشغيلية</h2>
-          <Badge tone={activeQueues.length > 0 ? "warning" : "success"}>
-            {activeQueues.length > 0 ? `${activeQueues.length} بنود تحتاج متابعة` : "لا توجد مهام متأخرة"}
+          <Badge tone={totalPendingItems > 0 ? "warning" : "success"}>
+            {totalPendingItems > 0 ? `${totalPendingItems} مهمة تحتاج متابعة` : "لا توجد مهام معلقة"}
           </Badge>
         </div>
 

@@ -43,7 +43,7 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-bold text-brand">2. كيف نستخدم بياناتك</h2>
           <ul className="list-disc ps-5 space-y-2 text-sm text-ink-soft leading-relaxed">
             <li>التواصل مع فريق الجمعية أو الوقف لفهم الاحتياج التشغيلي وتحديد نطاق التفعيل والاتفاق.</li>
-            <li>تهيئة المساحة السحابية المعزولة ودليل الحسابات المخصص لمنظمتك بعد اعتماد الاتفاق.</li>
+            <li>تهيئة حساب منظمتك ودليل الحسابات المخصص بعد اعتماد الاتفاق.</li>
             <li>لا نبيع بياناتك ولا نشاركها مع أي جهات تسويقية خارجية.</li>
           </ul>
         </section>
