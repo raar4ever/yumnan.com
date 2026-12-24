@@ -752,8 +752,7 @@ export function ContractsAndReceiptsView() {
                   <label className="block text-xs font-semibold text-ink mb-1">{isAr ? "طريقة الدفع" : "Method"}</label>
                   <select value={receiptForm.payment_method} onChange={(e) => setReceiptForm({ ...receiptForm, payment_method: e.target.value })} className={inputClass}>
                     <option value="bank_transfer">{isAr ? "تحويل بنكي" : "Bank Transfer"}</option>
-                    <option value="mada">{isAr ? "مدى" : "Mada"}</option>
-                    <option value="apple_pay">Apple Pay</option>
+                    <option value="cheque">{isAr ? "شيك" : "Cheque"}</option>
                     <option value="cash">{isAr ? "نقداً" : "Cash"}</option>
                   </select>
                 </div>

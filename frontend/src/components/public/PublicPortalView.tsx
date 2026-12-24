@@ -621,19 +621,19 @@ export function PublicPortalView({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => scrollToDonation()}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#C8A45D] hover:bg-[#B8934B] text-[#102A43] text-xs font-bold transition-colors cursor-pointer shadow-xs"
-            >
-              <Heart className="w-4 h-4" />
-              <span>{tr("تبرع الآن", "Donate Now")}</span>
-            </button>
-            <button
-              type="button"
               onClick={scrollToAid}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/18 text-white border border-white/25 text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#C8A45D] hover:bg-[#B8934B] text-[#102A43] text-xs font-bold transition-colors cursor-pointer shadow-xs"
             >
               <Users className="w-4 h-4" />
               <span>{tr("اطلب مساعدة", "Apply for Aid")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("transparency")}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/18 text-white border border-white/25 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>{t("public_portal.tab_transparency")}</span>
             </button>
           </div>
         </div>
@@ -743,7 +743,7 @@ export function PublicPortalView({
           }`}
         >
           <Heart className="w-4 h-4" />
-          <span>{t("public_portal.tab_donate")}</span>
+          <span>{tr("الحملات والمشاريع", "Campaigns & Projects")}</span>
         </button>
 
         <button
@@ -916,19 +916,9 @@ export function PublicPortalView({
                       </div>
 
                       <div className="px-5 pb-5">
-                        <button
-                          type="button"
-                          onClick={() => scrollToDonation(proj.id)}
-                          className={`w-full py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-[#C8A45D] hover:bg-[#B8934B] text-[#102A43]"
-                              : "bg-[#102A43] hover:bg-[#1B3A5C] text-white"
-                          }`}
-                        >
-                          {isSelected
-                            ? tr("الحملة المختارة — تبرع الآن", "Selected — Donate Now")
-                            : tr("تبرع لهذه الحملة", "Donate to Campaign")}
-                        </button>
+                        <div className="w-full py-2.5 px-3 rounded-xl bg-[#FAF9F6] border border-[#E7E2D8] text-center text-xs font-semibold text-zinc-500">
+                          {tr("الدفع الإلكتروني غير مفعّل حالياً", "Online payments currently disabled")}
+                        </div>
                       </div>
                     </article>
                   );
@@ -937,433 +927,27 @@ export function PublicPortalView({
             </section>
           )}
 
-          {/* 5. SINGLE DONATION CARD WITH PRE-SUBMISSION SUMMARY */}
+          {/* 5. OPERATIONAL-ONLY NOTICE (ONLINE PAYMENT CHECKOUT DISABLED) */}
           <section
             ref={donationFormRef}
-            className="max-w-3xl mx-auto bg-white rounded-2xl border border-[#E7E2D8] p-6 sm:p-8 shadow-xs space-y-6"
+            className="max-w-3xl mx-auto bg-white rounded-2xl border border-[#E7E2D8] p-6 sm:p-8 shadow-xs space-y-4"
           >
-            {donationReceipt ? (
-              <div className="text-center py-8 space-y-5">
-                <div className="w-16 h-16 rounded-full bg-[#F5F1E8] text-[#8F6B24] border border-[#E5DEC9] flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h3 className="text-lg font-bold text-[#102A43]">
-                  {t("public_portal.donation_success_title")}
-                </h3>
-                <p className="text-xs text-zinc-500 max-w-md mx-auto leading-relaxed">
-                  {t("public_portal.donation_success_desc")}
-                </p>
-
-                <div className="max-w-sm mx-auto p-4 rounded-xl bg-[#FAF9F6] border border-[#E7E2D8] text-start space-y-2.5 text-xs tabular-nums">
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">{t("vouchers.voucher_number")}:</span>
-                    <span className="font-bold text-[#102A43]">
-                      {donationReceipt.receipt_voucher.voucher_number}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">{t("common.amount")}:</span>
-                    <span className="font-bold text-[#8F6B24]">
-                      {Number(donationReceipt.receipt_voucher.amount).toLocaleString("en-US")}{" "}
-                      {t("common.sar")}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">{t("common.date")}:</span>
-                    <span className="text-[#102A43]">
-                      {formatArabicDate(donationReceipt.receipt_voucher.voucher_date)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  {(isGift || donationReceipt.cart?.is_gift) && (
-                    <button
-                      type="button"
-                      onClick={() => setShowGiftCardModal(true)}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C8A45D] hover:bg-[#B8934B] text-[#102A43] rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                    >
-                      <Gift className="w-4 h-4" />
-                      <span>{t("public_portal.view_gift_card_btn")}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDonationReceipt(null);
-                      setIsGift(false);
-                      setRecipientName("");
-                      setGiftMessage("");
-                    }}
-                    className="px-6 py-2.5 bg-[#102A43] text-white rounded-xl text-xs font-bold hover:bg-[#1B3A5C] cursor-pointer"
-                  >
-                    {tr("تبرع جديد", "New Donation")}
-                  </button>
-                </div>
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FAF6EC] border border-[#E5D5B0] text-[#8F6B24] flex items-center justify-center shrink-0">
+                <CreditCard className="w-5 h-5" />
               </div>
-            ) : (
-              <form onSubmit={handleProcessDonation} className="space-y-6">
-                <div className="border-b border-[#F1EDE5] pb-4">
-                  <h2 className="text-base font-bold text-[#102A43]">
-                    {t("public_portal.donate_card_title")}
-                  </h2>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    {tr("اختر المجال والمبلغ وراجع الملخص قبل إتمام التبرع.", "Choose a campaign and amount, then review the summary before confirming.")}
-                  </p>
-                </div>
-
-                {/* Campaign Select */}
-                {portalData && portalData.projects.length > 0 && (
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-[#102A43]">
-                      {tr("الحملة أو المشروع", "Campaign / Project")}
-                    </label>
-                    <select
-                      value={selectedCampaignId ?? ""}
-                      onChange={(e) => setSelectedCampaignId(Number(e.target.value) || null)}
-                      className="w-full h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-xs font-semibold text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
-                    >
-                      {portalData.projects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {(!isAr && p.name_en?.trim()) || p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {/* Donation Category */}
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-[#102A43]">
-                    {tr("تصنيف التبرع", "Donation Category")}
-                  </label>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {(["sadaqah", "zakat", "waqf"] as const).map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setDonationCategory(cat)}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                          donationCategory === cat
-                            ? "border-[#102A43] bg-[#102A43] text-white"
-                            : "border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] hover:border-[#C8A45D]"
-                        }`}
-                      >
-                        {categoryLabelMap[cat]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Amount Selection */}
-                <div className="space-y-3">
-                  <label className="block text-xs font-bold text-[#102A43]">
-                    {t("common.amount")}
-                  </label>
-                  <div className="grid grid-cols-4 gap-2.5">
-                    {["100", "300", "500", "1000"].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setDonationAmount(preset)}
-                        className={`py-2.5 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer border ${
-                          donationAmount === preset
-                            ? "bg-[#C8A45D] text-[#102A43] border-[#C8A45D]"
-                            : "bg-[#FAF9F6] text-[#102A43] border-[#E2DDD2] hover:border-[#C8A45D]"
-                        }`}
-                      >
-                        {preset} {t("common.sar")}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="number"
-                      step="1"
-                      min="10"
-                      value={donationAmount}
-                      onChange={(e) => setDonationAmount(e.target.value)}
-                      placeholder={t("public_portal.other_amount")}
-                      className="w-full h-11 text-sm tabular-nums font-bold px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
-                    />
-                    <span className="absolute end-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-500">
-                      {t("common.sar")}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Donor Details */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-[#102A43] mb-1.5">
-                      {t("public_portal.donor_name")}
-                    </label>
-                    <input
-                      type="text"
-                      value={donorName}
-                      onChange={(e) => setDonorName(e.target.value)}
-                      placeholder={t("common.anonymous_donor")}
-                      className="w-full h-11 text-xs px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#102A43] mb-1.5">
-                      {t("public_portal.donor_phone")}
-                    </label>
-                    <input
-                      type="tel"
-                      dir="ltr"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={donorPhone}
-                      onChange={(e) => setDonorPhone(sanitizeSaudiPhone(e.target.value))}
-                      placeholder="05XXXXXXXX"
-                      className="w-full h-11 text-xs tabular-nums text-start px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
-                    />
-                  </div>
-                </div>
-
-                {/* Gift Donation Option */}
-                <div className="p-4 rounded-xl border border-[#E7E2D8] bg-[#FAF9F6] space-y-4">
-                  <label className="flex items-center gap-3 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={isGift}
-                      onChange={(e) => setIsGift(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#102A43] border-zinc-300"
-                    />
-                    <div className="flex items-center gap-2">
-                      <Gift className="w-4 h-4 text-[#8F6B24]" />
-                      <span className="text-xs font-bold text-[#102A43]">
-                        {t("public_portal.is_gift_checkbox")}
-                      </span>
-                    </div>
-                  </label>
-
-                  {isGift && (
-                    <div className="space-y-4 pt-3 border-t border-[#E7E2D8]">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-[#102A43] mb-1">
-                            {t("public_portal.recipient_name")}
-                          </label>
-                          <input
-                            type="text"
-                            required={isGift}
-                            value={recipientName}
-                            onChange={(e) => setRecipientName(e.target.value)}
-                            className="w-full h-10 text-xs px-3 rounded-xl border border-[#E2DDD2] bg-white text-[#102A43] focus:outline-none focus:border-[#102A43]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-[#102A43] mb-1">
-                            {t("public_portal.recipient_phone")}
-                          </label>
-                          <input
-                            type="tel"
-                            dir="ltr"
-                            inputMode="numeric"
-                            maxLength={10}
-                            placeholder="05XXXXXXXX"
-                            value={recipientPhone}
-                            onChange={(e) => setRecipientPhone(sanitizeSaudiPhone(e.target.value))}
-                            className="w-full h-10 text-xs tabular-nums px-3 rounded-xl border border-[#E2DDD2] bg-white text-[#102A43] focus:outline-none focus:border-[#102A43]"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-[#102A43] mb-1">
-                            {t("public_portal.occasion_label")}
-                          </label>
-                          <select
-                            value={occasion}
-                            onChange={(e) => setOccasion(e.target.value)}
-                            className="w-full h-10 text-xs px-3 rounded-xl border border-[#E2DDD2] bg-white text-[#102A43] focus:outline-none focus:border-[#102A43]"
-                          >
-                            <option value="graduation">{t("public_portal.occasion_graduation")}</option>
-                            <option value="parents">{t("public_portal.occasion_parents")}</option>
-                            <option value="healing">{t("public_portal.occasion_healing")}</option>
-                            <option value="wedding">{t("public_portal.occasion_wedding")}</option>
-                            <option value="deceased">{t("public_portal.occasion_deceased")}</option>
-                            <option value="newborn">{t("public_portal.occasion_newborn")}</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-[#102A43] mb-1">
-                            {t("public_portal.gift_theme_label")}
-                          </label>
-                          <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-                            {[
-                              { id: "navy", label: "كحلي", color: "bg-[#102A43]" },
-                              { id: "gold", label: "ذهبي", color: "bg-[#C8A45D]" },
-                              { id: "slate", label: "رمادي", color: "bg-slate-700" },
-                              { id: "bronze", label: "برونزي", color: "bg-[#7C4D1E]" },
-                            ].map((th) => (
-                              <button
-                                key={th.id}
-                                type="button"
-                                onClick={() => setGiftTheme(th.id as any)}
-                                className={`py-1.5 px-1 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 border transition-all cursor-pointer ${
-                                  giftTheme === th.id
-                                    ? "border-[#102A43] bg-white text-[#102A43] ring-1 ring-[#102A43]"
-                                    : "border-[#E2DDD2] text-zinc-600 hover:bg-white"
-                                }`}
-                              >
-                                <span className={`w-2 h-2 rounded-full ${th.color}`} />
-                                <span>{th.label}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-[#102A43] mb-1">
-                          {t("public_portal.gift_message_label")}
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={giftMessage}
-                          onChange={(e) => setGiftMessage(e.target.value)}
-                          className="w-full text-xs px-3 py-2 rounded-xl border border-[#E2DDD2] bg-white text-[#102A43] focus:outline-none focus:border-[#102A43]"
-                        />
-                      </div>
-                    </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-[#102A43]">
+                  {tr("الدفع الإلكتروني غير مفعّل حالياً", "Online Payments Currently Disabled")}
+                </h2>
+                <p className="text-xs text-zinc-600 leading-relaxed">
+                  {tr(
+                    "تعمل هذه البوابة حالياً في الوضع التشغيلي لاستعراض الحملات والمشاريع وتقارير الشفافية وتقديم طلبات المساعدة والتطوع فقط، دون تفعيل بوابة دفع إلكتروني.",
+                    "This portal currently operates in operational mode for viewing campaigns, transparency summaries, aid applications, and volunteering only. Online payment processing is not enabled."
                   )}
-                </div>
-
-                {/* Payment Method Selector (Hidden in Test Mode) */}
-                {!isTestMode && (
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-[#102A43]">
-                      {t("public_portal.payment_method")}
-                    </label>
-                    <div className="grid grid-cols-3 gap-3">
-                      {[
-                        { id: "mada", label: t("public_portal.pay_mada") },
-                        { id: "apple_pay", label: t("public_portal.pay_apple") },
-                        { id: "credit_card", label: t("public_portal.pay_credit") },
-                      ].map((method) => (
-                        <button
-                          key={method.id}
-                          type="button"
-                          onClick={() => setPaymentMethod(method.id as any)}
-                          className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                            paymentMethod === method.id
-                              ? "border-[#102A43] bg-[#102A43] text-white"
-                              : "border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] hover:border-[#C8A45D]"
-                          }`}
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>{method.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {isTestMode && (
-                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E5D5B0] text-xs text-[#6B4E16] font-semibold">
-                    <AlertTriangle className="w-4 h-4 text-[#8F6B24] shrink-0 mt-0.5" />
-                    <span>
-                      {tr("وضع التجربة: لا يتم خصم أي مبالغ مالية حقيقية.", "Test Mode: No live financial charges will be processed.")}
-                    </span>
-                  </div>
-                )}
-
-                {/* PRE-SUBMISSION SUMMARY BOX */}
-                <div className="rounded-xl border border-[#E5DEC9] bg-[#FAF8F4] p-4 space-y-2.5">
-                  <p className="text-xs font-bold text-[#102A43]">
-                    {tr("ملخص التبرع قبل الإتمام", "Donation Summary")}
-                  </p>
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500">{tr("الحملة / المجال:", "Campaign:")}</span>
-                      <span className="font-semibold text-[#102A43]">
-                        {(!isAr && selectedProject?.name_en?.trim()) ||
-                          selectedProject?.name ||
-                          tr("تبرع عام", "General Donation")}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500">{tr("التصنيف:", "Category:")}</span>
-                      <span className="font-semibold text-[#102A43]">
-                        {categoryLabelMap[donationCategory]}
-                      </span>
-                    </div>
-                    {isGift && recipientName.trim() && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500">{tr("إهداء إلى:", "Gift to:")}</span>
-                        <span className="font-semibold text-[#8F6B24]">{recipientName}</span>
-                      </div>
-                    )}
-                    <div className="pt-2 mt-2 border-t border-[#E7E2D8] flex items-center justify-between text-sm">
-                      <span className="font-bold text-[#102A43]">{tr("الإجمالي:", "Total:")}</span>
-                      <span className="font-bold text-[#102A43] tabular-nums">
-                        {Number(donationAmount || 0).toLocaleString("en-US")} {t("common.sar")}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <label className="flex items-start gap-2.5 text-xs text-zinc-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    required
-                    checked={acceptedTerms}
-                    onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    className="mt-0.5 rounded accent-[#102A43] border-zinc-300"
-                  />
-                  <span>
-                    {isAr ? (
-                      <>
-                        أوافق على{" "}
-                        <a href="/terms" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
-                          الشروط والأحكام
-                        </a>{" "}
-                        و
-                        <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
-                          سياسة الخصوصية
-                        </a>{" "}
-                        للتبرع الإلكتروني.
-                      </>
-                    ) : (
-                      <>
-                        I agree to the{" "}
-                        <a href="/terms" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
-                          Terms &amp; Conditions
-                        </a>{" "}
-                        and{" "}
-                        <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
-                          Privacy Policy
-                        </a>
-                        .
-                      </>
-                    )}
-                  </span>
-                </label>
-
-                <button
-                  type="submit"
-                  disabled={submittingDonation}
-                  className="w-full py-3.5 bg-[#102A43] hover:bg-[#1B3A5C] text-white rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Heart className="w-4 h-4 text-[#C8A45D]" />
-                  <span>
-                    {submittingDonation
-                      ? t("common.loading")
-                      : demoMode
-                      ? tr("معاينة إتمام التبرع (تجريبي)", "Preview Donation (Demo)")
-                      : t("public_portal.confirm_donation")}
-                  </span>
-                </button>
-              </form>
-            )}
+                </p>
+              </div>
+            </div>
           </section>
         </div>
       )}

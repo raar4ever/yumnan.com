@@ -505,7 +505,6 @@ export function LoginView() {
           <span>NCNP • المركز الوطني</span>
           <span>SARIE • سريع</span>
           <span>WPS • مدد</span>
-          <span>Mada • مدى</span>
         </div>
       </div>
     </div>

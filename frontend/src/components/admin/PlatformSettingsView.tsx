@@ -864,11 +864,16 @@ export function PlatformSettingsView() {
             <Field label={isAr ? "الفترة التجريبية (أيام)" : "Default Trial (Days)"}>
               <Input type="number" min="0" max="365" value={defaultTrialDays} onChange={(e) => setDefaultTrialDays(e.target.value)} className="font-mono" />
             </Field>
-            <Field label={isAr ? "بوابة الدفع" : "Payment Gateway"}>
-              <Select value={paymentGateway} onChange={(e) => setPaymentGateway(e.target.value as "moyasar" | "sandbox")}>
-                <option value="moyasar">{isAr ? "ميسر (مدى، Apple Pay، بطاقات)" : "Moyasar"}</option>
-                <option value="sandbox">{isAr ? "بيئة تجريبية" : "Sandbox"}</option>
-              </Select>
+            <Field
+              label={isAr ? "بوابة الدفع الإلكتروني" : "Online Payment Gateway"}
+              hint={isAr ? "معطّلة حالياً لأن المنصة في الوضع التشغيلي فقط." : "Disabled while the platform operates in operational-only mode."}
+            >
+              <Input
+                type="text"
+                disabled
+                value={isAr ? "غير مفعّلة (الوضع التشغيلي فقط)" : "Disabled (Operational mode only)"}
+                className="bg-surface-muted text-ink-muted cursor-not-allowed"
+              />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={isAr ? "العملة" : "Currency"}>

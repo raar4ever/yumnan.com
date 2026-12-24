@@ -600,11 +600,11 @@ export function BillingAndCouponsView() {
               <Input dir="ltr" className="font-mono" value={invoiceForm.coupon_code} onChange={(e) => setInvoiceForm({ ...invoiceForm, coupon_code: e.target.value.toUpperCase() })} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label={tr("طريقة الدفع", "Payment")}>
+              <Field label={tr("طريقة التحصيل", "Collection method")}>
                 <Select value={invoiceForm.payment_method} onChange={(e) => setInvoiceForm({ ...invoiceForm, payment_method: e.target.value })}>
                   <option value="bank_transfer">{tr("تحويل بنكي", "Bank transfer")}</option>
-                  <option value="moyasar">Moyasar</option>
-                  <option value="mada">{tr("مدى", "Mada")}</option>
+                  <option value="cheque">{tr("شيك", "Cheque")}</option>
+                  <option value="cash">{tr("نقدي", "Cash")}</option>
                 </Select>
               </Field>
               <Field label={tr("الحالة", "Status")}>
