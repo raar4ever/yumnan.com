@@ -567,12 +567,6 @@ export function LandingPage() {
 
   const faqs = [
     {
-      qAr: "كيف يُحدد سعر التفعيل والاشتراك؟",
-      qEn: "How is pricing determined?",
-      aAr: "لا نعرض أسعاراً أو باقات موحدة؛ لأن احتياج كل جمعية أو وقف يختلف حسب حجم التشغيل وعدد المستخدمين واحتياجات نقل البيانات والتدريب والدعم. بعد إرسال طلبك يتواصل معك فريقنا لفهم احتياجك والاتفاق على السعر المناسب، وإرسال الطلب لا يلزمك بأي التزام مالي.",
-      aEn: "We do not publish rigid tiers because every organization's needs differ by team size, migration, training, and support. After you submit your request, our team discusses your requirements and agrees on custom pricing with zero obligation.",
-    },
-    {
       qAr: "كيف تضمن المنصة سرية وعزل بيانات كل جمعية أو وقف؟",
       qEn: "How is each organization's data isolated and secured?",
       aAr: "لكل جمعية أو وقف حساب مستقل بصلاحيات دقيقة لكل دور وتشفير لاتصال الموقع.",
@@ -803,19 +797,12 @@ export function LandingPage() {
                 onClick={() => trackEvent("cta_click", { cta_location: "hero" })}
                 className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 ps-7 pe-3 py-2.5 rounded-full bg-brand hover:bg-brand-hover text-white text-sm sm:text-base font-bold shadow-md shadow-brand/15 transition-colors ${focusRing}`}
               >
-                <span>{isAr ? "ابدأ الآن" : "Get Started"}</span>
+                <span>{isAr ? "انضم الآن" : "Join Now"}</span>
                 <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center" aria-hidden="true">
                   <DiagArrow className="w-4 h-4" />
                 </span>
               </a>
             </div>
-
-            {/* Pricing & No-Obligation Reassurance Line */}
-            <p className="text-xs sm:text-sm text-ink-muted font-medium">
-              {isAr
-                ? "السعر يُحدد بعد التواصل وفهم احتياج منظمتك، وإرسال الطلب لا يلزمك بأي اتفاق."
-                : "Pricing is agreed upon after discussing your organization's needs. Submitting a request carries zero obligation."}
-            </p>
 
             {/* Trust Indicators */}
             <div className="pt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm font-semibold text-ink-soft">
@@ -884,8 +871,8 @@ export function LandingPage() {
                   </div>
                   <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
                     {isAr
-                      ? "جلسة تعريفية لفهم احتياج منظمتك وتحديد التفعيل الأنسب دون التزام مسبق."
-                      : "Discovery call to tailor your activation with zero upfront obligation."}
+                      ? "جلسة تعريفية لفهم احتياج منظمتك وتجهيز بيئة العمل."
+                      : "Introductory session to understand your organization's needs."}
                   </p>
                 </div>
               </div>
@@ -1526,23 +1513,23 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* 9. Activation Request Form (Zero-Friction, No Prices, 3-Step Clarity, Honeypot, Accessible) */}
+        {/* 9. Contact & Join Form */}
         <section id="request" className="scroll-mt-20 pb-14 sm:pb-16 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-white rounded-3xl border border-line shadow-sm p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Info & 3-Step Process */}
             <div className="lg:col-span-5 space-y-5">
               <div className="space-y-2.5">
                 <h2 className="text-2xl sm:text-3xl font-black text-ink">
-                  {isAr ? "تواصل معنا لطلب تفعيل منظمتك" : "Request Activation for Your Organization"}
+                  {isAr ? "تواصل معنا" : "Contact Us"}
                 </h2>
                 <p className="text-sm text-ink-soft leading-relaxed">
                   {isAr
-                    ? "السعر يُحدد بعد التواصل وفهم احتياج منظمتك، وإرسال الطلب لا يلزمك بأي اتفاق."
-                    : "Pricing is tailored after understanding your needs, and sending a request carries zero obligation."}
+                    ? "أرسل بيانات منظمتك وسيتواصل معك فريقنا لبدء الانضمام."
+                    : "Share your organization's details and our team will reach out to get you started."}
                 </p>
               </div>
 
-              {/* Standalone Response Time Promise */}
+              {/* Standalone Response Time Info */}
               <div className="p-4 rounded-2xl bg-success-soft border border-emerald-200 flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-accent text-white flex items-center justify-center shrink-0" aria-hidden="true">
                   <Clock className="w-5 h-5" />
@@ -1565,8 +1552,8 @@ export function LandingPage() {
                 <ol className="space-y-2.5 text-sm text-ink-soft">
                   {[
                     isAr ? "استلام الطلب ومراجعة بيانات منظمتك." : "We receive and review your request.",
-                    isAr ? "التواصل معك لفهم الاحتياج والاتفاق على السعر المناسب." : "Discovery call to align on scope and pricing.",
-                    isAr ? "تجهيز حساب الجمعية وتدريب الفريق بعد الاتفاق." : "Provision your workspace after agreement.",
+                    isAr ? "التواصل معك لفهم احتياج منظمتك وتجهيز خطة الانضمام." : "Introductory call to understand your organization's needs.",
+                    isAr ? "تجهيز حساب الجمعية وتدريب الفريق." : "Provision your workspace and train your team.",
                   ].map((step, i) => (
                     <li key={step} className="flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-full bg-brand/10 text-brand text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
@@ -1577,13 +1564,6 @@ export function LandingPage() {
                   ))}
                 </ol>
               </div>
-
-              {/* Factors Affecting Agreement (No Numbers) */}
-              <p className="text-xs text-ink-muted leading-relaxed pt-2 border-t border-line">
-                {isAr
-                  ? "يُراعى عند الاتفاق: حجم المنظمة، عدد المستخدمين، احتياجات نقل البيانات، ومستوى التدريب والدعم المطلوب."
-                  : "Agreement factors include organization size, user count, data migration needs, and training/support scope."}
-              </p>
             </div>
 
             {/* Form Column */}
@@ -1596,8 +1576,8 @@ export function LandingPage() {
                   </h3>
                   <p className="text-sm text-ink-soft max-w-md mx-auto leading-relaxed">
                     {isAr
-                      ? "سيتواصل معك فريق يُمنان لفهم احتياج منظمتك ومناقشة خطة التفعيل المناسبة."
-                      : "Our team will reach out within one business day to discuss your organization's needs."}
+                      ? "سيتواصل معك فريق يُمنان قريباً لمناقشة احتياج منظمتك وبدء الانضمام."
+                      : "Our team will reach out soon to discuss your organization's needs."}
                   </p>
                   <div className="pt-2">
                     <Link
