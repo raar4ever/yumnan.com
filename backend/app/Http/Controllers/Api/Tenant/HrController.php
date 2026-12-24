@@ -67,12 +67,13 @@ class HrController extends Controller
         $onLeaveEmployees = $employees->where('status', 'on_leave')->count();
 
         // True net monthly payroll matching the active draft/current month (Gross - GOSI - Absence/Unpaid Leave)
-        $totalPayroll = $employees->where('status', 'active')->sum(function ($emp) {
+        $employees->each(function ($emp) {
             $gross = (float) $emp->basic_salary + (float) $emp->housing_allowance + (float) $emp->transport_allowance;
             $gosi = (float) $emp->gosi_deduction;
             $abs = (float) ($emp->absence_deduction_this_month ?? 0);
-            return round(max(0, $gross - $gosi - $abs), 2);
+            $emp->net_salary = round(max(0, $gross - $gosi - $abs), 2);
         });
+        $totalPayroll = $employees->where('status', 'active')->sum(fn ($emp) => (float) $emp->net_salary);
 
         $totalCustodiesValue = $custodies->where('status', 'active')->sum('estimated_value');
         $activeCustodiesCount = $custodies->where('status', 'active')->count();

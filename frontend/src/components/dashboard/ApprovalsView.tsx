@@ -106,6 +106,14 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
       tone: "brand" as const,
     },
     {
+      id: "profile-requests",
+      title: "طلبات تعديل بيانات المستفيدين",
+      count: stats?.pending_profile_requests_count ?? 0,
+      target: "beneficiaries",
+      icon: Users,
+      tone: "info" as const,
+    },
+    {
       id: "stock",
       title: "أصناف مخزون منخفضة",
       count: stats?.low_stock_items_count ?? 0,
@@ -126,7 +134,7 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
         actions={
           <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>تحديث</span>
+            <span>تحديث البيانات</span>
           </Button>
         }
       />

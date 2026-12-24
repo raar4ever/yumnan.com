@@ -1643,7 +1643,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
               <div className="flex items-center gap-2">
                 <QrCode className="w-9 h-9 text-ink shrink-0" />
                 <span className="text-2xs text-ink-muted leading-tight">
-                  {tr("توثيق محاسبي معتمد", "Verified accounting record")}
+                  {tr("سجل محاسبي", "Accounting record")}
                 </span>
               </div>
               {(collectedVoucher as any).journal_entry?.entry_number ? (

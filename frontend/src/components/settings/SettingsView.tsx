@@ -808,7 +808,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
             <p className="text-xs text-ink-muted leading-relaxed border-t border-line pt-4">
               {data?.tenant.notes ||
                 (isAr
-                  ? "ترخيص سارٍ ومعتمد من المركز الوطني لتنمية القطاع غير الربحي."
+                  ? "رقم الترخيص المسجل في ملف الجهة."
                   : "Active license regulated by the National Center for Non-Profit Sector.")}
             </p>
           </SurfaceCard>

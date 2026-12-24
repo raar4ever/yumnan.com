@@ -315,14 +315,27 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
     ? voucherStatusMeta(selectedVoucherForPrint.voucher.status)
     : null;
 
+  const allReceipts = data?.receipt_vouchers || [];
+  const donationReceiptsTotal = allReceipts
+    .filter((rv) => !rv.voucher_number.startsWith("RV-WQF"))
+    .reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
+  const waqfReceiptsTotal = allReceipts
+    .filter((rv) => rv.voucher_number.startsWith("RV-WQF"))
+    .reduce((sum, rv) => sum + Number(rv.amount || 0), 0);
+
   return (
     <div className="space-y-6">
       {/* KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
-          label={tr("إجمالي المقبوضات", "Total receipts")}
-          value={(data?.stats.total_receipts_amount || 0).toLocaleString("en-US")}
+          label={tr("سندات التبرع", "Donation receipts")}
+          value={donationReceiptsTotal.toLocaleString("en-US")}
           unit={currency}
+          subtext={
+            waqfReceiptsTotal > 0
+              ? tr(`+ ${waqfReceiptsTotal.toLocaleString("en-US")} ر.س إيراد وقف (منفصل)`, `+ ${waqfReceiptsTotal.toLocaleString("en-US")} SAR Waqf rent`)
+              : undefined
+          }
           tone="emerald"
           icon={<TrendingUp className="w-5 h-5" />}
         />

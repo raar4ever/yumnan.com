@@ -259,15 +259,21 @@ class DashboardController extends Controller
                 'status' => $p->status,
             ]);
 
-        // 6. Real Onboarding Setup Checklist (derived 100% from live DB state)
-        $hasBankIban = \App\Models\ChartOfAccount::where('tenant_id', $tenantId)
+        // 6. Real Onboarding Setup Checklist (strictly derived from live DB state — zero premature checkmarks)
+        $bankAccounts = \App\Models\ChartOfAccount::where('tenant_id', $tenantId)
             ->where('level', '>=', 3)
             ->where('account_code', 'like', '1102%')
-            ->whereNotNull('iban')
-            ->where('iban', '!=', '')
-            ->exists();
-        $hasBudgetedCc = CostCenter::where('tenant_id', $tenantId)->where('allocated_budget', '>', 0)->exists();
-        $usersCount = \App\Models\User::where('tenant_id', $tenantId)->where('is_active', true)->count();
+            ->get(['iban']);
+        $hasBankIban = $bankAccounts->isNotEmpty()
+            && $bankAccounts->every(fn ($a) => (bool) preg_match('/^SA\d{22}$/', strtoupper(preg_replace('/\s+/', '', (string) ($a->iban ?? '')))));
+        $hasBudgetedCc = $costCenters->isNotEmpty()
+            && $costCenters->every(fn ($cc) => (float) $cc->allocated_budget > 0);
+        $usersCount = \App\Models\User::where('tenant_id', $tenantId)
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->whereNotNull('invite_accepted_at')->orWhereNull('invited_at');
+            })
+            ->count();
 
         $onboardingSteps = [
             [
@@ -300,7 +306,7 @@ class DashboardController extends Controller
             [
                 'key' => 'governance',
                 'label' => 'تحميل وتقييم معايير الحوكمة',
-                'done' => $governanceEvaluatedCount > 0,
+                'done' => $governanceEvaluatedCount > 0 && $governanceAverage >= 80,
                 'target_tab' => 'governance',
             ],
         ];

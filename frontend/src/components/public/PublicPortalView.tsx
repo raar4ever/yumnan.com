@@ -1276,7 +1276,7 @@ export function PublicPortalView({
               </div>
               <div className="bg-white p-4 rounded-2xl border border-zinc-200/80 shadow-2xs">
                 <p className="text-2xs text-zinc-500 font-semibold">
-                  {locale === "ar" ? "المستفيدون المسجلون" : "Registered Beneficiaries"}
+                  {locale === "ar" ? "المستفيدون النشطون" : "Active Beneficiaries"}
                 </p>
                 <p className="text-lg font-mono font-bold text-zinc-900 mt-1 tabular-nums">
                   {Number(
@@ -1460,7 +1460,7 @@ export function PublicPortalView({
                 </div>
                 <div className="text-end">
                   <span className="font-semibold text-amber-200 block">منصة يُمنان للقطاع غير الربحي</span>
-                  <span className="text-2xs text-white/60">موثق ومعتمد رسمياً</span>
+                  <span className="text-2xs text-white/60">إيصال إلكتروني</span>
                 </div>
               </div>
             </div>
