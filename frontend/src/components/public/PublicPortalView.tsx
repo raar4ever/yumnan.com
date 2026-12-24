@@ -235,19 +235,20 @@ export function PublicPortalView({
   const [giftTheme, setGiftTheme] = useState<"navy" | "gold" | "slate" | "bronze">("navy");
   const [showGiftCardModal, setShowGiftCardModal] = useState(false);
 
-  // Aid Application Form State (3 numbered steps)
+  // Aid Application Form State (3 numbered steps — zero sensitive pre-selected defaults)
   const [aidStep, setAidStep] = useState<1 | 2 | 3>(1);
+  const [aidPrivacyAccepted, setAidPrivacyAccepted] = useState(false);
   const [aidForm, setAidForm] = useState({
     full_name: "",
     national_id: "",
     phone: "",
-    marital_status: "married",
-    family_members_count: 1,
-    monthly_income: 0,
-    monthly_expenses: 0,
-    social_status_category: "impoverished",
-    assistance_type: "مساعدة مالية",
-    requested_amount: 0,
+    marital_status: "",
+    family_members_count: "",
+    monthly_income: "",
+    monthly_expenses: "",
+    social_status_category: "",
+    assistance_type: "",
+    requested_amount: "",
     notes: "",
   });
   const [submittingAid, setSubmittingAid] = useState(false);
@@ -407,6 +408,16 @@ export function PublicPortalView({
       }
       setAidStep(2);
     } else if (aidStep === 2) {
+      if (
+        !aidForm.marital_status ||
+        !aidForm.family_members_count ||
+        Number(aidForm.family_members_count) < 1 ||
+        aidForm.monthly_income === "" ||
+        aidForm.monthly_expenses === ""
+      ) {
+        setAidError(tr("يرجى إكمال الحالة الاجتماعية وعدد أفراد الأسرة والدخل والمصروفات للمتابعة.", "Please complete marital status, family count, income, and expenses."));
+        return;
+      }
       setAidStep(3);
     }
   };
@@ -419,8 +430,16 @@ export function PublicPortalView({
       setAidStep(1);
       return;
     }
+    if (!aidForm.social_status_category || !aidForm.assistance_type) {
+      setAidError(tr("يرجى اختيار الفئة الاجتماعية ونوع المساعدة.", "Please select social category and assistance type."));
+      return;
+    }
     if (!aidForm.requested_amount || Number(aidForm.requested_amount) <= 0) {
       setAidError(tr("يرجى إدخال مبلغ مساعدة صالح أكبر من صفر.", "Please enter a valid requested amount."));
+      return;
+    }
+    if (!aidPrivacyAccepted) {
+      setAidError(tr("يرجى الموافقة على معالجة البيانات الشخصية والصحية قبل الإرسال.", "Please accept the privacy consent before submitting."));
       return;
     }
 
@@ -438,8 +457,17 @@ export function PublicPortalView({
         method: "POST",
         body: JSON.stringify({
           tenant_id: portalData.tenant.id,
-          ...aidForm,
-          assistance_type: aidForm.assistance_type || "مساعدة مالية",
+          full_name: aidForm.full_name,
+          national_id: aidForm.national_id,
+          phone: aidForm.phone,
+          marital_status: aidForm.marital_status,
+          family_members_count: parseInt(aidForm.family_members_count, 10) || 1,
+          monthly_income: parseFloat(aidForm.monthly_income) || 0,
+          monthly_expenses: parseFloat(aidForm.monthly_expenses) || 0,
+          social_status_category: aidForm.social_status_category,
+          assistance_type: aidForm.assistance_type,
+          requested_amount: parseFloat(aidForm.requested_amount) || 0,
+          notes: aidForm.notes,
         }),
       });
 
@@ -513,6 +541,19 @@ export function PublicPortalView({
 
   return (
     <div className="space-y-8 font-sans">
+      {/* 2. PERSISTENT TEST DATA BANNER ABOVE ALL TABS */}
+      {isTestMode && (
+        <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#FAF6EC] border border-[#DFC996] text-xs text-[#6B4E16] font-semibold shadow-xs">
+          <AlertTriangle className="w-4 h-4 text-[#8F6B24] shrink-0" />
+          <span>
+            {tr(
+              "بيانات اختبارية — وضع التجربة مفعّل لهذه البوابة، ولا تُعد الأرقام أو الطلبات هنا معاملات مالية حقيقية.",
+              "Test Data — Test mode is active on this portal; figures and submissions here are not live financial transactions."
+            )}
+          </span>
+        </div>
+      )}
+
       {/* 1. COMPACT HERO HEADER (Logo, Name, License, Donate & Apply CTAs) */}
       <section className="bg-[#102A43] text-white rounded-3xl px-6 py-6 sm:px-8 sm:py-7 shadow-xs border border-[#C8A45D]/25">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -580,6 +621,9 @@ export function PublicPortalView({
               <p className="text-lg sm:text-xl font-bold text-[#102A43] mt-1 tabular-nums">
                 {Number(portalData.transparency.donations_total || 0).toLocaleString("en-US")}{" "}
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                {tr("يشمل التبرعات العامة وتبرعات الحملات", "Includes general & campaign donations")}
               </p>
             </div>
 
@@ -705,10 +749,7 @@ export function PublicPortalView({
                       ? Math.max(0, Number(proj.target_remaining))
                       : Math.max(0, goal - raised);
                   const pct = Math.min(100, Math.max(0, Number(proj.completion_percentage) || 0));
-                  const benCount =
-                    Number(proj.beneficiaries_count || 0) > 0
-                      ? Number(proj.beneficiaries_count)
-                      : Number(portalData.transparency?.beneficiaries_count ?? 0);
+                  const benCount = Number(proj.beneficiaries_count || 0);
 
                   return (
                     <article
@@ -720,8 +761,8 @@ export function PublicPortalView({
                       }`}
                     >
                       <div>
-                        {/* Campaign Image / Architectural Cover */}
-                        <div className="h-36 relative overflow-hidden bg-gradient-to-br from-[#102A43] via-[#1A3B5C] to-[#102A43]">
+                        {/* Campaign Image / Refined Visual Cover (Zero duplicate title text) */}
+                        <div className="h-36 relative overflow-hidden bg-gradient-to-br from-[#102A43] via-[#1A3B5C] to-[#0D2238]">
                           {proj.image_url ? (
                             <img
                               src={proj.image_url}
@@ -729,16 +770,39 @@ export function PublicPortalView({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full p-5 flex flex-col justify-between">
-                              <div className="flex items-center justify-between">
-                                <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-[#C8A45D]/40 text-[#E5D5B0] text-[11px] font-semibold">
-                                  {proj.code}
-                                </span>
-                                <Heart className="w-5 h-5 text-[#C8A45D]/80" />
+                            <div className="w-full h-full relative flex items-center justify-center">
+                              <svg
+                                viewBox="0 0 400 160"
+                                className="w-full h-full object-cover opacity-35"
+                                aria-hidden="true"
+                              >
+                                <defs>
+                                  <pattern
+                                    id={`geo-${proj.id}`}
+                                    width="40"
+                                    height="40"
+                                    patternUnits="userSpaceOnUse"
+                                  >
+                                    <path
+                                      d="M20 0 L40 20 L20 40 L0 20 Z"
+                                      fill="none"
+                                      stroke="#C8A45D"
+                                      strokeWidth="0.8"
+                                    />
+                                  </pattern>
+                                </defs>
+                                <rect width="400" height="160" fill={`url(#geo-${proj.id})`} />
+                                <circle cx="200" cy="80" r="46" fill="none" stroke="#C8A45D" strokeWidth="1.2" />
+                                <circle cx="200" cy="80" r="28" fill="none" stroke="#E5D5B0" strokeWidth="0.9" />
+                              </svg>
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="w-12 h-12 rounded-2xl bg-white/10 border border-[#C8A45D]/50 flex items-center justify-center backdrop-blur-xs">
+                                  <Heart className="w-6 h-6 text-[#E5C67B]" />
+                                </div>
                               </div>
-                              <p className="text-sm font-bold text-white line-clamp-2 leading-snug">
-                                {proj.name}
-                              </p>
+                              <span className="absolute top-3 start-3 px-2.5 py-0.5 rounded-full bg-white/10 border border-[#C8A45D]/40 text-[#E5D5B0] text-[11px] font-semibold">
+                                {proj.code}
+                              </span>
                             </div>
                           )}
                         </div>
@@ -774,7 +838,7 @@ export function PublicPortalView({
                             </div>
                           </div>
 
-                          {/* Collected & Beneficiaries */}
+                          {/* Collected & Campaign-Specific Beneficiaries */}
                           <div className="flex items-center justify-between text-xs pt-1 border-t border-[#F2EFE8] tabular-nums">
                             <span className="text-zinc-600">
                               {tr("تم جمع:", "Raised:")}{" "}
@@ -785,7 +849,9 @@ export function PublicPortalView({
                             <span className="inline-flex items-center gap-1 text-zinc-600 font-medium">
                               <Users className="w-3.5 h-3.5 text-[#8F6B24]" />
                               <span>
-                                {benCount.toLocaleString("en-US")} {tr("مستفيد", "beneficiaries")}
+                                {benCount > 0
+                                  ? `${benCount.toLocaleString("en-US")} ${tr("مستفيد", "beneficiaries")}`
+                                  : tr("غير محدد للحملة", "Not specified")}
                               </span>
                             </span>
                           </div>
@@ -1348,7 +1414,7 @@ export function PublicPortalView({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.full_name")}
+                        {t("public_portal.full_name")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="text"
@@ -1360,7 +1426,7 @@ export function PublicPortalView({
                     </div>
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.national_id")}
+                        {t("public_portal.national_id")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="text"
@@ -1374,7 +1440,7 @@ export function PublicPortalView({
 
                   <div>
                     <label className="block font-bold text-[#102A43] mb-1.5">
-                      {t("public_portal.phone")}
+                      {t("public_portal.phone")} <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="tel"
@@ -1400,15 +1466,17 @@ export function PublicPortalView({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.marital_status")}
+                        {t("public_portal.marital_status")} <span className="text-rose-600">*</span>
                       </label>
                       <select
+                        required
                         value={aidForm.marital_status}
                         onChange={(e) =>
-                          setAidForm({ ...aidForm, marital_status: e.target.value as any })
+                          setAidForm({ ...aidForm, marital_status: e.target.value })
                         }
                         className="w-full h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
                       >
+                        <option value="">{tr("اختر الحالة الاجتماعية...", "Select marital status...")}</option>
                         <option value="married">{t("beneficiaries.marital_married")}</option>
                         <option value="single">{t("beneficiaries.marital_single")}</option>
                         <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
@@ -1417,7 +1485,7 @@ export function PublicPortalView({
                     </div>
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.family_count")}
+                        {t("public_portal.family_count")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1427,7 +1495,7 @@ export function PublicPortalView({
                         onChange={(e) =>
                           setAidForm({
                             ...aidForm,
-                            family_members_count: parseInt(e.target.value) || 1,
+                            family_members_count: e.target.value,
                           })
                         }
                         className="w-full h-11 tabular-nums px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
@@ -1438,7 +1506,7 @@ export function PublicPortalView({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.monthly_income")}
+                        {t("public_portal.monthly_income")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1446,14 +1514,14 @@ export function PublicPortalView({
                         required
                         value={aidForm.monthly_income}
                         onChange={(e) =>
-                          setAidForm({ ...aidForm, monthly_income: parseFloat(e.target.value) || 0 })
+                          setAidForm({ ...aidForm, monthly_income: e.target.value })
                         }
                         className="w-full h-11 tabular-nums px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
                       />
                     </div>
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.monthly_expenses")}
+                        {t("public_portal.monthly_expenses")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1461,10 +1529,7 @@ export function PublicPortalView({
                         required
                         value={aidForm.monthly_expenses}
                         onChange={(e) =>
-                          setAidForm({
-                            ...aidForm,
-                            monthly_expenses: parseFloat(e.target.value) || 0,
-                          })
+                          setAidForm({ ...aidForm, monthly_expenses: e.target.value })
                         }
                         className="w-full h-11 tabular-nums px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
                       />
@@ -1475,19 +1540,21 @@ export function PublicPortalView({
 
               {/* STEP 3 */}
               {aidStep === 3 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.assistance_category")}
+                        {t("public_portal.assistance_category")} <span className="text-rose-600">*</span>
                       </label>
                       <select
+                        required
                         value={aidForm.social_status_category}
                         onChange={(e) =>
-                          setAidForm({ ...aidForm, social_status_category: e.target.value as any })
+                          setAidForm({ ...aidForm, social_status_category: e.target.value })
                         }
                         className="w-full h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
                       >
+                        <option value="">{tr("اختر الفئة...", "Select category...")}</option>
                         <option value="impoverished">{t("beneficiaries.cat_impoverished")}</option>
                         <option value="orphans">{t("beneficiaries.cat_orphans")}</option>
                         <option value="widows">{t("beneficiaries.cat_widows")}</option>
@@ -1497,13 +1564,15 @@ export function PublicPortalView({
                     </div>
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {tr("نوع المساعدة", "Assistance Type")}
+                        {tr("نوع المساعدة", "Assistance Type")} <span className="text-rose-600">*</span>
                       </label>
                       <select
+                        required
                         value={aidForm.assistance_type}
                         onChange={(e) => setAidForm({ ...aidForm, assistance_type: e.target.value })}
                         className="w-full h-11 px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
                       >
+                        <option value="">{tr("اختر نوع المساعدة...", "Select assistance type...")}</option>
                         <option value="مساعدة مالية">{tr("مساعدة مالية", "Financial Cash Aid")}</option>
                         <option value="دعم إيجار وسكن">{tr("دعم إيجار وسكن", "Rent & Housing Relief")}</option>
                         <option value="دعم علاجي وطبي">{tr("دعم علاجي وطبي", "Medical Support")}</option>
@@ -1514,7 +1583,7 @@ export function PublicPortalView({
                     </div>
                     <div>
                       <label className="block font-bold text-[#102A43] mb-1.5">
-                        {t("public_portal.requested_amount")}
+                        {t("public_portal.requested_amount")} <span className="text-rose-600">*</span>
                       </label>
                       <input
                         type="number"
@@ -1524,7 +1593,7 @@ export function PublicPortalView({
                         onChange={(e) =>
                           setAidForm({
                             ...aidForm,
-                            requested_amount: parseFloat(e.target.value) || 0,
+                            requested_amount: e.target.value,
                           })
                         }
                         className="w-full h-11 tabular-nums font-bold px-3.5 rounded-xl border border-[#E2DDD2] bg-[#FAF9F6] text-[#102A43] focus:outline-none focus:border-[#102A43] focus:bg-white"
@@ -1544,14 +1613,72 @@ export function PublicPortalView({
                     />
                   </div>
 
-                  {demoMode && (
-                    <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FAF6EC] border border-[#E5D5B0] text-xs text-[#6B4E16] font-semibold">
-                      <AlertTriangle className="w-4 h-4 text-[#8F6B24] shrink-0 mt-0.5" />
-                      <span>
-                        {tr("وضع التجربة: عرض تجريبي، لا تُدخل بيانات حقيقية.", "Demo preview form: do not enter real personal information.")}
-                      </span>
+                  {/* PRE-SUBMISSION SUMMARY FOR AID APPLICATION */}
+                  <div className="rounded-xl border border-[#E5DEC9] bg-[#FAF8F4] p-4 space-y-2">
+                    <p className="text-xs font-bold text-[#102A43]">
+                      {tr("ملخص بيانات الطلب قبل الإرسال", "Application Summary")}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("الاسم:", "Name:")}</span>
+                        <span className="font-semibold text-[#102A43]">{aidForm.full_name || "—"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("الجوال:", "Phone:")}</span>
+                        <span className="font-semibold text-[#102A43] tabular-nums" dir="ltr">{aidForm.phone || "—"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("أفراد الأسرة:", "Family:")}</span>
+                        <span className="font-semibold text-[#102A43] tabular-nums">{aidForm.family_members_count || "—"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("الدخل / المصروفات:", "Income / Expenses:")}</span>
+                        <span className="font-semibold text-[#102A43] tabular-nums">
+                          {aidForm.monthly_income || 0} / {aidForm.monthly_expenses || 0} {t("common.sar")}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("نوع المساعدة:", "Type:")}</span>
+                        <span className="font-semibold text-[#102A43]">{aidForm.assistance_type || "—"}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-zinc-500">{tr("المبلغ المطلوب:", "Requested:")}</span>
+                        <span className="font-bold text-[#8F6B24] tabular-nums">
+                          {aidForm.requested_amount ? `${Number(aidForm.requested_amount).toLocaleString("en-US")} ${t("common.sar")}` : "—"}
+                        </span>
+                      </div>
                     </div>
-                  )}
+                  </div>
+
+                  {/* SENSITIVE DATA PRIVACY CONSENT */}
+                  <label className="flex items-start gap-2.5 text-xs text-zinc-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={aidPrivacyAccepted}
+                      onChange={(e) => setAidPrivacyAccepted(e.target.checked)}
+                      className="mt-0.5 rounded accent-[#102A43] border-zinc-300"
+                    />
+                    <span>
+                      {isAr ? (
+                        <>
+                          أوافق على معالجة بيانات الهوية الوطنية والدخل الشهري والحالة الاجتماعية والصحية لغرض دراسة طلب المساعدة وفق{" "}
+                          <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
+                            سياسة الخصوصية
+                          </a>
+                          . <span className="text-rose-600">*</span>
+                        </>
+                      ) : (
+                        <>
+                          I consent to the processing of my National ID, income, social, and health information for evaluating this aid request under the{" "}
+                          <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-[#102A43] underline">
+                            Privacy Policy
+                          </a>
+                          . <span className="text-rose-600">*</span>
+                        </>
+                      )}
+                    </span>
+                  </label>
                 </div>
               )}
 
@@ -1606,7 +1733,12 @@ export function PublicPortalView({
               {t("public_portal.tab_transparency")}
             </h2>
             <p className="text-xs text-zinc-500">
-              {t("public_portal.transparency_public_desc")}
+              {portalData?.disclosures.length
+                ? t("public_portal.transparency_public_desc")
+                : tr(
+                    "ملخص الأرقام المنشورة من سجلات الجمعية — لا توجد مستندات إفصاح منشورة بعد.",
+                    "Summary of published figures from organization records — no disclosure documents published yet."
+                  )}
             </p>
           </div>
 

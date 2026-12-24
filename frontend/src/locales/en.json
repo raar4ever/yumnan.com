@@ -844,7 +844,7 @@
   "public_portal": {
     "nav_portal": "Public & Beneficiary Portal",
     "portal_title": "Yumnan Association Public Impact & Transparency Portal",
-    "portal_subtitle": "Official public gateway for direct campaign donations, citizen aid applications, and governance audit reports",
+    "portal_subtitle": "Campaign donations, aid applications, and published disclosures",
     "tab_donate": "Direct Campaign Donations",
     "tab_apply_aid": "Citizen Aid Application (Remote)",
     "tab_transparency": "Public Disclosures & Bylaws",
@@ -884,7 +884,7 @@
     "file_number": "Unified Social File Number",
     "back_to_dashboard": "Return to Main Dashboard",
     "awqaf_public_desc": "Sustainable waqf assets whose proceeds are fully directed to underprivileged families in accordance with certified endowment conditions.",
-    "transparency_public_desc": "Official audited financial and administrative governance reports published for public transparency in compliance with NCNP disclosure standards.",
+    "transparency_public_desc": "Summary of published financial and operational figures for the organization.",
     "is_gift_checkbox": "Dedicate this donation as a luxury digital gift card to a loved one",
     "recipient_name": "Recipient Name",
     "recipient_phone": "Recipient Mobile Number",

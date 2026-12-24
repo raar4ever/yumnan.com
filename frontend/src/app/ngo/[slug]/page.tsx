@@ -7,12 +7,12 @@ import { PublicPortalView } from "../../../components/public/PublicPortalView";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useAuth } from "../../../context/AuthContext";
 import { BrandLogo } from "../../../components/ui/BrandLogo";
-import { AlertTriangle, ArrowUpLeft, ArrowUpRight, Globe } from "lucide-react";
+import { AlertTriangle, ArrowUpLeft, ArrowUpRight } from "lucide-react";
 
 function PublicNgoContent() {
   const params = useParams();
   const router = useRouter();
-  const { locale, toggleLocale } = useLanguage();
+  const { locale } = useLanguage();
   const { user } = useAuth();
   const isAr = locale === "ar";
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
@@ -36,15 +36,6 @@ function PublicNgoContent() {
             >
               {isAr ? "الرئيسية" : "Home"}
             </Link>
-
-            <button
-              type="button"
-              onClick={toggleLocale}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-700 transition-colors cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5 text-zinc-500" />
-              <span>{isAr ? "EN" : "AR"}</span>
-            </button>
 
             <Link
               href={user ? "/dashboard" : "/login"}
