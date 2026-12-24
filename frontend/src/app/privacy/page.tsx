@@ -36,12 +36,12 @@ export default function PrivacyPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-12 space-y-6">
-        <div className="space-y-2 border-b border-[#E7E2D8] pb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#102A43]">
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-12 space-y-6">
+        <div className="bg-[#102A43] text-white rounded-3xl p-6 sm:p-8 border border-[#C8A45D]/25 shadow-xs space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">
             {isAr ? "سياسة الخصوصية وحماية البيانات" : "Privacy & Data Protection Policy"}
           </h1>
-          <p className="text-sm text-zinc-600 leading-relaxed">
+          <p className="text-sm text-[#DCE6F0] leading-relaxed">
             {isAr
               ? "تلتزم منصة يُمنان (إحدى مبادرات شركة فلك القوت — الرقم الموحد: 7055666817) بحماية خصوصية بيانات الجمعيات الأهلية والأوقاف والمستفيدين وطالبي المساعدة والمتبرعين والمتطوعين."
               : "Yumnan (an initiative of Falak Al-Qoot Company — Unified No.: 7055666817) is committed to protecting the privacy of nonprofits, endowments, beneficiaries, aid applicants, donors, and volunteers."}
@@ -158,6 +158,20 @@ export default function PrivacyPage() {
           </p>
         </section>
       </main>
+
+      <footer className="bg-white border-t border-[#E7E2D8] py-6 mt-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+          <span>{isAr ? "© 2026 يُمنان — شركة فلك القوت" : "© 2026 Yumnan — Falak Al-Qoot"}</span>
+          <div className="flex items-center gap-4 font-semibold">
+            <Link href="/terms" className="hover:text-[#102A43] transition-colors">
+              {isAr ? "الشروط والأحكام" : "Terms & Conditions"}
+            </Link>
+            <Link href="/" className="hover:text-[#102A43] transition-colors">
+              {isAr ? "الرئيسية" : "Home"}
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

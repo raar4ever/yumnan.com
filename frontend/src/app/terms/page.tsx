@@ -36,12 +36,12 @@ export default function TermsPage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-12 space-y-6">
-        <div className="space-y-2 border-b border-[#E7E2D8] pb-6">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#102A43]">
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-10 sm:py-12 space-y-6">
+        <div className="bg-[#102A43] text-white rounded-3xl p-6 sm:p-8 border border-[#C8A45D]/25 shadow-xs space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-white">
             {isAr ? "الشروط والأحكام" : "Terms & Conditions"}
           </h1>
-          <p className="text-sm text-zinc-600 leading-relaxed">
+          <p className="text-sm text-[#DCE6F0] leading-relaxed">
             {isAr
               ? "تنظّم هذه الشروط استخدام الموقع الإلكتروني ومنصة يُمنان المقدّمة من شركة فلك القوت (الرقم الموحد: 7055666817)."
               : "These terms govern the use of the Yumnan website and platform provided by Falak Al-Qoot Company (Unified No.: 7055666817)."}
@@ -106,6 +106,20 @@ export default function TermsPage() {
           </p>
         </section>
       </main>
+
+      <footer className="bg-white border-t border-[#E7E2D8] py-6 mt-8">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+          <span>{isAr ? "© 2026 يُمنان — شركة فلك القوت" : "© 2026 Yumnan — Falak Al-Qoot"}</span>
+          <div className="flex items-center gap-4 font-semibold">
+            <Link href="/privacy" className="hover:text-[#102A43] transition-colors">
+              {isAr ? "سياسة الخصوصية" : "Privacy Policy"}
+            </Link>
+            <Link href="/" className="hover:text-[#102A43] transition-colors">
+              {isAr ? "الرئيسية" : "Home"}
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -690,9 +690,9 @@ export function LandingPage() {
             <a
               href="#request"
               onClick={() => trackEvent("cta_click", { cta_location: "mobile_header" })}
-              className={`min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-bold transition-colors ${focusRing}`}
+              className={`min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-full bg-[#102A43] hover:bg-[#1B3A5C] text-white text-xs font-bold transition-colors ${focusRing}`}
             >
-              {isAr ? "اطلب التفعيل" : "Activate"}
+              {isAr ? "انضم الآن" : "Join Now"}
             </a>
             <button
               type="button"
@@ -767,9 +767,9 @@ export function LandingPage() {
                   setMobileMenuOpen(false);
                   trackEvent("cta_click", { cta_location: "mobile_menu" });
                 }}
-                className={`w-full min-h-[48px] inline-flex items-center justify-center rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-bold ${focusRing}`}
+                className={`w-full min-h-[48px] inline-flex items-center justify-center rounded-full bg-[#102A43] hover:bg-[#1B3A5C] text-white text-sm font-bold ${focusRing}`}
               >
-                {isAr ? "اطلب تفعيل جمعيتك أو وقفك" : "Activate Your Organization"}
+                {isAr ? "انضم الآن" : "Join Now"}
               </a>
             </div>
           </div>
@@ -777,41 +777,48 @@ export function LandingPage() {
       </header>
 
       <main id="main-content" className="flex-1">
-        {/* 1. Hero Section (Clean, Direct, Zero Clutter) */}
-        <section className="relative pt-10 pb-10 sm:pt-16 sm:pb-14 bg-gradient-to-b from-[#EFF4FA] via-canvas to-canvas">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-5 sm:space-y-6">
-            <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-black text-ink leading-[1.22]">
+        {/* 1. Hero Section (Refined Navy/Gold/Warm-Alabaster Institutional Hierarchy) */}
+        <section className="relative pt-14 pb-14 sm:pt-20 sm:pb-20 bg-gradient-to-b from-[#F4F0E8] via-[#FAF9F6] to-[#FAF9F6]">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-6">
+            <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold text-[#102A43] leading-[1.22] tracking-tight">
               {isAr ? "إدارة جمعيتك في مكان واحد" : "Manage Your Organization in One Place"}
             </h1>
 
-            <p className="text-base sm:text-lg text-ink-soft max-w-2xl mx-auto leading-relaxed">
+            <p className="text-base sm:text-lg text-zinc-600 max-w-2xl mx-auto leading-relaxed">
               {isAr
                 ? "مستفيدون، تبرعات، مالية وحوكمة"
                 : "Beneficiaries, donations, finance, and governance"}
             </p>
 
-            {/* Primary CTA */}
-            <div className="flex items-center justify-center pt-2">
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
               <a
                 href="#request"
                 onClick={() => trackEvent("cta_click", { cta_location: "hero" })}
-                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 ps-7 pe-3 py-2.5 rounded-full bg-brand hover:bg-brand-hover text-white text-sm sm:text-base font-bold shadow-md shadow-brand/15 transition-colors ${focusRing}`}
+                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 ps-7 pe-3 py-2.5 rounded-full bg-[#102A43] hover:bg-[#1B3A5C] text-white text-sm sm:text-base font-bold shadow-sm transition-colors ${focusRing}`}
               >
                 <span>{isAr ? "انضم الآن" : "Join Now"}</span>
-                <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center" aria-hidden="true">
+                <span className="w-8 h-8 rounded-full bg-[#C8A45D]/25 text-[#E5C67B] flex items-center justify-center" aria-hidden="true">
                   <DiagArrow className="w-4 h-4" />
                 </span>
+              </a>
+              <a
+                href="#request"
+                onClick={() => trackEvent("cta_click", { cta_location: "hero_contact" })}
+                className={`w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-white hover:bg-[#FAF6EC] text-[#102A43] border border-[#E2DDD2] hover:border-[#C8A45D] text-sm sm:text-base font-bold transition-colors ${focusRing}`}
+              >
+                <span>{isAr ? "تواصل معنا" : "Contact Us"}</span>
               </a>
             </div>
 
             {/* Trust Indicators */}
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm font-semibold text-ink-soft">
+            <div className="pt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm font-semibold text-zinc-600">
               <span className="inline-flex items-center gap-1.5">
-                <Database className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                <Database className="w-4 h-4 text-[#8F6B24] shrink-0" aria-hidden="true" />
                 {isAr ? "حساب مستقل لكل منظمة" : "Dedicated workspace per organization"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-[#8F6B24] shrink-0" aria-hidden="true" />
                 {isAr ? "صلاحيات دقيقة حسب الدور" : "Role-based access control"}
               </span>
             </div>
@@ -1530,16 +1537,16 @@ export function LandingPage() {
               </div>
 
               {/* Standalone Response Time Info */}
-              <div className="p-4 rounded-2xl bg-success-soft border border-emerald-200 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-accent text-white flex items-center justify-center shrink-0" aria-hidden="true">
+              <div className="p-4 rounded-2xl bg-[#FAF6EC] border border-[#E5D5B0] flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#102A43] text-[#E5C67B] flex items-center justify-center shrink-0" aria-hidden="true">
                   <Clock className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-sm font-black text-success">
+                  <div className="text-sm font-bold text-[#102A43]">
                     {isAr ? "نتواصل معك بعد استلام الطلب" : "We'll follow up after receiving your request"}
                   </div>
-                  <div className="text-xs text-ink-soft">
-                    {isAr ? "عبر فريق التفعيل المباشر في المملكة" : "Directly from our onboarding team"}
+                  <div className="text-xs text-zinc-600">
+                    {isAr ? "عبر فريق يُمنان في المملكة" : "Directly from the Yumnan team"}
                   </div>
                 </div>
               </div>
