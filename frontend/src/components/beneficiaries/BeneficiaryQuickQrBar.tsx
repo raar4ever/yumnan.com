@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { apiRequest } from "../../lib/api";
 import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
+import { downloadBeneficiaryQrCardPng } from "../../lib/beneficiaryQrCard";
 import { OrgLogo, buildOrgLogoPrintHtml, useActiveOrg } from "../ui/OrgLogo";
 import { HelpTip } from "../ui/HelpTip";
-import { Check, Copy, Download, ExternalLink, Printer } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, Printer, QrCode } from "lucide-react";
 
 function normalizePortalSlug(raw?: string | null, fallbackId?: number): string {
   const cleaned = (raw || "")
@@ -22,6 +24,7 @@ function normalizePortalSlug(raw?: string | null, fallbackId?: number): string {
 export function BeneficiaryQuickQrBar() {
   const activeOrg = useActiveOrg();
   const [copied, setCopied] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
 
   if (!activeOrg) return null;
 
@@ -29,6 +32,35 @@ export function BeneficiaryQuickQrBar() {
   if (!slug) return null;
 
   const portalUrl = `https://yumnan.com/ngo/${encodeURIComponent(slug)}/beneficiary`;
+
+  const handleDownloadCard = async () => {
+    setDownloadingCard(true);
+    try {
+      // Fetch latest organization settings so logo, address, working hours, and contact info are always up to date
+      let liveTenant: any = null;
+      try {
+        const res = await apiRequest<{ data?: { tenant?: any } }>("/tenant/settings");
+        liveTenant = res?.data?.tenant || null;
+      } catch {
+        liveTenant = null;
+      }
+
+      await downloadBeneficiaryQrCardPng({
+        portalUrl,
+        ngoName: liveTenant?.ngo_name || activeOrg.ngo_name,
+        licenseNumber: liveTenant?.license_number ?? activeOrg.license_number,
+        logoUrl: liveTenant?.portal_logo_url ?? activeOrg.portal_logo_url,
+        address: liveTenant?.national_address || null,
+        workingHours: liveTenant?.working_hours || null,
+        contactPhone: liveTenant?.contact_phone || null,
+        contactEmail: liveTenant?.contact_email || null,
+        contactWhatsapp: liveTenant?.contact_whatsapp || null,
+        filename: `yumnan-beneficiary-card-${slug}.png`,
+      });
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -66,8 +98,8 @@ export function BeneficiaryQuickQrBar() {
     <div style="margin-bottom:14px;">${buildOrgLogoPrintHtml(activeOrg.portal_logo_url, activeOrg.ngo_name, 76)}</div>
     <h1 class="org">${activeOrg.ngo_name}</h1>
     <p class="lic">رقم الترخيص: ${activeOrg.license_number || "—"}</p>
-    <p class="title">بوابة المستفيدين الرقمية</p>
-    <p class="sub">امسح الرمز لتسجيل ملف جديد، الدخول للوحتك، متابعة حالة طلبك، أو استعراض أكواد استلام السلال والدفعات</p>
+    <p class="title">تسجيل المستفيدين</p>
+    <p class="sub">امسح الرمز وسجّل بياناتك</p>
     <img class="qr" src="${qrDataUrl}" alt="QR" />
     <p class="url">${portalUrl}</p>
   </div>
@@ -125,14 +157,24 @@ export function BeneficiaryQuickQrBar() {
           </Button>
           <Button
             type="button"
+            variant="primary"
+            size="sm"
+            disabled={downloadingCard}
+            onClick={handleDownloadCard}
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
+          </Button>
+          <Button
+            type="button"
             variant="secondary"
             size="sm"
             onClick={() => downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`)}
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>تنزيل QR</span>
+            <QrCode className="w-3.5 h-3.5" />
+            <span>تحميل QR فقط</span>
           </Button>
-          <Button type="button" variant="primary" size="sm" onClick={handlePrintPoster}>
+          <Button type="button" variant="secondary" size="sm" onClick={handlePrintPoster}>
             <Printer className="w-3.5 h-3.5" />
             <span>طباعة الملصق</span>
           </Button>

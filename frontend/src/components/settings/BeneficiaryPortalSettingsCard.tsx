@@ -6,6 +6,7 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
+import { downloadBeneficiaryQrCardPng } from "../../lib/beneficiaryQrCard";
 import { OrgLogo, buildOrgLogoPrintHtml } from "../ui/OrgLogo";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
@@ -79,6 +80,7 @@ export function BeneficiaryPortalSettingsCard({
   const portalUrl = `https://yumnan.com/ngo/${encodeURIComponent(slug)}/beneficiary`;
 
   const [copied, setCopied] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState({
@@ -152,6 +154,30 @@ export function BeneficiaryPortalSettingsCard({
     }
   };
 
+  const handleDownloadCard = async () => {
+    setDownloadingCard(true);
+    try {
+      const effectiveAddress =
+        selectedCity && form.national_address && !form.national_address.includes(selectedCity)
+          ? `${selectedCity} — ${form.national_address}`
+          : form.national_address || selectedCity || tenant.national_address || "";
+      await downloadBeneficiaryQrCardPng({
+        portalUrl,
+        ngoName: tenant.ngo_name,
+        licenseNumber: tenant.license_number,
+        logoUrl: tenant.portal_logo_url,
+        address: effectiveAddress,
+        workingHours: form.working_hours || tenant.working_hours,
+        contactPhone: form.contact_phone || tenant.contact_phone,
+        contactEmail: form.contact_email || tenant.contact_email,
+        contactWhatsapp: form.contact_whatsapp || tenant.contact_whatsapp,
+        filename: `yumnan-beneficiary-card-${slug}.png`,
+      });
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
+
   const handlePrintPoster = async () => {
     const qrDataUrl = await generateQrDataUrl(portalUrl, 640);
     const win = window.open("", "_blank", "width=820,height=1000");
@@ -179,8 +205,8 @@ export function BeneficiaryPortalSettingsCard({
     <div style="margin-bottom:14px;">${buildOrgLogoPrintHtml(tenant.portal_logo_url, tenant.ngo_name, 76)}</div>
     <h1 class="org">${tenant.ngo_name}</h1>
     <p class="lic">رقم الترخيص: ${tenant.license_number || "—"}</p>
-    <p class="title">بوابة المستفيدين الرقمية</p>
-    <p class="sub">امسح الرمز لتسجيل ملف جديد، الدخول للوحتك، متابعة حالة طلبك، أو استعراض أكواد استلام السلال والدفعات</p>
+    <p class="title">تسجيل المستفيدين</p>
+    <p class="sub">امسح الرمز وسجّل بياناتك</p>
     <img class="qr" src="${qrDataUrl}" alt="QR" />
     <p class="url">${portalUrl}</p>
     <div class="meta">
@@ -275,16 +301,26 @@ export function BeneficiaryPortalSettingsCard({
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
+              variant="primary"
+              size="sm"
+              disabled={downloadingCard}
+              onClick={handleDownloadCard}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
+            </Button>
+            <Button
+              type="button"
               variant="secondary"
               size="sm"
               onClick={() => downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`)}
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>تنزيل رمز QR (PNG)</span>
+              <QrCode className="w-3.5 h-3.5" />
+              <span>تحميل QR فقط</span>
             </Button>
-            <Button type="button" variant="primary" size="sm" onClick={handlePrintPoster}>
+            <Button type="button" variant="secondary" size="sm" onClick={handlePrintPoster}>
               <Printer className="w-3.5 h-3.5" />
-              <span>طباعة ملصق للنشر والمقر</span>
+              <span>طباعة الملصق</span>
             </Button>
           </div>
         </div>
