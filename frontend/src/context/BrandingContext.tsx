@@ -17,7 +17,7 @@ export interface PlatformBranding {
 
 const DEFAULT_BRANDING: PlatformBranding = {
   platform_name: "منصة يمنان",
-  platform_tagline: "نظام التشغيل السحابي للقطاع غير الربحي",
+  platform_tagline: "نظام إدارة متكامل للجمعيات والأوقاف",
   logo_url: "/yumnan-logo.png",
   icon_url: "/yumnan-icon.png",
   favicon_url: "/favicon.ico",

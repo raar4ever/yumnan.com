@@ -806,7 +806,7 @@ export function ContractsAndReceiptsView() {
                 />
                 <div className="min-w-0">
                   <h3 className="text-lg font-semibold text-brand">
-                    {isAr ? "عقد اشتراك واستضافة سحابية — منصة يمنان" : "Yumnan SaaS Subscription Contract"}
+                    {isAr ? "عقد اشتراك — منصة يمنان" : "Yumnan Subscription Contract"}
                   </h3>
                   <div className="text-xs font-mono text-ink-muted">{printContract.contract_number}</div>
                 </div>
