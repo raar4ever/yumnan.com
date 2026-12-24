@@ -12,6 +12,7 @@ class Tenant extends Model
 
     protected $fillable = [
         'ngo_name',
+        'ngo_name_en',
         'license_number',
         'domain_subdomain',
         'national_address',

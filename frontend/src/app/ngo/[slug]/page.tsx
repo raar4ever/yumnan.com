@@ -1,21 +1,26 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { PublicPortalView } from "../../../components/public/PublicPortalView";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useAuth } from "../../../context/AuthContext";
 import { BrandLogo } from "../../../components/ui/BrandLogo";
-import { AlertTriangle, ArrowUpLeft, ArrowUpRight, Globe } from "lucide-react";
+import { AlertTriangle, ArrowUpLeft, ArrowUpRight, Eye, Globe } from "lucide-react";
 
 function PublicNgoContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { locale, toggleLocale } = useLanguage();
   const { user } = useAuth();
+  const [visitorPreview, setVisitorPreview] = useState(
+    () => searchParams?.get("visitor") === "1"
+  );
   const isAr = locale === "ar";
   const DiagArrow = isAr ? ArrowUpLeft : ArrowUpRight;
+  const effectiveUser = visitorPreview ? null : user;
 
   const slug = Array.isArray(params?.slug) ? params.slug[0] : (params?.slug || "1");
   const isDemo = slug === "yumnan-demo" || slug.startsWith("demo");
@@ -37,6 +42,29 @@ function PublicNgoContent() {
               {isAr ? "الرئيسية" : "Home"}
             </Link>
 
+            {user && (
+              <button
+                type="button"
+                onClick={() => setVisitorPreview((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                  visitorPreview
+                    ? "border-[#102A43] bg-[#102A43] text-white"
+                    : "border-[#E2DDD2] bg-[#FAF9F6] hover:bg-[#F1EDE5] text-[#102A43]"
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>
+                  {visitorPreview
+                    ? isAr
+                      ? "إنهاء عرض الزائر"
+                      : "Exit Visitor View"
+                    : isAr
+                    ? "عرض كزائر"
+                    : "Visitor View"}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleLocale}
@@ -47,11 +75,11 @@ function PublicNgoContent() {
             </button>
 
             <Link
-              href={user ? "/dashboard" : "/login"}
+              href={effectiveUser ? "/dashboard" : "/login"}
               className="inline-flex items-center gap-2 ps-4 pe-1.5 py-1.5 rounded-full bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-xs transition-all"
             >
               <span>
-                {user
+                {effectiveUser
                   ? isAr
                     ? "لوحة التحكم"
                     : "Dashboard"
@@ -96,6 +124,7 @@ function PublicNgoContent() {
           <PublicPortalView
             slugOrId={slug}
             isDemo={isDemo}
+            visitorPreview={visitorPreview}
             onBackToDashboard={() => router.push("/dashboard")}
           />
         </div>

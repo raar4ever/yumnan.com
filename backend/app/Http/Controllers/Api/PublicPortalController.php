@@ -61,6 +61,9 @@ class PublicPortalController extends Controller
             ->get();
 
         $campaigns = Campaign::with('costCenter:id,center_code,center_name')
+            ->withCount(['vouchers as donations_count' => function ($q) {
+                $q->where('status', 'confirmed')->where('voucher_number', 'not like', 'RV-WQF%');
+            }])
             ->where('tenant_id', $tenant->id)
             ->where('is_published_on_portal', true)
             ->where('status', 'active')
@@ -71,10 +74,13 @@ class PublicPortalController extends Controller
                     'id' => $c->id,
                     'code' => $c->code,
                     'name' => $c->title,
+                    'name_en' => $c->title_en,
                     'description' => $c->description,
+                    'description_en' => $c->description_en,
                     'cost_center_name' => $c->costCenter?->center_name,
                     'image_url' => $c->image_url ?? null,
-                    'beneficiaries_count' => (int) ($c->beneficiaries_count ?? 0),
+                    'beneficiaries_count' => (int) ($c->target_beneficiaries ?? 0),
+                    'donations_count' => (int) ($c->donations_count ?? 0),
                     'allocated_budget' => (float) $c->goal_amount,
                     'spent_amount' => (float) $c->raised_amount,
                     'raised_amount' => (float) $c->raised_amount,
@@ -166,6 +172,7 @@ class PublicPortalController extends Controller
                 'tenant' => [
                     'id' => $tenant->id,
                     'ngo_name' => $tenant->ngo_name,
+                    'ngo_name_en' => $tenant->ngo_name_en,
                     'license_number' => $tenant->license_number,
                     'domain_subdomain' => $tenant->domain_subdomain,
                     'tax_number' => $tenant->tax_number,

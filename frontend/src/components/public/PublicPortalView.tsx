@@ -34,10 +34,13 @@ interface ProjectItem {
   id: number;
   code: string;
   name: string;
+  name_en?: string | null;
   description?: string | null;
+  description_en?: string | null;
   cost_center_name?: string | null;
   image_url?: string | null;
   beneficiaries_count?: number;
+  donations_count?: number;
   allocated_budget: number;
   spent_amount: number;
   target_remaining: number;
@@ -71,6 +74,7 @@ interface PortalData {
   tenant: {
     id: number;
     ngo_name: string;
+    ngo_name_en?: string | null;
     license_number: string;
     domain_subdomain: string;
     tax_number: string;
@@ -198,10 +202,12 @@ export function PublicPortalView({
   onBackToDashboard,
   slugOrId = "1",
   isDemo = false,
+  visitorPreview = false,
 }: {
   onBackToDashboard?: () => void;
   slugOrId?: string;
   isDemo?: boolean;
+  visitorPreview?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const { user } = useAuth();
@@ -546,6 +552,10 @@ export function PublicPortalView({
   }[giftTheme];
 
   const isTestMode = Boolean(demoMode || portalData?.tenant?.is_test_mode);
+  const orgDisplayName =
+    (!isAr && portalData?.tenant.ngo_name_en?.trim()) ||
+    portalData?.tenant.ngo_name ||
+    "";
   const rawLicense = String(portalData?.tenant.license_number || "").trim();
   const isTestLicense =
     Boolean(demoMode || portalData?.tenant?.is_demo) ||
@@ -585,7 +595,7 @@ export function PublicPortalView({
 
             <div className="min-w-0 space-y-1.5">
               <h1 className="text-xl sm:text-2xl font-bold text-white leading-snug truncate">
-                {portalData?.tenant.ngo_name}
+                {orgDisplayName}
               </h1>
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#E5D5B0]">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#C8A45D]/35 font-medium tabular-nums">
@@ -594,7 +604,7 @@ export function PublicPortalView({
                     : tr("ترخيص رقم:", "License:")}{" "}
                   {rawLicense || "—"}
                 </span>
-                {onBackToDashboard && user && (
+                {onBackToDashboard && user && !visitorPreview && (
                   <button
                     type="button"
                     onClick={onBackToDashboard}
@@ -789,8 +799,10 @@ export function PublicPortalView({
                       : Math.max(0, goal - raised);
                   const pct = Math.min(100, Math.max(0, Number(proj.completion_percentage) || 0));
                   const benCount = Number(proj.beneficiaries_count || 0);
+                  const donationsCount = Number(proj.donations_count || 0);
+                  const projTitle = (!isAr && proj.name_en?.trim()) || proj.name;
 
-                  const titleText = (proj.name || "").toLowerCase();
+                  const titleText = `${proj.name || ""} ${proj.name_en || ""}`.toLowerCase();
                   const coverSrc =
                     proj.image_url ||
                     (titleText.includes("كسوة") ||
@@ -809,7 +821,10 @@ export function PublicPortalView({
                       ? "/images/campaigns/community-support.jpg"
                       : "/images/campaigns/family-care.jpg");
 
-                  const campaignDesc = proj.description?.trim() || null;
+                  const campaignDesc =
+                    (!isAr && proj.description_en?.trim()) ||
+                    proj.description?.trim() ||
+                    null;
 
                   return (
                     <article
@@ -838,7 +853,7 @@ export function PublicPortalView({
                         <div className="p-5 space-y-4">
                           <div className="space-y-1.5">
                             <h3 className="text-sm font-bold text-[#102A43] leading-snug">
-                              {proj.name}
+                              {projTitle}
                             </h3>
                             {campaignDesc ? (
                               <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
@@ -883,8 +898,8 @@ export function PublicPortalView({
                                 <Users className="w-3.5 h-3.5 text-[#8F6B24]" />
                                 <span>
                                   {benCount > 0
-                                    ? `${benCount.toLocaleString("en-US")} ${tr("مستفيد", "beneficiaries")}`
-                                    : tr("غير محدد للحملة", "Not specified")}
+                                    ? `${benCount.toLocaleString("en-US")} ${tr("مستفيد مستهدف", "target beneficiaries")}`
+                                    : `${donationsCount.toLocaleString("en-US")} ${tr("مساهمة", "donations")}`}
                                 </span>
                               </span>
                             </div>
@@ -1010,7 +1025,7 @@ export function PublicPortalView({
                     >
                       {portalData.projects.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name}
+                          {(!isAr && p.name_en?.trim()) || p.name}
                         </option>
                       ))}
                     </select>
@@ -1270,7 +1285,9 @@ export function PublicPortalView({
                     <div className="flex items-center justify-between">
                       <span className="text-zinc-500">{tr("الحملة / المجال:", "Campaign:")}</span>
                       <span className="font-semibold text-[#102A43]">
-                        {selectedProject?.name || tr("تبرع عام", "General Donation")}
+                        {(!isAr && selectedProject?.name_en?.trim()) ||
+                          selectedProject?.name ||
+                          tr("تبرع عام", "General Donation")}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
