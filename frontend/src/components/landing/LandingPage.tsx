@@ -575,7 +575,7 @@ export function LandingPage() {
     {
       qAr: "كيف تضمن المنصة سرية وعزل بيانات كل جمعية أو وقف؟",
       qEn: "How is each organization's data isolated and secured?",
-      aAr: "لكل جمعية أو وقف مساحة سحابية مستقلة ومعزولة تماماً عن بقية المنظمات، بحيث لا يمكن لأي جهة الاطلاع على بيانات جهة أخرى. كما يُطبّق نظام صلاحيات دقيق لكل دور وظيفي، مع تشفير كامل للاتصال عبر HTTPS ونسخ احتياطي دوري للبيانات.",
+      aAr: "لكل جمعية أو وقف مساحة مستقلة ومعزولة تماماً، مع نظام صلاحيات دقيق لكل دور وتشفير كامل ونسخ احتياطي دوري.",
       aEn: "Every organization operates in a logically isolated workspace with strict server-enforced role permissions, HTTPS encryption, and scheduled backups.",
     },
     {
@@ -591,9 +591,9 @@ export function LandingPage() {
       aEn: "Yes, all 14 integrated operational modules are available upon activation according to the role permissions set by your administrator.",
     },
     {
-      qAr: "كم يستغرق الرد على الطلب وتجهيز المساحة السحابية؟",
+      qAr: "كم يستغرق الرد على الطلب وتجهيز حساب الجمعية؟",
       qEn: "How fast do you respond and provision the workspace?",
-      aAr: "يتواصل معك فريقنا خلال يوم عمل واحد من استلام الطلب، وبعد الاتفاق على نطاق التفعيل يتم تجهيز المساحة السحابية ودليل الحسابات المبدئي والبوابة العامة لمنظمتك.",
+      aAr: "يتواصل معك فريقنا خلال يوم عمل واحد، وبعد الاتفاق يتم تجهيز حساب الجمعية ودليل الحسابات والبوابة العامة.",
       aEn: "Our team responds within one business day, and provisions your workspace, initial chart of accounts, and public portal immediately upon agreement.",
     },
   ];
@@ -874,7 +874,7 @@ export function LandingPage() {
                   </div>
                   <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
                     {isAr
-                      ? "تصدير مسيرات المساعدات لنظام سريع (SARIE) وملفات رواتب مدد (WPS)."
+                      ? "تصدير مسيرات المساعدات البنكية وملفات رواتب مدد."
                       : "Export SARIE aid payout batches and Mudad WPS payroll files."}
                   </p>
                 </div>
@@ -1570,7 +1570,7 @@ export function LandingPage() {
                   {[
                     isAr ? "استلام الطلب ومراجعة بيانات منظمتك." : "We receive and review your request.",
                     isAr ? "التواصل معك لفهم الاحتياج والاتفاق على السعر المناسب." : "Discovery call to align on scope and pricing.",
-                    isAr ? "تجهيز المساحة السحابية وتدريب الفريق بعد الاتفاق." : "Provision your cloud workspace after agreement.",
+                    isAr ? "تجهيز حساب الجمعية وتدريب الفريق بعد الاتفاق." : "Provision your workspace after agreement.",
                   ].map((step, i) => (
                     <li key={step} className="flex items-start gap-2.5">
                       <span className="w-6 h-6 rounded-full bg-brand/10 text-brand text-xs font-black flex items-center justify-center shrink-0 mt-0.5">

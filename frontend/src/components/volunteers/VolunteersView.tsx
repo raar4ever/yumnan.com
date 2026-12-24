@@ -15,6 +15,7 @@ import { Field, Input, Select } from "../ui/Field";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { VolunteerEngagementPanels } from "./VolunteerEngagementPanels";
+import { useActiveOrg } from "../ui/OrgLogo";
 import { cn } from "../../lib/cn";
 import {
   Users2,
@@ -78,6 +79,7 @@ function createInitialForm(): CreateOpportunityForm {
 }
 
 export function VolunteersView() {
+  const activeOrg = useActiveOrg();
   const { locale, t } = useLanguage();
   const isAr = locale === "ar";
 
@@ -760,7 +762,7 @@ export function VolunteersView() {
                     {t("brand.name")}
                   </h3>
                   <span className="text-2xs font-mono text-ink-muted">
-                    {t("volunteers.license_prefix")} NCNP-LIC-2024-9981
+                    {t("volunteers.license_prefix")} {activeOrg?.license_number || "—"}
                   </span>
                 </div>
                 <div className="text-end shrink-0">
