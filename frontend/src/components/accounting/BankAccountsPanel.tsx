@@ -93,7 +93,7 @@ export function BankAccountsPanel({
     if (!isValidSaudiIban(cleanedIban)) {
       setFormError(
         tr(
-          "رقم الآيبان السعودي غير صالح حسابياً: يجب أن يبدأ بـ SA متبوعاً بـ 22 رقماً ومطابقاً لمعيار التحقق القياسي (ISO 13616 MOD-97).",
+          "رقم الآيبان غير صحيح. يجب أن يبدأ بـ SA ويتبعه 22 رقماً.",
           "Invalid Saudi IBAN: must be SA + 22 digits passing ISO 13616 MOD-97 checksum."
         )
       );

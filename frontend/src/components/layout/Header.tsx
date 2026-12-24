@@ -73,6 +73,7 @@ const TAB_LABEL_MAP: Record<string, string> = {
   "admin-analytics": "nav.platform_analytics",
   "admin-leads": "nav.admin_leads",
   "admin-organizations": "nav.organizations",
+  "admin-contracts": "nav.admin_contracts",
   "admin-billing": "nav.admin_billing",
   "admin-broadcasts": "nav.admin_broadcasts",
   "admin-support": "nav.admin_support",
@@ -137,12 +138,12 @@ export function Header({
 
   const roles = [
     { id: "admin", labelAr: "المدير التنفيذي", labelEn: "Executive Director", icon: ShieldCheck },
-    { id: "distributor", labelAr: "مسؤول التوزيع والتسليمات", labelEn: "Distribution Officer", icon: Package },
+    { id: "distributor", labelAr: "مسؤول التوزيع", labelEn: "Distribution Officer", icon: Package },
     { id: "accountant", labelAr: "المحاسب المالي", labelEn: "Accountant", icon: Wallet },
-    { id: "auditor", labelAr: "المدقق الداخلي / المالي", labelEn: "Internal / Financial Auditor", icon: Shield },
+    { id: "auditor", labelAr: "المدقق المالي", labelEn: "Financial Auditor", icon: Shield },
     { id: "researcher", labelAr: "الباحث الاجتماعي", labelEn: "Social Researcher", icon: Users },
     { id: "hr_manager", labelAr: "مدير الموارد البشرية", labelEn: "HR Manager", icon: Briefcase },
-    { id: "fleet_officer", labelAr: "مسؤول الحركة والأسطول", labelEn: "Fleet Officer", icon: Car },
+    { id: "fleet_officer", labelAr: "مسؤول الأسطول", labelEn: "Fleet Officer", icon: Car },
     { id: "board_member", labelAr: "عضو مجلس الإدارة", labelEn: "Board Member", icon: Shield },
   ];
 

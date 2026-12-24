@@ -90,18 +90,18 @@ interface PortalData {
 const DEMO_SHOWCASE_PORTAL: PortalData = {
   tenant: {
     id: 0,
-    ngo_name: "جمعية نموذجية للعرض (مثال افتراضي على يُمْنان)",
-    license_number: "DEMO-0000",
+    ngo_name: "جمعية نموذجية للعرض",
+    license_number: "نموذجي",
     domain_subdomain: "yumnan-demo",
     tax_number: "—",
-    national_address: "بيئة عرض افتراضية — لا تمثل جهة مسجلة",
+    national_address: "بيئة عرض تجريبية",
     governance_score: null,
   },
   projects: [
     {
       id: 101,
-      code: "DEMO-PRG-01",
-      name: "برنامج كفالة ورعاية الأسر (مشروع عرض افتراضي)",
+      code: "PRG-01",
+      name: "كفالة ورعاية الأسر",
       allocated_budget: 250000,
       spent_amount: 162500,
       target_remaining: 87500,
@@ -109,8 +109,8 @@ const DEMO_SHOWCASE_PORTAL: PortalData = {
     },
     {
       id: 102,
-      code: "DEMO-PRG-02",
-      name: "سلال الإطعام والرعاية الموسمية (مشروع عرض افتراضي)",
+      code: "PRG-02",
+      name: "سلال الإطعام الموسمية",
       allocated_budget: 120000,
       spent_amount: 90000,
       target_remaining: 30000,
@@ -118,8 +118,8 @@ const DEMO_SHOWCASE_PORTAL: PortalData = {
     },
     {
       id: 103,
-      code: "DEMO-PRG-03",
-      name: "تأهيل وتمكين الأيتام تعليمياً (مشروع عرض افتراضي)",
+      code: "PRG-03",
+      name: "تأهيل وتمكين الأيتام",
       allocated_budget: 180000,
       spent_amount: 72000,
       target_remaining: 108000,
@@ -129,30 +129,30 @@ const DEMO_SHOWCASE_PORTAL: PortalData = {
   awqaf: [
     {
       id: 201,
-      waqf_name: "وقف استثماري نموذجي (مثال عرض افتراضي)",
-      waqf_deed_number: "DEMO-WAQF-01",
+      waqf_name: "وقف استثماري نموذجي",
+      waqf_deed_number: "نموذجي",
       annual_rental_value: 180000,
-      waqf_condition_text: "نموذج توضيحي لكيفية عرض الأوقاف وشروط الواقف للمتبرعين في البوابة.",
+      waqf_condition_text: "نموذج توضيحي لعرض الأوقاف وشروط الواقف.",
     },
   ],
   disclosures: [
     {
       id: 301,
-      title: "نموذج التقرير السنوي والشفافية المالية (مثال افتراضي)",
+      title: "التقرير السنوي والمالي",
       document_type: "financial_report",
       year: 2026,
       published_date: "2026-01-15",
       file_url: "#",
-      description: "مثال توضيحي لكيفية نشر القوائم المالية وتقارير الإفصاح للعموم عبر بوابة يُمْنان.",
+      description: "نموذج توضيحي لنشر التقارير المالية.",
     },
     {
       id: 302,
-      title: "نموذج اللائحة الأساسية وسياسات الحوكمة (مثال افتراضي)",
+      title: "اللائحة الأساسية والحوكمة",
       document_type: "governance_policy",
       year: 2026,
       published_date: "2026-01-10",
       file_url: "#",
-      description: "مثال توضيحي لعرض السياسات واللوائح التنظيمية المعتمدة على بوابة الجمعية.",
+      description: "نموذج توضيحي لنشر اللوائح المعتمدة.",
     },
   ],
 };
