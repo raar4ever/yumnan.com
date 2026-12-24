@@ -458,19 +458,8 @@ export function PublicPortalView({
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
               <span className="px-3 py-1 rounded-full font-mono font-bold bg-white/10 text-sky-100 border border-white/15">
-                {portalData?.tenant.license_number}
+                {locale === "ar" ? "ترخيص:" : "License:"} {portalData?.tenant.license_number}
               </span>
-              {portalData?.tenant.governance_score != null ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  {t("governance.overall_score")}: {portalData.tenant.governance_score}%
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold bg-white/10 text-sky-100/80 border border-white/15">
-                  <ShieldCheck className="w-3.5 h-3.5 text-sky-200" />
-                  {locale === "ar" ? "تقييم الحوكمة: لم يُقيّم بعد" : "Governance: Not yet assessed"}
-                </span>
-              )}
             </div>
           </div>
 

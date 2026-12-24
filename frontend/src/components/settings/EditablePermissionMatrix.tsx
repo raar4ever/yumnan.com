@@ -164,7 +164,7 @@ export function EditablePermissionMatrix({
           </h3>
           <p className="text-2xs text-ink-muted mt-0.5">
             {isAr
-              ? "اختر الدور وعدّل صلاحيات العرض والإنشاء والتعديل والحذف والاعتماد لكل وحدة؛ تُطبّق فوراً على واجهة الـ API."
+              ? "تعديل صلاحيات كل دور لكل قسم."
               : "Select a role and customize view/create/edit/delete/approve rights per module."}
           </p>
         </div>

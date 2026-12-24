@@ -22,7 +22,7 @@ interface EmailLogItem {
 }
 
 const EMAIL_PURPOSE_LABELS: Record<string, string> = {
-  beneficiary_otp: "رمز تحقق (OTP)",
+  beneficiary_otp: "رمز تحقق",
   entitlement_issued: "إشعار مستحق",
   pickup_confirmed: "تأكيد تسليم",
   invite: "دعوة موظف",
@@ -256,7 +256,7 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
                 <span className="font-mono text-ink">{formatArabicDateTime(selectedLog.created_at)}</span>
               </div>
               <div>
-                <span className="text-ink-muted block">خادم SMTP</span>
+                <span className="text-ink-muted block">خادم البريد</span>
                 <span dir="ltr" className="font-mono text-ink">{selectedLog.smtp_host || "—"}</span>
               </div>
               <div>

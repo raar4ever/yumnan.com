@@ -132,10 +132,10 @@ export function BankAccountsPanel({
         <div>
           <h3 className="text-sm font-bold text-ink flex items-center gap-2">
             <Building2 className="w-4 h-4 text-brand" />
-            <span>{tr("الحسابات البنكية والصناديق (آيبان والأرصدة)", "Bank & Cash Accounts (IBAN & Balances)")}</span>
+            <span>{tr("الحسابات البنكية والصناديق", "Bank & Cash Accounts")}</span>
           </h3>
           <p className="text-xs text-ink-muted mt-0.5">
-            {tr("حسابات فرعية فقط بآيبان سعودي وأرصدة افتتاحية وتنبيه فوري للرصيد السالب.", "Leaf accounts with Saudi IBAN, opening balances, and negative-balance alerts.")}
+            {tr("إدارة الحسابات البنكية والأرصدة الافتتاحية.", "Manage bank accounts and opening balances.")}
           </p>
         </div>
         <div className="flex items-center gap-2">

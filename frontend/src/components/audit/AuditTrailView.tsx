@@ -191,7 +191,7 @@ export function AuditTrailView() {
       "الإدارة / الوحدة",
       "نوع الإجراء",
       "بيان العملية",
-      "عنوان IP",
+      "عنوان الاتصال",
     ];
     const rows = filteredLogs.map((l) => [
       l.id,
@@ -220,8 +220,8 @@ export function AuditTrailView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="سجل الرقابة والتدقيق"
-        subtitle="سجل العمليات المالية والإدارية"
+        title="سجل النشاط"
+        subtitle="سجل العمليات والتعديلات"
         icon={<ShieldAlert className="w-5 h-5" />}
         actions={
           <>
@@ -444,7 +444,7 @@ export function AuditTrailView() {
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-muted">عنوان IP</span>
+                <span className="text-ink-muted">عنوان الاتصال</span>
                 <span dir="ltr" className="font-mono text-ink">
                   {inspectingLog.ip_address || "127.0.0.1"}
                 </span>

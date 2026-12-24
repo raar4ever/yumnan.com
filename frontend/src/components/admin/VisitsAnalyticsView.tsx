@@ -190,27 +190,18 @@ export function VisitsAnalyticsView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={tr("تحليلات الزيارات", "Visits Analytics")}
-        subtitle={tr(
-          "متابعة الزيارات، الصفحات الأعلى، مصادر الزوار، وربط Google Tag Manager.",
-          "Live traffic, top pages, referral sources, and Google Tag Manager status."
-        )}
+        title={tr("الزيارات", "Visits")}
+        subtitle={tr("متابعة الزيارات والصفحات ومصادر الزوار", "Traffic, top pages, and referral sources")}
         actions={
-          <>
-            <Badge tone="success" className="font-mono">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{data?.gtm_id || "GTM-NWQ2BK6X"}</span>
-            </Badge>
-            <Button
-              variant="secondary"
-              size="icon"
-              onClick={handleRefresh}
-              aria-label={tr("تحديث", "Refresh")}
-              title={tr("تحديث", "Refresh")}
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
-          </>
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={handleRefresh}
+            aria-label={tr("تحديث", "Refresh")}
+            title={tr("تحديث", "Refresh")}
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
         }
       />
 

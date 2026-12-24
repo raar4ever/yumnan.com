@@ -446,7 +446,7 @@ export function PlatformSettingsView() {
     <div className="space-y-6">
       <PageHeader
         title={isAr ? "إعدادات المنصة" : "Platform Settings"}
-        subtitle={isAr ? "الهوية والبريد وSEO والاشتراكات والأمان" : "Branding, mail, SEO, billing and security"}
+        subtitle={isAr ? "الهوية والبريد والاشتراكات والأمان" : "Branding, mail, billing and security"}
         actions={
           <Button
             variant="secondary"
@@ -737,8 +737,8 @@ export function PlatformSettingsView() {
                 </div>
               )}
               <SectionHead
-                title={isAr ? "سجل اختبار ووصول البريد (SMTP Delivery Log)" : "Email Delivery & Test Log"}
-                hint={isAr ? "آخر 25 محاولة إرسال (اختبارات SMTP ودعوات المستخدمين) مع حالة التشفير." : "Latest 25 delivery attempts with host and encryption status."}
+                title={isAr ? "سجل تسليم البريد" : "Email Delivery Log"}
+                hint={isAr ? "آخر 25 محاولة إرسال مع حالة التشفير." : "Latest 25 delivery attempts with encryption status."}
               />
               {emailLogs.length === 0 ? (
                 <p className="text-xs text-ink-muted py-4 text-center">

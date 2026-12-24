@@ -239,21 +239,18 @@ export function Header({
 
       {/* End: Minimal Action Bar (⌘K Search, Notifications, Account Menu with Role Preview inside) */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* ⌘K Command Palette Trigger */}
+        {/* Quick Search Trigger */}
         {onOpenCommandPalette && (
           <button
             type="button"
             onClick={onOpenCommandPalette}
             className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-zinc-200 bg-zinc-50/80 hover:bg-zinc-100 text-zinc-500 text-xs transition-colors cursor-pointer"
-            title={locale === "ar" ? "بحث سريع (⌘K)" : "Quick search (⌘K)"}
+            title={locale === "ar" ? "بحث سريع" : "Quick search"}
           >
             <Search className="w-3.5 h-3.5 text-zinc-400" />
             <span className="hidden md:inline text-zinc-500">
-              {locale === "ar" ? "انتقال سريع..." : "Quick jump..."}
+              {locale === "ar" ? "بحث سريع..." : "Quick search..."}
             </span>
-            <kbd dir="ltr" className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-2xs font-mono font-semibold text-zinc-400 bg-white border border-zinc-200 rounded-md">
-              ⌘K
-            </kbd>
           </button>
         )}
 
@@ -398,7 +395,7 @@ export function Header({
               {isSuperAdmin && isTenantContext && onSelectRole && (
                 <div className="px-2 py-1.5 border-b border-zinc-100">
                   <p className="px-2.5 py-1 text-2xs font-semibold text-zinc-400">
-                    {locale === "ar" ? "معاينة دور (مفروضة على الخادم)" : "Preview Role (Server-Enforced)"}
+                    {locale === "ar" ? "معاينة دور" : "Preview Role"}
                   </p>
                   <div className="space-y-0.5">
                     {roles.map((r) => {

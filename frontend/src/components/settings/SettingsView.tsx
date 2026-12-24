@@ -518,7 +518,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
         subtitle={
           isUsersMode
             ? isAr
-              ? "إدارة حسابات فريق العمل والدعوات البريدية ومصفوفة الصلاحيات"
+              ? "حسابات الفريق والدعوات والصلاحيات"
               : "Manage team accounts, email invitations, and role permissions"
             : t("settings.subtitle")
         }
