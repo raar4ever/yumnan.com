@@ -743,7 +743,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
           </div>
 
           <p className="text-xs text-ink-soft leading-relaxed">
-            {ngo.portal_bio || `البوابة الرقمية الرسمية لخدمة مستفيدي ${ngo.ngo_name}`}
+            {ngo.portal_bio || ngo.ngo_name}
           </p>
 
           {(ngo.national_address || ngo.location_map_url || ngo.working_hours || ngo.contact_phone || ngo.contact_email || ngo.contact_whatsapp) && (
@@ -859,7 +859,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                 <div>
                   <h2 className="text-base font-semibold text-ink">تسجيل مستفيد جديد</h2>
                   <p className="text-xs text-ink-muted mt-0.5">
-                    يصل طلبك مباشرة إلى {ngo.ngo_name} بحالة «قيد التحقق»
+                    يصل طلبك للجمعية للتحقق
                   </p>
                 </div>
 
@@ -950,20 +950,10 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       </div>
                     )}
 
-                    {/* Automatic Application Metadata */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-control bg-surface-muted border border-line">
-                      <div>
-                        <span className="text-[11px] text-ink-muted block">رقم الطلب</span>
-                        <span className="font-mono font-semibold text-brand">يُصدر تلقائياً عند الإرسال</span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-ink-muted block">تاريخ التقديم (هجري)</span>
-                        <span className="font-semibold text-ink">{todayHijri}</span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-ink-muted block">تاريخ التقديم (ميلادي)</span>
-                        <span className="font-semibold text-ink">{todayGregorian}</span>
-                      </div>
+                    {/* Automatic Application Metadata — compact single line */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-control bg-surface-muted border border-line text-xs text-ink-soft">
+                      <span>التقديم: <strong className="text-ink">{todayHijri}</strong> · <span className="ltr-isolate">{todayGregorian}</span></span>
+                      <span className="text-brand font-semibold">رقم الطلب يصدر تلقائياً</span>
                     </div>
 
                     {/* SECTION 1: Personal Info & Early Email OTP Verification */}
@@ -1501,9 +1491,12 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
                     {/* SECTION 5: Categorized Multi-File Document Uploads with Preview */}
                     <div className="p-4 rounded-control border border-line bg-surface space-y-3">
-                      <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
-                        5. المستندات المرفقة
-                      </h3>
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                        <h3 className="text-sm font-bold text-ink">
+                          5. المستندات المرفقة
+                        </h3>
+                        <span className="text-xs text-ink-muted">PDF أو صورة، حتى 5MB</span>
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <DocumentUploadBox
                           label="صورة الهوية الوطنية / الإقامة"

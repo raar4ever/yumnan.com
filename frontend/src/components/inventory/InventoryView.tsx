@@ -32,7 +32,7 @@ import {
   BadgeCheck,
   FileText,
   Building2,
-  DollarSign,
+  Banknote,
   Printer,
   QrCode,
   CheckCircle,
@@ -601,7 +601,17 @@ export function InventoryView() {
         }
       />
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Skeleton while loading prevents temporary 0 flicker — Phase 4) */}
+      {loading && !data ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 animate-pulse" aria-busy="true">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-24 rounded-card bg-surface border border-line p-4 space-y-2">
+              <div className="h-3 w-20 rounded bg-surface-muted" />
+              <div className="h-7 w-16 rounded bg-surface-muted" />
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <KpiCard
           label={t("inventory.metric_total_items")}
@@ -619,22 +629,23 @@ export function InventoryView() {
           label={t("inventory.metric_valuation")}
           value={Number(data?.metrics.total_inventory_valuation ?? 0).toLocaleString()}
           unit={currency}
-          icon={<DollarSign className="w-5 h-5" />}
+          icon={<Banknote className="w-5 h-5" />}
           tone="emerald"
         />
         <KpiCard
           label={t("inventory.metric_low_stock")}
           value={data?.metrics.low_stock_count ?? 0}
           icon={<AlertTriangle className="w-5 h-5" />}
-          tone="rose"
+          tone={(data?.metrics.low_stock_count ?? 0) > 0 ? "rose" : "navy"}
         />
         <KpiCard
           label={t("inventory.metric_in_kind")}
           value={data?.metrics.in_kind_receipts_count ?? 0}
           icon={<ArrowDownLeft className="w-5 h-5" />}
-          tone="amber"
+          tone={(data?.metrics.in_kind_receipts_count ?? 0) > 0 ? "amber" : "navy"}
         />
       </div>
+      )}
 
       {/* Prominent Low-Stock & Expiring Batches Alert Banner */}
       {((data?.metrics.low_stock_count ?? 0) > 0 || ((data as any)?.metrics?.expiring_count ?? 0) > 0) && (

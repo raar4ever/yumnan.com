@@ -29,7 +29,7 @@ import {
   Search,
   Award,
   Landmark,
-  DollarSign,
+  Banknote,
   Printer,
   QrCode,
   FileText,
@@ -836,7 +836,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             label={t("donors.metric_total_collected")}
             value={Number(leaseMetrics?.total_collected || 0).toLocaleString()}
             unit={currency}
-            icon={<DollarSign className="w-5 h-5" />}
+            icon={<Banknote className="w-5 h-5" />}
             tone="emerald"
           />
           <KpiCard
@@ -858,7 +858,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             label={t("donors.metric_abandoned_amount")}
             value={Number(cartMetrics?.abandoned_amount || 0).toLocaleString()}
             unit={currency}
-            icon={<DollarSign className="w-5 h-5" />}
+            icon={<Banknote className="w-5 h-5" />}
             tone="amber"
           />
           <KpiCard
@@ -1498,7 +1498,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
                         <td className="px-3 py-2.5 text-center">
                           {inst.status !== "paid" ? (
                             <Button size="sm" onClick={() => handleOpenCollectModal(inst)}>
-                              <DollarSign className="w-3.5 h-3.5" />
+                              <Banknote className="w-3.5 h-3.5" />
                               <span>{t("donors.collect_installment")}</span>
                             </Button>
                           ) : (

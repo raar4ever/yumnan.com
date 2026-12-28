@@ -8,8 +8,9 @@
  * ============================================================
  */
 @theme {
-  /* Typography */
+  /* Typography — Unified Platform Font (Alexandria) for Arabic, Latin, numbers, codes & amounts */
   --font-sans: var(--font-alexandria), "Alexandria", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-alexandria), "Alexandria", system-ui, -apple-system, sans-serif;
 
   /* Brand */
   --color-brand: #1a365d;
@@ -29,7 +30,7 @@
   /* Text */
   --color-ink: #0f172a; /* primary text */
   --color-ink-soft: #334155; /* secondary text */
-  --color-ink-muted: #64748b; /* hints, captions (AA on white) */
+  --color-ink-muted: #475569; /* hints, captions (high WCAG AA contrast on white) */
 
   /* Status */
   --color-success: #047857;
@@ -81,8 +82,34 @@ body {
   font-family: var(--font-alexandria), "Alexandria", system-ui, -apple-system, sans-serif;
   line-height: 1.6;
   font-feature-settings: "rlig" 1, "calt" 1, "tnum" 1;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+}
+
+/* Phase 2: Enforce platform font on ALL native form controls, dropdowns, placeholders & buttons */
+input,
+select,
+textarea,
+button,
+option,
+optgroup {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+input::placeholder,
+textarea::placeholder {
+  font-family: inherit;
+  color: var(--color-ink-muted);
+  opacity: 0.85;
+}
+
+/* Isolate LTR direction for codes, fractions, IBANs & phones inside RTL */
+.ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
 }
 
 @media (prefers-reduced-motion: reduce) {

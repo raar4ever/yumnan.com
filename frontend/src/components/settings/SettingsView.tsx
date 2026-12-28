@@ -664,12 +664,30 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               </div>
             )}
 
+            {loading && !data ? (
+              <div className="space-y-4 animate-pulse" aria-busy="true" aria-label={isAr ? "جاري تحميل بيانات المنظمة" : "Loading organization data"}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="h-11 rounded-control bg-surface-muted" />
+                  <div className="h-11 rounded-control bg-surface-muted" />
+                  <div className="h-11 rounded-control bg-surface-muted" />
+                  <div className="h-11 rounded-control bg-surface-muted" />
+                </div>
+                <div className="h-20 rounded-control bg-surface-muted" />
+                <div className="flex justify-end pt-4 border-t border-line">
+                  <Button type="button" disabled>
+                    <Save className="w-4 h-4" />
+                    <span>{t("common.loading")}</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label={t("settings.ngo_name")} required>
                   <Input
                     type="text"
                     required
+                    disabled={loading || !data || savingProfile}
                     value={profileForm.ngo_name}
                     onChange={(e) =>
                       setProfileForm({ ...profileForm, ngo_name: e.target.value })
@@ -691,6 +709,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   <Input
                     type="text"
                     dir="ltr"
+                    disabled={loading || !data || savingProfile}
                     value={profileForm.tax_number}
                     onChange={(e) =>
                       setProfileForm({ ...profileForm, tax_number: e.target.value })
@@ -706,6 +725,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   <Input
                     type="text"
                     dir="ltr"
+                    disabled={loading || !data || savingProfile}
                     value={profileForm.domain_subdomain}
                     onChange={(e) =>
                       setProfileForm({ ...profileForm, domain_subdomain: e.target.value })
@@ -718,6 +738,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               <Field label={t("settings.national_address")}>
                 <Textarea
                   rows={2}
+                  disabled={loading || !data || savingProfile}
                   value={profileForm.national_address}
                   onChange={(e) =>
                     setProfileForm({ ...profileForm, national_address: e.target.value })
@@ -726,14 +747,15 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               </Field>
 
               <div className="flex justify-end pt-4 border-t border-line">
-                <Button type="submit" disabled={savingProfile}>
+                <Button type="submit" disabled={loading || !data || savingProfile}>
                   <Save className="w-4 h-4" />
                   <span>
-                    {savingProfile ? t("common.loading") : t("settings.save_profile")}
+                    {savingProfile ? t("common.loading") : (isAr ? "حفظ بيانات المنظمة" : t("settings.save_profile"))}
                   </span>
                 </Button>
               </div>
             </form>
+            )}
           </SurfaceCard>
 
           {/* Subscription Validity Box (Skeleton while loading prevents flicker) */}

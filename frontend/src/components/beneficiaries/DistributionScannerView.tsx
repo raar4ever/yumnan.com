@@ -483,14 +483,18 @@ export function DistributionScannerView() {
         </div>
       )}
 
-      {/* TAB 1: TWO-STEP FAST DELIVERY (Items 6, 7, 8, 9, 11, 12) */}
+      {/* TAB 1: TWO-STEP FAST DELIVERY (Items 6, 7, 8, 9, 11, 12 + Phase 5 layout & hints) */}
       {activeTab === "deliver" && (
-        <div className="max-w-2xl mx-auto space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-7 space-y-4">
           <SurfaceCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-brand" />
                 <h2 className="text-sm font-bold text-ink">الخطوة 1: التحقق من العائلة</h2>
+                <Badge tone="success" className="text-xs px-2.5 py-0.5 font-bold">
+                  سلّمت اليوم: <span className="ms-1 tabular-nums">{deliveredToday}</span>
+                </Badge>
               </div>
               {programs.filter((p) => p.is_active).length > 1 ? (
                 <select
@@ -500,7 +504,7 @@ export function DistributionScannerView() {
                     setActiveDeliveryProgramId(e.target.value);
                     setVerifyResult(null);
                   }}
-                  className="h-8 px-2.5 rounded-control border border-line bg-surface-muted text-xs font-semibold text-ink focus:outline-none focus:border-brand"
+                  className="h-9 px-2.5 rounded-control border border-line bg-surface-muted text-xs font-semibold text-ink focus:outline-none focus:border-brand"
                 >
                   {programs
                     .filter((p) => p.is_active)
@@ -512,7 +516,7 @@ export function DistributionScannerView() {
                 </select>
               ) : (
                 programs.find((p) => String(p.id) === activeDeliveryProgramId || p.is_active) && (
-                  <Badge tone="neutral" className="text-[11px]">
+                  <Badge tone="neutral" className="text-xs">
                     {(() => {
                       const ap = programs.find((p) => String(p.id) === activeDeliveryProgramId) || programs.find((p) => p.is_active);
                       return `${ap.name} (${ap.period_days} يوم)`;
@@ -527,32 +531,42 @@ export function DistributionScannerView() {
                 e.preventDefault();
                 void performVerify(query);
               }}
-              className="flex flex-col sm:flex-row gap-2.5"
+              className="space-y-2"
             >
-              <input
-                ref={inputRef}
-                dir="ltr"
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="امسح بطاقة العائلة أو أدخل رقم الهوية أو رقم العائلة (BEN)"
-                className="flex-1 h-12 px-4 rounded-control border border-line bg-surface font-mono text-sm text-end focus:outline-none focus:border-brand"
-              />
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-12 px-4"
-                  onClick={() => setCameraOpen(true)}
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>مسح</span>
-                </Button>
-                <Button type="submit" variant="primary" className="h-12 px-6" disabled={busy || !query.trim()}>
-                  <Search className="w-4 h-4" />
-                  <span>تحقق</span>
-                </Button>
+              <label htmlFor="dist-verify-input" className="block text-xs font-semibold text-ink-soft">
+                رقم الهوية أو رقم العائلة (BEN) أو بطاقة العائلة
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  id="dist-verify-input"
+                  ref={inputRef}
+                  dir="ltr"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="flex-1 h-12 px-4 rounded-control border border-line bg-surface text-sm text-end focus:outline-none focus:border-brand"
+                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="h-12 px-4"
+                    onClick={() => setCameraOpen(true)}
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>مسح</span>
+                  </Button>
+                  <Button type="submit" variant="primary" className="h-12 px-6" disabled={busy || !query.trim()}>
+                    <Search className="w-4 h-4" />
+                    <span>تحقق</span>
+                  </Button>
+                </div>
               </div>
+              {!query.trim() && (
+                <p className="text-xs text-ink-muted">
+                  أدخل رقم الهوية أو رقم العائلة أو امسح البطاقة بالكاميرا لتفعيل زر «تحقق».
+                </p>
+              )}
             </form>
 
             {cameraOpen && (
@@ -689,6 +703,41 @@ export function DistributionScannerView() {
               )}
             </SurfaceCard>
           )}
+          </div>
+
+          {/* Live Recent Deliveries Sidebar (Phase 5: utilizes desktop space) */}
+          <div className="lg:col-span-5">
+            <SurfaceCard className="space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                <h3 className="text-sm font-bold text-ink">آخر التسليمات</h3>
+                <Badge tone="neutral">{(dashData?.monitoring?.recent_deliveries || []).length}</Badge>
+              </div>
+              {(dashData?.monitoring?.recent_deliveries || []).length === 0 ? (
+                <p className="text-xs text-ink-muted py-6 text-center">
+                  لا توجد تسليمات مسجلة في هذه الفترة بعد.
+                </p>
+              ) : (
+                <div className="divide-y divide-line max-h-[420px] overflow-y-auto">
+                  {(dashData?.monitoring?.recent_deliveries || []).slice(0, 8).map((d: any) => (
+                    <div key={d.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-ink truncate">
+                          <span className="text-brand ltr-isolate me-1.5">{d.beneficiary?.file_number || "—"}</span>
+                          {d.recipient_name}
+                        </p>
+                        <p className="text-ink-muted truncate mt-0.5">
+                          {d.warehouse?.name || "—"} · {d.delivered_by_name}
+                        </p>
+                      </div>
+                      <Badge tone={d.status === "reversed" ? "neutral" : "success"}>
+                        {d.status === "reversed" ? "معكوس" : `${d.quantity} سلة`}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </SurfaceCard>
+          </div>
         </div>
       )}
 
@@ -871,40 +920,64 @@ export function DistributionScannerView() {
                 <SurfaceCard className="space-y-2 hover:border-brand transition-colors h-full">
                   <div className="flex items-center justify-between text-xs text-ink-muted">
                     <span>إنجاز الفترة</span>
-                    <span className="font-mono font-bold text-brand">{dashData.monitoring?.completion_rate ?? 0}%</span>
+                    {(dashData.monitoring?.eligible_count ?? 0) > 0 ? (
+                      <span className="font-mono font-bold text-brand ltr-isolate">{dashData.monitoring?.completion_rate ?? 0}%</span>
+                    ) : (
+                      <Badge tone="neutral">لا مستحقين بعد</Badge>
+                    )}
                   </div>
-                  <p className="text-2xl font-bold font-mono text-ink">
+                  <p className="text-2xl font-bold font-mono text-ink ltr-isolate">
                     {dashData.monitoring?.delivered_count ?? 0} / {dashData.monitoring?.eligible_count ?? 0}
                   </p>
                   <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
                     <div
                       className="h-full bg-brand rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Number(dashData.monitoring?.completion_rate || 0))}%` }}
+                      style={{
+                        width: `${
+                          (dashData.monitoring?.eligible_count ?? 0) > 0
+                            ? Math.min(100, Number(dashData.monitoring?.completion_rate || 0))
+                            : 0
+                        }%`,
+                      }}
                     />
                   </div>
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-xs text-ink-muted">
                     متبقٍ: <strong className="font-mono text-ink">{dashData.monitoring?.remaining_count ?? 0}</strong> عائلة
                   </p>
                 </SurfaceCard>
               </div>
 
-              {/* Item 17: Coverage Indicator */}
-              <SurfaceCard
-                className={`space-y-2 ${dashData.coverage?.has_deficit ? "border-rose-300 bg-rose-50/30" : ""}`}
-              >
-                <div className="flex items-center justify-between text-xs text-ink-muted">
-                  <span>مؤشر التغطية (الجاهز / الحاجة)</span>
-                  <Badge tone={dashData.coverage?.has_deficit ? "danger" : "success"}>
-                    {dashData.coverage?.has_deficit ? "عجز" : "تغطية كاملة"}
-                  </Badge>
-                </div>
-                <p className="text-2xl font-bold font-mono text-ink">
-                  {dashData.coverage?.ready_baskets ?? 0} / {dashData.coverage?.remaining_need_baskets ?? 0}
-                </p>
-                <p className="text-[11px] text-ink-muted">
-                  سلة واحدة: {dashData.coverage?.remaining_one_basket_families ?? 0} · سلتان (&gt;{dashData.coverage?.double_basket_threshold ?? 5}): {dashData.coverage?.remaining_two_basket_families ?? 0}
-                </p>
-              </SurfaceCard>
+              {/* Item 17: Coverage Indicator — Never show "100% / تغطية كاملة" when denominator is 0 (Phase 1 P0) */}
+              {(() => {
+                const needBaskets = Number(dashData.coverage?.remaining_need_baskets ?? 0);
+                const eligibleCount = Number(dashData.monitoring?.eligible_count ?? 0);
+                const noEligibleYet = eligibleCount === 0 && needBaskets === 0;
+                const hasDeficit = Boolean(dashData.coverage?.has_deficit);
+                return (
+                  <SurfaceCard
+                    className={`space-y-2 ${hasDeficit ? "border-rose-300 bg-rose-50/30" : ""}`}
+                  >
+                    <div className="flex items-center justify-between text-xs text-ink-muted">
+                      <span>مؤشر التغطية (الجاهز / الحاجة)</span>
+                      {noEligibleYet ? (
+                        <Badge tone="neutral">لا مستحقين بعد</Badge>
+                      ) : (
+                        <Badge tone={hasDeficit ? "danger" : "success"}>
+                          {hasDeficit ? "عجز" : "تغطية كافية"}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-2xl font-bold font-mono text-ink ltr-isolate">
+                      {dashData.coverage?.ready_baskets ?? 0} / {needBaskets}
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      {noEligibleYet
+                        ? `قيد التحقق: ${dashData.families?.pending_verification ?? 0} عائلة`
+                        : `سلة واحدة: ${dashData.coverage?.remaining_one_basket_families ?? 0} · سلتان (>${dashData.coverage?.double_basket_threshold ?? 5}): ${dashData.coverage?.remaining_two_basket_families ?? 0}`}
+                    </p>
+                  </SurfaceCard>
+                );
+              })()}
             </div>
           )}
 

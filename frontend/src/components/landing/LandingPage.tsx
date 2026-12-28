@@ -810,18 +810,6 @@ export function LandingPage() {
                 <span>{isAr ? "تواصل معنا" : "Contact Us"}</span>
               </a>
             </div>
-
-            {/* Trust Indicators */}
-            <div className="pt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs sm:text-sm font-semibold text-zinc-600">
-              <span className="inline-flex items-center gap-1.5">
-                <Database className="w-4 h-4 text-[#8F6B24] shrink-0" aria-hidden="true" />
-                {isAr ? "حساب مستقل لكل منظمة" : "Dedicated workspace per organization"}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-[#8F6B24] shrink-0" aria-hidden="true" />
-                {isAr ? "صلاحيات دقيقة حسب الدور" : "Role-based access control"}
-              </span>
-            </div>
           </div>
         </section>
 
@@ -831,14 +819,9 @@ export function LandingPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <p className="text-sm font-bold text-brand">
                 {isAr
-                  ? "مصممة لمتطلبات الجمعيات الأهلية والأوقاف في المملكة العربية السعودية"
-                  : "Engineered for Saudi Non-Profit Associations & Awqaf requirements"}
+                  ? "للجمعيات والأوقاف في السعودية"
+                  : "For Non-Profit Associations & Awqaf in Saudi Arabia"}
               </p>
-              <span className="text-xs font-semibold text-ink-muted">
-                {isAr
-                  ? "إحدى مبادرات شركة فلك القوت — الرقم الموحد: 7055666817"
-                  : "An initiative by Falak Al-Qoot Company — Unified No.: 7055666817"}
-              </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -893,17 +876,9 @@ export function LandingPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-black text-ink">
-                  {isAr ? "نظرة سريعة على بيئة العمل داخل المنصة" : "Inside the Yumnan Workspace"}
+                  {isAr ? "معاينة المنصة" : "Platform Preview"}
                 </h2>
-                <p className="text-sm text-ink-muted mt-1">
-                  {isAr
-                    ? "تنقّل بين الأقسام التالية لمعاينة شكل الشاشات التشغيلية الفعلية."
-                    : "Switch between modules below to preview the real operational interface."}
-                </p>
               </div>
-              <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-warning-soft text-warning border border-amber-200 text-xs font-bold">
-                {isAr ? "بيانات نموذجية للعرض التوضيحي فقط" : "Sample Data for Preview Only"}
-              </span>
             </div>
 
             <div className="rounded-3xl bg-night p-2 sm:p-3.5 shadow-xl border border-slate-800">
@@ -1119,13 +1094,8 @@ export function LandingPage() {
         <section className="py-14 sm:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-8">
             <h2 className="text-2xl sm:text-3xl font-black text-ink">
-              {isAr ? "لماذا تنتقل الجمعيات والأوقاف إلى يمنان؟" : "Why Organizations Move to Yumnan"}
+              {isAr ? "قبل يمنان / مع يمنان" : "Before Yumnan / With Yumnan"}
             </h2>
-            <p className="text-sm sm:text-base text-ink-soft mt-2">
-              {isAr
-                ? "الفرق العملي بين العمل بالملفات المتفرقة والعمل داخل منظومة مترابطة."
-                : "The operational difference between scattered spreadsheets and one connected system."}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1274,7 +1244,7 @@ export function LandingPage() {
               </h2>
               <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
                 {isAr
-                  ? "تُصمّم تجربة التفعيل حسب احتياج منظمتك، مع ترابط مباشر بين جميع الوحدات دون تكرار إدخال البيانات."
+                  ? ""
                   : "All 14 modules connect seamlessly so your team enters data once and uses it everywhere."}
               </p>
             </div>
@@ -1415,11 +1385,6 @@ export function LandingPage() {
             className="bg-white rounded-3xl border border-line shadow-xs p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
           >
             <div className="lg:col-span-7 space-y-5">
-              <div className="p-3.5 rounded-2xl bg-danger-soft/70 border border-rose-200/70 text-xs sm:text-sm text-ink-soft">
-                <span className="font-bold text-danger">{isAr ? "التحدي الشائع: " : "Common challenge: "}</span>
-                {isAr ? currentRole.problemAr : currentRole.problemEn}
-              </div>
-
               <h3 className="text-lg sm:text-xl font-black text-brand">
                 {isAr ? currentRole.headlineAr : currentRole.headlineEn}
               </h3>
@@ -1527,50 +1492,15 @@ export function LandingPage() {
             <div className="lg:col-span-5 space-y-5">
               <div className="space-y-2.5">
                 <h2 className="text-2xl sm:text-3xl font-black text-ink">
-                  {isAr ? "تواصل معنا" : "Contact Us"}
+                  {isAr ? "اطلب التفعيل" : "Request Activation"}
                 </h2>
-                <p className="text-sm text-ink-soft leading-relaxed">
-                  {isAr
-                    ? "أرسل بيانات منظمتك وسيتواصل معك فريقنا لبدء الانضمام."
-                    : "Share your organization's details and our team will reach out to get you started."}
-                </p>
               </div>
 
-              {/* Standalone Response Time Info */}
-              <div className="p-4 rounded-2xl bg-[#FAF6EC] border border-[#E5D5B0] flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#102A43] text-[#E5C67B] flex items-center justify-center shrink-0" aria-hidden="true">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-[#102A43]">
-                    {isAr ? "نتواصل معك بعد استلام الطلب" : "We'll follow up after receiving your request"}
-                  </div>
-                  <div className="text-xs text-zinc-600">
-                    {isAr ? "عبر فريق يُمنان في المملكة" : "Directly from the Yumnan team"}
-                  </div>
-                </div>
-              </div>
-
-              {/* 3 Clear Post-Submission Steps */}
-              <div className="space-y-3 pt-1">
-                <div className="text-xs font-bold text-ink-muted">
-                  {isAr ? "ماذا يحدث بعد إرسال الطلب؟" : "What happens next?"}
-                </div>
-                <ol className="space-y-2.5 text-sm text-ink-soft">
-                  {[
-                    isAr ? "استلام الطلب ومراجعة بيانات منظمتك." : "We receive and review your request.",
-                    isAr ? "التواصل معك لفهم احتياج منظمتك وتجهيز خطة الانضمام." : "Introductory call to understand your organization's needs.",
-                    isAr ? "تجهيز حساب الجمعية وتدريب الفريق." : "Provision your workspace and train your team.",
-                  ].map((step, i) => (
-                    <li key={step} className="flex items-start gap-2.5">
-                      <span className="w-6 h-6 rounded-full bg-brand/10 text-brand text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              <p className="text-xs text-ink-soft leading-relaxed">
+                {isAr
+                  ? "استلام الطلب ← جلسة تعريفية ← تجهيز الحساب وتدريب الفريق."
+                  : "Receive request → Intro call → Workspace setup & team training."}
+              </p>
             </div>
 
             {/* Form Column */}

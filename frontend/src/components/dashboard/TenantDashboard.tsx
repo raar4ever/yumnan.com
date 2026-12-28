@@ -128,31 +128,37 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [isStale, setIsStale] = useState(false);
 
   const fetchDashboard = useCallback(async (range: TimeRange = timeRange) => {
     const res = await apiRequest<DashboardResponse>(`/tenant/dashboard?range=${encodeURIComponent(range)}`);
     return res.success && res.data ? res.data : null;
   }, [timeRange]);
 
-  const handleRefresh = useCallback(async () => {
-    setLoading(true);
+  const handleRefresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setLoadError(null);
     try {
       const nextData = await fetchDashboard();
       if (nextData) {
         setData(nextData);
-      } else {
+        setLastUpdatedAt(new Date());
+        setIsStale(false);
+      } else if (!silent) {
         setLoadError(tr("تعذّر تحميل مؤشرات لوحة القيادة.", "Failed to load dashboard metrics."));
       }
     } catch (err) {
       console.error("Failed to load dashboard metrics", err);
-      setLoadError(
-        err instanceof Error && err.message
-          ? err.message
-          : tr("تعذّر الاتصال بالخادم لتحميل المؤشرات.", "Could not reach server to load metrics.")
-      );
+      if (!silent) {
+        setLoadError(
+          err instanceof Error && err.message
+            ? err.message
+            : tr("تعذّر الاتصال بالخادم لتحميل المؤشرات.", "Could not reach server to load metrics.")
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [fetchDashboard, isAr]);
 
@@ -164,6 +170,8 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         const nextData = await fetchDashboard();
         if (active && nextData) {
           setData(nextData);
+          setLastUpdatedAt(new Date());
+          setIsStale(false);
           setLoading(false);
           return;
         }
@@ -176,6 +184,8 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         const retryData = await fetchDashboard();
         if (active && retryData) {
           setData(retryData);
+          setLastUpdatedAt(new Date());
+          setIsStale(false);
         } else if (active) {
           setLoadError(tr("تعذّر تحميل مؤشرات لوحة القيادة.", "Failed to load dashboard metrics."));
         }
@@ -200,11 +210,44 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
   useEffect(() => {
     const onRoleChanged = () => {
-      void handleRefresh();
+      void handleRefresh(false);
+    };
+    const onLiveSync = () => {
+      void handleRefresh(true);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "yumnan:dist-updated-at") void handleRefresh(true);
     };
     window.addEventListener("yumnan:role-changed", onRoleChanged);
-    return () => window.removeEventListener("yumnan:role-changed", onRoleChanged);
-  }, [handleRefresh]);
+    window.addEventListener("yumnan:distribution-updated", onLiveSync);
+    window.addEventListener("storage", onStorage);
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("yumnan-distribution-sync");
+        channel.onmessage = () => void handleRefresh(true);
+      }
+    } catch {
+      // ignore
+    }
+    const staleTimer = window.setInterval(() => {
+      setIsStale((prev) => {
+        if (!lastUpdatedAt) return prev;
+        return Date.now() - lastUpdatedAt.getTime() > 5 * 60 * 1000;
+      });
+    }, 60000);
+    return () => {
+      window.removeEventListener("yumnan:role-changed", onRoleChanged);
+      window.removeEventListener("yumnan:distribution-updated", onLiveSync);
+      window.removeEventListener("storage", onStorage);
+      try {
+        channel?.close();
+      } catch {
+        // ignore
+      }
+      window.clearInterval(staleTimer);
+    };
+  }, [handleRefresh, lastUpdatedAt]);
 
   const stats = data?.stats;
   const canViewFinancials = (data as any)?.can_view_financials !== false;
@@ -229,7 +272,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
     return (
       <SurfaceCard className="p-8 text-center space-y-3">
         <p className="text-sm font-bold text-rose-800">{loadError}</p>
-        <Button variant="primary" size="sm" onClick={handleRefresh}>
+        <Button variant="primary" size="sm" onClick={() => handleRefresh(false)}>
           <RefreshCw className="w-3.5 h-3.5" />
           <span>{tr("إعادة المحاولة", "Retry")}</span>
         </Button>
@@ -241,9 +284,25 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
     <div className="space-y-6">
       <PageHeader
         title={t("dashboard.overview_title")}
-        subtitle={t("dashboard.overview_subtitle")}
         actions={
           <>
+            {lastUpdatedAt && (
+              <span
+                className={`text-xs px-2.5 py-1 rounded-control border ${
+                  isStale
+                    ? "bg-warning-soft border-warning/30 text-warning font-semibold"
+                    : "bg-surface-muted border-line text-ink-muted"
+                }`}
+              >
+                {isStale
+                  ? tr("البيانات قديمة — اضغط للتحديث", "Data may be stale — refresh")
+                  : `${tr("البيانات حتى", "Data as of")} ${lastUpdatedAt.toLocaleTimeString("en-GB", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "Asia/Riyadh",
+                    })}`}
+              </span>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -261,7 +320,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             <Button
               variant="secondary"
               size="icon"
-              onClick={handleRefresh}
+              onClick={() => handleRefresh(false)}
               disabled={loading}
               aria-label={t("common.refresh")}
               title={t("common.refresh")}
@@ -628,20 +687,25 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             </div>
 
             <div className="flex flex-col items-center justify-center my-3">
-              <div className="relative w-32 h-32 flex items-center justify-center rounded-full border-6 border-surface-muted border-t-accent border-r-brand">
-                <div className="text-center">
-                  <span className="text-3xl font-semibold font-mono text-ink tabular-nums">
-                    {govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
-                  </span>
-                  <p className="text-2xs text-ink-muted font-medium mt-0.5">
-                    {govEvaluated
-                      ? (stats?.governance_compliance_score ?? 0) >= 80
+              {govEvaluated && (stats?.governance_compliance_score ?? 0) > 0 ? (
+                <div className="relative w-32 h-32 flex items-center justify-center rounded-full border-6 border-surface-muted border-t-accent border-r-brand">
+                  <div className="text-center">
+                    <span className="text-3xl font-semibold text-ink tabular-nums ltr-isolate">
+                      {stats?.governance_compliance_score ?? 0}%
+                    </span>
+                    <p className="text-xs text-ink-muted font-medium mt-0.5">
+                      {(stats?.governance_compliance_score ?? 0) >= 80
                         ? t("governance.status_compliant")
-                        : tr("قيد الاستكمال", "In Progress")
-                      : tr("لم يُقيّم بعد", "Not assessed")}
-                  </p>
+                        : tr("قيد الاستكمال", "In Progress")}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="py-5 text-center space-y-1">
+                  <p className="text-sm font-bold text-ink">{tr("لم يبدأ تقييم الحوكمة بعد", "Governance not assessed yet")}</p>
+                  <p className="text-xs text-ink-muted">{tr("قيّم المعايير من قسم الحوكمة لاحتساب النسبة", "Assess standards in Governance to compute score")}</p>
+                </div>
+              )}
             </div>
           </div>
 

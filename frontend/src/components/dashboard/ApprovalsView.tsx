@@ -124,6 +124,26 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
   ];
 
   const totalPendingItems = queues.reduce((sum, q) => sum + q.count, 0);
+  const actionLabelMap: Record<string, string> = {
+    aid: "مراجعة الطلبات",
+    deliveries: "متابعة التسليم",
+    verification: "اعتماد الملفات",
+    leaves: "مراجعة الإجازات",
+    "profile-requests": "مراجعة التعديلات",
+    stock: "مراجعة المخزون",
+  };
+  const priorityOrder: Record<string, number> = {
+    stock: 1,
+    aid: 2,
+    deliveries: 3,
+    verification: 4,
+    "profile-requests": 5,
+    leaves: 6,
+  };
+  const activeQueues = queues
+    .filter((q) => q.count > 0)
+    .sort((a, b) => (priorityOrder[a.id] ?? 9) - (priorityOrder[b.id] ?? 9));
+  const zeroQueues = queues.filter((q) => q.count === 0);
 
   return (
     <div className="space-y-6">
@@ -132,8 +152,8 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
         title="مهامي والموافقات"
         subtitle={
           totalPendingItems > 0
-            ? `إجمالي ${totalPendingItems} مهمة وموافقة معلقة`
-            : "الطلبات والمهام المعلقة"
+            ? `${totalPendingItems} مهمة معلقة تحتاج إجراءً`
+            : "لا توجد مهام معلقة حالياً"
         }
         actions={
           <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
@@ -143,45 +163,56 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {queues.map((q) => {
-          const Icon = q.icon;
-          return (
-            <SurfaceCard key={q.id} className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-control bg-surface-muted border border-line flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-brand" />
+      {activeQueues.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {activeQueues.map((q) => {
+            const Icon = q.icon;
+            return (
+              <SurfaceCard key={q.id} className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-control bg-surface-muted border border-line flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4 text-brand" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-soft truncate">{q.title}</p>
+                    <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{q.count}</p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-ink-muted truncate">{q.title}</p>
-                  <p className="text-xl font-bold text-ink font-mono tabular-nums mt-0.5">
-                    {q.count}
-                  </p>
-                </div>
-              </div>
-              {onNavigate && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    if (typeof window !== "undefined") {
-                      if (q.id === "profile-requests") {
-                        sessionStorage.setItem("yumnan_beneficiaries_focus", "profile-requests");
-                      } else if (q.id === "aid") {
-                        sessionStorage.setItem("yumnan_beneficiaries_focus", "aid_board");
+                {onNavigate && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      if (typeof window !== "undefined") {
+                        if (q.id === "profile-requests") {
+                          sessionStorage.setItem("yumnan_beneficiaries_focus", "profile-requests");
+                        } else if (q.id === "aid") {
+                          sessionStorage.setItem("yumnan_beneficiaries_focus", "aid_board");
+                        }
                       }
-                    }
-                    onNavigate(q.target);
-                  }}
-                >
-                  <span>فتح</span>
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                </Button>
-              )}
-            </SurfaceCard>
-          );
-        })}
-      </div>
+                      onNavigate(q.target);
+                    }}
+                  >
+                    <span>{actionLabelMap[q.id] || "مراجعة"}</span>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </SurfaceCard>
+            );
+          })}
+        </div>
+      )}
+
+      {zeroQueues.length > 0 && (
+        <SurfaceCard className="py-3 px-4 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-ink-muted">طوابير مكتملة (0 معلقة):</span>
+          {zeroQueues.map((q) => (
+            <Badge key={q.id} tone="neutral">
+              {q.title}
+            </Badge>
+          ))}
+        </SurfaceCard>
+      )}
 
       <SurfaceCard className="space-y-3">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">

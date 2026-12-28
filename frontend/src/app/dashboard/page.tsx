@@ -473,38 +473,21 @@ export default function DashboardPage() {
 
         <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip">
           {isInspecting && (
-            <div className="mb-6 p-4 rounded-2xl bg-sky-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg border border-sky-800">
-              <div className="flex items-center gap-3">
+            <div className="mb-4 px-3.5 py-2 rounded-control bg-surface border border-line flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
                 <OrgLogo
                   logoUrl={inspectedTenant.portal_logo_url}
                   name={inspectedTenant.ngo_name}
-                  size="md"
-                  className="border-sky-700"
+                  size="sm"
                 />
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-2xs px-2 py-0.5 rounded-md bg-sky-800 text-sky-200 font-bold">
-                      {t("admin.inspecting_mode")}
-                    </span>
-                    <span className="text-sm font-bold text-white">{inspectedTenant.ngo_name}</span>
-                    <span
-                      className={`text-2xs px-2 py-0.5 rounded-md font-bold ${
-                        activeRole !== "admin"
-                          ? "bg-amber-400/20 text-amber-200 border border-amber-400/40"
-                          : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
-                      }`}
-                    >
-                      {ROLE_LABELS_AR[activeRole] || activeRole}
-                    </span>
-                  </div>
-                </div>
+                <span className="font-bold text-ink truncate">{inspectedTenant.ngo_name}</span>
               </div>
-
               <button
+                type="button"
                 onClick={handleExitInspect}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-white text-sky-950 hover:bg-sky-50 transition-colors shadow-xs cursor-pointer flex items-center gap-2 shrink-0 self-end sm:self-auto"
+                className="px-3 py-1.5 rounded-control text-xs font-semibold bg-brand text-brand-fg hover:bg-brand-hover transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
               >
-                <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
                 <span>{t("admin.return_to_hub")}</span>
               </button>
             </div>

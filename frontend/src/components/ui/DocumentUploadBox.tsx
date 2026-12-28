@@ -73,22 +73,22 @@ export function DocumentUploadBox({
         error ? "border-danger/60 bg-danger-soft/20" : "border-line"
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <label className="block text-xs font-semibold text-ink">
-            {label} {required ? <span className="text-danger">*</span> : <span className="text-ink-muted font-normal">(اختياري)</span>}
-          </label>
-          <p className="text-[11px] text-ink-muted mt-0.5">
-            PDF أو صورة — الحد الأقصى {maxSizeMb} ميجابايت لكل ملف (يدعم أكثر من ملف)
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-xs font-semibold text-ink">
+          {label}{" "}
+          {required ? (
+            <span className="text-danger">*</span>
+          ) : !label.includes("(اختياري)") && !label.toLowerCase().includes("optional") ? (
+            <span className="text-ink-muted font-normal">(اختياري)</span>
+          ) : null}
+        </label>
         <button
           type="button"
           onClick={() => {
             replaceIdxRef.current = null;
             inputRef.current?.click();
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-control bg-brand/10 text-brand text-xs font-semibold hover:bg-brand/15 cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-control bg-brand/10 text-brand text-xs font-semibold hover:bg-brand/15 cursor-pointer shrink-0"
         >
           <Upload className="w-3.5 h-3.5" />
           <span>{files.length > 0 ? "إضافة ملف آخر" : "رفع ملف"}</span>
