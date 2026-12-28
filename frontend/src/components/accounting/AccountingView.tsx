@@ -2022,7 +2022,7 @@ export function AccountingView({
       <Drawer
         open={isCostCenterModalOpen}
         onClose={() => setIsCostCenterModalOpen(false)}
-        title={t("accounting.add_cost_center_title") || tr("إضافة مركز تكلفة", "Add cost center")}
+        title={tr("إضافة مركز تكلفة", "Add cost center")}
         footer={
           <div className="flex gap-2">
             <Button

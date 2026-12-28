@@ -207,7 +207,7 @@ const INITIAL_CREATE_FORM: BeneficiaryFormState = {
   email: "",
   birth_date: "",
   nationality: "المملكة العربية السعودية",
-  is_social_security_registered: false,
+  is_social_security_registered: "" as any,
   phone: "",
   secondary_phone: "",
   city: "",
@@ -217,17 +217,17 @@ const INITIAL_CREATE_FORM: BeneficiaryFormState = {
   nearby_landmark: "",
   location_lat: null,
   location_lng: null,
-  housing_type: "rented",
+  housing_type: "",
   housing_other_details: "",
-  marital_status: "married",
+  marital_status: "",
   sons_count: 0,
   daughters_count: 0,
-  family_members_count: 2,
-  monthly_income: 0,
-  monthly_rent_amount: 0,
+  family_members_count: 1,
+  monthly_income: "" as any,
+  monthly_rent_amount: "" as any,
   monthly_expenses: 0,
   social_status_category: "impoverished",
-  requested_aid_type: "food_basket",
+  requested_aid_type: "",
   requested_aid_other_details: "",
   declaration_accepted: false,
   applicant_name: "",
@@ -464,6 +464,22 @@ export function BeneficiariesView() {
       setCreateError(idValidation.error);
       return;
     }
+    if (!formData.marital_status) {
+      setCreateError(tr("يرجى اختيار الحالة الاجتماعية.", "Please select marital status."));
+      return;
+    }
+    if (!formData.housing_type) {
+      setCreateError(tr("يرجى اختيار نوع السكن.", "Please select housing type."));
+      return;
+    }
+    if (!formData.requested_aid_type) {
+      setCreateError(tr("يرجى اختيار نوع المساعدة المطلوبة.", "Please select requested aid type."));
+      return;
+    }
+    if ((formData.monthly_income as any) === "") {
+      setCreateError(tr("يرجى إدخال الدخل الشهري.", "Please enter monthly income."));
+      return;
+    }
     const depErr = validateDependentsMatch(
       createDependents,
       formData.marital_status || "",
@@ -494,7 +510,7 @@ export function BeneficiariesView() {
       fd.append("email", formData.email.trim());
       if (formData.birth_date) fd.append("birth_date", formData.birth_date);
       if (formData.nationality) fd.append("nationality", formData.nationality);
-      fd.append("is_social_security_registered", formData.is_social_security_registered ? "1" : "0");
+      fd.append("is_social_security_registered", (formData.is_social_security_registered as any) === "yes" || formData.is_social_security_registered === true ? "1" : "0");
       fd.append("phone", formData.phone);
       if (formData.secondary_phone) fd.append("secondary_phone", formData.secondary_phone);
       if (formData.city) fd.append("city", formData.city);
@@ -1537,11 +1553,18 @@ export function BeneficiariesView() {
             <Field label={tr("مسجل في الضمان الاجتماعي؟", "Social Security?")} required>
               <Select
                 required
-                value={formData.is_social_security_registered ? "yes" : "no"}
-                onChange={(e) => setFormData({ ...formData, is_social_security_registered: e.target.value === "yes" })}
+                value={
+                  formData.is_social_security_registered === true
+                    ? "yes"
+                    : formData.is_social_security_registered === false
+                    ? "no"
+                    : String(formData.is_social_security_registered || "")
+                }
+                onChange={(e) => setFormData({ ...formData, is_social_security_registered: e.target.value as any })}
               >
-                <option value="no">{tr("لا", "No")}</option>
+                <option value="">{tr("اختر…", "Select...")}</option>
                 <option value="yes">{tr("نعم", "Yes")}</option>
+                <option value="no">{tr("لا", "No")}</option>
               </Select>
             </Field>
           </div>
@@ -1573,8 +1596,9 @@ export function BeneficiariesView() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Field label={t("beneficiaries.marital_status")}>
+            <Field label={t("beneficiaries.marital_status")} required>
               <Select
+                required
                 value={formData.marital_status}
                 onChange={(e) => {
                   const ms = e.target.value;
@@ -1582,6 +1606,7 @@ export function BeneficiariesView() {
                   setFormData({ ...formData, marital_status: ms, family_members_count: total });
                 }}
               >
+                <option value="">{tr("اختر…", "Select...")}</option>
                 <option value="married">{t("beneficiaries.marital_married")}</option>
                 <option value="single">{t("beneficiaries.marital_single")}</option>
                 <option value="widowed">{t("beneficiaries.marital_widowed")}</option>
@@ -1753,9 +1778,10 @@ export function BeneficiariesView() {
             <Field label={tr("نوع السكن", "Housing Type")} required>
               <Select
                 required
-                value={formData.housing_type || "rented"}
+                value={formData.housing_type || ""}
                 onChange={(e) => setFormData({ ...formData, housing_type: e.target.value })}
               >
+                <option value="">{tr("اختر…", "Select...")}</option>
                 <option value="owned">{tr("ملك", "Owned")}</option>
                 <option value="rented">{tr("إيجار", "Rented")}</option>
                 <option value="with_relatives">{tr("عند أقارب", "With Relatives")}</option>
@@ -1768,8 +1794,8 @@ export function BeneficiariesView() {
                 min={0}
                 required
                 className="font-mono"
-                value={formData.monthly_income}
-                onChange={(e) => setFormData({ ...formData, monthly_income: parseFloat(e.target.value) || 0 })}
+                value={(formData.monthly_income as any) ?? ""}
+                onChange={(e) => setFormData({ ...formData, monthly_income: e.target.value as any })}
               />
             </Field>
             <Field label={`${tr("قيمة الإيجار الشهري", "Monthly Rent")} (${t("common.sar")})`}>
@@ -1777,10 +1803,11 @@ export function BeneficiariesView() {
                 type="number"
                 min={0}
                 className="font-mono"
-                value={formData.monthly_rent_amount ?? 0}
+                value={(formData.monthly_rent_amount as any) ?? ""}
                 onChange={(e) => {
-                  const rent = parseFloat(e.target.value) || 0;
-                  setFormData({ ...formData, monthly_rent_amount: rent, monthly_expenses: rent });
+                  const raw = e.target.value;
+                  const rent = parseFloat(raw) || 0;
+                  setFormData({ ...formData, monthly_rent_amount: raw as any, monthly_expenses: rent });
                 }}
               />
             </Field>
@@ -1800,9 +1827,10 @@ export function BeneficiariesView() {
             <Field label={tr("نوع المساعدة المطلوبة", "Requested Aid Type")} required>
               <Select
                 required
-                value={formData.requested_aid_type || "food_basket"}
+                value={formData.requested_aid_type || ""}
                 onChange={(e) => setFormData({ ...formData, requested_aid_type: e.target.value })}
               >
+                <option value="">{tr("اختر…", "Select...")}</option>
                 <option value="food_basket">{tr("سلة غذائية", "Food Basket")}</option>
                 <option value="financial_cash">{tr("مساعدة مالية", "Financial Aid")}</option>
                 <option value="rent_relief">{tr("دعم إيجار وسكن", "Rent Relief")}</option>

@@ -23,8 +23,8 @@ class InventoryController extends Controller
             ->with([
                 'warehouse:id,code,name,city',
                 'product:id,code,name,barcode',
-                'category:id,name_ar',
-                'unit:id,name_ar',
+                'categoryRef:id,name_ar',
+                'unitRef:id,name_ar',
                 'supplier:id,name',
                 'transactions' => function ($q) {
                     $q->orderBy('created_at', 'desc')->limit(5);

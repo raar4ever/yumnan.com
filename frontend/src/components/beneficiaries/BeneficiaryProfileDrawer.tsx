@@ -508,13 +508,17 @@ export function BeneficiaryProfileDrawer({
                   <Field label={tr("وصف المرفق", "Document label")}>
                     <Input type="text" value={label} onChange={(e) => setLabel(e.target.value)} />
                   </Field>
-                  <Field label={tr("الملف (PDF/JPG/PNG)", "File")}>
-                    <input
-                      type="file"
-                      accept=".pdf,.jpg,.jpeg,.png"
-                      onChange={(e) => setFile(e.target.files?.[0] || null)}
-                      className="block w-full text-xs text-ink-soft file:me-2 file:py-1.5 file:px-3 file:rounded-control file:border-0 file:bg-brand/10 file:text-brand file:font-semibold"
-                    />
+                  <Field label={tr("الملف (PDF/JPG/PNG — حتى 5 ميجابايت)", "File")}>
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-control border border-line bg-surface text-xs font-semibold text-brand hover:bg-brand/5 cursor-pointer w-full justify-center">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span className="truncate">{file ? file.name : tr("اختر ملفاً للرفع", "Choose file")}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        onChange={(e) => setFile(e.target.files?.[0] || null)}
+                        className="hidden"
+                      />
+                    </label>
                   </Field>
                 </div>
                 <Button type="submit" size="sm" variant="primary" disabled={uploading || !file}>

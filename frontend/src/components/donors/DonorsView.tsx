@@ -255,7 +255,7 @@ function createInitialLeaseForm(assetId = 1): LeaseFormState {
     tenant_id_number: "",
     tenant_phone: "",
     unit_name: "",
-    annual_rent: 60000,
+    annual_rent: 0,
     payment_frequency: "quarterly",
     start_date: toRiyadhIsoDate(today),
     end_date: toRiyadhIsoDate(nextYear),
@@ -1814,10 +1814,11 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             <Field label={`${t("donors.annual_rent")} (${currency})`} required>
               <Input
                 type="number"
-                step="1000"
+                min={1}
+                step="100"
                 required
                 className="font-mono font-bold"
-                value={leaseForm.annual_rent}
+                value={leaseForm.annual_rent || ""}
                 onChange={(e) =>
                   setLeaseForm({ ...leaseForm, annual_rent: parseFloat(e.target.value) || 0 })
                 }

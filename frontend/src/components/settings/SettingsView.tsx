@@ -1204,11 +1204,16 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                 <option value="employee">{t("settings.role_employee")}</option>
                 <option value="researcher">{t("settings.role_researcher")}</option>
                 <option value="board_member">{t("settings.role_board_member")}</option>
-                {master.roles
-                  .filter((r) => !KNOWN_ROLES.has(r.name) && r.name !== "super_admin")
-                  .map((r) => (
-                    <option key={r.id} value={r.name}>
-                      {r.name}
+                {Array.from(
+                  new Set([
+                    ...master.roles.map((r) => r.name),
+                    ...(data?.role_permissions || []).map((rp) => rp.role),
+                  ])
+                )
+                  .filter((roleName) => !KNOWN_ROLES.has(roleName) && roleName !== "super_admin")
+                  .map((roleName) => (
+                    <option key={roleName} value={roleName}>
+                      {roleName}
                     </option>
                   ))}
               </Select>

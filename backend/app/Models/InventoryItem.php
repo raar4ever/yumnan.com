@@ -39,6 +39,7 @@ class InventoryItem extends Model
         'cost_per_unit',
         'total_stock_value',
         'warehouse_location',
+        'category',
     ];
 
     public function tenant()
@@ -76,14 +77,19 @@ class InventoryItem extends Model
         return $this->belongsTo(Product::class);
     }
 
-    public function category()
+    public function categoryRef()
     {
         return $this->belongsTo(ReferenceList::class, 'category_id');
     }
 
-    public function unit()
+    public function unitRef()
     {
         return $this->belongsTo(ReferenceList::class, 'unit_id');
+    }
+
+    public function getCategoryAttribute(): string
+    {
+        return $this->categoryRef?->name_ar ?: 'عام';
     }
 
     public function supplier()

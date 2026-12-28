@@ -91,7 +91,7 @@ class MasterDataController extends Controller
 
         $boardMembers = GeneralAssemblyMember::where('tenant_id', $tenantId)
             ->orderBy('full_name')
-            ->get(['id', 'full_name', 'role_title']);
+            ->get(['id', 'full_name', 'membership_type as role_title']);
 
         $volunteers = Schema::hasTable('volunteer_registrations')
             ? DB::table('volunteer_registrations')

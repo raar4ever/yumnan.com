@@ -139,6 +139,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   const [draftRestored, setDraftRestored] = useState(false);
   const [pinConfirmed, setPinConfirmed] = useState(false);
   const [applicantNameTouched, setApplicantNameTouched] = useState(false);
+  const [touchedDepIndices, setTouchedDepIndices] = useState<Record<number, boolean>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorSummary, setErrorSummary] = useState<string[]>([]);
 
@@ -222,10 +223,8 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
   }, [regForm, regDependents, draftKey, entryMode]);
 
   // Auto-sync family member rows whenever marital_status, sons_count, or daughters_count changes
+  // (including removing spouse row when marital_status is reset back to empty "اختر…")
   useEffect(() => {
-    if (!regForm.marital_status && regForm.sons_count === 0 && regForm.daughters_count === 0) {
-      return;
-    }
     setRegDependents((prev) =>
       syncDependentRows(prev, regForm.marital_status, regForm.sons_count, regForm.daughters_count)
     );
@@ -1212,61 +1211,72 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                             لا يوجد تابعون مسجلون حالياً (اختر الحالة الاجتماعية أو أدخل عدد الأولاد والبنات لتوليد الصفوف تلقائياً).
                           </p>
                         ) : (
-                          regDependents.map((dep, idx) => (
-                            <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                              <input
-                                required
-                                placeholder={`الاسم الكامل للفرد #${idx + 1} *`}
-                                value={dep.full_name}
-                                onChange={(e) => {
-                                  const next = [...regDependents];
-                                  next[idx] = { ...next[idx], full_name: e.target.value };
-                                  setRegDependents(next);
-                                }}
-                                className={`sm:col-span-5 px-2.5 py-1.5 rounded-control border bg-surface ${
-                                  !dep.full_name.trim() && fieldErrors.dependents ? "border-danger" : "border-line"
-                                }`}
-                              />
-                              <select
-                                value={dep.relationship}
-                                onChange={(e) => {
-                                  const next = [...regDependents];
-                                  next[idx] = { ...next[idx], relationship: e.target.value };
-                                  setRegDependents(next);
-                                }}
-                                className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface"
-                              >
-                                <option value="spouse">زوج / زوجة</option>
-                                <option value="son">ابن</option>
-                                <option value="daughter">ابنة</option>
-                                <option value="parent">والد / والدة</option>
-                                <option value="other">تابع</option>
-                              </select>
-                              <input
-                                dir="ltr"
-                                inputMode="numeric"
-                                maxLength={10}
-                                placeholder="الهوية (اختياري)"
-                                value={dep.national_id}
-                                onChange={(e) => {
-                                  const next = [...regDependents];
-                                  next[idx] = { ...next[idx], national_id: normalizeDigits(e.target.value).slice(0, 10) };
-                                  setRegDependents(next);
-                                }}
-                                className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-end"
-                              />
-                              <button
-                                type="button"
-                                disabled={idx < expectedDependents}
-                                onClick={() => setRegDependents(regDependents.filter((_, i) => i !== idx))}
-                                className="sm:col-span-1 p-1.5 text-danger hover:bg-danger-soft rounded-control flex justify-center disabled:opacity-30 disabled:cursor-not-allowed"
-                                aria-label="حذف"
-                                title={idx < expectedDependents ? "عدّل العدد أعلاه لحذف هذا الصف" : "حذف"}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))
+                          regDependents.map((dep, idx) => {
+                            const showDepErr = !dep.full_name.trim() && (touchedDepIndices[idx] || Boolean(fieldErrors.dependents));
+                            return (
+                              <div key={idx} className="space-y-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                  <input
+                                    required
+                                    placeholder={`الاسم الكامل للفرد #${idx + 1} *`}
+                                    value={dep.full_name}
+                                    onBlur={() => setTouchedDepIndices((prev) => ({ ...prev, [idx]: true }))}
+                                    onChange={(e) => {
+                                      const next = [...regDependents];
+                                      next[idx] = { ...next[idx], full_name: e.target.value };
+                                      setRegDependents(next);
+                                    }}
+                                    className={`sm:col-span-5 px-2.5 py-1.5 rounded-control border bg-surface ${
+                                      showDepErr ? "border-danger" : "border-line"
+                                    }`}
+                                  />
+                                  <select
+                                    value={dep.relationship}
+                                    onChange={(e) => {
+                                      const next = [...regDependents];
+                                      next[idx] = { ...next[idx], relationship: e.target.value };
+                                      setRegDependents(next);
+                                    }}
+                                    className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface"
+                                  >
+                                    <option value="spouse">زوج / زوجة</option>
+                                    <option value="son">ابن</option>
+                                    <option value="daughter">ابنة</option>
+                                    <option value="parent">والد / والدة</option>
+                                    <option value="other">تابع</option>
+                                  </select>
+                                  <input
+                                    dir="ltr"
+                                    inputMode="numeric"
+                                    maxLength={10}
+                                    placeholder="الهوية (اختياري)"
+                                    value={dep.national_id}
+                                    onChange={(e) => {
+                                      const next = [...regDependents];
+                                      next[idx] = { ...next[idx], national_id: normalizeDigits(e.target.value).slice(0, 10) };
+                                      setRegDependents(next);
+                                    }}
+                                    className="sm:col-span-3 px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-end"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={idx < expectedDependents}
+                                    onClick={() => setRegDependents(regDependents.filter((_, i) => i !== idx))}
+                                    className="sm:col-span-1 p-1.5 text-danger hover:bg-danger-soft rounded-control flex justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+                                    aria-label="حذف"
+                                    title={idx < expectedDependents ? "عدّل العدد أعلاه لحذف هذا الصف" : "حذف"}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                                {showDepErr && (
+                                  <p className="text-[11px] font-medium text-danger">
+                                    يرجى إدخال الاسم الكامل لفرد الأسرة رقم {idx + 1}.
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })
                         )}
                         {fieldErrors.dependents && (
                           <p className="text-[11px] font-medium text-danger">{fieldErrors.dependents}</p>
