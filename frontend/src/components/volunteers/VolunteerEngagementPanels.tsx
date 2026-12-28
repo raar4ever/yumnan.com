@@ -7,6 +7,8 @@ import { SurfaceCard } from "../ui/SurfaceCard";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { CheckCircle2, Clock, Handshake, Plus, UserCheck, XCircle } from "lucide-react";
 
 export interface VolunteerRegistrationItem {
@@ -59,6 +61,7 @@ export function VolunteerEngagementPanels({
   onChanged: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
   const [attForm, setAttForm] = useState({
     opportunity_id: "",
     volunteer_name: "",
@@ -236,8 +239,28 @@ export function VolunteerEngagementPanels({
           <span>{tr("سجل حضور المتطوعين والساعات المنجزة", "Volunteer Attendance & Hours Log")}</span>
         </h3>
         <form onSubmit={handleAddAttendance} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3 rounded-card bg-surface-muted/40 border border-line">
-          <Field label={tr("اسم المتطوع", "Volunteer Name")} required>
-            <Input type="text" required value={attForm.volunteer_name} onChange={(e) => setAttForm({ ...attForm, volunteer_name: e.target.value })} />
+          <Field label={tr("المتطوع", "Volunteer")} required>
+            <SearchableSelect
+              options={Array.from(
+                new Map(
+                  [
+                    ...master.volunteers.map((v) => [v.full_name, { value: v.full_name, label: v.full_name, sublabel: v.phone || undefined }] as const),
+                    ...registrations.map((r) => [r.full_name, { value: r.full_name, label: r.full_name, sublabel: r.phone || undefined }] as const),
+                  ]
+                ).values()
+              )}
+              value={attForm.volunteer_name}
+              onChange={(val, opt) =>
+                setAttForm({
+                  ...attForm,
+                  volunteer_name: val,
+                  volunteer_phone: opt?.sublabel || attForm.volunteer_phone,
+                })
+              }
+              placeholder={tr("اختر المتطوع...", "Select volunteer...")}
+              isAr={isAr}
+              required
+            />
           </Field>
           <Field label={tr("الفرصة التطوعية", "Opportunity")}>
             <Select value={attForm.opportunity_id} onChange={(e) => setAttForm({ ...attForm, opportunity_id: e.target.value })}>
@@ -293,8 +316,16 @@ export function VolunteerEngagementPanels({
           <span>{tr("الشراكات المجتمعية واتفاقيات التعاون", "Community Partnerships")}</span>
         </h3>
         <form onSubmit={handleAddPartnership} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3 rounded-card bg-surface-muted/40 border border-line">
-          <Field label={tr("اسم الجهة الشريكة", "Partner Name")} required>
-            <Input type="text" required value={partForm.partner_name} onChange={(e) => setPartForm({ ...partForm, partner_name: e.target.value })} />
+          <Field label={tr("الجهة الشريكة", "Partner")} required>
+            <SearchableSelect
+              options={getReferenceOptions("volunteer_partner", undefined, "name_ar")}
+              value={partForm.partner_name}
+              onChange={(val) => setPartForm({ ...partForm, partner_name: val })}
+              placeholder={tr("اختر الشريك...", "Select partner...")}
+              isAr={isAr}
+              required
+              onQuickCreate={(name) => quickCreateReference("volunteer_partner", name, undefined, "name_ar")}
+            />
           </Field>
           <Field label={tr("نوع الشريك", "Partner Type")}>
             <Select value={partForm.partner_type} onChange={(e) => setPartForm({ ...partForm, partner_type: e.target.value })}>

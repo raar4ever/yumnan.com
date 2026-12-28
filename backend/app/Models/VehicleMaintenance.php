@@ -14,6 +14,7 @@ class VehicleMaintenance extends Model
         'vehicle_id',
         'maintenance_type',
         'description',
+        'supplier_id',
         'workshop_name',
         'invoice_number',
         'cost',

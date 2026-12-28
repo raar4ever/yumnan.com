@@ -12,6 +12,8 @@ import { Drawer } from "../ui/Drawer";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   FileText,
@@ -90,8 +92,10 @@ type VoucherSubTab = "receipts" | "waqf_receipts" | "payments";
 type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
 
 interface ReceiptFormState {
+  donor_id: string;
   donor_name: string;
   donor_phone: string;
+  campaign_id: string;
   amount: string;
   cost_center_id: string | number;
   payment_method: string;
@@ -104,6 +108,7 @@ const RECEIPT_FORM_ID = "new-receipt-voucher-form";
 export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
   const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
+  const { data: master } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = tr("ر.س", "SAR");
@@ -122,8 +127,10 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
 
   // Form State
   const [receiptForm, setReceiptForm] = useState<ReceiptFormState>({
+    donor_id: "",
     donor_name: "",
     donor_phone: "",
+    campaign_id: "",
     amount: "",
     cost_center_id: costCenters[0]?.id || "",
     payment_method: "bank_transfer",
@@ -262,6 +269,8 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
         method: "POST",
         body: JSON.stringify({
           ...receiptForm,
+          donor_id: receiptForm.donor_id ? parseInt(receiptForm.donor_id, 10) : null,
+          campaign_id: receiptForm.campaign_id ? parseInt(receiptForm.campaign_id, 10) : null,
           amount: parseFloat(receiptForm.amount),
           cost_center_id: receiptForm.cost_center_id
             ? parseInt(String(receiptForm.cost_center_id), 10)
@@ -272,8 +281,10 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
       if (res.success) {
         setIsNewReceiptOpen(false);
         setReceiptForm({
+          donor_id: "",
           donor_name: "",
           donor_phone: "",
+          campaign_id: "",
           amount: "",
           cost_center_id: costCenters[0]?.id || "",
           payment_method: "bank_transfer",
@@ -648,12 +659,47 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
         }
       >
         <form id={RECEIPT_FORM_ID} onSubmit={handleCreateReceipt} className="space-y-4">
-          <Field label={tr("اسم المتبرع", "Donor name")} required>
-            <Input
-              type="text"
+          <Field label={tr("المتبرع", "Donor")} required>
+            <SearchableSelect
+              options={master.donors.map((d) => ({
+                value: String(d.id),
+                label: d.name,
+                sublabel: d.phone || undefined,
+              }))}
+              value={receiptForm.donor_id}
+              onChange={(val) => {
+                const found = master.donors.find((d) => String(d.id) === val);
+                setReceiptForm({
+                  ...receiptForm,
+                  donor_id: val,
+                  donor_name: found?.name || "",
+                  donor_phone: found?.phone ? sanitizeSaudiPhone(found.phone) : receiptForm.donor_phone,
+                });
+              }}
+              placeholder={tr("اختر المتبرع من السجل...", "Select donor...")}
+              isAr={isAr}
               required
-              value={receiptForm.donor_name}
-              onChange={(e) => setReceiptForm({ ...receiptForm, donor_name: e.target.value })}
+            />
+          </Field>
+
+          <Field label={tr("الحملة (اختياري)", "Campaign (Optional)")}>
+            <SearchableSelect
+              options={master.campaigns.map((c) => ({
+                value: String(c.id),
+                label: c.title,
+                sublabel: c.code,
+              }))}
+              value={receiptForm.campaign_id}
+              onChange={(val) => {
+                const camp = master.campaigns.find((c) => String(c.id) === val);
+                setReceiptForm({
+                  ...receiptForm,
+                  campaign_id: val,
+                  cost_center_id: camp?.cost_center_id ? String(camp.cost_center_id) : receiptForm.cost_center_id,
+                });
+              }}
+              placeholder={tr("اختر الحملة...", "Select campaign...")}
+              isAr={isAr}
             />
           </Field>
 

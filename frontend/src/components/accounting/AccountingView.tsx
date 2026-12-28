@@ -17,6 +17,8 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Download,
@@ -232,6 +234,7 @@ export function AccountingView({
 } = {}) {
   const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
+  const { getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
@@ -1863,23 +1866,23 @@ export function AccountingView({
             </Field>
           </div>
 
-          <Field label={tr("الحساب الرئيسي", "Parent account")}>
-            <Select
-              value={accountForm.parent_id ?? ""}
-              onChange={(e) =>
+          <Field label={tr("الحساب الأب (اختيار من دليل الحسابات)", "Parent account")}>
+            <SearchableSelect
+              options={flatAccounts.map((acc) => ({
+                value: String(acc.id),
+                label: acc.account_name,
+                sublabel: acc.account_code,
+              }))}
+              value={accountForm.parent_id ? String(accountForm.parent_id) : ""}
+              onChange={(val) =>
                 setAccountForm({
                   ...accountForm,
-                  parent_id: e.target.value ? parseInt(e.target.value, 10) : null,
+                  parent_id: val ? parseInt(val, 10) : null,
                 })
               }
-            >
-              <option value="">{tr("بدون حساب رئيسي (مستوى أول)", "None (top level)")}</option>
-              {flatAccounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.account_code} - {acc.account_name}
-                </option>
-              ))}
-            </Select>
+              placeholder={tr("اختر الحساب الأب (اختياري)...", "Select parent account...")}
+              isAr={isAr}
+            />
           </Field>
         </form>
       </Drawer>
@@ -2054,18 +2057,17 @@ export function AccountingView({
                 }
               />
             </Field>
-            <Field label={tr("التصنيف", "Category")}>
-              <Select
+            <Field label={tr("نوع مركز التكلفة", "Cost Center Type")}>
+              <SearchableSelect
+                options={getReferenceOptions("cost_center_type", undefined, "code")}
                 value={costCenterForm.category}
-                onChange={(e) =>
-                  setCostCenterForm({ ...costCenterForm, category: e.target.value })
+                onChange={(val) =>
+                  setCostCenterForm({ ...costCenterForm, category: val || "programs" })
                 }
-              >
-                <option value="programs">{tr("برامج وأنشطة", "Programs")}</option>
-                <option value="admin">{tr("إداري وعمومي", "Admin")}</option>
-                <option value="fundraising">{tr("تنمية موارد", "Fundraising")}</option>
-                <option value="awqaf">{tr("أوقاف واستثمار", "Awqaf")}</option>
-              </Select>
+                placeholder={tr("اختر نوع المركز...", "Select type...")}
+                isAr={isAr}
+                onQuickCreate={(name) => quickCreateReference("cost_center_type", name, undefined, "code")}
+              />
             </Field>
           </div>
 

@@ -17,6 +17,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { CampaignsAndDonationsTab } from "./CampaignsAndDonationsTab";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
@@ -280,6 +282,7 @@ const INITIAL_WAQF_FORM: WaqfFormState = {
 export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab } = {}) {
   const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
+  const { data: master, reload: reloadMaster, getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
@@ -1708,11 +1711,37 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
               />
             </Field>
             <Field label={t("donors.tenant_name")} required>
-              <Input
-                type="text"
+              <SearchableSelect
+                options={master.waqf_tenants.map((wt) => ({
+                  value: String(wt.id),
+                  label: wt.name,
+                  sublabel: wt.phone || wt.id_or_cr || undefined,
+                }))}
+                value={(leaseForm as any).waqf_tenant_id ? String((leaseForm as any).waqf_tenant_id) : ""}
+                onChange={(val) => {
+                  const found = master.waqf_tenants.find((wt) => String(wt.id) === val);
+                  setLeaseForm({
+                    ...leaseForm,
+                    tenant_name: found?.name || "",
+                    tenant_phone: found?.phone || leaseForm.tenant_phone,
+                    tenant_id_number: found?.id_or_cr || leaseForm.tenant_id_number,
+                    ...({ waqf_tenant_id: val ? Number(val) : null } as any),
+                  });
+                }}
+                placeholder={tr("اختر المستأجر أو أضف جديداً...", "Select or add lessee...")}
+                isAr={isAr}
                 required
-                value={leaseForm.tenant_name}
-                onChange={(e) => setLeaseForm({ ...leaseForm, tenant_name: e.target.value })}
+                onQuickCreate={async (name) => {
+                  const res = await apiRequest<{ data?: { id: number; name: string } }>("/tenant/master-data/waqf-tenants", {
+                    method: "POST",
+                    body: JSON.stringify({ name }),
+                  });
+                  if (res?.data) {
+                    await reloadMaster();
+                    return { value: String(res.data.id), label: res.data.name };
+                  }
+                  return null;
+                }}
               />
             </Field>
             <Field label={t("donors.tenant_id_number")}>
@@ -1740,11 +1769,43 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
               />
             </Field>
             <Field label={t("donors.unit_name")} required>
-              <Input
-                type="text"
+              <SearchableSelect
+                options={master.waqf_units
+                  .filter((u) => !leaseForm.awqaf_asset_id || u.awqaf_asset_id === Number(leaseForm.awqaf_asset_id))
+                  .map((u) => ({
+                    value: String(u.id),
+                    label: u.unit_name,
+                    sublabel: u.unit_code || (u.annual_rent ? `${u.annual_rent} ${currency}` : undefined),
+                  }))}
+                value={(leaseForm as any).waqf_unit_id ? String((leaseForm as any).waqf_unit_id) : ""}
+                onChange={(val) => {
+                  const unit = master.waqf_units.find((u) => String(u.id) === val);
+                  setLeaseForm({
+                    ...leaseForm,
+                    unit_name: unit?.unit_name || "",
+                    annual_rent: unit?.annual_rent ? Number(unit.annual_rent) : leaseForm.annual_rent,
+                    ...({ waqf_unit_id: val ? Number(val) : null } as any),
+                  });
+                }}
+                placeholder={tr("اختر الوحدة الوقفية أو أضف وحدة...", "Select or add unit...")}
+                isAr={isAr}
                 required
-                value={leaseForm.unit_name}
-                onChange={(e) => setLeaseForm({ ...leaseForm, unit_name: e.target.value })}
+                onQuickCreate={async (unitName) => {
+                  if (!leaseForm.awqaf_asset_id) return null;
+                  const res = await apiRequest<{ data?: { id: number; unit_name: string } }>("/tenant/master-data/waqf-units", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      awqaf_asset_id: Number(leaseForm.awqaf_asset_id),
+                      unit_name: unitName,
+                      annual_rent: leaseForm.annual_rent || 0,
+                    }),
+                  });
+                  if (res?.data) {
+                    await reloadMaster();
+                    return { value: String(res.data.id), label: res.data.unit_name };
+                  }
+                  return null;
+                }}
               />
             </Field>
           </div>
@@ -1901,6 +1962,47 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             </Field>
           </div>
 
+          <Field label={tr("الوسوم (اختيار متعدد)", "Donor Tags")}>
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(((donorForm as any).tags as string[]) || []).map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-brand/10 text-brand font-semibold"
+                  >
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDonorForm({
+                          ...donorForm,
+                          ...({ tags: (((donorForm as any).tags as string[]) || []).filter((t) => t !== tag) } as any),
+                        })
+                      }
+                      className="hover:text-danger"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <SearchableSelect
+                options={getReferenceOptions("donor_tag", undefined, "name_ar")}
+                value=""
+                onChange={(val) => {
+                  if (!val) return;
+                  const cur = ((donorForm as any).tags as string[]) || [];
+                  if (!cur.includes(val)) {
+                    setDonorForm({ ...donorForm, ...({ tags: [...cur, val] } as any) });
+                  }
+                }}
+                placeholder={tr("اختر وسماً أو أضف وسماً جديداً...", "Select or add a tag...")}
+                isAr={isAr}
+                onQuickCreate={(name) => quickCreateReference("donor_tag", name, undefined, "name_ar")}
+              />
+            </div>
+          </Field>
+
           <p className="text-xs text-ink-muted bg-surface-muted border border-line rounded-control p-3">
             {tr(
               "يُشتق إجمالي مساهمات المتبرع تلقائياً من سندات القبض والتبرعات المؤكدة المرتبطة به.",
@@ -1953,11 +2055,41 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label={tr("اسم الناظر", "Nazir Name")}>
-              <Input
-                type="text"
-                value={(waqfForm as any).nazir_name || ""}
-                onChange={(e) => setWaqfForm({ ...waqfForm, ...({ nazir_name: e.target.value } as any) })}
+            <Field label={tr("الناظر (من الموظفين / المجلس)", "Nazir (Employee / Board)")}>
+              <SearchableSelect
+                options={[
+                  ...master.employees.map((e) => ({
+                    value: `emp:${e.id}`,
+                    label: e.full_name,
+                    sublabel: e.job_title || tr("موظف", "Employee"),
+                  })),
+                  ...master.board_members.map((bm) => ({
+                    value: `board:${bm.id}`,
+                    label: bm.full_name,
+                    sublabel: bm.role_title || tr("عضو مجلس", "Board Member"),
+                  })),
+                ]}
+                value={
+                  (waqfForm as any).nazir_employee_id
+                    ? `emp:${(waqfForm as any).nazir_employee_id}`
+                    : (waqfForm as any).nazir_board_member_id
+                    ? `board:${(waqfForm as any).nazir_board_member_id}`
+                    : ""
+                }
+                onChange={(val, opt) => {
+                  const isEmp = val.startsWith("emp:");
+                  const isBoard = val.startsWith("board:");
+                  setWaqfForm({
+                    ...waqfForm,
+                    ...({
+                      nazir_name: opt?.label || "",
+                      nazir_employee_id: isEmp ? Number(val.slice(4)) : null,
+                      nazir_board_member_id: isBoard ? Number(val.slice(6)) : null,
+                    } as any),
+                  });
+                }}
+                placeholder={tr("اختر الناظر...", "Select Nazir...")}
+                isAr={isAr}
               />
             </Field>
             <Field label={tr("جوال الناظر", "Nazir Phone")}>

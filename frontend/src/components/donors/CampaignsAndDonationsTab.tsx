@@ -10,6 +10,7 @@ import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
 import { Drawer } from "../ui/Drawer";
 import { Field, Input, Select } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
 import { Plus, Megaphone, Receipt, CheckCircle2 } from "lucide-react";
 
 interface Props {
@@ -276,10 +277,17 @@ export function CampaignsAndDonationsTab({
             <Input required type="number" min={1} dir="ltr" className="font-mono text-start" value={campaignForm.goal_amount} onChange={(e) => setCampaignForm({ ...campaignForm, goal_amount: e.target.value })} />
           </Field>
           <Field label={tr("مركز التكلفة المرتبط", "Linked Cost Center")}>
-            <Select value={campaignForm.cost_center_id} onChange={(e) => setCampaignForm({ ...campaignForm, cost_center_id: e.target.value })}>
-              <option value="">{tr("اختر مركز التكلفة", "Select cost center")}</option>
-              {costCenters.map((cc) => <option key={cc.id} value={cc.id}>{cc.center_code} — {cc.center_name}</option>)}
-            </Select>
+            <SearchableSelect
+              options={costCenters.map((cc) => ({
+                value: String(cc.id),
+                label: cc.center_name,
+                sublabel: cc.center_code,
+              }))}
+              value={campaignForm.cost_center_id}
+              onChange={(val) => setCampaignForm({ ...campaignForm, cost_center_id: val })}
+              placeholder={tr("اختر مركز التكلفة...", "Select cost center...")}
+              isAr={isAr}
+            />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={tr("تاريخ البداية", "Start Date")}>

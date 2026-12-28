@@ -294,12 +294,17 @@ class SettingsController extends Controller
         $tenantId = $request->user()->tenant_id;
         $tenant = Tenant::find($tenantId);
 
+        $allowedRoles = array_values(array_unique(array_merge(
+            ['admin', 'distributor', 'accountant', 'auditor', 'employee', 'researcher', 'board_member', 'hr_manager', 'fleet_officer'],
+            \Spatie\Permission\Models\Role::where('guard_name', 'web')->where('name', '!=', 'super_admin')->pluck('name')->all()
+        )));
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|max:25',
             'national_id' => 'nullable|string|max:20',
-            'user_type' => 'required|in:admin,distributor,accountant,auditor,employee,researcher,board_member,hr_manager,fleet_officer',
+            'user_type' => ['required', 'string', \Illuminate\Validation\Rule::in($allowedRoles)],
             'password' => 'nullable|string|min:8',
             'send_invite' => 'nullable|boolean',
             'must_change_password' => 'nullable|boolean',

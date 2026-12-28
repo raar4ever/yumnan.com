@@ -17,6 +17,8 @@ import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { FleetFuelPanel, type FuelLogItem } from "./FleetFuelPanel";
 import { Field, Input, Select } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import {
   Download,
   Car,
@@ -158,6 +160,8 @@ function normalizeFleetResponse(res: FleetEnvelope | null | undefined): FleetApi
 export function FleetView() {
   const { t, locale } = useLanguage();
   const { showToast } = useToast();
+  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
+  const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<FleetApiResponse>({
@@ -197,9 +201,12 @@ export function FleetView() {
   const [vehicleForm, setVehicleForm] = useState({
     plate_number: "",
     vehicle_type: "sedan" as VehicleType,
+    brand: "",
+    vehicle_model: "",
     make_model: "",
     year: new Date().getFullYear(),
     vin_number: "",
+    driver_employee_id: "",
     driver_name: "",
     current_odometer: 0,
     registration_expiry: "",
@@ -211,7 +218,9 @@ export function FleetView() {
 
   const [tripForm, setTripForm] = useState({
     vehicle_id: 0,
+    driver_employee_id: "",
     driver_name: "",
+    purpose_id: "",
     purpose: "",
     destination: "",
     odometer_start: 0,
@@ -229,6 +238,7 @@ export function FleetView() {
     vehicle_id: 0,
     maintenance_type: "periodic" as MaintenanceType,
     description: "",
+    supplier_id: "",
     workshop_name: "",
     invoice_number: "",
     cost: 0,
@@ -351,9 +361,12 @@ export function FleetView() {
     setVehicleForm({
       plate_number: "",
       vehicle_type: "van",
+      brand: "",
+      vehicle_model: "",
       make_model: "",
       year: new Date().getFullYear(),
       vin_number: "",
+      driver_employee_id: "",
       driver_name: "",
       current_odometer: 0,
       registration_expiry: "",
@@ -367,12 +380,16 @@ export function FleetView() {
 
   const openEditVehicleModal = (veh: Vehicle) => {
     setEditingVehicle(veh);
+    const anyV = veh as any;
     setVehicleForm({
       plate_number: veh.plate_number,
       vehicle_type: veh.vehicle_type,
+      brand: anyV.brand || "",
+      vehicle_model: anyV.vehicle_model || "",
       make_model: veh.make_model,
       year: veh.year || new Date().getFullYear(),
       vin_number: veh.vin_number || "",
+      driver_employee_id: anyV.driver_employee_id ? String(anyV.driver_employee_id) : "",
       driver_name: veh.driver_name || "",
       current_odometer: veh.current_odometer,
       registration_expiry: veh.registration_expiry || "",
@@ -388,15 +405,21 @@ export function FleetView() {
     e.preventDefault();
     try {
       setSubmitting(true);
+      const composedMakeModel = [vehicleForm.brand, vehicleForm.vehicle_model].filter(Boolean).join(" ") || vehicleForm.make_model;
+      const payload = {
+        ...vehicleForm,
+        make_model: composedMakeModel,
+        driver_employee_id: vehicleForm.driver_employee_id ? Number(vehicleForm.driver_employee_id) : null,
+      };
       if (editingVehicle) {
         await apiRequest(`/tenant/fleet/vehicles/${editingVehicle.id}`, {
           method: "PUT",
-          body: JSON.stringify(vehicleForm),
+          body: JSON.stringify(payload),
         });
       } else {
         await apiRequest("/tenant/fleet/vehicles", {
           method: "POST",
-          body: JSON.stringify(vehicleForm),
+          body: JSON.stringify(payload),
         });
       }
       setIsVehicleModalOpen(false);
@@ -418,7 +441,9 @@ export function FleetView() {
       data.vehicles.find((v) => v.status === "available");
     setTripForm({
       vehicle_id: selectedVeh ? selectedVeh.id : data.vehicles[0]?.id || 0,
+      driver_employee_id: (selectedVeh as any)?.driver_employee_id ? String((selectedVeh as any).driver_employee_id) : "",
       driver_name: selectedVeh?.driver_name || "",
+      purpose_id: "",
       purpose: "",
       destination: "",
       odometer_start: selectedVeh ? selectedVeh.current_odometer : 0,
@@ -501,6 +526,7 @@ export function FleetView() {
       vehicle_id: selectedVeh ? selectedVeh.id : 0,
       maintenance_type: "periodic",
       description: "",
+      supplier_id: "",
       workshop_name: "",
       invoice_number: "",
       cost: 0,
@@ -1279,12 +1305,40 @@ export function FleetView() {
               </Select>
             </Field>
 
-            <Field label="النوع والموديل" required>
-              <Input
-                type="text"
+            <Field label="ماركة المركبة" required>
+              <SearchableSelect
+                options={getReferenceOptions("vehicle_brand", undefined, "name_ar")}
+                value={vehicleForm.brand}
+                onChange={(val) =>
+                  setVehicleForm({
+                    ...vehicleForm,
+                    brand: val,
+                    vehicle_model: "",
+                    make_model: val,
+                  })
+                }
+                placeholder="اختر الماركة..."
+                isAr={isAr}
                 required
-                value={vehicleForm.make_model}
-                onChange={(e) => setVehicleForm({ ...vehicleForm, make_model: e.target.value })}
+                onQuickCreate={(name) => quickCreateReference("vehicle_brand", name, undefined, "name_ar")}
+              />
+            </Field>
+
+            <Field label="موديل المركبة" required>
+              <SearchableSelect
+                options={getReferenceOptions("vehicle_model", vehicleForm.brand || undefined, "name_ar")}
+                value={vehicleForm.vehicle_model}
+                onChange={(val) =>
+                  setVehicleForm({
+                    ...vehicleForm,
+                    vehicle_model: val,
+                    make_model: [vehicleForm.brand, val].filter(Boolean).join(" "),
+                  })
+                }
+                placeholder="اختر الموديل..."
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("vehicle_model", name, vehicleForm.brand || undefined, "name_ar")}
               />
             </Field>
 
@@ -1300,11 +1354,23 @@ export function FleetView() {
               />
             </Field>
 
-            <Field label="السائق المسند">
-              <Input
-                type="text"
-                value={vehicleForm.driver_name}
-                onChange={(e) => setVehicleForm({ ...vehicleForm, driver_name: e.target.value })}
+            <Field label="السائق المسند (من الموظفين)">
+              <SearchableSelect
+                options={master.employees.map((emp) => ({
+                  value: String(emp.id),
+                  label: emp.full_name,
+                  sublabel: emp.job_title,
+                }))}
+                value={vehicleForm.driver_employee_id}
+                onChange={(val, opt) =>
+                  setVehicleForm({
+                    ...vehicleForm,
+                    driver_employee_id: val,
+                    driver_name: opt?.label || "",
+                  })
+                }
+                placeholder="اختر السائق..."
+                isAr={isAr}
               />
             </Field>
 
@@ -1416,12 +1482,24 @@ export function FleetView() {
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="السائق المكلّف" required>
-              <Input
-                type="text"
+            <Field label="السائق المكلّف (من الموظفين)" required>
+              <SearchableSelect
+                options={master.employees.map((emp) => ({
+                  value: String(emp.id),
+                  label: emp.full_name,
+                  sublabel: emp.job_title,
+                }))}
+                value={tripForm.driver_employee_id}
+                onChange={(val, opt) =>
+                  setTripForm({
+                    ...tripForm,
+                    driver_employee_id: val,
+                    driver_name: opt?.label || "",
+                  })
+                }
+                placeholder="اختر السائق..."
+                isAr={isAr}
                 required
-                value={tripForm.driver_name}
-                onChange={(e) => setTripForm({ ...tripForm, driver_name: e.target.value })}
               />
             </Field>
 
@@ -1439,11 +1517,16 @@ export function FleetView() {
           </div>
 
           <Field label="الغرض من المهمة" required>
-            <Input
-              type="text"
+            <SearchableSelect
+              options={getReferenceOptions("trip_purpose", undefined, "id")}
+              value={tripForm.purpose_id}
+              onChange={(val, opt) =>
+                setTripForm({ ...tripForm, purpose_id: val, purpose: opt?.label || "" })
+              }
+              placeholder="اختر غرض المهمة..."
+              isAr={isAr}
               required
-              value={tripForm.purpose}
-              onChange={(e) => setTripForm({ ...tripForm, purpose: e.target.value })}
+              onQuickCreate={(name) => quickCreateReference("trip_purpose", name, undefined, "id")}
             />
           </Field>
 
@@ -1634,13 +1717,26 @@ export function FleetView() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="الورشة / المركز" required>
-              <Input
-                type="text"
-                required
-                value={maintenanceForm.workshop_name}
-                onChange={(e) =>
-                  setMaintenanceForm({ ...maintenanceForm, workshop_name: e.target.value })
+              <SearchableSelect
+                options={(master.suppliers.filter((s) => s.type === "workshop" || s.type === "both").length > 0
+                  ? master.suppliers.filter((s) => s.type === "workshop" || s.type === "both")
+                  : master.suppliers
+                ).map((s) => ({
+                  value: String(s.id),
+                  label: s.name,
+                  sublabel: s.city || undefined,
+                }))}
+                value={maintenanceForm.supplier_id}
+                onChange={(val, opt) =>
+                  setMaintenanceForm({
+                    ...maintenanceForm,
+                    supplier_id: val,
+                    workshop_name: opt?.label || "",
+                  })
                 }
+                placeholder="اختر الورشة من الموردين..."
+                isAr={isAr}
+                required
               />
             </Field>
 

@@ -11,6 +11,11 @@ class InventoryItem extends Model
 
     protected $fillable = [
         'tenant_id',
+        'warehouse_id',
+        'product_id',
+        'category_id',
+        'unit_id',
+        'supplier_id',
         'item_code',
         'item_name',
         'unit_of_measure',
@@ -61,9 +66,34 @@ class InventoryItem extends Model
         return (float) $this->estimated_unit_value;
     }
 
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function category()
+    {
+        return $this->belongsTo(ReferenceList::class, 'category_id');
+    }
+
+    public function unit()
+    {
+        return $this->belongsTo(ReferenceList::class, 'unit_id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
     public function getWarehouseLocationAttribute(): string
     {
-        return 'المستودع المركزي - الرياض';
+        return $this->warehouse?->name ?: '—';
     }
 
     public function getTotalStockValueAttribute(): float

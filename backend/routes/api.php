@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Tenant\FleetController;
 use App\Http\Controllers\Api\Tenant\GovernanceController;
 use App\Http\Controllers\Api\Tenant\HrController;
 use App\Http\Controllers\Api\Tenant\InventoryController;
+use App\Http\Controllers\Api\Tenant\MasterDataController;
 use App\Http\Controllers\Api\Tenant\MembershipController;
 use App\Http\Controllers\Api\Tenant\SettingsController;
 use App\Http\Controllers\Api\Tenant\VolunteerController;
@@ -252,6 +253,30 @@ Route::prefix('v1')->group(function () {
                 Route::get('/hr/custodies', [HrController::class, 'listCustodies']);
                 Route::post('/hr/custodies', [HrController::class, 'storeCustody']);
                 Route::post('/hr/custodies/{id}/return', [HrController::class, 'returnCustody']);
+            });
+
+            // Master Data & Reference Lists (Bootstrap readable by any authenticated tenant staff; mutations for authorized roles)
+            Route::get('/master-data/bootstrap', [MasterDataController::class, 'bootstrap']);
+            Route::get('/master-data/warehouses', [MasterDataController::class, 'listWarehouses']);
+            Route::get('/master-data/products', [MasterDataController::class, 'listProducts']);
+            Route::get('/master-data/suppliers', [MasterDataController::class, 'listSuppliers']);
+            Route::get('/master-data/references', [MasterDataController::class, 'listReferences']);
+            Route::middleware(EnsureUserRole::class . ':employee,accountant,fleet_officer,hr_manager')->group(function () {
+                Route::post('/master-data/warehouses', [MasterDataController::class, 'storeWarehouse']);
+                Route::put('/master-data/warehouses/{id}', [MasterDataController::class, 'updateWarehouse']);
+                Route::delete('/master-data/warehouses/{id}', [MasterDataController::class, 'deleteWarehouse']);
+                Route::post('/master-data/products', [MasterDataController::class, 'storeProduct']);
+                Route::put('/master-data/products/{id}', [MasterDataController::class, 'updateProduct']);
+                Route::delete('/master-data/products/{id}', [MasterDataController::class, 'deleteProduct']);
+                Route::post('/master-data/suppliers', [MasterDataController::class, 'storeSupplier']);
+                Route::put('/master-data/suppliers/{id}', [MasterDataController::class, 'updateSupplier']);
+                Route::delete('/master-data/suppliers/{id}', [MasterDataController::class, 'deleteSupplier']);
+                Route::post('/master-data/references', [MasterDataController::class, 'storeReference']);
+                Route::delete('/master-data/references/{id}', [MasterDataController::class, 'deleteReference']);
+                Route::post('/master-data/waqf-tenants', [MasterDataController::class, 'storeWaqfTenant']);
+                Route::delete('/master-data/waqf-tenants/{id}', [MasterDataController::class, 'deleteWaqfTenant']);
+                Route::post('/master-data/waqf-units', [MasterDataController::class, 'storeWaqfUnit']);
+                Route::delete('/master-data/waqf-units/{id}', [MasterDataController::class, 'deleteWaqfUnit']);
             });
 
             // Inventory & In-Kind Donations (Admin + Employee + Accountant + Fleet Officer)

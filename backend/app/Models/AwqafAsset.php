@@ -13,6 +13,8 @@ class AwqafAsset extends Model
         'tenant_id',
         'waqf_name',
         'waqf_deed_number',
+        'nazir_employee_id',
+        'nazir_board_member_id',
         'nazir_name',
         'nazir_phone',
         'cost_center_id',

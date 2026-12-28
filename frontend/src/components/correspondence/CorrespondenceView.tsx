@@ -11,6 +11,8 @@ import { KpiCard } from "../ui/KpiCard";
 import { Button } from "../ui/Button";
 import { Badge, type BadgeProps } from "../ui/Badge";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
@@ -192,6 +194,7 @@ function createInitialReferForm(rec?: CorrespondenceItem): ReferFormState {
 export function CorrespondenceView() {
   const activeOrg = useActiveOrg();
   const { locale, t } = useLanguage();
+  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = useCallback((ar: string, en: string) => (isAr ? ar : en), [isAr]);
 
@@ -1044,10 +1047,16 @@ export function CorrespondenceView() {
               </Field>
 
               <Field label={t("correspondence.assigned_to")}>
-                <Input
-                  type="text"
+                <SearchableSelect
+                  options={master.employees.map((emp) => ({
+                    value: emp.full_name,
+                    label: emp.full_name,
+                    sublabel: emp.job_title,
+                  }))}
                   value={referForm.assigned_to}
-                  onChange={(e) => setReferForm({ ...referForm, assigned_to: e.target.value })}
+                  onChange={(val) => setReferForm({ ...referForm, assigned_to: val })}
+                  placeholder={tr("اختر الموظف...", "Select employee...")}
+                  isAr={isAr}
                 />
               </Field>
 
@@ -1136,11 +1145,14 @@ export function CorrespondenceView() {
             </Field>
 
             <Field label={t("correspondence.external_party")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("external_entity", undefined, "name_ar")}
                 value={form.external_party}
-                onChange={(e) => setForm({ ...form, external_party: e.target.value })}
+                onChange={(val) => setForm({ ...form, external_party: val })}
+                placeholder={tr("اختر الجهة الخارجية...", "Select external party...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("external_entity", name, undefined, "name_ar")}
               />
             </Field>
 
@@ -1253,10 +1265,16 @@ export function CorrespondenceView() {
             </Field>
 
             <Field label={t("correspondence.assigned_to")}>
-              <Input
-                type="text"
+              <SearchableSelect
+                options={master.employees.map((emp) => ({
+                  value: emp.full_name,
+                  label: emp.full_name,
+                  sublabel: emp.job_title,
+                }))}
                 value={form.assigned_to}
-                onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}
+                onChange={(val) => setForm({ ...form, assigned_to: val })}
+                placeholder={tr("اختر الموظف المسند إليه...", "Select employee...")}
+                isAr={isAr}
               />
             </Field>
 

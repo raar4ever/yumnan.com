@@ -12,6 +12,8 @@ class BeneficiaryEntitlement extends Model
         'aid_request_id',
         'aid_disbursement_id',
         'inventory_item_id',
+        'warehouse_id',
+        'basket_template_id',
         'entitlement_type',
         'title',
         'quantity',

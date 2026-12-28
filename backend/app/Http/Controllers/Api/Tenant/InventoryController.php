@@ -20,9 +20,16 @@ class InventoryController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         $items = InventoryItem::where('tenant_id', $tenantId)
-            ->with(['transactions' => function ($q) {
-                $q->orderBy('created_at', 'desc')->limit(5);
-            }])
+            ->with([
+                'warehouse:id,code,name,city',
+                'product:id,code,name,barcode',
+                'category:id,name_ar',
+                'unit:id,name_ar',
+                'supplier:id,name',
+                'transactions' => function ($q) {
+                    $q->orderBy('created_at', 'desc')->limit(5);
+                },
+            ])
             ->orderBy('item_name', 'asc')
             ->get();
 
@@ -61,6 +68,9 @@ class InventoryController extends Controller
         $donorsList = \App\Models\Donor::where('tenant_id', $tenantId)
             ->orderBy('name')
             ->get(['id', 'name', 'donor_number', 'phone']);
+        $beneficiariesList = \App\Models\Beneficiary::where('tenant_id', $tenantId)
+            ->orderBy('full_name')
+            ->get(['id', 'full_name', 'file_number', 'phone']);
 
         return response()->json([
             'success' => true,
@@ -68,6 +78,7 @@ class InventoryController extends Controller
                 'items' => $items,
                 'transactions' => $transactions,
                 'donors' => $donorsList,
+                'beneficiaries' => $beneficiariesList,
                 'low_stock_items' => $lowStockItems,
                 'expiring_items' => $expiringItems,
                 'metrics' => [
@@ -90,11 +101,16 @@ class InventoryController extends Controller
         $tenantId = $request->user()->tenant_id;
 
         $validated = $request->validate([
-            'item_code' => 'required|string|max:50',
-            'item_name' => 'required|string|max:255',
-            'category' => 'required|string|max:100',
-            'unit_of_measure' => 'required|string|max:50',
-            'warehouse_location' => 'required|string|max:150',
+            'product_id' => 'nullable|integer|exists:products,id',
+            'warehouse_id' => 'nullable|integer|exists:warehouses,id',
+            'category_id' => 'nullable|integer|exists:reference_lists,id',
+            'unit_id' => 'nullable|integer|exists:reference_lists,id',
+            'supplier_id' => 'nullable|integer|exists:suppliers,id',
+            'item_code' => 'nullable|string|max:50',
+            'item_name' => 'nullable|string|max:255',
+            'category' => 'nullable|string|max:100',
+            'unit_of_measure' => 'nullable|string|max:50',
+            'warehouse_location' => 'nullable|string|max:150',
             'current_quantity' => 'required|numeric|min:0',
             'min_reorder_level' => 'required|numeric|min:0',
             'cost_per_unit' => 'required|numeric|min:0',
@@ -103,11 +119,31 @@ class InventoryController extends Controller
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
 
+        $product = !empty($validated['product_id'])
+            ? \App\Models\Product::where('tenant_id', $tenantId)->find($validated['product_id'])
+            : null;
+        $unitRef = !empty($validated['unit_id'])
+            ? \App\Models\ReferenceList::find($validated['unit_id'])
+            : null;
+
+        $resolvedCode = $validated['item_code'] ?: ($product?->code ?? ('ITM-' . str_pad((string) (InventoryItem::where('tenant_id', $tenantId)->count() + 1), 4, '0', STR_PAD_LEFT)));
+        $resolvedName = $validated['item_name'] ?: ($product?->name ?? '');
+        $resolvedUnit = $validated['unit_of_measure'] ?: ($unitRef?->name_ar ?? 'وحدة');
+
+        if ($resolvedName === '') {
+            return response()->json(['success' => false, 'message' => 'يرجى اختيار المنتج أولاً.'], 422);
+        }
+
         $item = InventoryItem::create([
             'tenant_id' => $tenantId,
-            'item_code' => $validated['item_code'],
-            'item_name' => $validated['item_name'],
-            'unit_of_measure' => $validated['unit_of_measure'],
+            'product_id' => $validated['product_id'] ?? null,
+            'warehouse_id' => $validated['warehouse_id'] ?? null,
+            'category_id' => $validated['category_id'] ?? ($product?->category_id),
+            'unit_id' => $validated['unit_id'] ?? ($product?->default_unit_id),
+            'supplier_id' => $validated['supplier_id'] ?? null,
+            'item_code' => $resolvedCode,
+            'item_name' => $resolvedName,
+            'unit_of_measure' => $resolvedUnit,
             'current_stock' => (int) $validated['current_quantity'],
             'reorder_level' => (int) $validated['min_reorder_level'],
             'estimated_unit_value' => (float) $validated['cost_per_unit'],
@@ -252,9 +288,14 @@ class InventoryController extends Controller
 
         $validated = $request->validate([
             'item_name' => 'required|string|max:255',
-            'category' => 'required|string|max:100',
-            'unit_of_measure' => 'required|string|max:50',
-            'warehouse_location' => 'required|string|max:150',
+            'product_id' => 'nullable|exists:products,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'category_id' => 'nullable|exists:reference_lists,id',
+            'unit_id' => 'nullable|exists:reference_lists,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
+            'category' => 'nullable|string|max:100',
+            'unit_of_measure' => 'nullable|string|max:50',
+            'warehouse_location' => 'nullable|string|max:150',
             'min_reorder_level' => 'required|numeric|min:0',
             'cost_per_unit' => 'required|numeric|min:0',
             'batch_number' => 'nullable|string|max:80',
@@ -262,9 +303,16 @@ class InventoryController extends Controller
             'is_in_kind_donation' => 'nullable|boolean',
         ]);
 
+        $unitRef = !empty($validated['unit_id']) ? \App\Models\ReferenceList::find($validated['unit_id']) : null;
+
         $item->update([
             'item_name' => $validated['item_name'],
-            'unit_of_measure' => $validated['unit_of_measure'],
+            'product_id' => array_key_exists('product_id', $validated) ? $validated['product_id'] : $item->product_id,
+            'warehouse_id' => array_key_exists('warehouse_id', $validated) ? $validated['warehouse_id'] : $item->warehouse_id,
+            'category_id' => array_key_exists('category_id', $validated) ? $validated['category_id'] : $item->category_id,
+            'unit_id' => array_key_exists('unit_id', $validated) ? $validated['unit_id'] : $item->unit_id,
+            'supplier_id' => array_key_exists('supplier_id', $validated) ? $validated['supplier_id'] : $item->supplier_id,
+            'unit_of_measure' => $validated['unit_of_measure'] ?? $unitRef?->name_ar ?? $item->unit_of_measure,
             'reorder_level' => (int) $validated['min_reorder_level'],
             'estimated_unit_value' => (float) $validated['cost_per_unit'],
             'batch_number' => $validated['batch_number'] ?? $item->batch_number,
@@ -292,6 +340,10 @@ class InventoryController extends Controller
             'quantity' => 'required|numeric|min:1',
             'unit_cost' => 'required|numeric|min:0',
             'donor_id' => 'nullable|exists:donors,id',
+            'beneficiary_id' => 'nullable|exists:beneficiaries,id',
+            'supplier_id' => 'nullable|exists:suppliers,id',
+            'source_warehouse_id' => 'nullable|exists:warehouses,id',
+            'destination_warehouse_id' => 'nullable|exists:warehouses,id',
             'donor_name' => 'nullable|string|max:255',
             'batch_number' => 'nullable|string|max:80',
             'expiry_date' => 'nullable|date',
@@ -350,11 +402,16 @@ class InventoryController extends Controller
                 'tenant_id' => $tenantId,
                 'item_id' => $item->id,
                 'donor_id' => $validated['donor_id'] ?? null,
+                'beneficiary_id' => $validated['beneficiary_id'] ?? null,
+                'supplier_id' => $validated['supplier_id'] ?? null,
+                'source_warehouse_id' => $validated['source_warehouse_id'] ?? null,
+                'destination_warehouse_id' => $validated['destination_warehouse_id'] ?? null,
                 'transaction_type' => $dbType,
                 'quantity' => $quantity,
                 'unit_cost' => $unitCost,
                 'batch_number' => $validated['batch_number'] ?? $item->batch_number,
                 'expiry_date' => $validated['expiry_date'] ?? $item->expiry_date,
+                'notes' => $validated['notes'] ?? null,
                 'created_by' => $userId,
             ]);
 

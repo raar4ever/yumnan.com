@@ -8,6 +8,8 @@ import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Camera, CheckCircle2, Package, QrCode, RefreshCw, Search, ShieldCheck, UserCheck } from "lucide-react";
 import { CameraCodeScanner } from "../ui/CameraCodeScanner";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 
 const ID_METHOD_LABELS: Record<string, string> = {
   pickup_code: "كود مستحق",
@@ -29,6 +31,7 @@ export function BeneficiaryPickupPanel({
   beneficiaries: BeneficiaryOption[];
   onMutated?: () => void;
 }) {
+  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
   const [entitlements, setEntitlements] = useState<any[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [profileRequests, setProfileRequests] = useState<any[]>([]);
@@ -46,13 +49,15 @@ export function BeneficiaryPickupPanel({
   const [issueForm, setIssueForm] = useState({
     beneficiary_id: "",
     entitlement_type: "in_kind_basket" as "in_kind_basket" | "cash_disbursement",
+    basket_template_id: "",
     title: "",
     inventory_item_id: "",
+    warehouse_id: "",
     quantity: "1",
     amount: "",
     pickup_date: todayRiyadhIso(),
-    pickup_time_window: "9:00 ص - 2:00 م",
-    pickup_location: "مقر الجمعية الرئيسي",
+    pickup_time_window: "",
+    pickup_location: "",
   });
 
   // Update verification status form
@@ -189,8 +194,10 @@ export function BeneficiaryPickupPanel({
         body: JSON.stringify({
           beneficiary_id: Number(issueForm.beneficiary_id),
           entitlement_type: issueForm.entitlement_type,
+          basket_template_id: issueForm.basket_template_id ? Number(issueForm.basket_template_id) : null,
           title: issueForm.title,
           inventory_item_id: issueForm.entitlement_type === "in_kind_basket" ? Number(issueForm.inventory_item_id) : null,
+          warehouse_id: issueForm.warehouse_id ? Number(issueForm.warehouse_id) : null,
           quantity: Number(issueForm.quantity) || 1,
           amount: issueForm.amount ? Number(issueForm.amount) : 0,
           pickup_date: issueForm.pickup_date,
@@ -426,13 +433,17 @@ export function BeneficiaryPickupPanel({
             </div>
 
             <div>
-              <label className="block font-medium text-ink-soft mb-1">وصف المستحق</label>
-              <input
+              <label className="block font-medium text-ink-soft mb-1">وصف الإعانة / قالب السلة</label>
+              <SearchableSelect
+                options={getReferenceOptions("basket_template", undefined, "id")}
+                value={issueForm.basket_template_id}
+                onChange={(val, opt) =>
+                  setIssueForm({ ...issueForm, basket_template_id: val, title: opt?.label || "" })
+                }
+                placeholder="اختر وصف الإعانة من القوالب..."
+                isAr={true}
                 required
-                placeholder="مثل: سلة غذائية شهرية أو دفعة دعم إيجار"
-                value={issueForm.title}
-                onChange={(e) => setIssueForm({ ...issueForm, title: e.target.value })}
-                className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                onQuickCreate={(name) => quickCreateReference("basket_template", name, undefined, "id")}
               />
             </div>
 
@@ -492,18 +503,29 @@ export function BeneficiaryPickupPanel({
               </div>
               <div>
                 <label className="block font-medium text-ink-soft mb-1">الفترة</label>
-                <input
+                <SearchableSelect
+                  options={getReferenceOptions("pickup_slot", undefined, "name_ar")}
                   value={issueForm.pickup_time_window}
-                  onChange={(e) => setIssueForm({ ...issueForm, pickup_time_window: e.target.value })}
-                  className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                  onChange={(val) => setIssueForm({ ...issueForm, pickup_time_window: val })}
+                  placeholder="اختر الفترة..."
+                  isAr={true}
+                  onQuickCreate={(name) => quickCreateReference("pickup_slot", name, undefined, "name_ar")}
                 />
               </div>
               <div>
-                <label className="block font-medium text-ink-soft mb-1">المكان</label>
-                <input
-                  value={issueForm.pickup_location}
-                  onChange={(e) => setIssueForm({ ...issueForm, pickup_location: e.target.value })}
-                  className="w-full px-3 py-2 rounded-control border border-line bg-surface"
+                <label className="block font-medium text-ink-soft mb-1">مكان الاستلام (المستودع)</label>
+                <SearchableSelect
+                  options={master.warehouses.map((w) => ({
+                    value: String(w.id),
+                    label: w.name,
+                    sublabel: w.city || undefined,
+                  }))}
+                  value={issueForm.warehouse_id}
+                  onChange={(val, opt) =>
+                    setIssueForm({ ...issueForm, warehouse_id: val, pickup_location: opt?.label || "" })
+                  }
+                  placeholder="اختر المستودع..."
+                  isAr={true}
                 />
               </div>
             </div>

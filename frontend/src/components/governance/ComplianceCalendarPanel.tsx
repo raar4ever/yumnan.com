@@ -8,6 +8,8 @@ import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Drawer } from "../ui/Drawer";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { Calendar, CheckCircle2, Plus, ShieldCheck } from "lucide-react";
 
 interface DeadlineRow {
@@ -39,6 +41,7 @@ export function ComplianceCalendarPanel({
   onSeeded: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
   const [deadlines, setDeadlines] = useState<DeadlineRow[]>([]);
   const [openModal, setOpenModal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,7 +51,9 @@ export function ComplianceCalendarPanel({
     title: "",
     category: "ncnp_report",
     due_date: todayRiyadhIso(),
+    owner_user_id: "",
     owner_name: "",
+    regulatory_body_id: "",
     evidence_url: "",
     notes: "",
   });
@@ -87,14 +92,20 @@ export function ComplianceCalendarPanel({
     try {
       await apiRequest("/tenant/governance/deadlines", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          owner_user_id: form.owner_user_id ? Number(form.owner_user_id) : null,
+          regulatory_body_id: form.regulatory_body_id ? Number(form.regulatory_body_id) : null,
+        }),
       });
       setOpenModal(false);
       setForm({
         title: "",
         category: "ncnp_report",
         due_date: todayRiyadhIso(),
+        owner_user_id: "",
         owner_name: "",
+        regulatory_body_id: "",
         evidence_url: "",
         notes: "",
       });
@@ -247,11 +258,42 @@ export function ComplianceCalendarPanel({
               />
             </Field>
           </div>
-          <Field label={tr("المسؤول", "Owner")}>
-            <Input
-              type="text"
-              value={form.owner_name}
-              onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
+          <Field label={tr("الجهة الرقابية", "Regulatory Body")}>
+            <SearchableSelect
+              options={getReferenceOptions("regulatory_body", undefined, "id")}
+              value={form.regulatory_body_id}
+              onChange={(val) => setForm({ ...form, regulatory_body_id: val })}
+              placeholder={tr("اختر الجهة الرقابية...", "Select regulatory body...")}
+              isAr={isAr}
+              onQuickCreate={(name) => quickCreateReference("regulatory_body", name, undefined, "id")}
+            />
+          </Field>
+          <Field label={tr("مالك الالتزام (المستخدم / الموظف)", "Owner")}>
+            <SearchableSelect
+              options={[
+                ...master.users.map((u) => ({
+                  value: String(u.id),
+                  label: u.name,
+                  sublabel: u.email,
+                })),
+                ...master.employees
+                  .filter((emp) => !master.users.some((u) => u.name === emp.full_name))
+                  .map((emp) => ({
+                    value: `emp:${emp.id}`,
+                    label: emp.full_name,
+                    sublabel: emp.job_title,
+                  })),
+              ]}
+              value={form.owner_user_id}
+              onChange={(val, opt) =>
+                setForm({
+                  ...form,
+                  owner_user_id: val.startsWith("emp:") ? "" : val,
+                  owner_name: opt?.label || "",
+                })
+              }
+              placeholder={tr("اختر المسؤول...", "Select owner...")}
+              isAr={isAr}
             />
           </Field>
           <Field label={tr("رابط الدليل / المستند (اختياري)", "Evidence URL (optional)")}>

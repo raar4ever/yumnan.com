@@ -18,6 +18,7 @@ class Donor extends Model
         'email',
         'city',
         'notes',
+        'tags',
         'last_thanked_at',
         'donor_tier',
         'total_contributions',
@@ -26,6 +27,7 @@ class Donor extends Model
     protected $casts = [
         'total_contributions' => 'float',
         'last_thanked_at' => 'datetime',
+        'tags' => 'array',
     ];
 
     public function tenant()

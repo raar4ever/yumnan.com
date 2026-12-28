@@ -12,6 +12,8 @@ class WaqfLease extends Model
     protected $fillable = [
         'tenant_id',
         'awqaf_asset_id',
+        'waqf_tenant_id',
+        'waqf_unit_id',
         'contract_number',
         'ejar_contract_ref',
         'tenant_name',

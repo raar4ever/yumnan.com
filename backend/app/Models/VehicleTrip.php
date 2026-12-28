@@ -12,7 +12,9 @@ class VehicleTrip extends Model
     protected $fillable = [
         'tenant_id',
         'vehicle_id',
+        'driver_employee_id',
         'driver_name',
+        'purpose_id',
         'purpose',
         'destination',
         'odometer_start',

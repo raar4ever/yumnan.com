@@ -12,6 +12,8 @@ import { KpiCard } from "../ui/KpiCard";
 import { Button } from "../ui/Button";
 import { Badge, type BadgeProps } from "../ui/Badge";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
@@ -234,6 +236,7 @@ function todayIsoDate(): string {
 
 export function BeneficiariesView() {
   const { t, locale } = useLanguage();
+  const { getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
 
@@ -1566,14 +1569,18 @@ export function BeneficiariesView() {
               <CitySelect
                 required
                 value={formData.city || ""}
-                onChange={(val) => setFormData({ ...formData, city: val })}
+                onChange={(val) => setFormData({ ...formData, city: val, district: "" })}
               />
             </Field>
-            <Field label={tr("الحي", "District")} required>
-              <Input
-                required
+            <Field label={tr("الحي (تابع للمدينة)", "District")} required>
+              <SearchableSelect
+                options={getReferenceOptions("district", formData.city || undefined, "name_ar")}
                 value={formData.district || ""}
-                onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+                onChange={(val) => setFormData({ ...formData, district: val })}
+                placeholder={tr("اختر الحي...", "Select district...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("district", name, formData.city || undefined, "name_ar")}
               />
             </Field>
             <Field label={tr("الشارع", "Street")} required>
@@ -1681,6 +1688,16 @@ export function BeneficiariesView() {
                 <option value="special_needs">{t("beneficiaries.cat_special_needs")}</option>
                 <option value="chronic_illness">{t("beneficiaries.cat_chronic_illness")}</option>
               </Select>
+            </Field>
+            <Field label={tr("الحالة الصحية للأسرة", "Family Health Status")} className="sm:col-span-2">
+              <SearchableSelect
+                options={getReferenceOptions("health_status", undefined, "name_ar")}
+                value={(formData as any).health_status || ""}
+                onChange={(val) => setFormData({ ...formData, ...({ health_status: val } as any) })}
+                placeholder={tr("اختر الحالة الصحية...", "Select health status...")}
+                isAr={isAr}
+                onQuickCreate={(name) => quickCreateReference("health_status", name, undefined, "name_ar")}
+              />
             </Field>
           </div>
 

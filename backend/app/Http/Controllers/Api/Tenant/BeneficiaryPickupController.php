@@ -187,6 +187,8 @@ class BeneficiaryPickupController extends Controller
             'entitlement_type' => 'required|in:in_kind_basket,cash_disbursement',
             'title' => 'required|string|max:255',
             'inventory_item_id' => 'nullable|exists:inventory_items,id',
+            'warehouse_id' => 'nullable|exists:warehouses,id',
+            'basket_template_id' => 'nullable|exists:reference_lists,id',
             'aid_disbursement_id' => 'nullable|exists:aid_disbursements,id',
             'quantity' => 'nullable|numeric|min:0.5',
             'amount' => 'nullable|numeric|min:0',
@@ -228,11 +230,18 @@ class BeneficiaryPickupController extends Controller
             $pickupCode = 'PKP-' . strtoupper(Str::random(4)) . '-' . strtoupper(Str::random(4));
         } while (BeneficiaryEntitlement::where('pickup_code', $pickupCode)->exists());
 
+        $warehouse = !empty($validated['warehouse_id'])
+            ? \App\Models\Warehouse::where('tenant_id', $tenantId)->find($validated['warehouse_id'])
+            : null;
+        $resolvedLocation = $warehouse?->name ?: ($validated['pickup_location'] ?? 'مقر الجمعية الرئيسي');
+
         $ent = BeneficiaryEntitlement::create([
             'tenant_id' => $tenantId,
             'beneficiary_id' => $beneficiary->id,
             'aid_disbursement_id' => $validated['aid_disbursement_id'] ?? null,
             'inventory_item_id' => $validated['inventory_item_id'] ?? null,
+            'warehouse_id' => $warehouse?->id,
+            'basket_template_id' => $validated['basket_template_id'] ?? null,
             'entitlement_type' => $validated['entitlement_type'],
             'title' => trim($validated['title']),
             'quantity' => $qty,
@@ -240,7 +249,7 @@ class BeneficiaryPickupController extends Controller
             'pickup_code' => $pickupCode,
             'pickup_date' => $validated['pickup_date'] ?? now()->toDateString(),
             'pickup_time_window' => $validated['pickup_time_window'] ?? '9:00 ص - 2:00 م',
-            'pickup_location' => $validated['pickup_location'] ?? 'مقر الجمعية الرئيسي',
+            'pickup_location' => $resolvedLocation,
             'status' => 'ready',
             'notes' => $validated['notes'] ?? null,
         ]);

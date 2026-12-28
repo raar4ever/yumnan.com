@@ -15,6 +15,8 @@ import { Tabs, type TabItem } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { PayrollRunsPanel } from "./PayrollRunsPanel";
 import {
   Users,
@@ -344,6 +346,7 @@ function createInitialLeaveForm(employeeId = ""): LeaveFormState {
 
 export function HrView() {
   const { t, locale } = useLanguage();
+  const { getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
@@ -1657,20 +1660,26 @@ export function HrView() {
             </Field>
 
             <Field label={t("hr.job_title")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("job_title", undefined, "name_ar")}
                 value={empForm.job_title}
-                onChange={(e) => setEmpForm({ ...empForm, job_title: e.target.value })}
+                onChange={(val) => setEmpForm({ ...empForm, job_title: val })}
+                placeholder={tr("اختر المسمى الوظيفي...", "Select job title...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("job_title", name, undefined, "name_ar")}
               />
             </Field>
 
             <Field label={t("hr.department")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("department", undefined, "name_ar")}
                 value={empForm.department}
-                onChange={(e) => setEmpForm({ ...empForm, department: e.target.value })}
+                onChange={(val) => setEmpForm({ ...empForm, department: val })}
+                placeholder={tr("اختر القسم / الإدارة...", "Select department...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("department", name, undefined, "name_ar")}
               />
             </Field>
 
@@ -1815,20 +1824,26 @@ export function HrView() {
             </Field>
 
             <Field label={t("hr.job_title")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("job_title", undefined, "name_ar")}
                 value={editEmpForm.job_title}
-                onChange={(e) => setEditEmpForm({ ...editEmpForm, job_title: e.target.value })}
+                onChange={(val) => setEditEmpForm({ ...editEmpForm, job_title: val })}
+                placeholder={tr("اختر المسمى الوظيفي...", "Select job title...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("job_title", name, undefined, "name_ar")}
               />
             </Field>
 
             <Field label={t("hr.department")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("department", undefined, "name_ar")}
                 value={editEmpForm.department}
-                onChange={(e) => setEditEmpForm({ ...editEmpForm, department: e.target.value })}
+                onChange={(val) => setEditEmpForm({ ...editEmpForm, department: val })}
+                placeholder={tr("اختر القسم / الإدارة...", "Select department...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("department", name, undefined, "name_ar")}
               />
             </Field>
 
@@ -2158,12 +2173,15 @@ export function HrView() {
               </Select>
             </Field>
 
-            <Field label={t("hr.custody_item_name")} required className="sm:col-span-2">
-              <Input
-                type="text"
-                required
+            <Field label={tr("الأصل الثابت / العهدة", "Fixed Asset / Custody Item")} required className="sm:col-span-2">
+              <SearchableSelect
+                options={getReferenceOptions("fixed_asset", undefined, "name_ar")}
                 value={custodyForm.item_name}
-                onChange={(e) => setCustodyForm({ ...custodyForm, item_name: e.target.value })}
+                onChange={(val) => setCustodyForm({ ...custodyForm, item_name: val })}
+                placeholder={tr("اختر الأصل من قائمة الأصول الثابتة...", "Select fixed asset...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("fixed_asset", name, undefined, "name_ar")}
               />
             </Field>
 
@@ -2201,13 +2219,16 @@ export function HrView() {
             </Field>
 
             <Field label={t("hr.condition_on_handover")} required>
-              <Input
-                type="text"
-                required
+              <SearchableSelect
+                options={getReferenceOptions("custody_status", undefined, "name_ar")}
                 value={custodyForm.condition_on_handover}
-                onChange={(e) =>
-                  setCustodyForm({ ...custodyForm, condition_on_handover: e.target.value })
+                onChange={(val) =>
+                  setCustodyForm({ ...custodyForm, condition_on_handover: val })
                 }
+                placeholder={tr("اختر حالة العهدة...", "Select condition...")}
+                isAr={isAr}
+                required
+                onQuickCreate={(name) => quickCreateReference("custody_status", name, undefined, "name_ar")}
               />
             </Field>
           </div>

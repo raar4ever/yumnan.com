@@ -12,6 +12,7 @@ class VolunteerOpportunity extends Model
     protected $fillable = [
         'tenant_id',
         'title',
+        'location_id',
         'target_volunteers',
         'allocated_hours',
         'start_date',

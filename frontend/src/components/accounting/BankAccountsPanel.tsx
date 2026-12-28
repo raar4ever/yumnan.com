@@ -8,6 +8,8 @@ import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Drawer } from "../ui/Drawer";
 import { Field, Input } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { AlertTriangle, Building2, Plus, RefreshCw } from "lucide-react";
 
 interface BankAccountRow {
@@ -33,6 +35,7 @@ export function BankAccountsPanel({
   onChanged?: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const { getReferenceOptions, quickCreateReference } = useMasterData();
   const [accounts, setAccounts] = useState<BankAccountRow[]>([]);
   const [hasNegative, setHasNegative] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -249,11 +252,14 @@ export function BankAccountsPanel({
             />
           </Field>
           <Field label={tr("اسم البنك", "Bank Name")} required>
-            <Input
-              type="text"
-              required
+            <SearchableSelect
+              options={getReferenceOptions("saudi_bank", undefined, "name_ar")}
               value={form.bank_name}
-              onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
+              onChange={(val) => setForm({ ...form, bank_name: val })}
+              placeholder={tr("اختر البنك من قائمة البنوك السعودية...", "Select Saudi bank...")}
+              isAr={isAr}
+              required
+              onQuickCreate={(name) => quickCreateReference("saudi_bank", name, undefined, "name_ar")}
             />
           </Field>
           <Field label={tr("رقم الآيبان السعودي (SA + 22 رقماً)", "Saudi IBAN (SA + 22 digits)")} required>

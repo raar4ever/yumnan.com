@@ -12,6 +12,8 @@ import { KpiCard } from "../ui/KpiCard";
 import { Button } from "../ui/Button";
 import { Badge, type BadgeProps } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { VolunteerEngagementPanels } from "./VolunteerEngagementPanels";
@@ -56,6 +58,7 @@ interface VolunteerDataResponse {
 
 interface CreateOpportunityForm {
   title: string;
+  location_id: string;
   target_volunteers: number;
   allocated_hours: number;
   start_date: string;
@@ -70,6 +73,7 @@ interface EditOpportunityForm extends CreateOpportunityForm {
 function createInitialForm(): CreateOpportunityForm {
   return {
     title: "",
+    location_id: "",
     target_volunteers: 15,
     allocated_hours: 30,
     start_date: todayRiyadhIso(),
@@ -81,6 +85,7 @@ function createInitialForm(): CreateOpportunityForm {
 export function VolunteersView() {
   const activeOrg = useActiveOrg();
   const { locale, t } = useLanguage();
+  const { getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
 
   const [data, setData] = useState<VolunteerDataResponse | null>(null);
@@ -105,6 +110,7 @@ export function VolunteersView() {
   const [submittingEditOpp, setSubmittingEditOpp] = useState(false);
   const [editOppForm, setEditOppForm] = useState<EditOpportunityForm>({
     title: "",
+    location_id: "",
     target_volunteers: 15,
     allocated_hours: 30,
     start_date: "",
@@ -155,6 +161,7 @@ export function VolunteersView() {
     setEditingOpp(opp);
     setEditOppForm({
       title: opp.title,
+      location_id: (opp as any).location_id ? String((opp as any).location_id) : "",
       target_volunteers: opp.target_volunteers,
       allocated_hours: opp.allocated_hours,
       start_date: opp.start_date,
@@ -563,6 +570,16 @@ export function VolunteersView() {
               />
             </Field>
           </div>
+          <Field label={isAr ? "موقع الفرصة التطوعية" : "Opportunity Location"}>
+            <SearchableSelect
+              options={getReferenceOptions("volunteer_location", undefined, "id")}
+              value={form.location_id}
+              onChange={(val) => setForm({ ...form, location_id: val })}
+              placeholder={isAr ? "اختر الموقع..." : "Select location..."}
+              isAr={isAr}
+              onQuickCreate={(name) => quickCreateReference("volunteer_location", name, undefined, "id")}
+            />
+          </Field>
         </form>
       </Drawer>
 

@@ -16,6 +16,9 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../ui/Field";
+import { SearchableSelect } from "../ui/SearchableSelect";
+import { useMasterData } from "../../hooks/useMasterData";
+import { MasterCatalogPanels } from "./MasterCatalogPanels";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 import {
   Package,
@@ -35,6 +38,7 @@ import {
   CheckCircle,
   ClipboardCheck,
   Pencil,
+  Truck,
 } from "lucide-react";
 
 type TransactionType =
@@ -48,7 +52,7 @@ type TransactionType =
   | "out_damage"
   | "adjustment";
 
-type InventoryTab = "stock" | "transactions" | "audit";
+type InventoryTab = "stock" | "transactions" | "audit" | "warehouses" | "products" | "suppliers";
 type BadgeTone = NonNullable<BadgeProps["tone"]>;
 
 interface ApiResponse<T> {
@@ -110,18 +114,26 @@ interface InventoryResponse {
 }
 
 interface ItemFormState {
+  product_id: string;
+  warehouse_id: string;
+  category_id: string;
+  unit_id: string;
   item_code: string;
   item_name: string;
   category: string;
   unit_of_measure: string;
   warehouse_location: string;
-  current_quantity: number;
-  min_reorder_level: number;
-  cost_per_unit: number;
+  current_quantity: string;
+  min_reorder_level: string;
+  cost_per_unit: string;
   is_in_kind_donation: boolean;
 }
 
 interface EditItemFormState {
+  product_id: string;
+  warehouse_id: string;
+  category_id: string;
+  unit_id: string;
   item_name: string;
   category: string;
   unit_of_measure: string;
@@ -137,8 +149,15 @@ interface TransactionFormState {
   transaction_type: TransactionType;
   quantity: number;
   unit_cost: number;
+  donor_id: string;
+  beneficiary_id: string;
+  supplier_id: string;
+  source_warehouse_id: string;
+  destination_warehouse_id: string;
   donor_name: string;
   beneficiary_name: string;
+  batch_number: string;
+  expiry_date: string;
   reference_document: string;
   notes: string;
 }
@@ -157,14 +176,18 @@ function generateDocRef(): string {
 
 function createInitialItemForm(): ItemFormState {
   return {
-    item_code: generateSkuCode(),
+    product_id: "",
+    warehouse_id: "",
+    category_id: "",
+    unit_id: "",
+    item_code: "",
     item_name: "",
-    category: "سلال غذائية",
-    unit_of_measure: "كرتون",
-    warehouse_location: "المستودع المركزي - الرياض",
-    current_quantity: 100,
-    min_reorder_level: 20,
-    cost_per_unit: 150,
+    category: "",
+    unit_of_measure: "",
+    warehouse_location: "",
+    current_quantity: "",
+    min_reorder_level: "",
+    cost_per_unit: "",
     is_in_kind_donation: true,
   };
 }
@@ -173,10 +196,17 @@ function createInitialTxForm(firstItem?: InventoryItem): TransactionFormState {
   return {
     inventory_item_id: firstItem ? String(firstItem.id) : "",
     transaction_type: "donation_in",
-    quantity: 10,
-    unit_cost: firstItem ? Number(firstItem.cost_per_unit) : 150,
+    quantity: 1,
+    unit_cost: firstItem ? Number(firstItem.cost_per_unit) : 0,
+    donor_id: "",
+    beneficiary_id: "",
+    supplier_id: "",
+    source_warehouse_id: "",
+    destination_warehouse_id: "",
     donor_name: "",
     beneficiary_name: "",
+    batch_number: "",
+    expiry_date: "",
     reference_document: generateDocRef(),
     notes: "",
   };
@@ -186,6 +216,7 @@ export function InventoryView() {
   const activeOrg = useActiveOrg();
   const { t, locale } = useLanguage();
   const { showToast } = useToast();
+  const { data: master, reload: reloadMaster, getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
   const currency = t("common.sar") || tr("ر.س", "SAR");
@@ -220,11 +251,15 @@ export function InventoryView() {
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
   const [submittingEditItem, setSubmittingEditItem] = useState(false);
   const [editItemForm, setEditItemForm] = useState<EditItemFormState>({
+    product_id: "",
+    warehouse_id: "",
+    category_id: "",
+    unit_id: "",
     item_name: "",
     category: "",
     unit_of_measure: "",
     warehouse_location: "",
-    min_reorder_level: 20,
+    min_reorder_level: 0,
     cost_per_unit: 0,
     is_in_kind_donation: false,
     expiry_date: "",
@@ -293,17 +328,37 @@ export function InventoryView() {
 
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!itemForm.product_id || !itemForm.warehouse_id) {
+      showToast(tr("اختر المنتج والمستودع من القوائم", "Please select product and warehouse"), "error");
+      return;
+    }
     try {
       setSubmittingItem(true);
       await apiRequest("/tenant/inventory/items", {
         method: "POST",
-        body: JSON.stringify(itemForm),
+        body: JSON.stringify({
+          product_id: Number(itemForm.product_id),
+          warehouse_id: Number(itemForm.warehouse_id),
+          category_id: itemForm.category_id ? Number(itemForm.category_id) : null,
+          unit_id: itemForm.unit_id ? Number(itemForm.unit_id) : null,
+          item_code: itemForm.item_code || generateSkuCode(),
+          item_name: itemForm.item_name,
+          category: itemForm.category,
+          unit_of_measure: itemForm.unit_of_measure,
+          warehouse_location: itemForm.warehouse_location,
+          current_quantity: Number(itemForm.current_quantity || 0),
+          min_reorder_level: Number(itemForm.min_reorder_level || 0),
+          cost_per_unit: Number(itemForm.cost_per_unit || 0),
+          is_in_kind_donation: itemForm.is_in_kind_donation,
+        }),
       });
       setIsItemModalOpen(false);
       setItemForm(createInitialItemForm());
       await fetchData();
+      showToast(tr("تمت إضافة الصنف بنجاح", "Item added"), "success");
     } catch (err: unknown) {
       console.error("Failed to create item:", err);
+      showToast(err instanceof Error ? err.message : tr("تعذّرت الإضافة", "Failed to add item"), "error");
     } finally {
       setSubmittingItem(false);
     }
@@ -315,7 +370,14 @@ export function InventoryView() {
       setSubmittingTx(true);
       const res = await apiRequest<{ success?: boolean; message?: string }>("/tenant/inventory/transactions", {
         method: "POST",
-        body: JSON.stringify(txForm),
+        body: JSON.stringify({
+          ...txForm,
+          donor_id: txForm.donor_id ? Number(txForm.donor_id) : null,
+          beneficiary_id: txForm.beneficiary_id ? Number(txForm.beneficiary_id) : null,
+          supplier_id: txForm.supplier_id ? Number(txForm.supplier_id) : null,
+          source_warehouse_id: txForm.source_warehouse_id ? Number(txForm.source_warehouse_id) : null,
+          destination_warehouse_id: txForm.destination_warehouse_id ? Number(txForm.destination_warehouse_id) : null,
+        }),
       });
       setIsTxModalOpen(false);
       setTxForm(createInitialTxForm(data?.items[0]));
@@ -332,7 +394,12 @@ export function InventoryView() {
 
   const handleOpenEditItem = (item: InventoryItem) => {
     setEditingItem(item);
+    const anyItem = item as any;
     setEditItemForm({
+      product_id: anyItem.product_id ? String(anyItem.product_id) : "",
+      warehouse_id: anyItem.warehouse_id ? String(anyItem.warehouse_id) : "",
+      category_id: anyItem.category_id ? String(anyItem.category_id) : "",
+      unit_id: anyItem.unit_id ? String(anyItem.unit_id) : "",
       item_name: item.item_name,
       category: item.category,
       unit_of_measure: item.unit_of_measure,
@@ -351,6 +418,10 @@ export function InventoryView() {
       setSubmittingEditItem(true);
       const payload = {
         ...editItemForm,
+        product_id: editItemForm.product_id ? Number(editItemForm.product_id) : null,
+        warehouse_id: editItemForm.warehouse_id ? Number(editItemForm.warehouse_id) : null,
+        category_id: editItemForm.category_id ? Number(editItemForm.category_id) : null,
+        unit_id: editItemForm.unit_id ? Number(editItemForm.unit_id) : null,
         expiry_date: editItemForm.expiry_date ? editItemForm.expiry_date : null,
       };
       await apiRequest(`/tenant/inventory/items/${editingItem.id}`, {
@@ -607,6 +678,24 @@ export function InventoryView() {
             id: "audit",
             label: t("inventory.tab_audit"),
             icon: ClipboardCheck,
+          },
+          {
+            id: "warehouses",
+            label: tr("المستودعات", "Warehouses"),
+            icon: Building2,
+            count: master.warehouses.length,
+          },
+          {
+            id: "products",
+            label: tr("المنتجات", "Products"),
+            icon: Package,
+            count: master.products.length,
+          },
+          {
+            id: "suppliers",
+            label: tr("الموردون والورش", "Suppliers"),
+            icon: Truck,
+            count: master.suppliers.length,
           },
         ]}
       />
@@ -1166,12 +1255,24 @@ export function InventoryView() {
         </div>
       )}
 
-      {/* Drawer 1: Add Item */}
+      {/* Tabs 4-6: Master Catalogs (Warehouses, Products, Suppliers) */}
+      {(activeTab === "warehouses" || activeTab === "products" || activeTab === "suppliers") && (
+        <MasterCatalogPanels
+          mode={activeTab}
+          master={master}
+          getReferenceOptions={getReferenceOptions}
+          quickCreateReference={quickCreateReference}
+          onReload={reloadMaster}
+          isAr={isAr}
+        />
+      )}
+
+      {/* Drawer 1: Add Item (All defined selects, zero free-text, zero pre-filled defaults) */}
       <Drawer
         open={isItemModalOpen}
         onClose={() => setIsItemModalOpen(false)}
         title={t("inventory.add_item")}
-        description={tr("إضافة صنف جديد إلى سجل المستودع.", "Register a new item in warehouse stock.")}
+        description={tr("إضافة صنف مخزون من المنتجات والمستودعات المعرّفة.", "Register stock from defined products and warehouses.")}
         className="max-w-lg"
         footer={
           <div className="flex items-center justify-end gap-2">
@@ -1186,49 +1287,79 @@ export function InventoryView() {
       >
         <form id={CREATE_ITEM_FORM_ID} onSubmit={handleCreateItem} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label={t("inventory.item_code")} required>
-              <Input
-                type="text"
+            <Field label={tr("المنتج", "Product")} required className="sm:col-span-2">
+              <SearchableSelect
+                options={master.products.map((p) => ({
+                  value: String(p.id),
+                  label: p.name,
+                  sublabel: p.code,
+                }))}
+                value={itemForm.product_id}
+                onChange={(val) => {
+                  const prod = master.products.find((p) => String(p.id) === val);
+                  setItemForm({
+                    ...itemForm,
+                    product_id: val,
+                    item_name: prod?.name || "",
+                    item_code: prod?.code || "",
+                    category_id: prod?.category_id ? String(prod.category_id) : itemForm.category_id,
+                    category: prod?.category?.name_ar || itemForm.category,
+                    unit_id: prod?.default_unit_id ? String(prod.default_unit_id) : itemForm.unit_id,
+                    unit_of_measure: prod?.default_unit?.name_ar || itemForm.unit_of_measure,
+                    cost_per_unit: prod?.standard_value ? String(prod.standard_value) : itemForm.cost_per_unit,
+                  });
+                }}
+                placeholder={tr("اختر المنتج...", "Select product...")}
+                isAr={isAr}
                 required
-                value={itemForm.item_code}
-                onChange={(e) => setItemForm({ ...itemForm, item_code: e.target.value })}
-                className="font-mono"
               />
             </Field>
 
-            <Field label={t("inventory.item_name")} required>
-              <Input
-                type="text"
+            <Field label={tr("المستودع", "Warehouse")} required className="sm:col-span-2">
+              <SearchableSelect
+                options={master.warehouses.map((w) => ({
+                  value: String(w.id),
+                  label: w.name,
+                  sublabel: w.city || undefined,
+                }))}
+                value={itemForm.warehouse_id}
+                onChange={(val) => {
+                  const wh = master.warehouses.find((w) => String(w.id) === val);
+                  setItemForm({
+                    ...itemForm,
+                    warehouse_id: val,
+                    warehouse_location: wh?.name || "",
+                  });
+                }}
+                placeholder={tr("اختر المستودع...", "Select warehouse...")}
+                isAr={isAr}
                 required
-                value={itemForm.item_name}
-                onChange={(e) => setItemForm({ ...itemForm, item_name: e.target.value })}
               />
             </Field>
 
             <Field label={t("inventory.category")} required>
-              <Input
-                type="text"
-                required
-                value={itemForm.category}
-                onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}
+              <SearchableSelect
+                options={getReferenceOptions("item_category", undefined, "id")}
+                value={itemForm.category_id}
+                onChange={(val, opt) =>
+                  setItemForm({ ...itemForm, category_id: val, category: opt?.label || "" })
+                }
+                placeholder={tr("اختر التصنيف...", "Select category...")}
+                isAr={isAr}
+                onQuickCreate={(name) => quickCreateReference("item_category", name, undefined, "id")}
               />
             </Field>
 
             <Field label={t("inventory.unit")} required>
-              <Input
-                type="text"
-                required
-                value={itemForm.unit_of_measure}
-                onChange={(e) => setItemForm({ ...itemForm, unit_of_measure: e.target.value })}
-              />
-            </Field>
-
-            <Field label={t("inventory.warehouse_location")} required>
-              <Input
-                type="text"
-                required
-                value={itemForm.warehouse_location}
-                onChange={(e) => setItemForm({ ...itemForm, warehouse_location: e.target.value })}
+              <SearchableSelect
+                options={getReferenceOptions("item_unit", undefined, "id")}
+                value={itemForm.unit_id}
+                onChange={(val, opt) =>
+                  setItemForm({ ...itemForm, unit_id: val, unit_of_measure: opt?.label || "" })
+                }
+                placeholder={tr("اختر الوحدة...", "Select unit...")}
+                isAr={isAr}
+                onQuickCreate={(name) => quickCreateReference("item_unit", name, undefined, "id")}
               />
             </Field>
 
@@ -1238,9 +1369,7 @@ export function InventoryView() {
                 required
                 min="0"
                 value={itemForm.current_quantity}
-                onChange={(e) =>
-                  setItemForm({ ...itemForm, current_quantity: Number(e.target.value) })
-                }
+                onChange={(e) => setItemForm({ ...itemForm, current_quantity: e.target.value })}
                 className="font-mono tabular-nums"
               />
             </Field>
@@ -1251,22 +1380,19 @@ export function InventoryView() {
                 required
                 min="0"
                 value={itemForm.min_reorder_level}
-                onChange={(e) =>
-                  setItemForm({ ...itemForm, min_reorder_level: Number(e.target.value) })
-                }
+                onChange={(e) => setItemForm({ ...itemForm, min_reorder_level: e.target.value })}
                 className="font-mono tabular-nums"
               />
             </Field>
 
-            <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required>
+            <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required className="sm:col-span-2">
               <Input
                 type="number"
                 required
                 min="0"
+                step="0.01"
                 value={itemForm.cost_per_unit}
-                onChange={(e) =>
-                  setItemForm({ ...itemForm, cost_per_unit: Number(e.target.value) })
-                }
+                onChange={(e) => setItemForm({ ...itemForm, cost_per_unit: e.target.value })}
                 className="font-mono tabular-nums"
               />
             </Field>
@@ -1319,34 +1445,45 @@ export function InventoryView() {
                 />
               </Field>
 
-              <Field label={t("inventory.category")} required>
-                <Input
-                  type="text"
-                  required
-                  value={editItemForm.category}
-                  onChange={(e) => setEditItemForm({ ...editItemForm, category: e.target.value })}
+              <Field label={t("inventory.category")}>
+                <SearchableSelect
+                  options={getReferenceOptions("item_category", undefined, "id")}
+                  value={editItemForm.category_id}
+                  onChange={(val, opt) =>
+                    setEditItemForm({ ...editItemForm, category_id: val, category: opt?.label || "" })
+                  }
+                  placeholder={tr("اختر التصنيف...", "Select category...")}
+                  isAr={isAr}
+                  onQuickCreate={(name) => quickCreateReference("item_category", name, undefined, "id")}
                 />
               </Field>
 
-              <Field label={t("inventory.unit")} required>
-                <Input
-                  type="text"
-                  required
-                  value={editItemForm.unit_of_measure}
-                  onChange={(e) =>
-                    setEditItemForm({ ...editItemForm, unit_of_measure: e.target.value })
+              <Field label={t("inventory.unit")}>
+                <SearchableSelect
+                  options={getReferenceOptions("item_unit", undefined, "id")}
+                  value={editItemForm.unit_id}
+                  onChange={(val, opt) =>
+                    setEditItemForm({ ...editItemForm, unit_id: val, unit_of_measure: opt?.label || "" })
                   }
+                  placeholder={tr("اختر الوحدة...", "Select unit...")}
+                  isAr={isAr}
+                  onQuickCreate={(name) => quickCreateReference("item_unit", name, undefined, "id")}
                 />
               </Field>
 
-              <Field label={t("inventory.warehouse_location")} required>
-                <Input
-                  type="text"
-                  required
-                  value={editItemForm.warehouse_location}
-                  onChange={(e) =>
-                    setEditItemForm({ ...editItemForm, warehouse_location: e.target.value })
+              <Field label={tr("المستودع", "Warehouse")}>
+                <SearchableSelect
+                  options={master.warehouses.map((w) => ({
+                    value: String(w.id),
+                    label: w.name,
+                    sublabel: w.city || undefined,
+                  }))}
+                  value={editItemForm.warehouse_id}
+                  onChange={(val, opt) =>
+                    setEditItemForm({ ...editItemForm, warehouse_id: val, warehouse_location: opt?.label || "" })
                   }
+                  placeholder={tr("اختر المستودع...", "Select warehouse...")}
+                  isAr={isAr}
                 />
               </Field>
 
@@ -1489,61 +1626,89 @@ export function InventoryView() {
             </Field>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={tr("مستودع المصدر", "Source Warehouse")}>
+              <SearchableSelect
+                options={master.warehouses.map((w) => ({ value: String(w.id), label: w.name, sublabel: w.city || undefined }))}
+                value={txForm.source_warehouse_id}
+                onChange={(val) => setTxForm({ ...txForm, source_warehouse_id: val })}
+                placeholder={tr("اختر مستودع المصدر...", "Select source...")}
+                isAr={isAr}
+              />
+            </Field>
+            <Field label={tr("مستودع الوجهة", "Destination Warehouse")}>
+              <SearchableSelect
+                options={master.warehouses.map((w) => ({ value: String(w.id), label: w.name, sublabel: w.city || undefined }))}
+                value={txForm.destination_warehouse_id}
+                onChange={(val) => setTxForm({ ...txForm, destination_warehouse_id: val })}
+                placeholder={tr("اختر مستودع الوجهة...", "Select destination...")}
+                isAr={isAr}
+              />
+            </Field>
+          </div>
+
           {txForm.transaction_type === "donation_in" ? (
             <div className="space-y-3">
-              <Field label={tr("ربط بمتبرع مسجل (اختياري)", "Link Registered Donor (Optional)")}>
-                <Select
-                  value={(txForm as any).donor_id || ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    const found = ((data as any)?.donors || []).find((d: any) => String(d.id) === val);
-                    setTxForm({
-                      ...txForm,
-                      ...(found ? { donor_name: found.name } : {}),
-                      ...({ donor_id: val ? Number(val) : null } as any),
-                    });
-                  }}
-                >
-                  <option value="">{tr("— اختر متبرعاً من السجل —", "— Select donor from registry —")}</option>
-                  {(((data as any)?.donors || []) as Array<{ id: number; name: string; donor_number?: string }>).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.donor_number ? `${d.donor_number} - ` : ""}{d.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t("inventory.donor_party")}>
-                <Input
-                  type="text"
-                  value={txForm.donor_name}
-                  onChange={(e) => setTxForm({ ...txForm, donor_name: e.target.value })}
+              <Field label={tr("المتبرع", "Donor")}>
+                <SearchableSelect
+                  options={(((data as any)?.donors || master.donors) as Array<{ id: number; name: string; donor_number?: string }>).map((d) => ({
+                    value: String(d.id),
+                    label: d.name,
+                    sublabel: d.donor_number,
+                  }))}
+                  value={txForm.donor_id}
+                  onChange={(val, opt) =>
+                    setTxForm({ ...txForm, donor_id: val, donor_name: opt?.label || "" })
+                  }
+                  placeholder={tr("اختر المتبرع...", "Select donor...")}
+                  isAr={isAr}
                 />
               </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label={tr("رقم الدفعة (Batch)", "Batch Number")}>
+                <Field label={tr("رقم الدفعة", "Batch Number")}>
                   <Input
                     type="text"
-                    value={(txForm as any).batch_number || ""}
-                    onChange={(e) => setTxForm({ ...txForm, ...({ batch_number: e.target.value } as any) })}
+                    value={txForm.batch_number}
+                    onChange={(e) => setTxForm({ ...txForm, batch_number: e.target.value })}
                     className="font-mono"
                   />
                 </Field>
                 <Field label={tr("تاريخ انتهاء الصلاحية", "Expiry Date")}>
                   <Input
                     type="date"
-                    value={(txForm as any).expiry_date || ""}
-                    onChange={(e) => setTxForm({ ...txForm, ...({ expiry_date: e.target.value } as any) })}
+                    value={txForm.expiry_date}
+                    onChange={(e) => setTxForm({ ...txForm, expiry_date: e.target.value })}
                     className="font-mono"
                   />
                 </Field>
               </div>
             </div>
+          ) : txForm.transaction_type === "purchase_in" ? (
+            <Field label={tr("المورد", "Supplier")}>
+              <SearchableSelect
+                options={master.suppliers
+                  .filter((s) => s.type === "supplier" || s.type === "both")
+                  .map((s) => ({ value: String(s.id), label: s.name, sublabel: s.city || undefined }))}
+                value={txForm.supplier_id}
+                onChange={(val) => setTxForm({ ...txForm, supplier_id: val })}
+                placeholder={tr("اختر المورد...", "Select supplier...")}
+                isAr={isAr}
+              />
+            </Field>
           ) : (
-            <Field label={t("inventory.beneficiary_party")}>
-              <Input
-                type="text"
-                value={txForm.beneficiary_name}
-                onChange={(e) => setTxForm({ ...txForm, beneficiary_name: e.target.value })}
+            <Field label={tr("المستفيد", "Beneficiary")}>
+              <SearchableSelect
+                options={(((data as any)?.beneficiaries || []) as Array<{ id: number; full_name: string; case_number?: string }>).map((b) => ({
+                  value: String(b.id),
+                  label: b.full_name,
+                  sublabel: b.case_number,
+                }))}
+                value={txForm.beneficiary_id}
+                onChange={(val, opt) =>
+                  setTxForm({ ...txForm, beneficiary_id: val, beneficiary_name: opt?.label || "" })
+                }
+                placeholder={tr("اختر المستفيد...", "Select beneficiary...")}
+                isAr={isAr}
               />
             </Field>
           )}

@@ -18,6 +18,8 @@ import { HelpTip } from "../ui/HelpTip";
 import { EditablePermissionMatrix, type RolePermissionEntry } from "./EditablePermissionMatrix";
 import { BeneficiaryPortalSettingsCard } from "./BeneficiaryPortalSettingsCard";
 import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
+import { ReferenceListsPanel } from "./ReferenceListsPanel";
+import { useMasterData } from "../../hooks/useMasterData";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { maskPhone } from "../../lib/masking";
 import { cn } from "../../lib/cn";
@@ -39,9 +41,10 @@ import {
   Upload,
   Trash2,
   AlertCircle,
+  ListFilter,
 } from "lucide-react";
 
-type SettingsTab = "profile" | "email-logs" | "transparency" | "users";
+type SettingsTab = "profile" | "references" | "email-logs" | "transparency" | "users";
 
 type DocumentType =
   | "annual_report"
@@ -50,7 +53,7 @@ type DocumentType =
   | "board_formation"
   | "ncnp_license";
 
-type UserRole = "admin" | "distributor" | "accountant" | "auditor" | "employee" | "researcher" | "board_member";
+type UserRole = string;
 
 interface TenantData {
   id: number;
@@ -203,6 +206,7 @@ function createInitialUserForm(): UserFormState {
 export function SettingsView({ initialTab = "profile" }: { initialTab?: SettingsTab } = {}) {
   const { locale, t } = useLanguage();
   const { refreshProfile } = useAuth();
+  const { data: master } = useMasterData();
   const isAr = locale === "ar";
   const logoInputRef = useRef<HTMLInputElement>(null);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -480,6 +484,11 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
 
   const tabs: TabItem<SettingsTab>[] = [
     { id: "profile", label: t("settings.tab_profile"), icon: Building2 },
+    {
+      id: "references",
+      label: isAr ? "القوائم المرجعية" : "Reference Lists",
+      icon: ListFilter,
+    },
     {
       id: "email-logs",
       label: isAr ? "سجل إرسال البريد" : "Email Send Log",
@@ -820,6 +829,9 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
           )}
         </div>
       )}
+
+      {/* Tab 1a: Reference Lists */}
+      {activeTab === "references" && <ReferenceListsPanel isAr={isAr} />}
 
       {/* Tab 1b: Dedicated Email Delivery Log */}
       {activeTab === "email-logs" && (
@@ -1182,7 +1194,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               <Select
                 value={userForm.user_type}
                 onChange={(e) =>
-                  setUserForm({ ...userForm, user_type: e.target.value as UserRole })
+                  setUserForm({ ...userForm, user_type: e.target.value })
                 }
               >
                 <option value="admin">{t("settings.role_admin")}</option>
@@ -1192,6 +1204,13 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                 <option value="employee">{t("settings.role_employee")}</option>
                 <option value="researcher">{t("settings.role_researcher")}</option>
                 <option value="board_member">{t("settings.role_board_member")}</option>
+                {master.roles
+                  .filter((r) => !KNOWN_ROLES.has(r.name) && r.name !== "super_admin")
+                  .map((r) => (
+                    <option key={r.id} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))}
               </Select>
             </Field>
           </div>
