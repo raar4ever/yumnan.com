@@ -900,10 +900,12 @@ export function AccountingView({
                 />
               </div>
             </Field>
-            <Button onClick={() => setIsAccountModalOpen(true)}>
-              <Plus className="w-4 h-4" />
-              <span>{t("accounting.add_account") || tr("إضافة حساب", "Add account")}</span>
-            </Button>
+            {accounts.length > 0 && (
+              <Button onClick={() => setIsAccountModalOpen(true)}>
+                <Plus className="w-4 h-4" />
+                <span>{t("accounting.add_account") || tr("إضافة حساب", "Add account")}</span>
+              </Button>
+            )}
           </div>
 
           {loading ? (
@@ -1212,7 +1214,7 @@ export function AccountingView({
                 },
                 {
                   key: "total_debit",
-                  header: tr("المبلغ", "Amount"),
+                  header: tr("مدين", "Debit"),
                   align: "end",
                   nowrap: true,
                   sortable: true,
@@ -1220,6 +1222,18 @@ export function AccountingView({
                   mobileRole: "field",
                   render: (je) => (
                     <SarAmount value={je.total_debit} decimals={2} isAr={isAr} className="font-semibold text-ink" />
+                  ),
+                },
+                {
+                  key: "total_credit",
+                  header: tr("دائن", "Credit"),
+                  align: "end",
+                  nowrap: true,
+                  sortable: true,
+                  sortValue: (je) => Number(je.total_credit ?? je.total_debit ?? 0),
+                  mobileRole: "field",
+                  render: (je) => (
+                    <SarAmount value={je.total_credit ?? je.total_debit} decimals={2} isAr={isAr} className="font-semibold text-ink" />
                   ),
                 },
                 {
@@ -1232,7 +1246,14 @@ export function AccountingView({
                   mobileRole: "badge",
                   render: (je) => {
                     const statusMeta = getEntryStatusMeta(je.status);
-                    return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                    return (
+                      <div className="inline-flex items-center gap-1">
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                        {je.entry_type === "reversing" && (
+                          <Badge tone="warning">{tr("قيد عكسي", "Reversing")}</Badge>
+                        )}
+                      </div>
+                    );
                   },
                 },
               ] as DataTableColumn<JournalEntryItem>[]
@@ -1278,7 +1299,7 @@ export function AccountingView({
                   },
                 };
               } else if (je.status === "posted" && je.entry_type !== "reversing") {
-                primary = {
+                secondary.push({
                   id: "reverse",
                   label: tr("عكس القيد", "Reverse"),
                   icon: <RotateCcw className="w-3.5 h-3.5" />,
@@ -1287,14 +1308,7 @@ export function AccountingView({
                     setReverseError(null);
                     setReverseModal({ id: je.id, entry_number: je.entry_number, reason: "" });
                   },
-                };
-              } else {
-                primary = {
-                  id: "details",
-                  label: tr("مرحّل", "Posted"),
-                  disabled: true,
-                  onClick: () => {},
-                };
+                });
               }
 
               return { primary, secondary };

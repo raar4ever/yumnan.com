@@ -6,6 +6,7 @@ import { AuthProvider } from "../../context/AuthContext";
 import { BrandingProvider } from "../../context/BrandingContext";
 import { ToastProvider } from "../ui/ToastProvider";
 import { AnalyticsTracker } from "./AnalyticsTracker";
+import { ArabicValidationProvider } from "./ArabicValidationProvider";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
@@ -13,6 +14,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <BrandingProvider>
         <AuthProvider>
           <ToastProvider>
+            <ArabicValidationProvider />
             <Suspense fallback={null}>
               <AnalyticsTracker />
             </Suspense>

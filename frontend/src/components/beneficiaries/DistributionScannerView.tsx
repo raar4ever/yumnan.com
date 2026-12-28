@@ -12,6 +12,7 @@ import { Badge } from "../ui/Badge";
 import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { Field, Input, Select } from "../ui/Field";
+import { HelpTip } from "../ui/HelpTip";
 import { CameraCodeScanner } from "../ui/CameraCodeScanner";
 import {
   AlertTriangle,
@@ -305,6 +306,20 @@ export function DistributionScannerView() {
           res?.data?.journal_entry_number ? ` (قيد: ${res.data.journal_entry_number})` : ""
         }`,
       });
+      // Optimistically prepend to recent_deliveries so live feed never contradicts completed delivery (Item 19)
+      if (res?.data?.delivery) {
+        setDashData((prev: any) => {
+          if (!prev) return prev;
+          const prevList = prev.monitoring?.recent_deliveries || [];
+          return {
+            ...prev,
+            monitoring: {
+              ...prev.monitoring,
+              recent_deliveries: [res.data.delivery, ...prevList.filter((x: any) => x.id !== res.data.delivery.id)],
+            },
+          };
+        });
+      }
       broadcastDistributionUpdate();
       void loadDashboard(true);
       window.setTimeout(() => {
@@ -447,16 +462,10 @@ export function DistributionScannerView() {
       <PageHeader
         icon={<QrCode className="w-5 h-5" />}
         title="التوزيع والتسليم"
-        subtitle="سلة لكل بيت — تحقق بخطوتين ومراقبة فورية للتغطية والمخزون"
         actions={
-          <div className="flex items-center gap-2">
-            <Badge tone="success" className="text-xs px-3 py-1.5 font-bold">
-              سلّمت اليوم: <span className="font-mono ms-1">{deliveredToday}</span>
-            </Badge>
-            <Button variant="secondary" size="icon" onClick={() => loadDashboard(false)} aria-label="تحديث البيانات">
-              <RefreshCw className={`w-4 h-4 ${loadingDash ? "animate-spin" : ""}`} />
-            </Button>
-          </div>
+          <Button variant="secondary" size="icon" className="min-w-[40px] min-h-[40px]" onClick={() => loadDashboard(false)} aria-label="تحديث البيانات">
+            <RefreshCw className={`w-4 h-4 ${loadingDash ? "animate-spin" : ""}`} />
+          </Button>
         }
       />
 
@@ -533,9 +542,12 @@ export function DistributionScannerView() {
               }}
               className="space-y-2"
             >
-              <label htmlFor="dist-verify-input" className="block text-xs font-semibold text-ink-soft">
-                رقم الهوية أو رقم العائلة (BEN) أو بطاقة العائلة
-              </label>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="dist-verify-input" className="block text-xs font-semibold text-ink-soft">
+                  رقم الهوية أو رقم العائلة (BEN) أو بطاقة العائلة
+                </label>
+                <HelpTip text="امسح بطاقة العائلة بالكاميرا أو أدخل رقم الهوية أو رقم العائلة (BEN) لتفعيل زر تحقق ثم تسليم السلة." />
+              </div>
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   id="dist-verify-input"
@@ -562,11 +574,6 @@ export function DistributionScannerView() {
                   </Button>
                 </div>
               </div>
-              {!query.trim() && (
-                <p className="text-xs text-ink-muted">
-                  أدخل رقم الهوية أو رقم العائلة أو امسح البطاقة بالكاميرا لتفعيل زر «تحقق».
-                </p>
-              )}
             </form>
 
             {cameraOpen && (
@@ -714,7 +721,7 @@ export function DistributionScannerView() {
               </div>
               {(dashData?.monitoring?.recent_deliveries || []).length === 0 ? (
                 <p className="text-xs text-ink-muted py-6 text-center">
-                  لا توجد تسليمات مسجلة في هذه الفترة بعد.
+                  لا توجد تسليمات بعد — امسح بطاقة العائلة أو أدخل رقم الهوية للبدء بأول تسليم.
                 </p>
               ) : (
                 <div className="divide-y divide-line max-h-[420px] overflow-y-auto">

@@ -44,7 +44,7 @@ import {
   ListFilter,
 } from "lucide-react";
 
-type SettingsTab = "profile" | "references" | "email-logs" | "transparency" | "users";
+type SettingsTab = "profile" | "portal" | "subscription" | "references" | "email-logs" | "transparency" | "users";
 
 type DocumentType =
   | "annual_report"
@@ -498,6 +498,16 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
   const tabs: TabItem<SettingsTab>[] = [
     { id: "profile", label: t("settings.tab_profile"), icon: Building2 },
     {
+      id: "portal",
+      label: isAr ? "بوابة المستفيدين وQR" : "Beneficiary Portal & QR",
+      icon: Globe,
+    },
+    {
+      id: "subscription",
+      label: isAr ? "الاشتراك والعقد" : "Subscription",
+      icon: ShieldCheck,
+    },
+    {
       id: "references",
       label: isAr ? "القوائم المرجعية" : "Reference Lists",
       icon: ListFilter,
@@ -510,7 +520,7 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
     {
       id: "transparency",
       label: t("settings.tab_transparency"),
-      icon: ShieldCheck,
+      icon: FileText,
       count: data?.disclosures.length,
     },
     {
@@ -536,13 +546,6 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
               ? "المستخدمون والصلاحيات"
               : "Users & Permissions"
             : t("settings.title")
-        }
-        subtitle={
-          isUsersMode
-            ? isAr
-              ? "حسابات الفريق والدعوات والصلاحيات"
-              : "Manage team accounts, email invitations, and role permissions"
-            : t("settings.subtitle")
         }
         actions={
           <>
@@ -757,8 +760,25 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
             </form>
             )}
           </SurfaceCard>
+        </div>
+      )}
 
-          {/* Subscription Validity Box (Skeleton while loading prevents flicker) */}
+      {/* Tab: Beneficiary Portal & QR (Dedicated single section — Item 13) */}
+      {activeTab === "portal" && (
+        <div>
+          {data?.tenant ? (
+            <BeneficiaryPortalSettingsCard tenant={data.tenant} onSaved={fetchData} />
+          ) : (
+            <SurfaceCard className="p-6 text-center text-xs text-ink-muted">
+              {t("common.loading")}
+            </SurfaceCard>
+          )}
+        </div>
+      )}
+
+      {/* Tab: Subscription & Contract (Dedicated single section — Item 13) */}
+      {activeTab === "subscription" && (
+        <div className="max-w-2xl">
           <SurfaceCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-bold text-ink flex items-center gap-2">
@@ -799,7 +819,6 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   </div>
                 </div>
 
-                {/* Real Contract & Plan Details */}
                 <div className="space-y-2 text-xs border-t border-line pt-3">
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{isAr ? "الباقة:" : "Plan:"}</span>
@@ -856,12 +875,6 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   : "Active license regulated by the National Center for Non-Profit Sector.")}
             </p>
           </SurfaceCard>
-
-          {data?.tenant && (
-            <div className="lg:col-span-3">
-              <BeneficiaryPortalSettingsCard tenant={data.tenant} onSaved={fetchData} />
-            </div>
-          )}
         </div>
       )}
 

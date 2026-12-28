@@ -145,16 +145,20 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
     .sort((a, b) => (priorityOrder[a.id] ?? 9) - (priorityOrder[b.id] ?? 9));
   const zeroQueues = queues.filter((q) => q.count === 0);
 
+  const queueMetaMap: Record<string, { priority: string; tone: "danger" | "warning" | "info"; owner: string; sla: string }> = {
+    stock: { priority: "عاجل", tone: "danger", owner: "أمين المستودع", sla: "فوري" },
+    aid: { priority: "عاجل", tone: "danger", owner: "لجنة المساعدات", sla: "خلال 48 ساعة" },
+    deliveries: { priority: "متوسط", tone: "warning", owner: "فريق التوزيع", sla: "اليوم" },
+    verification: { priority: "متوسط", tone: "warning", owner: "الباحث الاجتماعي", sla: "خلال 3 أيام" },
+    "profile-requests": { priority: "عادي", tone: "info", owner: "إدارة المستفيدين", sla: "خلال 3 أيام" },
+    leaves: { priority: "عادي", tone: "info", owner: "الموارد البشرية", sla: "خلال 48 ساعة" },
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         icon={<ClipboardCheck className="w-5 h-5" />}
         title="مهامي والموافقات"
-        subtitle={
-          totalPendingItems > 0
-            ? `${totalPendingItems} مهمة معلقة تحتاج إجراءً`
-            : "لا توجد مهام معلقة حالياً"
-        }
         actions={
           <Button variant="secondary" size="sm" onClick={loadData} disabled={loading}>
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -167,36 +171,43 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {activeQueues.map((q) => {
             const Icon = q.icon;
+            const meta = queueMetaMap[q.id] || { priority: "عادي", tone: "info" as const, owner: "الإدارة", sla: "—" };
             return (
-              <SurfaceCard key={q.id} className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-control bg-surface-muted border border-line flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4 text-brand" />
+              <SurfaceCard key={q.id} className="flex flex-col justify-between gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-control bg-surface-muted border border-line flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4 text-brand" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-ink leading-snug">{q.title}</p>
+                      <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{q.count}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-ink-soft truncate">{q.title}</p>
-                    <p className="text-xl font-bold text-ink tabular-nums mt-0.5">{q.count}</p>
-                  </div>
+                  <Badge tone={meta.tone}>{meta.priority}</Badge>
                 </div>
-                {onNavigate && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      if (typeof window !== "undefined") {
-                        if (q.id === "profile-requests") {
-                          sessionStorage.setItem("yumnan_beneficiaries_focus", "profile-requests");
-                        } else if (q.id === "aid") {
-                          sessionStorage.setItem("yumnan_beneficiaries_focus", "aid_board");
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-line text-xs text-ink-muted">
+                  <span>{meta.owner} · {meta.sla}</span>
+                  {onNavigate && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (typeof window !== "undefined") {
+                          if (q.id === "profile-requests") {
+                            sessionStorage.setItem("yumnan_beneficiaries_focus", "profile-requests");
+                          } else if (q.id === "aid") {
+                            sessionStorage.setItem("yumnan_beneficiaries_focus", "aid_board");
+                          }
                         }
-                      }
-                      onNavigate(q.target);
-                    }}
-                  >
-                    <span>{actionLabelMap[q.id] || "مراجعة"}</span>
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </Button>
-                )}
+                        onNavigate(q.target);
+                      }}
+                    >
+                      <span>{actionLabelMap[q.id] || "مراجعة"}</span>
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
               </SurfaceCard>
             );
           })}

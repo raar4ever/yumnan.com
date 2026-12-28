@@ -41,6 +41,15 @@ export function KpiCard({
     }
   }
 
+  // Never render red/amber warning tone on zero values (Items 2 & 18)
+  const isZeroVal =
+    displayVal === 0 ||
+    displayVal === "0" ||
+    displayVal === "0.00" ||
+    displayVal === "0%";
+  const effectiveTone =
+    isZeroVal && (tone === "rose" || tone === "amber") ? "navy" : tone;
+
   return (
     <div className="bg-surface rounded-card border border-line p-5 shadow-card hover:border-line-strong transition-colors">
       <div className="flex items-center justify-between gap-2">
@@ -61,9 +70,8 @@ export function KpiCard({
               style={{
                 unicodeBidi: "isolate",
                 fontVariantNumeric: "tabular-nums",
-                fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
               }}
-              className={`text-2xl font-semibold tracking-normal leading-tight ${accentTextMap[tone]}`}
+              className={`text-2xl font-semibold tracking-normal leading-tight ${accentTextMap[effectiveTone]}`}
             >
               {displayVal}
             </span>

@@ -787,8 +787,6 @@ export function InventoryView() {
               loading={loading}
               getRowId={(item) => item.id}
               isAr={isAr}
-              searchable
-              searchPlaceholder={tr("بحث باسم الصنف أو الكود أو المستودع...", "Search item name, code, or warehouse...")}
               searchFilter={(item, q) =>
                 item.item_name.toLowerCase().includes(q) ||
                 (item.item_code || "").toLowerCase().includes(q) ||

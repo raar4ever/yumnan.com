@@ -9,6 +9,7 @@ import { PhoneInput } from "../ui/PhoneInput";
 import { LocationPinPicker } from "../ui/LocationPinPicker";
 import { SignaturePad } from "../ui/SignaturePad";
 import { DocumentUploadBox } from "../ui/DocumentUploadBox";
+import { ArabicDatePicker } from "../ui/ArabicDatePicker";
 import {
   type DependentRow,
   getExpectedDependentsCount,
@@ -869,50 +870,39 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   </div>
                 ) : (
                   <form noValidate onSubmit={handleRegister} className="space-y-5 text-xs">
-                    {/* Draft Auto-Save Notice & Progress Bar */}
-                    <div className="p-3.5 rounded-control bg-surface-muted/80 border border-line space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-ink">
-                          تقدم تعبئة الطلب: {completedSectionsCount} من 6 أقسام
+                    {/* Section Chips & Single Date Line (Item 3) */}
+                    <div className="p-3 rounded-control bg-surface-muted/80 border border-line space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-ink-soft">
+                          تاريخ التقديم: <strong className="text-ink ltr-isolate">{todayGregorian}</strong>
                         </span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-ink-muted">
-                            {draftRestored ? "تم استعادة مسودتك تلقائياً" : "يُحفظ التقدم تلقائياً كمسودة"}
-                          </span>
-                          {(regForm.full_name || regForm.national_id || regForm.email) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                localStorage.removeItem(draftKey);
-                                setRegForm(EMPTY_REG_FORM);
-                                setRegDependents([]);
-                                setRegDocs({ national_id: [], lease_contract: [], medical_report: [], other: [] });
-                                setOtpSent(false);
-                                setOtpCode("");
-                                setOtpDeliveryInfo(null);
-                                setErrorMsg(null);
-                                setSuccessMsg(null);
-                                setFieldErrors({});
-                                setErrorSummary([]);
-                                setTouchedDepIndices({});
-                                setApplicantNameTouched(false);
-                                setPinConfirmed(false);
-                                setDraftRestored(false);
-                              }}
-                              className="text-[11px] font-semibold text-danger hover:underline cursor-pointer"
-                            >
-                              مسح المسودة
-                            </button>
-                          )}
-                        </div>
+                        {(regForm.full_name || regForm.national_id || regForm.email) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              localStorage.removeItem(draftKey);
+                              setRegForm(EMPTY_REG_FORM);
+                              setRegDependents([]);
+                              setRegDocs({ national_id: [], lease_contract: [], medical_report: [], other: [] });
+                              setOtpSent(false);
+                              setOtpCode("");
+                              setOtpDeliveryInfo(null);
+                              setErrorMsg(null);
+                              setSuccessMsg(null);
+                              setFieldErrors({});
+                              setErrorSummary([]);
+                              setTouchedDepIndices({});
+                              setApplicantNameTouched(false);
+                              setPinConfirmed(false);
+                              setDraftRestored(false);
+                            }}
+                            className="text-xs font-semibold text-danger hover:underline cursor-pointer"
+                          >
+                            مسح المسودة
+                          </button>
+                        )}
                       </div>
-                      <div className="h-2 rounded-full bg-line overflow-hidden">
-                        <div
-                          className="h-full bg-brand rounded-full transition-all duration-300"
-                          style={{ width: `${Math.round((completedSectionsCount / 6) * 100)}%` }}
-                        />
-                      </div>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[10px]">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
                         {[
                           "1. الشخصية",
                           "2. الأسرة",
@@ -942,19 +932,13 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           <AlertTriangle className="w-4 h-4 shrink-0" />
                           <span>يرجى تصحيح الأخطاء التالية ({errorSummary.length}):</span>
                         </p>
-                        <ul className="list-disc ps-5 space-y-0.5 text-[11px]">
+                        <ul className="list-disc ps-5 space-y-0.5 text-xs">
                           {errorSummary.map((msg, i) => (
                             <li key={i}>{msg}</li>
                           ))}
                         </ul>
                       </div>
                     )}
-
-                    {/* Automatic Application Metadata — compact single line */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-control bg-surface-muted border border-line text-xs text-ink-soft">
-                      <span>التقديم: <strong className="text-ink">{todayHijri}</strong> · <span className="ltr-isolate">{todayGregorian}</span></span>
-                      <span className="text-brand font-semibold">رقم الطلب يصدر تلقائياً</span>
-                    </div>
 
                     {/* SECTION 1: Personal Info & Early Email OTP Verification */}
                     <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
@@ -1026,14 +1010,13 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
                         <div>
                           <label className="block font-medium text-ink-soft mb-1">تاريخ الميلاد *</label>
-                          <input
-                            type="date"
+                          <ArabicDatePicker
                             required
                             value={regForm.birth_date}
                             onChange={(e) => setRegForm({ ...regForm, birth_date: e.target.value })}
-                            className={`w-full px-3 py-2 rounded-control border bg-surface font-mono ${fieldErrors.birth_date ? "border-danger" : "border-line"}`}
+                            className={fieldErrors.birth_date ? "border-danger" : "border-line"}
                           />
-                          {fieldErrors.birth_date && <p className="text-[11px] text-danger mt-1">{fieldErrors.birth_date}</p>}
+                          {fieldErrors.birth_date && <p className="text-xs text-danger mt-1">{fieldErrors.birth_date}</p>}
                         </div>
                       </div>
 

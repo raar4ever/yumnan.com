@@ -2,6 +2,7 @@
 
 import React from "react";
 import { cn } from "../../lib/cn";
+import { ArabicDatePicker } from "./ArabicDatePicker";
 
 export const controlClass =
   "w-full h-10 px-3 rounded-control border border-line bg-surface text-sm text-ink placeholder:text-ink-muted/70 transition-colors focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:bg-surface-muted disabled:text-ink-muted";
@@ -23,19 +24,22 @@ export function Field({ label, hint, required, className, children }: FieldProps
         {required && <span className="text-danger"> *</span>}
       </span>
       {children}
-      {hint && <span className="block text-2xs text-ink-muted">{hint}</span>}
+      {hint && <span className="block text-xs text-ink-muted">{hint}</span>}
     </label>
   );
 }
 
 export function Input({ className, type, lang, dir, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  const isDate = type === "date" || type === "datetime-local";
+  if (type === "date") {
+    return <ArabicDatePicker className={className} {...props} />;
+  }
+  const isDateTime = type === "datetime-local";
   return (
     <input
       type={type}
-      lang={lang ?? (isDate ? "en-GB" : undefined)}
-      dir={dir ?? (isDate ? "ltr" : undefined)}
-      className={cn(controlClass, isDate && "font-mono tabular-nums", className)}
+      lang={lang ?? (isDateTime ? "en-GB" : undefined)}
+      dir={dir ?? (isDateTime ? "ltr" : undefined)}
+      className={cn(controlClass, isDateTime && "tabular-nums", className)}
       {...props}
     />
   );

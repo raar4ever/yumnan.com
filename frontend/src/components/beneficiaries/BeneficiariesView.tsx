@@ -250,6 +250,7 @@ export function BeneficiariesView() {
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
 
+  const [showQrBar, setShowQrBar] = useState(false);
   const [activeTab, setActiveTab] = useState<BeneficiaryTab>(() => {
     if (typeof window !== "undefined") {
       const focus = sessionStorage.getItem("yumnan_beneficiaries_focus");
@@ -863,7 +864,6 @@ export function BeneficiariesView() {
       <PageHeader
         icon={<Users className="w-5 h-5" />}
         title={t("beneficiaries.title")}
-        subtitle={t("beneficiaries.subtitle")}
         actions={
           <>
             {canCreateBeneficiary && (
@@ -874,7 +874,16 @@ export function BeneficiariesView() {
             )}
             <Button
               variant="secondary"
+              size="sm"
+              onClick={() => setShowQrBar((v) => !v)}
+            >
+              <QrCode className="w-4 h-4" />
+              <span>{showQrBar ? tr("إخفاء رابط وQR", "Hide QR") : tr("رابط التسجيل وQR", "Registration QR")}</span>
+            </Button>
+            <Button
+              variant="secondary"
               size="icon"
+              className="min-w-[40px] min-h-[40px]"
               onClick={fetchData}
               disabled={loading}
               aria-label={t("common.refresh")}
@@ -886,13 +895,14 @@ export function BeneficiariesView() {
         }
       />
 
+      {showQrBar && <BeneficiaryQuickQrBar />}
+
       {/* KPI Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           label={tr("إجمالي المستفيدين", "Total beneficiaries")}
           value={beneficiaries.length}
           loading={loading}
-          subtext={tr("ملف مسجّل", "Registered files")}
           icon={<Users className="w-5 h-5" />}
           tone="navy"
         />
@@ -900,7 +910,6 @@ export function BeneficiariesView() {
           label={tr("الملفات النشطة", "Active files")}
           value={activeBeneficiariesCount}
           loading={loading}
-          subtext={tr("نشط", "Active")}
           icon={<ShieldCheck className="w-5 h-5" />}
           tone="emerald"
         />
@@ -908,7 +917,6 @@ export function BeneficiariesView() {
           label={tr("طلبات المساعدة", "Aid requests")}
           value={aidRequests.length}
           loading={loading}
-          subtext={tr("إجمالي الطلبات", "All requests")}
           icon={<HeartHandshake className="w-5 h-5" />}
           tone="sky"
         />
@@ -916,14 +924,10 @@ export function BeneficiariesView() {
           label={tr("بانتظار القرار", "Pending review")}
           value={pendingAidCount}
           loading={loading}
-          subtext={tr("قيد المراجعة", "In review")}
           icon={<Clock className="w-5 h-5" />}
           tone="amber"
         />
       </div>
-
-      {/* Compact Registration Link & QR Card */}
-      <BeneficiaryQuickQrBar />
 
       {/* Navigation Tabs */}
       <Tabs items={tabs} value={activeTab} onChange={setActiveTab} className="w-fit" />

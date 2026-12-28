@@ -320,7 +320,8 @@ export function Sidebar({
                     key={item.id}
                     type="button"
                     aria-current={isActive ? "page" : undefined}
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.currentTarget.blur();
                       onSelectTab(item.id);
                       if (onCloseMobile) onCloseMobile();
                     }}
