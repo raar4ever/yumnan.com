@@ -1110,7 +1110,11 @@ export function BeneficiariesView() {
                   mobileRole: "badge",
                   render: (b) => {
                     const statusMeta = getBeneficiaryStatusMeta(b.status);
-                    return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+                    return (
+                      <div className="min-w-[104px] flex justify-center">
+                        <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                      </div>
+                    );
                   },
                 },
               ] as DataTableColumn<BeneficiaryItem>[]

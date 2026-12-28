@@ -541,7 +541,9 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                   <span>{tr("إعداد الجمعية", "Organization Setup")}</span>
                 </Button>
                 <Badge tone="brand" className="font-mono shrink-0 w-fit">
-                  {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
+                  <bdi dir="ltr" className="inline-block tabular-nums">
+                    {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
+                  </bdi>
                 </Badge>
               </div>
             </div>

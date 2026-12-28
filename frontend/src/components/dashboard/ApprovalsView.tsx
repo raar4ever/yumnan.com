@@ -236,13 +236,18 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
         </div>
 
         {notifications.length === 0 ? (
-          <div className="py-8 text-center text-xs text-ink-muted flex flex-col items-center gap-2">
+          <div className="py-8 text-center text-xs text-ink-muted flex flex-col items-center gap-3">
             <CheckCircle2 className="w-6 h-6 text-success" />
             <span>
               {totalPendingItems > 0
                 ? `لا توجد تنبيهات جديدة حالياً — لديك ${totalPendingItems} مهمة معلقة في البطاقات أعلاه.`
                 : "لا توجد تنبيهات أو مهام معلقة حالياً."}
             </span>
+            {onNavigate && (
+              <Button variant="secondary" size="sm" onClick={() => onNavigate(totalPendingItems > 0 ? activeQueues[0]?.target || "dashboard" : "dashboard")}>
+                <span>{totalPendingItems > 0 ? "الانتقال لأول مهمة معلقة" : "العودة للوحة المؤشرات"}</span>
+              </Button>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-line">

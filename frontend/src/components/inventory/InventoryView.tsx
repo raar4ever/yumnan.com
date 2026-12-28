@@ -1295,6 +1295,7 @@ export function InventoryView() {
                 submittingItem ||
                 !itemForm.product_id ||
                 !itemForm.warehouse_id ||
+                itemForm.current_quantity.trim() === "" ||
                 Number(itemForm.current_quantity) < 0
               }
             >
@@ -1393,11 +1394,20 @@ export function InventoryView() {
                 min="0"
                 value={itemForm.current_quantity}
                 onChange={(e) => setItemForm({ ...itemForm, current_quantity: e.target.value })}
-                className={Number(itemForm.current_quantity) < 0 ? "border-danger" : undefined}
+                className={
+                  itemForm.current_quantity.trim() !== "" && Number(itemForm.current_quantity) < 0
+                    ? "border-danger"
+                    : undefined
+                }
               />
-              {Number(itemForm.current_quantity) < 0 && (
+              {itemForm.current_quantity.trim() !== "" && Number(itemForm.current_quantity) < 0 && (
                 <span className="block text-xs font-semibold text-danger mt-1">
-                  {tr("لا يمكن إدخال كمية سالبة.", "Quantity cannot be negative.")}
+                  {tr("لا يمكن إدخال كمية سالبة (أدخل 0 أو أكثر).", "Quantity cannot be negative (enter 0 or more).")}
+                </span>
+              )}
+              {itemForm.current_quantity.trim() === "" && (
+                <span className="block text-xs text-ink-muted mt-1">
+                  {tr("أدخل الكمية الحالية (إلزامي، 0 أو أكثر).", "Enter current quantity (required, 0 or more).")}
                 </span>
               )}
             </Field>

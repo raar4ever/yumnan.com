@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+  "inline-flex items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   {
     variants: {
       variant: {
@@ -17,9 +17,9 @@ export const buttonVariants = cva(
         "danger-soft": "bg-danger-soft text-danger hover:opacity-80",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        md: "h-10 px-4 text-sm",
-        icon: "h-9 w-9 text-sm",
+        sm: "min-h-[36px] h-9 px-3 text-xs",
+        md: "min-h-[40px] h-10 px-4 text-sm",
+        icon: "min-h-[40px] min-w-[40px] h-10 w-10 text-sm",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

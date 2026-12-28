@@ -524,7 +524,10 @@ export function BeneficiaryProfileDrawer({
             <div>
               <span className="text-ink-muted block">{tr("الدخل / الإيجار الشهري", "Income / Rent")}</span>
               <span className="font-mono font-semibold text-ink">
-                <bdi dir="ltr">{Number(beneficiary.monthly_income ?? 0).toLocaleString()}</bdi> / <bdi dir="ltr">{Number(beneficiary.monthly_rent_amount ?? 0).toLocaleString()}</bdi> {tr("ر.س", "SAR")}
+                <bdi dir="ltr" className="inline-block tabular-nums">
+                  {Number(beneficiary.monthly_income ?? 0).toLocaleString()} / {Number(beneficiary.monthly_rent_amount ?? 0).toLocaleString()}
+                </bdi>{" "}
+                {tr("ر.س", "SAR")}
               </span>
             </div>
 

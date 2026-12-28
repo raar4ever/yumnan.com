@@ -71,7 +71,7 @@ export function KpiCard({
                 unicodeBidi: "isolate",
                 fontVariantNumeric: "tabular-nums",
               }}
-              className={`text-2xl font-semibold tracking-normal leading-tight ${accentTextMap[effectiveTone]}`}
+              className={`text-[clamp(1.25rem,1.08rem+0.55vw,1.625rem)] font-semibold tracking-normal leading-tight ${accentTextMap[effectiveTone]}`}
             >
               {displayVal}
             </span>

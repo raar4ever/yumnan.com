@@ -96,19 +96,12 @@ export function formatRiyadhHijri(
   }).format(d);
 }
 
-/** Format as Arabic Gregorian date in Asia/Riyadh with unified Western digits. */
+/** Format as unified DD/MM/YYYY Gregorian date in Asia/Riyadh with strictly Western digits across all browsers. */
 export function formatRiyadhGregorian(
   input: Date | string | null = new Date(),
-  monthStyle: "short" | "long" = "short"
+  _monthStyle: "short" | "long" = "short"
 ): string {
-  const d = parseRiyadhDate(input) ?? new Date();
-  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
-    timeZone: RIYADH_TIMEZONE,
-    year: "numeric",
-    month: monthStyle,
-    day: "numeric",
-    calendar: "gregory",
-  }).format(d);
+  return formatDdMmYyyy(input ?? new Date());
 }
 
 /** Format any Date or date/datetime string as DD/MM/YYYY in Asia/Riyadh (Western digits only). */

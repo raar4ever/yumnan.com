@@ -22,9 +22,11 @@ export function PageHeader({ title, subtitle, icon, actions }: PageHeaderProps) 
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold text-ink leading-[1.35] break-words">{title}</h1>
+          <h1 className="text-[clamp(1.125rem,0.95rem+0.55vw,1.5rem)] font-semibold text-ink leading-[1.35] break-words">
+            {title}
+          </h1>
           {cleanSubtitle && (
-            <p className="text-sm text-ink-muted mt-1 leading-relaxed">{cleanSubtitle}</p>
+            <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">{cleanSubtitle}</p>
           )}
         </div>
       </div>
