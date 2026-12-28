@@ -666,7 +666,8 @@ class BeneficiaryPortalController extends Controller
             ]);
         }
 
-        foreach ($dependentsInput as $depRow) {
+        $depIdDocs = $request->file('dependent_id_docs', []);
+        foreach ($dependentsInput as $idx => $depRow) {
             if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
                 continue;
             }
@@ -674,16 +675,29 @@ class BeneficiaryPortalController extends Controller
             $relEnum = match (true) {
                 in_array($relRaw, ['son', 'ابن'], true) => 'son',
                 in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
-                in_array($relRaw, ['spouse', 'زوج', 'زوجة'], true) => 'spouse',
-                in_array($relRaw, ['parent', 'أب', 'أم', 'والد', 'والدة'], true) => 'parent',
+                str_contains($relRaw, 'زوج') || in_array($relRaw, ['spouse', 'wife', 'husband'], true) => 'spouse',
+                in_array($relRaw, ['father', 'أب', 'والد'], true) => 'father',
+                in_array($relRaw, ['mother', 'أم', 'والدة'], true) => 'mother',
+                in_array($relRaw, ['parent'], true) => 'parent',
+                str_contains($relRaw, 'أخ') || str_contains($relRaw, 'أخت') || in_array($relRaw, ['sibling'], true) => 'sibling',
                 default => 'other',
             };
+            $depDocUrl = null;
+            $depDocName = null;
+            $uploadedDepDoc = is_array($depIdDocs) ? ($depIdDocs[$idx] ?? null) : null;
+            if ($uploadedDepDoc && $uploadedDepDoc->isValid()) {
+                $storedDepPath = $uploadedDepDoc->store("tenants/{$tenant->id}/beneficiaries/dependents", 'public');
+                $depDocUrl = $hostBase . '/storage/' . $storedDepPath;
+                $depDocName = $uploadedDepDoc->getClientOriginalName();
+            }
             \App\Models\BeneficiaryDependent::create([
                 'beneficiary_id' => $beneficiary->id,
                 'dependent_name' => trim((string) $depRow['full_name']),
                 'relationship' => $relEnum,
                 'national_id' => !empty($depRow['national_id']) ? trim((string) $depRow['national_id']) : null,
                 'birth_date' => !empty($depRow['birth_date']) ? $depRow['birth_date'] : null,
+                'id_document_url' => $depDocUrl,
+                'id_document_name' => $depDocName,
             ]);
         }
 

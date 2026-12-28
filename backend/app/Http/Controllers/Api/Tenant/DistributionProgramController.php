@@ -149,25 +149,37 @@ class DistributionProgramController extends Controller
     }
 
     /**
-     * List all distribution programs for the tenant.
+     * List all distribution programs for the tenant + current staff's today delivery count (Items 2, 7).
      */
     public function programs(Request $request): JsonResponse
     {
-        $tenantId = (int) $request->user()->tenant_id;
+        $user = $request->user();
+        $tenantId = (int) $user->tenant_id;
         $programs = DistributionProgram::with([
             'inventoryItem:id,item_code,item_name,current_stock,unit_of_measure,estimated_unit_value,warehouse_id',
             'warehouse:id,code,name,city',
         ])
             ->where('tenant_id', $tenantId)
+            ->orderByDesc('is_default')
             ->orderByDesc('is_active')
             ->orderBy('id')
             ->get();
 
-        return response()->json(['success' => true, 'data' => $programs]);
+        $myTodayCount = DistributionDelivery::where('tenant_id', $tenantId)
+            ->where('delivered_by_user_id', $user->id)
+            ->where('status', 'delivered')
+            ->whereDate('delivered_at', now()->toDateString())
+            ->count();
+
+        return response()->json([
+            'success' => true,
+            'data' => $programs,
+            'my_delivered_today_count' => $myTodayCount,
+        ]);
     }
 
     /**
-     * Create a new distribution program (Item 10 & 11).
+     * Create a new distribution program (Item 2, 10 & 11).
      */
     public function storeProgram(Request $request): JsonResponse
     {
@@ -183,7 +195,16 @@ class DistributionProgramController extends Controller
             'double_basket_threshold' => 'required|integer|min:1|max:30',
             'low_stock_alert_threshold' => 'nullable|integer|min:0|max:10000',
             'is_active' => 'nullable|boolean',
+            'is_default' => 'nullable|boolean',
         ]);
+
+        $setDefault = (bool) ($validated['is_default'] ?? false);
+        if (!$setDefault && !DistributionProgram::where('tenant_id', $tenantId)->where('is_default', true)->exists()) {
+            $setDefault = true;
+        }
+        if ($setDefault) {
+            DistributionProgram::where('tenant_id', $tenantId)->update(['is_default' => false]);
+        }
 
         $program = DistributionProgram::create([
             'tenant_id' => $tenantId,
@@ -196,7 +217,8 @@ class DistributionProgramController extends Controller
             'cycle_end_date' => $validated['cycle_end_date'] ?? null,
             'double_basket_threshold' => (int) $validated['double_basket_threshold'],
             'low_stock_alert_threshold' => (int) ($validated['low_stock_alert_threshold'] ?? 20),
-            'is_active' => $validated['is_active'] ?? true,
+            'is_active' => $setDefault ? true : ($validated['is_active'] ?? true),
+            'is_default' => $setDefault,
         ]);
 
         return response()->json([
@@ -225,7 +247,13 @@ class DistributionProgramController extends Controller
             'double_basket_threshold' => 'required|integer|min:1|max:30',
             'low_stock_alert_threshold' => 'nullable|integer|min:0|max:10000',
             'is_active' => 'nullable|boolean',
+            'is_default' => 'nullable|boolean',
         ]);
+
+        if (!empty($validated['is_default'])) {
+            DistributionProgram::where('tenant_id', $tenantId)->where('id', '!=', $program->id)->update(['is_default' => false]);
+            $validated['is_active'] = true;
+        }
 
         $program->update($validated);
 
@@ -233,6 +261,94 @@ class DistributionProgramController extends Controller
             'success' => true,
             'message' => 'تم تحديث برنامج التوزيع بنجاح.',
             'data' => $program->fresh(['inventoryItem:id,item_code,item_name,current_stock', 'warehouse:id,name']),
+        ]);
+    }
+
+    /**
+     * Set a distribution program as the active default program for delivery (Item 2).
+     */
+    public function setDefaultProgram(Request $request, int $id): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        $program = DistributionProgram::where('tenant_id', $tenantId)->findOrFail($id);
+
+        DB::transaction(function () use ($tenantId, $program) {
+            DistributionProgram::where('tenant_id', $tenantId)->update(['is_default' => false]);
+            $program->update(['is_default' => true, 'is_active' => true]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم تفعيل البرنامج «{$program->name}» كبرنامج التوزيع الافتراضي ({$program->period_days} يومًا).",
+            'data' => $program->fresh(['inventoryItem:id,item_code,item_name,current_stock', 'warehouse:id,name']),
+        ]);
+    }
+
+    /**
+     * Toggle active/inactive status of a distribution program (Item 2).
+     */
+    public function toggleProgram(Request $request, int $id): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        $program = DistributionProgram::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $newActive = !$program->is_active;
+        $program->update([
+            'is_active' => $newActive,
+            'is_default' => $newActive ? $program->is_default : false,
+        ]);
+
+        if (!$newActive && !DistributionProgram::where('tenant_id', $tenantId)->where('is_default', true)->exists()) {
+            $next = DistributionProgram::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('id')->first();
+            if ($next) {
+                $next->update(['is_default' => true]);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $newActive ? "تم تفعيل البرنامج «{$program->name}»." : "تم تعطيل البرنامج «{$program->name}».",
+            'data' => $program->fresh(['inventoryItem:id,item_code,item_name,current_stock', 'warehouse:id,name']),
+        ]);
+    }
+
+    /**
+     * Delete a distribution program — blocked if it has non-reversed deliveries (Item 2).
+     */
+    public function deleteProgram(Request $request, int $id): JsonResponse
+    {
+        $tenantId = (int) $request->user()->tenant_id;
+        $program = DistributionProgram::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $hasActiveDeliveries = DistributionDelivery::where('tenant_id', $tenantId)
+            ->where('program_id', $program->id)
+            ->where('status', 'delivered')
+            ->exists();
+
+        if ($hasActiveDeliveries) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن حذف برنامج لديه تسليمات غير معكوسة. يمكنك تعطيله أو عكس تسليماته أولاً.',
+            ], 422);
+        }
+
+        $name = $program->name;
+        DB::transaction(function () use ($tenantId, $program) {
+            DistributionBlockedAttempt::where('tenant_id', $tenantId)->where('program_id', $program->id)->delete();
+            DistributionDelivery::where('tenant_id', $tenantId)->where('program_id', $program->id)->delete();
+            $program->delete();
+
+            if (!DistributionProgram::where('tenant_id', $tenantId)->where('is_default', true)->exists()) {
+                $next = DistributionProgram::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('id')->first();
+                if ($next) {
+                    $next->update(['is_default' => true]);
+                }
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم حذف برنامج التوزيع «{$name}» بنجاح.",
         ]);
     }
 
@@ -250,7 +366,7 @@ class DistributionProgramController extends Controller
         $programId = $request->input('program_id') ?: $request->query('program_id');
         $program = $programId
             ? DistributionProgram::with(['inventoryItem', 'warehouse'])->where('tenant_id', $tenantId)->find($programId)
-            : DistributionProgram::with(['inventoryItem', 'warehouse'])->where('tenant_id', $tenantId)->where('is_active', true)->orderBy('id')->first();
+            : DistributionProgram::with(['inventoryItem', 'warehouse'])->where('tenant_id', $tenantId)->where('is_active', true)->orderByDesc('is_default')->orderBy('id')->first();
 
         if (!$program) {
             return response()->json(['success' => false, 'message' => 'لا يوجد برنامج توزيع مفعّل. يرجى إعداد برنامج توزيع أولاً.'], 422);
@@ -445,7 +561,7 @@ class DistributionProgramController extends Controller
 
             $program = !empty($validated['program_id'])
                 ? DistributionProgram::where('tenant_id', $tenantId)->findOrFail($validated['program_id'])
-                : DistributionProgram::where('tenant_id', $tenantId)->where('is_active', true)->orderBy('id')->first();
+                : DistributionProgram::where('tenant_id', $tenantId)->where('is_active', true)->orderByDesc('is_default')->orderBy('id')->first();
 
             if (!$program || !$program->inventory_item_id) {
                 return response()->json(['success' => false, 'message' => 'برنامج التوزيع غير مكتمل الإعداد.'], 422);
@@ -694,10 +810,17 @@ class DistributionProgramController extends Controller
                 );
             } catch (\Throwable) {}
 
+            $myTodayCount = DistributionDelivery::where('tenant_id', $tenantId)
+                ->where('delivered_by_user_id', $user->id)
+                ->where('status', 'delivered')
+                ->whereDate('delivered_at', now()->toDateString())
+                ->count();
+
             return response()->json([
                 'success' => true,
                 'message' => 'تم عكس التسليم وإعادة المخزون والقيد والاستحقاق بنجاح.',
                 'data' => $delivery->fresh(),
+                'my_delivered_today_count' => $myTodayCount,
             ]);
         });
     }
@@ -714,6 +837,7 @@ class DistributionProgramController extends Controller
 
         $programs = DistributionProgram::with(['inventoryItem', 'warehouse'])
             ->where('tenant_id', $tenantId)
+            ->orderByDesc('is_default')
             ->orderByDesc('is_active')
             ->orderBy('id')
             ->get();

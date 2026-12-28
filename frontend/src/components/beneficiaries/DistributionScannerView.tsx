@@ -88,8 +88,9 @@ export function DistributionScannerView() {
   const [reverseReason, setReverseReason] = useState("");
   const [reversing, setReversing] = useState(false);
 
-  // Programs CRUD
+  // Programs CRUD & active delivery program selection (Item 2)
   const [programs, setPrograms] = useState<any[]>([]);
+  const [activeDeliveryProgramId, setActiveDeliveryProgramId] = useState<string>("");
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [programDrawerOpen, setProgramDrawerOpen] = useState(false);
   const [editingProgramId, setEditingProgramId] = useState<number | null>(null);
@@ -120,11 +121,18 @@ export function DistributionScannerView() {
       );
       if (res?.data) {
         setDashData(res.data);
-        setPrograms(res.data.programs || []);
+        const progsList: any[] = res.data.programs || [];
+        setPrograms(progsList);
+        setActiveDeliveryProgramId((prev) => {
+          const activeProgs = progsList.filter((p) => p.is_active);
+          if (prev && activeProgs.some((p) => String(p.id) === prev)) return prev;
+          const def = activeProgs.find((p) => p.is_default) || activeProgs[0] || progsList[0];
+          return def ? String(def.id) : "";
+        });
         const myStaff = (res.data.monitoring?.by_staff_today || []).find(
           (s: any) => s.staff_name === user?.name
         );
-        if (myStaff) setDeliveredToday(Number(myStaff.deliveries_count) || 0);
+        setDeliveredToday(myStaff ? Number(myStaff.deliveries_count) || 0 : 0);
       }
     } catch {
       // ignore
@@ -163,9 +171,11 @@ export function DistributionScannerView() {
     setOverrideReason("");
     setBusy(true);
     try {
+      const payload: Record<string, any> = { query: trimmed };
+      if (activeDeliveryProgramId) payload.program_id = Number(activeDeliveryProgramId);
       const res = await apiRequest<{ success?: boolean; data?: any }>("/tenant/distribution/verify", {
         method: "POST",
-        body: JSON.stringify({ query: trimmed }),
+        body: JSON.stringify(payload),
       });
       if (res?.data) {
         setVerifyResult(res.data);
@@ -181,7 +191,7 @@ export function DistributionScannerView() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [activeDeliveryProgramId]);
 
   const handleCameraDetected = useCallback(
     (code: string) => {
@@ -252,13 +262,16 @@ export function DistributionScannerView() {
     setReversing(true);
     setFeedback(null);
     try {
-      const res = await apiRequest<{ message?: string }>(
+      const res = await apiRequest<{ message?: string; my_delivered_today_count?: number }>(
         `/tenant/distribution/deliveries/${reverseTarget.id}/reverse`,
         {
           method: "POST",
           body: JSON.stringify({ reason: reverseReason.trim() }),
         }
       );
+      if (typeof res?.my_delivered_today_count === "number") {
+        setDeliveredToday(res.my_delivered_today_count);
+      }
       setFeedback({ ok: true, text: res?.message || "تم عكس التسليم بنجاح." });
       setReverseTarget(null);
       setReverseReason("");
@@ -270,6 +283,59 @@ export function DistributionScannerView() {
       });
     } finally {
       setReversing(false);
+    }
+  };
+
+  const handleSetDefaultProgram = async (progId: number) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string }>(`/tenant/distribution/programs/${progId}/set-default`, {
+        method: "POST",
+      });
+      setActiveDeliveryProgramId(String(progId));
+      setFilterProgramId(String(progId));
+      await loadDashboard();
+      setFeedback({ ok: true, text: res?.message || "تم تفعيل البرنامج كافتراضي للتسليم." });
+    } catch (err: unknown) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "تعذّر تفعيل البرنامج." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleProgram = async (progId: number) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string }>(`/tenant/distribution/programs/${progId}/toggle`, {
+        method: "POST",
+      });
+      await loadDashboard();
+      setFeedback({ ok: true, text: res?.message || "تم تحديث حالة البرنامج." });
+    } catch (err: unknown) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "تعذّر تحديث حالة البرنامج." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteProgram = async (prog: any) => {
+    if (!window.confirm(`هل أنت متأكد من حذف برنامج التوزيع «${prog.name}»؟`)) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await apiRequest<{ message?: string }>(`/tenant/distribution/programs/${prog.id}`, {
+        method: "DELETE",
+      });
+      if (activeDeliveryProgramId === String(prog.id)) setActiveDeliveryProgramId("");
+      if (filterProgramId === String(prog.id)) setFilterProgramId("");
+      await loadDashboard();
+      setFeedback({ ok: true, text: res?.message || "تم حذف البرنامج بنجاح." });
+    } catch (err: unknown) {
+      setFeedback({ ok: false, text: err instanceof Error ? err.message : "تعذّر حذف البرنامج." });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -355,15 +421,38 @@ export function DistributionScannerView() {
       {activeTab === "deliver" && (
         <div className="max-w-2xl mx-auto space-y-4">
           <SurfaceCard className="space-y-4">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-brand" />
                 <h2 className="text-sm font-bold text-ink">الخطوة 1: التحقق من العائلة</h2>
               </div>
-              {dashData?.active_program && (
-                <Badge tone="neutral" className="text-[11px]">
-                  {dashData.active_program.name}
-                </Badge>
+              {programs.filter((p) => p.is_active).length > 1 ? (
+                <select
+                  aria-label="برنامج التوزيع النشط"
+                  value={activeDeliveryProgramId}
+                  onChange={(e) => {
+                    setActiveDeliveryProgramId(e.target.value);
+                    setVerifyResult(null);
+                  }}
+                  className="h-8 px-2.5 rounded-control border border-line bg-surface-muted text-xs font-semibold text-ink focus:outline-none focus:border-brand"
+                >
+                  {programs
+                    .filter((p) => p.is_active)
+                    .map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {p.name} ({p.period_days} يوم){p.is_default ? " — افتراضي" : ""}
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                programs.find((p) => String(p.id) === activeDeliveryProgramId || p.is_active) && (
+                  <Badge tone="neutral" className="text-[11px]">
+                    {(() => {
+                      const ap = programs.find((p) => String(p.id) === activeDeliveryProgramId) || programs.find((p) => p.is_active);
+                      return `${ap.name} (${ap.period_days} يوم)`;
+                    })()}
+                  </Badge>
+                )
               )}
             </div>
 
@@ -909,7 +998,10 @@ export function DistributionScannerView() {
                       المنتج: {p.inventory_item?.item_name || "—"} · المستودع: {p.warehouse?.name || "—"}
                     </p>
                   </div>
-                  <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "نشط" : "متوقف"}</Badge>
+                  <div className="flex items-center gap-1.5">
+                    {p.is_default && <Badge tone="brand">افتراضي للتسليم</Badge>}
+                    <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "نشط" : "معطّل"}</Badge>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-2.5 rounded-control bg-surface-muted border border-line">
                   <div>
@@ -925,7 +1017,25 @@ export function DistributionScannerView() {
                     <span className="font-semibold text-ink">أكبر من {p.double_basket_threshold} أفراد ← سلتان</span>
                   </div>
                 </div>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  {!p.is_default && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => handleSetDefaultProgram(p.id)}
+                    >
+                      تفعيل للتسليم
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => handleToggleProgram(p.id)}
+                  >
+                    {p.is_active ? "تعطيل" : "تفعيل"}
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -946,7 +1056,15 @@ export function DistributionScannerView() {
                       setProgramDrawerOpen(true);
                     }}
                   >
-                    تعديل الإعدادات
+                    تعديل
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => handleDeleteProgram(p)}
+                  >
+                    حذف
                   </Button>
                 </div>
               </SurfaceCard>

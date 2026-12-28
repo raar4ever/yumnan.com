@@ -112,23 +112,38 @@ class BeneficiaryPickupController extends Controller
             'relationship' => 'required|string|max:80',
             'national_id' => 'nullable|string|max:20',
             'birth_date' => 'nullable|date',
+            'id_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
         ]);
 
         $relRaw = mb_strtolower(trim($validated['relationship']));
         $relEnum = match (true) {
             in_array($relRaw, ['son', 'ابن'], true) => 'son',
             in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
-            in_array($relRaw, ['spouse', 'زوج', 'زوجة'], true) => 'spouse',
-            in_array($relRaw, ['parent', 'أب', 'أم', 'والد', 'والدة'], true) => 'parent',
+            str_contains($relRaw, 'زوج') || in_array($relRaw, ['spouse', 'wife', 'husband'], true) => 'spouse',
+            in_array($relRaw, ['father', 'أب', 'والد'], true) => 'father',
+            in_array($relRaw, ['mother', 'أم', 'والدة'], true) => 'mother',
+            in_array($relRaw, ['parent'], true) => 'parent',
+            str_contains($relRaw, 'أخ') || str_contains($relRaw, 'أخت') || in_array($relRaw, ['sibling'], true) => 'sibling',
             default => 'other',
         };
+
+        $docUrl = null;
+        $docName = null;
+        if ($request->hasFile('id_document') && $request->file('id_document')->isValid()) {
+            $hostBase = rtrim($request->getSchemeAndHttpHost() ?: (string) config('app.url'), '/');
+            $storedPath = $request->file('id_document')->store("tenants/{$tenantId}/beneficiaries/dependents", 'public');
+            $docUrl = $hostBase . '/storage/' . $storedPath;
+            $docName = $request->file('id_document')->getClientOriginalName();
+        }
 
         $dep = BeneficiaryDependent::create([
             'beneficiary_id' => $beneficiary->id,
             'dependent_name' => trim($validated['full_name']),
             'relationship' => $relEnum,
-            'national_id' => $validated['national_id'] ?? null,
-            'birth_date' => $validated['birth_date'] ?? null,
+            'national_id' => !empty($validated['national_id']) ? trim((string) $validated['national_id']) : null,
+            'birth_date' => !empty($validated['birth_date']) ? $validated['birth_date'] : null,
+            'id_document_url' => $docUrl,
+            'id_document_name' => $docName,
         ]);
 
         $depCount = $beneficiary->dependents()->count();

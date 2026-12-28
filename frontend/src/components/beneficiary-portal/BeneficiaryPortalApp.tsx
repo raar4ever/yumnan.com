@@ -191,6 +191,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     other: [],
   });
   const [regDependents, setRegDependents] = useState<DependentRow[]>([]);
+  const [regDepDocs, setRegDepDocs] = useState<Record<number, File | null>>({});
 
   // Restore saved draft from localStorage once on mount
   useEffect(() => {
@@ -452,9 +453,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     if (regForm.monthly_income === "") addErr("monthly_income", "يرجى إدخال الدخل الشهري (أو 0 إن لم يوجد).");
     if (!regForm.requested_aid_type) addErr("requested_aid_type", "يرجى اختيار نوع المساعدة المطلوبة.");
     if (regDocs.national_id.length === 0) addErr("doc_national_id", "يرجى إرفاق صورة الهوية الوطنية أو الإقامة (مستند إلزامي).");
-    if (regForm.housing_type === "rented" && regDocs.lease_contract.length === 0) {
-      addErr("doc_lease_contract", "يرجى إرفاق عقد الإيجار عند اختيار نوع السكن «إيجار».");
-    }
     if (!regForm.declaration_accepted) addErr("declaration_accepted", "يرجى الموافقة على الإقرار الإلزامي بصحة البيانات.");
     if (!regForm.applicant_signature) addErr("applicant_signature", "يرجى التوقيع الإلكتروني قبل إرسال الطلب.");
 
@@ -515,6 +513,11 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
       if (validDeps.length > 0) {
         fd.append("dependents", JSON.stringify(validDeps));
       }
+      regDependents.forEach((d, idx) => {
+        if (d.full_name.trim() !== "" && regDepDocs[idx]) {
+          fd.append(`dependent_id_docs[${idx}]`, regDepDocs[idx] as File);
+        }
+      });
       regDocs.national_id.forEach((f) => fd.append("doc_national_id[]", f));
       regDocs.lease_contract.forEach((f) => fd.append("doc_lease_contract[]", f));
       regDocs.medical_report.forEach((f) => fd.append("doc_medical_report[]", f));
@@ -1293,6 +1296,33 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
+                                  <div className="sm:col-span-12 flex items-center gap-2">
+                                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control border border-dashed border-line bg-surface text-[11px] text-ink-soft hover:border-brand cursor-pointer">
+                                      <span>
+                                        {regDepDocs[idx]
+                                          ? `هوية مرفقة: ${regDepDocs[idx]?.name}`
+                                          : `إرفاق هوية الفرد #${idx + 1} (اختياري)`}
+                                      </span>
+                                      <input
+                                        type="file"
+                                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0] || null;
+                                          setRegDepDocs((prev) => ({ ...prev, [idx]: f }));
+                                        }}
+                                        className="hidden"
+                                      />
+                                    </label>
+                                    {regDepDocs[idx] && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setRegDepDocs((prev) => ({ ...prev, [idx]: null }))}
+                                        className="text-[11px] text-danger hover:underline cursor-pointer"
+                                      >
+                                        إزالة
+                                      </button>
+                                    )}
+                                  </div>
                                 </div>
                                 {showDepErr && (
                                   <p className="text-[11px] font-medium text-danger">
@@ -1483,8 +1513,8 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           error={fieldErrors.doc_national_id}
                         />
                         <DocumentUploadBox
-                          label="عقد الإيجار"
-                          required={regForm.housing_type === "rented"}
+                          label="عقد الإيجار (اختياري)"
+                          required={false}
                           files={regDocs.lease_contract}
                           onChange={(files) => setRegDocs((prev) => ({ ...prev, lease_contract: files }))}
                           error={fieldErrors.doc_lease_contract}

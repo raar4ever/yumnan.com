@@ -162,6 +162,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/beneficiaries', [BeneficiaryController::class, 'index']);
                 Route::post('/beneficiaries', [BeneficiaryController::class, 'store']);
                 Route::put('/beneficiaries/{id}', [BeneficiaryController::class, 'update']);
+                Route::delete('/beneficiaries/{id}', [BeneficiaryController::class, 'destroy']);
                 Route::post('/beneficiaries/{id}/attachments', [BeneficiaryController::class, 'uploadAttachment']);
                 Route::get('/beneficiaries/{id}/timeline', [BeneficiaryController::class, 'timeline']);
                 Route::put('/beneficiaries/{id}/status', [BeneficiaryPickupController::class, 'updateStatus']);
@@ -186,6 +187,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('/distribution/programs', [DistributionProgramController::class, 'programs']);
                 Route::post('/distribution/programs', [DistributionProgramController::class, 'storeProgram']);
                 Route::put('/distribution/programs/{id}', [DistributionProgramController::class, 'updateProgram']);
+                Route::post('/distribution/programs/{id}/set-default', [DistributionProgramController::class, 'setDefaultProgram']);
+                Route::post('/distribution/programs/{id}/toggle', [DistributionProgramController::class, 'toggleProgram']);
+                Route::delete('/distribution/programs/{id}', [DistributionProgramController::class, 'deleteProgram']);
                 Route::post('/distribution/verify', [DistributionProgramController::class, 'verify']);
                 Route::post('/distribution/deliver', [DistributionProgramController::class, 'deliver']);
                 Route::post('/distribution/deliveries/{id}/reverse', [DistributionProgramController::class, 'reverse']);

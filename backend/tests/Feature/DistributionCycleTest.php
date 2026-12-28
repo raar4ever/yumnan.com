@@ -240,4 +240,141 @@ class DistributionCycleTest extends TestCase
             ->assertJsonPath('data.coverage.remaining_need_baskets', 1)
             ->assertJsonPath('data.coverage.has_deficit', false);
     }
+
+    public function test_program_15_day_default_family_delete_dependents_and_supervisor_override(): void
+    {
+        $rand = rand(1000, 9999);
+        $tenant = Tenant::create([
+            'ngo_name' => "جمعية اختبار متكامل {$rand}",
+            'license_number' => "NCNP-DIST2-{$rand}",
+            'domain_subdomain' => "dist2-test-{$rand}",
+            'subscription_status' => 'active',
+            'is_activated' => true,
+            'is_demo' => true,
+            'subscription_start_at' => now()->subDay(),
+            'subscription_end_at' => now()->addYear(),
+        ]);
+
+        RolePermissionService::ensureTenantSpatieSetup($tenant->id);
+
+        $admin = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'مدير الجمعية',
+            'email' => "admin-d2-{$rand}@test.local",
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'admin',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($admin);
+
+        $distributor = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'مندوب ميداني فعلي',
+            'email' => "dist-d2-{$rand}@test.local",
+            'password' => bcrypt('Secret123!'),
+            'user_type' => 'distributor',
+            'is_active' => true,
+        ]);
+        RolePermissionService::syncUserRole($distributor);
+
+        // Items 4, 5, 6: Create family with spouse + son dependents (NO lease contract, NO dependent ID docs) -> 201, zero 500!
+        $famRes = $this->actingAs($admin)->postJson('/api/v1/tenant/beneficiaries', [
+            'full_name' => 'رب أسرة مع زوجة وابن',
+            'national_id' => '1099887760',
+            'email' => "fam-{$rand}@test.local",
+            'phone' => '0551112233',
+            'birth_date' => '1990-01-01',
+            'housing_type' => 'rented', // rented WITHOUT lease contract must pass!
+            'marital_status' => 'married',
+            'sons_count' => 1,
+            'daughters_count' => 0,
+            'family_members_count' => 3,
+            'monthly_income' => 2000,
+            'social_status_category' => 'impoverished',
+            'dependents' => [
+                ['full_name' => 'زوجة المستفيد', 'relationship' => 'spouse', 'national_id' => ''],
+                ['full_name' => 'ابن المستفيد', 'relationship' => 'son', 'national_id' => ''],
+            ],
+        ])->assertStatus(201);
+
+        $benId = $famRes->json('data.id');
+        $ben = Beneficiary::with('dependents')->findOrFail($benId);
+        $this->assertCount(2, $ben->dependents);
+        $this->assertSame('spouse', $ben->dependents->first()->relationship);
+
+        // Item 2: Create 30-day program + 15-day program, set 15-day as default, verify uses 15 days!
+        $warehouse = Warehouse::create(['tenant_id' => $tenant->id, 'name' => 'المستودع الرئيسي', 'is_active' => true]);
+        $item = InventoryItem::create([
+            'tenant_id' => $tenant->id,
+            'warehouse_id' => $warehouse->id,
+            'item_code' => "BSK2-{$rand}",
+            'item_name' => 'سلة غذائية',
+            'category' => 'food_basket',
+            'unit_of_measure' => 'سلة',
+            'current_stock' => 20,
+            'unit_cost' => 100,
+            'reorder_level' => 5,
+            'warehouse_location' => $warehouse->name,
+        ]);
+
+        $p30 = DistributionProgram::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'برنامج 30 يوم',
+            'inventory_item_id' => $item->id,
+            'warehouse_id' => $warehouse->id,
+            'period_days' => 30,
+            'period_mode' => 'rolling_from_last',
+            'double_basket_threshold' => 5,
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        $p15Res = $this->actingAs($admin)->postJson('/api/v1/tenant/distribution/programs', [
+            'name' => 'برنامج 15 يوم',
+            'inventory_item_id' => $item->id,
+            'warehouse_id' => $warehouse->id,
+            'period_days' => 15,
+            'period_mode' => 'rolling_from_last',
+            'double_basket_threshold' => 5,
+            'is_active' => true,
+        ])->assertStatus(201);
+        $p15Id = $p15Res->json('data.id');
+
+        $this->actingAs($admin)->postJson("/api/v1/tenant/distribution/programs/{$p15Id}/set-default")->assertOk();
+
+        // Verify without passing program_id -> must pick 15-day default!
+        $this->actingAs($distributor)->postJson('/api/v1/tenant/distribution/verify', [
+            'query' => $ben->file_number,
+        ])->assertOk()
+            ->assertJsonPath('data.program.id', $p15Id)
+            ->assertJsonPath('data.program.period_days', 15);
+
+        // Item 8: Supervisor override delivery for non-registered recipient -> recorded & appears in dashboard alerts
+        $ovrRes = $this->actingAs($admin)->postJson('/api/v1/tenant/distribution/deliver', [
+            'beneficiary_id' => $ben->id,
+            'program_id' => $p15Id,
+            'recipient_name' => 'جار العائلة المفوض',
+            'recipient_relation' => 'استثناء مشرف',
+            'is_supervisor_override' => true,
+            'override_reason' => 'رب الأسرة منوّم بالمستشفى',
+        ])->assertStatus(201);
+        $deliveryId = $ovrRes->json('data.delivery.id');
+
+        $this->actingAs($admin)->getJson("/api/v1/tenant/distribution/dashboard?program_id={$p15Id}")
+            ->assertOk()
+            ->assertJsonPath('data.alerts.supervisor_overrides_count', 1);
+
+        // Item 3: Family delete blocked for distributor (403) and blocked for manager while active delivery exists (422)
+        $this->actingAs($distributor)->deleteJson("/api/v1/tenant/beneficiaries/{$ben->id}")->assertStatus(403);
+        $this->actingAs($admin)->deleteJson("/api/v1/tenant/beneficiaries/{$ben->id}")->assertStatus(422);
+
+        // Reverse delivery -> counter drops to 0 (Item 7), then family & program can be cleanly deleted (Items 2 & 3)
+        $this->actingAs($admin)->postJson("/api/v1/tenant/distribution/deliveries/{$deliveryId}/reverse", [
+            'reason' => 'تجربة العكس قبل الحذف',
+        ])->assertOk()
+            ->assertJsonPath('my_delivered_today_count', 0);
+
+        $this->actingAs($admin)->deleteJson("/api/v1/tenant/beneficiaries/{$ben->id}")->assertOk();
+        $this->actingAs($admin)->deleteJson("/api/v1/tenant/distribution/programs/{$p15Id}")->assertOk();
+    }
 }

@@ -18,6 +18,7 @@ class DistributionProgram extends Model
         'double_basket_threshold',
         'low_stock_alert_threshold',
         'is_active',
+        'is_default',
     ];
 
     protected $casts = [
@@ -25,6 +26,7 @@ class DistributionProgram extends Model
         'double_basket_threshold' => 'integer',
         'low_stock_alert_threshold' => 'integer',
         'is_active' => 'boolean',
+        'is_default' => 'boolean',
         'cycle_start_date' => 'date:Y-m-d',
         'cycle_end_date' => 'date:Y-m-d',
     ];

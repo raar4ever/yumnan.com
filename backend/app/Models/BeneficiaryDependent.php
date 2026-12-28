@@ -13,13 +13,15 @@ class BeneficiaryDependent extends Model
         'beneficiary_id',
         'dependent_name',
         'national_id',
+        'id_document_url',
+        'id_document_name',
         'relationship',
         'birth_date',
         'has_disability',
     ];
 
     protected $casts = [
-        'birth_date' => 'date',
+        'birth_date' => 'date:Y-m-d',
         'has_disability' => 'boolean',
     ];
 

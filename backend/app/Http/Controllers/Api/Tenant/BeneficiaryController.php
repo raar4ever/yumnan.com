@@ -296,89 +296,185 @@ class BeneficiaryController extends Controller
             }
         }
 
-        $beneficiary = Beneficiary::create(array_merge($validated, [
-            'tenant_id' => $tenantId,
-            'file_number' => $fileNumber,
-            'application_number' => $applicationNumber,
-            'application_date_gregorian' => $now->toDateString(),
-            'application_date_hijri' => $hijriDate,
-            'is_social_security_registered' => filter_var($validated['is_social_security_registered'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'sons_count' => $sonsCount,
-            'daughters_count' => $daughtersCount,
-            'family_members_count' => $familyCount,
-            'monthly_expenses' => $monthlyExpenses,
-            'monthly_rent_amount' => $monthlyRent,
-            'location_lat' => $lat,
-            'location_lng' => $lng,
-            'location_map_url' => $locationMapUrl,
-            'declaration_accepted' => $declarationAccepted,
-            'declaration_accepted_at' => $declarationAccepted ? $now : null,
-            'applicant_name' => !empty($validated['applicant_name']) ? trim($validated['applicant_name']) : trim($validated['full_name']),
-            'received_at' => $now,
-            'card_code' => $cardCode,
-            'poverty_line_gap' => $gap,
-            'status' => 'active',
-            'attachments_json' => count($attachments) > 0 ? $attachments : null,
-        ]));
-
-        $dependentsInput = is_array($validated['dependents'] ?? null) ? $validated['dependents'] : [];
-        foreach ($dependentsInput as $depRow) {
-            if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
-                continue;
-            }
-            $relRaw = mb_strtolower(trim((string) ($depRow['relationship'] ?? 'other')));
-            $relEnum = match (true) {
-                in_array($relRaw, ['son', 'ابن'], true) => 'son',
-                in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
-                in_array($relRaw, ['spouse', 'زوج', 'زوجة'], true) => 'spouse',
-                in_array($relRaw, ['parent', 'أب', 'أم', 'والد', 'والدة'], true) => 'parent',
-                default => 'other',
-            };
-            \App\Models\BeneficiaryDependent::create([
-                'beneficiary_id' => $beneficiary->id,
-                'dependent_name' => trim((string) $depRow['full_name']),
-                'relationship' => $relEnum,
-                'national_id' => !empty($depRow['national_id']) ? trim((string) $depRow['national_id']) : null,
-            ]);
-        }
-
-        if (!empty($validated['requested_aid_type'])) {
-            $aidMap = [
-                'food_basket' => 'food_basket',
-                'financial_cash' => 'financial_cash',
-                'rent_relief' => 'rent_relief',
-                'medical_support' => 'medical_support',
-                'educational' => 'educational',
-                'emergency' => 'emergency',
-                'other' => 'financial_cash',
-            ];
-            $mappedAid = $aidMap[$validated['requested_aid_type']] ?? 'food_basket';
-            $aidSeq = AidRequest::where('tenant_id', $tenantId)->count() + 1;
-            do {
-                $aidNo = 'AID-' . date('Y') . '-' . str_pad((string) $aidSeq, 4, '0', STR_PAD_LEFT);
-                $aidSeq++;
-            } while (AidRequest::where('tenant_id', $tenantId)->where('request_number', $aidNo)->exists());
-
-            AidRequest::create([
+        $beneficiary = DB::transaction(function () use (
+            $validated, $tenantId, $fileNumber, $applicationNumber, $now, $hijriDate,
+            $sonsCount, $daughtersCount, $familyCount, $monthlyExpenses, $monthlyRent,
+            $lat, $lng, $locationMapUrl, $declarationAccepted, $cardCode, $gap,
+            $attachments, $request, $hostBase
+        ) {
+            $beneficiary = Beneficiary::create(array_merge($validated, [
                 'tenant_id' => $tenantId,
-                'beneficiary_id' => $beneficiary->id,
-                'request_number' => $aidNo,
-                'aid_type' => $mappedAid,
-                'requested_amount' => $mappedAid === 'rent_relief' && $monthlyRent > 0 ? $monthlyRent : 0,
-                'recommended_amount' => 0,
-                'disbursed_amount' => 0,
-                'status' => 'committee_review',
-                'research_report' => $validated['requested_aid_type'] === 'other' && !empty($validated['requested_aid_other_details'])
-                    ? "طلب مساعدة (أخرى: {$validated['requested_aid_other_details']}) — طلب رقم {$applicationNumber}"
-                    : "طلب مساعدة مرتبط بتسجيل المستفيد رقم {$applicationNumber}",
-            ]);
-        }
+                'file_number' => $fileNumber,
+                'application_number' => $applicationNumber,
+                'application_date_gregorian' => $now->toDateString(),
+                'application_date_hijri' => $hijriDate,
+                'is_social_security_registered' => filter_var($validated['is_social_security_registered'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'sons_count' => $sonsCount,
+                'daughters_count' => $daughtersCount,
+                'family_members_count' => $familyCount,
+                'monthly_expenses' => $monthlyExpenses,
+                'monthly_rent_amount' => $monthlyRent,
+                'location_lat' => $lat,
+                'location_lng' => $lng,
+                'location_map_url' => $locationMapUrl,
+                'declaration_accepted' => $declarationAccepted,
+                'declaration_accepted_at' => $declarationAccepted ? $now : null,
+                'applicant_name' => !empty($validated['applicant_name']) ? trim($validated['applicant_name']) : trim($validated['full_name']),
+                'received_at' => $now,
+                'card_code' => $cardCode,
+                'poverty_line_gap' => $gap,
+                'status' => 'active',
+                'attachments_json' => count($attachments) > 0 ? $attachments : null,
+            ]));
+
+            $dependentsInput = is_array($validated['dependents'] ?? null) ? $validated['dependents'] : [];
+            $depIdDocs = $request->file('dependent_id_docs', []);
+            foreach ($dependentsInput as $idx => $depRow) {
+                if (empty(trim((string) ($depRow['full_name'] ?? '')))) {
+                    continue;
+                }
+                $relRaw = mb_strtolower(trim((string) ($depRow['relationship'] ?? 'other')));
+                $relEnum = match (true) {
+                    in_array($relRaw, ['son', 'ابن'], true) => 'son',
+                    in_array($relRaw, ['daughter', 'ابنة', 'بنت'], true) => 'daughter',
+                    str_contains($relRaw, 'زوج') || in_array($relRaw, ['spouse', 'wife', 'husband'], true) => 'spouse',
+                    in_array($relRaw, ['father', 'أب', 'والد'], true) => 'father',
+                    in_array($relRaw, ['mother', 'أم', 'والدة'], true) => 'mother',
+                    in_array($relRaw, ['parent'], true) => 'parent',
+                    str_contains($relRaw, 'أخ') || str_contains($relRaw, 'أخت') || in_array($relRaw, ['sibling'], true) => 'sibling',
+                    default => 'other',
+                };
+                $depDocUrl = null;
+                $depDocName = null;
+                $uploadedDepDoc = is_array($depIdDocs) ? ($depIdDocs[$idx] ?? null) : null;
+                if ($uploadedDepDoc && $uploadedDepDoc->isValid()) {
+                    $storedDepPath = $uploadedDepDoc->store("tenants/{$tenantId}/beneficiaries/dependents", 'public');
+                    $depDocUrl = $hostBase . '/storage/' . $storedDepPath;
+                    $depDocName = $uploadedDepDoc->getClientOriginalName();
+                }
+                \App\Models\BeneficiaryDependent::create([
+                    'beneficiary_id' => $beneficiary->id,
+                    'dependent_name' => trim((string) $depRow['full_name']),
+                    'relationship' => $relEnum,
+                    'national_id' => !empty($depRow['national_id']) ? trim((string) $depRow['national_id']) : null,
+                    'birth_date' => !empty($depRow['birth_date']) ? $depRow['birth_date'] : null,
+                    'id_document_url' => $depDocUrl,
+                    'id_document_name' => $depDocName,
+                ]);
+            }
+
+            if (!empty($validated['requested_aid_type'])) {
+                $aidMap = [
+                    'food_basket' => 'food_basket',
+                    'financial_cash' => 'financial_cash',
+                    'rent_relief' => 'rent_relief',
+                    'medical_support' => 'medical_support',
+                    'educational' => 'educational',
+                    'emergency' => 'emergency',
+                    'other' => 'financial_cash',
+                ];
+                $mappedAid = $aidMap[$validated['requested_aid_type']] ?? 'food_basket';
+                $aidSeq = AidRequest::where('tenant_id', $tenantId)->count() + 1;
+                do {
+                    $aidNo = 'AID-' . date('Y') . '-' . str_pad((string) $aidSeq, 4, '0', STR_PAD_LEFT);
+                    $aidSeq++;
+                } while (AidRequest::where('tenant_id', $tenantId)->where('request_number', $aidNo)->exists());
+
+                AidRequest::create([
+                    'tenant_id' => $tenantId,
+                    'beneficiary_id' => $beneficiary->id,
+                    'request_number' => $aidNo,
+                    'aid_type' => $mappedAid,
+                    'requested_amount' => $mappedAid === 'rent_relief' && $monthlyRent > 0 ? $monthlyRent : 0,
+                    'recommended_amount' => 0,
+                    'disbursed_amount' => 0,
+                    'status' => 'committee_review',
+                    'research_report' => $validated['requested_aid_type'] === 'other' && !empty($validated['requested_aid_other_details'])
+                        ? "طلب مساعدة (أخرى: {$validated['requested_aid_other_details']}) — طلب رقم {$applicationNumber}"
+                        : "طلب مساعدة مرتبط بتسجيل المستفيد رقم {$applicationNumber}",
+                ]);
+            }
+
+            return $beneficiary;
+        });
 
         return response()->json([
             'success' => true,
-            'message' => "تم تسجيل ملف المستفيد ({$fileNumber}) وطلب رقم ({$applicationNumber}) بنجاح.",
-            'data' => $beneficiary,
+            'message' => "تم تسجيل ملف العائلة ({$fileNumber}) وطلب رقم ({$applicationNumber}) بنجاح.",
+            'data' => $beneficiary->load('dependents'),
         ], 201);
+    }
+
+    /**
+     * Delete a family file — Manager/Admin ONLY, blocked if any non-reversed deliveries exist (Item 3).
+     */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        $isManager = in_array($user->user_type, ['admin', 'super_admin', 'director'], true)
+            || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'super_admin', 'director']));
+
+        if (!$isManager) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حذف ملف العائلة متاح لمدير الجمعية فقط.',
+            ], 403);
+        }
+
+        $tenantId = (int) $user->tenant_id;
+        $beneficiary = Beneficiary::where('tenant_id', $tenantId)->findOrFail($id);
+
+        $hasActiveDeliveries = \App\Models\DistributionDelivery::where('tenant_id', $tenantId)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('status', 'delivered')
+            ->exists();
+
+        $hasLegacyDeliveries = \App\Models\BeneficiaryEntitlement::where('tenant_id', $tenantId)
+            ->where('beneficiary_id', $beneficiary->id)
+            ->where('status', 'delivered')
+            ->exists();
+
+        if ($hasActiveDeliveries || $hasLegacyDeliveries) {
+            return response()->json([
+                'success' => false,
+                'message' => 'لا يمكن حذف ملف عائلة لديها تسليمات غير معكوسة. يرجى عكس التسليمات أولاً.',
+            ], 422);
+        }
+
+        $fileNo = $beneficiary->file_number;
+        $fullName = $beneficiary->full_name;
+
+        DB::transaction(function () use ($tenantId, $beneficiary) {
+            \App\Models\DistributionBlockedAttempt::where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->delete();
+            \App\Models\DistributionDelivery::where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->delete();
+            \App\Models\BeneficiaryDependent::where('beneficiary_id', $beneficiary->id)->delete();
+            \App\Models\BeneficiaryEntitlement::where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->delete();
+            \App\Models\BeneficiaryStatusLog::where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->delete();
+            if (\Illuminate\Support\Facades\Schema::hasTable('beneficiary_profile_requests')) {
+                DB::table('beneficiary_profile_requests')->where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->delete();
+            }
+            foreach (AidRequest::where('tenant_id', $tenantId)->where('beneficiary_id', $beneficiary->id)->get() as $aid) {
+                $aid->decisions()->delete();
+                $aid->disbursements()->delete();
+                $aid->delete();
+            }
+            $beneficiary->delete();
+        });
+
+        try {
+            ActivityLog::record(
+                $tenantId,
+                'beneficiaries',
+                'delete',
+                "حذف ملف العائلة {$fileNo} ({$fullName}) بواسطة {$user->name}",
+                ['file_number' => $fileNo, 'deleted_by' => $user->name]
+            );
+        } catch (\Throwable) {}
+
+        return response()->json([
+            'success' => true,
+            'message' => "تم حذف ملف العائلة ({$fileNo}) بنجاح.",
+        ]);
     }
 
     /**

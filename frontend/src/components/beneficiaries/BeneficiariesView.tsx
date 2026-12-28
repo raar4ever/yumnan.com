@@ -288,6 +288,7 @@ export function BeneficiariesView() {
   const [createDependents, setCreateDependents] = useState<
     Array<{ full_name: string; relationship: string; national_id: string }>
   >([]);
+  const [createDepDocs, setCreateDepDocs] = useState<Record<number, File | null>>({});
   const [createError, setCreateError] = useState<string | null>(null);
   const [createErrorSummary, setCreateErrorSummary] = useState<string[]>([]);
   const [profileBeneficiaryId, setProfileBeneficiaryId] = useState<number | null>(null);
@@ -497,9 +498,6 @@ export function BeneficiariesView() {
     if ((formData.monthly_income as any) === "") errs.push(tr("يرجى إدخال الدخل الشهري.", "Please enter monthly income."));
     if (!formData.requested_aid_type) errs.push(tr("يرجى اختيار نوع المساعدة المطلوبة.", "Please select requested aid type."));
     if (createDocs.national_id.length === 0) errs.push(tr("يرجى إرفاق صورة الهوية الوطنية أو الإقامة.", "National ID / Iqama document is required."));
-    if (formData.housing_type === "rented" && createDocs.lease_contract.length === 0) {
-      errs.push(tr("يرجى إرفاق عقد الإيجار عند اختيار نوع السكن «إيجار».", "Lease contract is required for rented housing."));
-    }
     if (!formData.declaration_accepted) {
       errs.push(tr("يرجى تأكيد الإقرار الإلزامي بصحة البيانات.", "Please confirm the mandatory data accuracy declaration."));
     }
@@ -551,6 +549,11 @@ export function BeneficiariesView() {
       if (formData.applicant_signature) fd.append("applicant_signature", formData.applicant_signature);
       const validDeps = createDependents.filter((d) => d.full_name.trim() !== "");
       if (validDeps.length > 0) fd.append("dependents", JSON.stringify(validDeps));
+      createDependents.forEach((d, idx) => {
+        if (d.full_name.trim() !== "" && createDepDocs[idx]) {
+          fd.append(`dependent_id_docs[${idx}]`, createDepDocs[idx] as File);
+        }
+      });
       createDocs.national_id.forEach((f) => fd.append("doc_national_id[]", f));
       createDocs.lease_contract.forEach((f) => fd.append("doc_lease_contract[]", f));
       createDocs.medical_report.forEach((f) => fd.append("doc_medical_report[]", f));
@@ -1727,6 +1730,33 @@ export function BeneficiariesView() {
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+                <div className="sm:col-span-12 flex items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-control border border-dashed border-line bg-surface text-[11px] text-ink-soft hover:border-brand cursor-pointer">
+                    <span>
+                      {createDepDocs[idx]
+                        ? `هوية مرفقة: ${createDepDocs[idx]?.name}`
+                        : tr(`إرفاق هوية الفرد #${idx + 1} (اختياري)`, `Attach member #${idx + 1} ID (optional)`)}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0] || null;
+                        setCreateDepDocs((prev) => ({ ...prev, [idx]: f }));
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  {createDepDocs[idx] && (
+                    <button
+                      type="button"
+                      onClick={() => setCreateDepDocs((prev) => ({ ...prev, [idx]: null }))}
+                      className="text-[11px] text-danger hover:underline cursor-pointer"
+                    >
+                      {tr("إزالة", "Remove")}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -1892,8 +1922,8 @@ export function BeneficiariesView() {
                 onChange={(files) => setCreateDocs((prev) => ({ ...prev, national_id: files }))}
               />
               <DocumentUploadBox
-                label={tr("عقد الإيجار", "Lease Contract")}
-                required={formData.housing_type === "rented"}
+                label={tr("عقد الإيجار (اختياري)", "Lease Contract (optional)")}
+                required={false}
                 files={createDocs.lease_contract}
                 onChange={(files) => setCreateDocs((prev) => ({ ...prev, lease_contract: files }))}
               />

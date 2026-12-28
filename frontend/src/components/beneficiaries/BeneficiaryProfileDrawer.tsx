@@ -7,7 +7,8 @@ import { Drawer } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
-import { CheckCircle2, Clock, ExternalLink, Eye, FileText, MapPin, Paperclip, Printer, QrCode, Upload, UserPlus, Users, X, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Eye, FileText, MapPin, Paperclip, Printer, QrCode, Trash2, Upload, UserPlus, Users, X, XCircle } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { QrCodeImage } from "../ui/QrCodeImage";
 import { BarcodeSvg } from "../ui/BarcodeSvg";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
@@ -49,6 +50,8 @@ interface DependentItem {
   relationship: string;
   national_id?: string | null;
   birth_date?: string | null;
+  id_document_url?: string | null;
+  id_document_name?: string | null;
 }
 
 interface TimelineEvent {
@@ -110,9 +113,16 @@ export function BeneficiaryProfileDrawer({
   onUpdated?: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const { user } = useAuth();
+  const isManager =
+    !readOnly &&
+    ["admin", "super_admin", "director"].includes(
+      String(user?.user_type || "").toLowerCase()
+    );
   const activeOrg = useActiveOrg();
   const [beneficiary, setBeneficiary] = useState<BeneficiarySummary | null>(null);
   const [showFamilyCard, setShowFamilyCard] = useState(false);
+  const [deletingFile, setDeletingFile] = useState(false);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -122,6 +132,7 @@ export function BeneficiaryProfileDrawer({
 
   // Add family member form
   const [depForm, setDepForm] = useState({ full_name: "", relationship: "son", national_id: "" });
+  const [depIdFile, setDepIdFile] = useState<File | null>(null);
   const [savingDep, setSavingDep] = useState(false);
 
   // Reject document inline reason
@@ -192,11 +203,17 @@ export function BeneficiaryProfileDrawer({
     setSavingDep(true);
     setFeedback(null);
     try {
+      const fd = new FormData();
+      fd.append("full_name", depForm.full_name.trim());
+      fd.append("relationship", depForm.relationship);
+      if (depForm.national_id.trim()) fd.append("national_id", depForm.national_id.trim());
+      if (depIdFile) fd.append("id_document", depIdFile);
       const res = await apiRequest<{ message?: string }>(`/tenant/beneficiaries/${beneficiaryId}/dependents`, {
         method: "POST",
-        body: JSON.stringify(depForm),
+        body: fd,
       });
       setDepForm({ full_name: "", relationship: "son", national_id: "" });
+      setDepIdFile(null);
       setFeedback({ ok: true, text: res?.message || tr("تمت إضافة فرد الأسرة وتحديث العدد.", "Family member added.") });
       await loadTimeline();
       onUpdated?.();
@@ -204,6 +221,36 @@ export function BeneficiaryProfileDrawer({
       setFeedback({ ok: false, text: err instanceof Error ? err.message : tr("تعذّرت إضافة فرد الأسرة.", "Failed to add member.") });
     } finally {
       setSavingDep(false);
+    }
+  };
+
+  const handleDeleteFamily = async () => {
+    if (!beneficiaryId || !beneficiary) return;
+    if (
+      !window.confirm(
+        tr(
+          `هل أنت متأكد من حذف ملف العائلة (${beneficiary.file_number} — ${beneficiary.full_name}) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
+          `Are you sure you want to permanently delete family file ${beneficiary.file_number}?`
+        )
+      )
+    ) {
+      return;
+    }
+    setDeletingFile(true);
+    setFeedback(null);
+    try {
+      await apiRequest<{ message?: string }>(`/tenant/beneficiaries/${beneficiaryId}`, {
+        method: "DELETE",
+      });
+      onUpdated?.();
+      onClose();
+    } catch (err: unknown) {
+      setFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : tr("تعذّر حذف ملف العائلة.", "Failed to delete family file."),
+      });
+    } finally {
+      setDeletingFile(false);
     }
   };
 
@@ -282,16 +329,24 @@ export function BeneficiaryProfileDrawer({
         <p className="text-xs text-ink-muted py-8 text-center">{tr("جاري التحميل...", "Loading...")}</p>
       ) : beneficiary ? (
         <div className="space-y-6">
-          {/* Printable Family Card Toggle & Card (Item 13) */}
-          <div className="flex items-center justify-between gap-2">
+          {/* Printable Family Card Toggle & Manager Delete File (Items 3 & 13) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink-soft">
               {tr("رقم العائلة / الملف:", "Family / File No.:")}{" "}
               <strong className="font-mono text-brand">{beneficiary.file_number}</strong>
             </span>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setShowFamilyCard((v) => !v)}>
-              <QrCode className="w-3.5 h-3.5" />
-              <span>{showFamilyCard ? tr("إخفاء بطاقة العائلة", "Hide Family Card") : tr("بطاقة العائلة للطباعة", "Printable Family Card")}</span>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={() => setShowFamilyCard((v) => !v)}>
+                <QrCode className="w-3.5 h-3.5" />
+                <span>{showFamilyCard ? tr("إخفاء بطاقة العائلة", "Hide Family Card") : tr("بطاقة العائلة للطباعة", "Printable Family Card")}</span>
+              </Button>
+              {isManager && (
+                <Button type="button" size="sm" variant="danger" disabled={deletingFile} onClick={handleDeleteFamily}>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{deletingFile ? tr("جاري الحذف...", "Deleting...") : tr("حذف الملف", "Delete File")}</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           {showFamilyCard && (
@@ -518,22 +573,49 @@ export function BeneficiaryProfileDrawer({
                     />
                   </Field>
                 </div>
-                <Button type="submit" size="sm" variant="secondary" disabled={savingDep}>
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>{savingDep ? tr("جاري الحفظ...", "Saving...") : tr("إضافة فرد أسرة", "Add family member")}</span>
-                </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control border border-dashed border-line bg-surface text-[11px] font-medium text-ink-soft hover:border-brand cursor-pointer">
+                    <Paperclip className="w-3 h-3 text-brand" />
+                    <span className="truncate max-w-[200px]">
+                      {depIdFile ? depIdFile.name : tr("إرفاق هوية الفرد (اختياري)", "Attach member ID (optional)")}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp"
+                      onChange={(e) => setDepIdFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" variant="secondary" disabled={savingDep}>
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{savingDep ? tr("جاري الحفظ...", "Saving...") : tr("إضافة فرد أسرة", "Add family member")}</span>
+                  </Button>
+                </div>
               </form>
             )}
 
             {Array.isArray(beneficiary.dependents) && beneficiary.dependents.length > 0 && (
               <div className="divide-y divide-line rounded-card border border-line bg-surface">
                 {beneficiary.dependents.map((d) => (
-                  <div key={d.id} className="p-2.5 flex items-center justify-between text-xs">
+                  <div key={d.id} className="p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <span className="font-semibold text-ink">{d.dependent_name}</span>
                       <span className="text-ink-muted ms-2">({relLabel(d.relationship)})</span>
                     </div>
-                    {d.national_id && <span className="font-mono text-ink-muted" dir="ltr">{d.national_id}</span>}
+                    <div className="flex items-center gap-2">
+                      {d.national_id && <span className="font-mono text-ink-muted" dir="ltr">{d.national_id}</span>}
+                      {d.id_document_url && (
+                        <a
+                          href={resolveAttachmentUrl(d.id_document_url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline"
+                        >
+                          <Paperclip className="w-3 h-3" />
+                          <span>{tr("صورة الهوية", "ID Doc")}</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
