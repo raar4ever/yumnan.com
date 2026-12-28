@@ -38,6 +38,21 @@ export function getNationalIdMeta(nationality?: string | null): {
       };
 }
 
+export function isValidSaudiIdChecksum(id: string): boolean {
+  if (!/^[12]\d{9}$/.test(id)) return false;
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    const d = Number(id[i]);
+    if (i % 2 === 0) {
+      const dbl = d * 2;
+      sum += dbl > 9 ? dbl - 9 : dbl;
+    } else {
+      sum += d;
+    }
+  }
+  return sum % 10 === 0;
+}
+
 export function validateNationalIdByNationality(
   rawId: string,
   nationality?: string | null
@@ -62,6 +77,13 @@ export function validateNationalIdByNationality(
       error: meta.isSaudi
         ? "رقم الهوية الوطنية للمواطن السعودي يجب أن يبدأ بالرقم 1."
         : "رقم الإقامة لغير السعودي يجب أن يبدأ بالرقم 2.",
+    };
+  }
+  if (!isValidSaudiIdChecksum(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: `${meta.label} غير صحيح (فشل التحقق الرقمي القياسي). يرجى مراجعة الرقم.`,
     };
   }
   return { valid: true, normalized, error: null };

@@ -14,6 +14,8 @@ class InventoryTransaction extends Model
         'item_id',
         'donor_id',
         'beneficiary_id',
+        'pickup_code',
+        'recipient_name',
         'supplier_id',
         'source_warehouse_id',
         'destination_warehouse_id',
@@ -36,6 +38,11 @@ class InventoryTransaction extends Model
     public function donor()
     {
         return $this->belongsTo(Donor::class, 'donor_id');
+    }
+
+    public function beneficiary()
+    {
+        return $this->belongsTo(Beneficiary::class);
     }
 
     public function item()

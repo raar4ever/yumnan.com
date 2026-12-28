@@ -426,7 +426,7 @@ class RolePermissionService
         if (str_contains($p, 'chart-of-accounts') || str_contains($p, 'cost-centers') || str_contains($p, 'journal-entries') || str_contains($p, 'bank-accounts') || str_contains($p, 'vouchers') || str_contains($p, 'financial-statements') || str_contains($p, 'tenant/accounting')) {
             return 'accounting';
         }
-        if (str_contains($p, 'beneficiaries/lookup-code') || str_contains($p, 'beneficiaries/redeem')) {
+        if (str_contains($p, 'beneficiaries/lookup-code') || str_contains($p, 'beneficiaries/redeem') || str_contains($p, 'tenant/distribution')) {
             return 'distribution';
         }
         if (str_contains($p, 'beneficiaries') || str_contains($p, 'aid-requests') || str_contains($p, 'aid-disbursements')) {

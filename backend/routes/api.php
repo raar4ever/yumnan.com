@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Tenant\BeneficiaryController;
 use App\Http\Controllers\Api\Tenant\BeneficiaryPickupController;
 use App\Http\Controllers\Api\Tenant\CorrespondenceController;
 use App\Http\Controllers\Api\Tenant\DashboardController;
+use App\Http\Controllers\Api\Tenant\DistributionProgramController;
 use App\Http\Controllers\Api\Tenant\DonorController;
 use App\Http\Controllers\Api\Tenant\FleetController;
 use App\Http\Controllers\Api\Tenant\GovernanceController;
@@ -182,6 +183,13 @@ Route::prefix('v1')->group(function () {
             Route::middleware(EnsureUserRole::class . ':distributor')->group(function () {
                 Route::get('/beneficiaries/lookup-code', [BeneficiaryPickupController::class, 'lookupCode']);
                 Route::post('/beneficiaries/redeem', [BeneficiaryPickupController::class, 'confirmPickup']);
+                Route::get('/distribution/programs', [DistributionProgramController::class, 'programs']);
+                Route::post('/distribution/programs', [DistributionProgramController::class, 'storeProgram']);
+                Route::put('/distribution/programs/{id}', [DistributionProgramController::class, 'updateProgram']);
+                Route::post('/distribution/verify', [DistributionProgramController::class, 'verify']);
+                Route::post('/distribution/deliver', [DistributionProgramController::class, 'deliver']);
+                Route::post('/distribution/deliveries/{id}/reverse', [DistributionProgramController::class, 'reverse']);
+                Route::get('/distribution/dashboard', [DistributionProgramController::class, 'dashboard']);
             });
 
             // Governance & General Assembly (Admin + Board Member + Auditor)

@@ -34,7 +34,7 @@ class InventoryController extends Controller
             ->get();
 
         $transactions = InventoryTransaction::where('tenant_id', $tenantId)
-            ->with(['item', 'journalEntry:id,entry_number'])
+            ->with(['item', 'journalEntry:id,entry_number', 'beneficiary:id,file_number,full_name'])
             ->orderBy('created_at', 'desc')
             ->limit(30)
             ->get()
@@ -43,7 +43,12 @@ class InventoryController extends Controller
                 $unitCost = (float) (($tx->unit_cost ?? 0) > 0 ? $tx->unit_cost : ($tx->item?->estimated_unit_value ?? 0));
                 $row['unit_cost'] = round($unitCost, 2);
                 $row['total_cost'] = round(((float) $tx->quantity) * $unitCost, 2);
-                if (empty($row['reference_document'])) {
+                if (!empty($tx->beneficiary)) {
+                    $row['beneficiary_name'] = trim(($tx->beneficiary->file_number ? $tx->beneficiary->file_number . ' — ' : '') . ($tx->recipient_name ?: $tx->beneficiary->full_name));
+                }
+                if (!empty($tx->pickup_code)) {
+                    $row['reference_document'] = $tx->pickup_code;
+                } elseif (empty($row['reference_document'])) {
                     $row['reference_document'] = 'INV-TX-' . str_pad((string) $tx->id, 4, '0', STR_PAD_LEFT);
                 }
                 return $row;

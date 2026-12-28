@@ -94,7 +94,7 @@ class BeneficiaryPortalTest extends TestCase
 
         $regRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
             'full_name' => 'مستفيد اختبار شامل',
-            'national_id' => '1099887766',
+            'national_id' => '1099887760',
             'email' => 'ben-test-a@yumnan.test',
             'phone' => '0551112233',
             'otp_code' => $otpCode,
@@ -107,13 +107,13 @@ class BeneficiaryPortalTest extends TestCase
             ->assertJsonPath('data.status', 'pending_verification');
 
         $benToken = $regRes->json('data.token');
-        $beneficiary = Beneficiary::where('tenant_id', $tenantA->id)->where('national_id', '1099887766')->firstOrFail();
+        $beneficiary = Beneficiary::where('tenant_id', $tenantA->id)->where('national_id', '1099887760')->firstOrFail();
         $this->assertSame('ben-test-a@yumnan.test', $beneficiary->email);
 
         // Confirm beneficiary does NOT exist in Tenant B
         $this->assertDatabaseMissing('beneficiaries', [
             'tenant_id' => $tenantB->id,
-            'national_id' => '1099887766',
+            'national_id' => '1099887760',
         ]);
 
         // 3. Prevent duplicate national_id registration in the same NGO
@@ -127,7 +127,7 @@ class BeneficiaryPortalTest extends TestCase
 
         $dupRes = $this->postJson("/api/v1/public/ngo/{$slugA}/beneficiary/register", [
             'full_name' => 'مستفيد مكرر',
-            'national_id' => '1099887766',
+            'national_id' => '1099887760',
             'email' => 'ben-test-a@yumnan.test',
             'phone' => '0551112233',
             'otp_code' => $otpDup,
@@ -180,7 +180,7 @@ class BeneficiaryPortalTest extends TestCase
             ->getJson("/api/v1/public/ngo/{$slugA}/beneficiary/me")
             ->assertOk()
             ->assertJsonPath('data.profile.status', 'rejected')
-            ->assertJsonPath('data.profile.national_id_masked', '10******66')
+            ->assertJsonPath('data.profile.national_id_masked', '10******60')
             ->assertJsonPath('data.profile.iban_masked', 'SA44****************1234')
             ->assertJsonPath('data.profile.rejection_reason', 'صورة عقد الإيجار غير واضحة')
             ->assertJsonCount(1, 'data.dependents');
@@ -244,15 +244,15 @@ class BeneficiaryPortalTest extends TestCase
         $pickupCode2 = $ent2->json('data.pickup_code');
 
         // Direct 10-digit Saudi ID lookup
-        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887760')
             ->assertOk()
             ->assertJsonPath('match_type', 'national_id')
             ->assertJsonPath('identification_method', 'national_id')
-            ->assertJsonPath('data.beneficiary.national_id_masked', '10******66')
+            ->assertJsonPath('data.beneficiary.national_id_masked', '10******60')
             ->assertJsonCount(1, 'data.ready_entitlements');
 
         // Scanned barcode payload containing Saudi ID
-        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=' . urlencode('KSA-ID|1099887766|V1'))
+        $this->actingAs($adminA)->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=' . urlencode('KSA-ID|1099887760|V1'))
             ->assertOk()
             ->assertJsonPath('match_type', 'national_id')
             ->assertJsonPath('identification_method', 'national_id');
@@ -278,9 +278,9 @@ class BeneficiaryPortalTest extends TestCase
             ->firstOrFail();
 
         $this->assertStringContainsString('هوية/إقامة', (string) $auditLog->description);
-        $this->assertStringContainsString('10******66', (string) $auditLog->description);
-        $this->assertStringNotContainsString('1099887766', (string) $auditLog->description);
-        $this->assertStringNotContainsString('1099887766', json_encode($auditLog->toArray()));
+        $this->assertStringContainsString('10******60', (string) $auditLog->description);
+        $this->assertStringNotContainsString('1099887760', (string) $auditLog->description);
+        $this->assertStringNotContainsString('1099887760', json_encode($auditLog->toArray()));
 
         // 7. RBAC enforcement: ONLY distributor role (and admin) can lookup/redeem; researcher/accountant/auditor/employee get 403
         $ent3 = $this->actingAs($adminA)->postJson('/api/v1/tenant/beneficiaries/entitlements', [
@@ -305,7 +305,7 @@ class BeneficiaryPortalTest extends TestCase
             RolePermissionService::syncUserRole($blockedUser);
 
             $this->actingAs($blockedUser)
-                ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+                ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887760')
                 ->assertStatus(403);
 
             $this->actingAs($blockedUser)
@@ -327,7 +327,7 @@ class BeneficiaryPortalTest extends TestCase
         RolePermissionService::syncUserRole($distributor);
 
         $this->actingAs($distributor)
-            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887766')
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1099887760')
             ->assertOk()
             ->assertJsonPath('match_type', 'national_id');
 
@@ -379,7 +379,7 @@ class BeneficiaryPortalTest extends TestCase
 
         $res = $this->post("/api/v1/public/ngo/{$slug}/beneficiary/register", [
             'full_name' => 'مستفيد التسجيل الموسع',
-            'national_id' => '1088776655',
+            'national_id' => '1088776651',
             'email' => 'ext-ben@yumnan.test',
             'birth_date' => '1988-05-14',
             'nationality' => 'المملكة العربية السعودية',
@@ -416,7 +416,7 @@ class BeneficiaryPortalTest extends TestCase
         $this->assertNotSame($res->json('data.application_date_gregorian'), $hijri);
         $this->assertStringStartsWith('AID-', (string) $res->json('data.aid_request_number'));
 
-        $ben = Beneficiary::where('tenant_id', $tenant->id)->where('national_id', '1088776655')->firstOrFail();
+        $ben = Beneficiary::where('tenant_id', $tenant->id)->where('national_id', '1088776651')->firstOrFail();
         $this->assertTrue($ben->is_social_security_registered);
         $this->assertSame(2, $ben->sons_count);
         $this->assertSame(3, $ben->daughters_count);
@@ -450,10 +450,10 @@ class BeneficiaryPortalTest extends TestCase
         RolePermissionService::syncUserRole($distributor);
 
         $lookupPayload = $this->actingAs($distributor)
-            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776651')
             ->assertOk()
             ->assertJsonPath('data.beneficiary.location_map_url', 'https://www.google.com/maps?q=24.6911,46.6853')
-            ->assertJsonPath('data.beneficiary.national_id_masked', '10******55')
+            ->assertJsonPath('data.beneficiary.national_id_masked', '10******51')
             ->json('data.beneficiary');
         $this->assertArrayNotHasKey('national_id', $lookupPayload);
         $this->assertArrayNotHasKey('birth_date', $lookupPayload);
@@ -465,12 +465,12 @@ class BeneficiaryPortalTest extends TestCase
             ->getJson("/api/v1/tenant/beneficiaries/{$ben->id}/timeline")
             ->assertOk()
             ->json('data.beneficiary');
-        $this->assertSame('10******55', $distTimeline['national_id']);
+        $this->assertSame('10******51', $distTimeline['national_id']);
         $this->assertNull($distTimeline['birth_date']);
         $this->assertNull($distTimeline['attachments_json']);
         $this->assertNull($distTimeline['applicant_signature']);
         $this->assertSame('https://www.google.com/maps?q=24.6911,46.6853', $distTimeline['location_map_url']);
-        $this->assertStringNotContainsString('1088776655', json_encode($distTimeline));
+        $this->assertStringNotContainsString('1088776651', json_encode($distTimeline));
 
         // Distributor MUST be blocked (403) from Settings & Users/Permissions
         $this->actingAs($distributor)
@@ -491,7 +491,7 @@ class BeneficiaryPortalTest extends TestCase
         RolePermissionService::syncUserRole($accountant);
 
         $this->actingAs($accountant)
-            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776655')
+            ->getJson('/api/v1/tenant/beneficiaries/lookup-code?code=1088776651')
             ->assertStatus(403);
     }
 

@@ -464,6 +464,22 @@ class BeneficiaryPortalController extends Controller
                 'message' => 'رقم الإقامة للمقيم غير السعودي يجب أن يبدأ بالرقم 2.',
             ], 422);
         }
+        $checksumSum = 0;
+        for ($ci = 0; $ci < 10; $ci++) {
+            $d = (int) $nationalId[$ci];
+            if ($ci % 2 === 0) {
+                $dbl = $d * 2;
+                $checksumSum += ($dbl > 9) ? ($dbl - 9) : $dbl;
+            } else {
+                $checksumSum += $d;
+            }
+        }
+        if ($checksumSum % 10 !== 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الهوية / الإقامة غير صحيح (فشل التحقق الرقمي القياسي). يرجى التأكد من الرقم.',
+            ], 422);
+        }
         $duplicate = Beneficiary::where('tenant_id', $tenant->id)
             ->where('national_id', $nationalId)
             ->first();

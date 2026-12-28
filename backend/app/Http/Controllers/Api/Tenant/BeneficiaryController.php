@@ -183,6 +183,23 @@ class BeneficiaryController extends Controller
                 'message' => 'رقم الإقامة للمقيم غير السعودي يجب أن يبدأ بالرقم 2.',
             ], 422);
         }
+        // Standard Saudi ID / Iqama Mod-10 checksum enforcement
+        $checksumSum = 0;
+        for ($ci = 0; $ci < 10; $ci++) {
+            $d = (int) $normalizedId[$ci];
+            if ($ci % 2 === 0) {
+                $dbl = $d * 2;
+                $checksumSum += ($dbl > 9) ? ($dbl - 9) : $dbl;
+            } else {
+                $checksumSum += $d;
+            }
+        }
+        if ($checksumSum % 10 !== 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الهوية / الإقامة غير صحيح (فشل التحقق الرقمي القياسي). يرجى التأكد من الرقم قبل الحفظ.',
+            ], 422);
+        }
 
         $duplicate = Beneficiary::where('tenant_id', $tenantId)
             ->where('national_id', $normalizedId)
@@ -879,6 +896,43 @@ class BeneficiaryController extends Controller
                     ];
                 }
             }
+        }
+
+        // Include Basket & Household Distribution Deliveries + Reversals in Family Timeline (Item 2)
+        if (\Illuminate\Support\Facades\Schema::hasTable('distribution_deliveries')) {
+            $distDeliveries = \App\Models\DistributionDelivery::with(['warehouse:id,name', 'program:id,name'])
+                ->where('tenant_id', $tenantId)
+                ->where('beneficiary_id', $beneficiary->id)
+                ->orderByDesc('delivered_at')
+                ->get();
+            foreach ($distDeliveries as $dd) {
+                $whName = $dd->warehouse?->name ?: 'المستودع الرئيسي';
+                $progName = $dd->program?->name ?: 'توزيع السلال';
+                $events[] = [
+                    'date' => optional($dd->delivered_at)->toDateTimeString(),
+                    'type' => 'basket_delivery',
+                    'title' => "تسليم {$dd->quantity} سلة ({$progName})",
+                    'details' => "رقم العائلة: {$beneficiary->file_number} — المستلم: {$dd->recipient_name} ({$dd->recipient_relation}) — المستودع: {$whName} — الكود: {$dd->pickup_code} — المنفذ: {$dd->delivered_by_name}",
+                ];
+                if ($dd->status === 'reversed') {
+                    $events[] = [
+                        'date' => optional($dd->reversed_at)->toDateTimeString(),
+                        'type' => 'delivery_reversal',
+                        'title' => "عكس تسليم سلة ({$dd->pickup_code})",
+                        'details' => "السبب: {$dd->reversal_reason} — بواسطة: {$dd->reversed_by_name}",
+                    ];
+                }
+            }
+        }
+
+        // Also include legacy BeneficiaryEntitlement deliveries
+        foreach ($beneficiary->entitlements()->where('status', 'delivered')->get() as $ent) {
+            $events[] = [
+                'date' => optional($ent->delivered_at ?: $ent->updated_at)->toDateTimeString(),
+                'type' => 'entitlement_delivery',
+                'title' => "استلام مستحق: {$ent->title}",
+                'details' => "الكمية: {$ent->quantity} — الكود: {$ent->pickup_code} — المنفذ: " . ($ent->delivered_by_name ?: 'موظف التسليم'),
+            ];
         }
 
         usort($events, fn ($a, $b) => strcmp((string) $b['date'], (string) $a['date']));

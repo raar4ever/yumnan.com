@@ -7,7 +7,10 @@ import { Drawer } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
-import { CheckCircle2, Clock, ExternalLink, Eye, FileText, MapPin, Paperclip, Upload, UserPlus, Users, X, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Eye, FileText, MapPin, Paperclip, Printer, QrCode, Upload, UserPlus, Users, X, XCircle } from "lucide-react";
+import { QrCodeImage } from "../ui/QrCodeImage";
+import { BarcodeSvg } from "../ui/BarcodeSvg";
+import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
 
 const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || "https://api.yumnan.com/api/v1").replace(/\/api\/v1\/?$/, "");
 
@@ -107,7 +110,9 @@ export function BeneficiaryProfileDrawer({
   onUpdated?: () => void;
 }) {
   const tr = (ar: string, en: string) => (isAr ? ar : en);
+  const activeOrg = useActiveOrg();
   const [beneficiary, setBeneficiary] = useState<BeneficiarySummary | null>(null);
+  const [showFamilyCard, setShowFamilyCard] = useState(false);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -269,14 +274,53 @@ export function BeneficiaryProfileDrawer({
     <Drawer
       open={beneficiaryId !== null}
       onClose={onClose}
-      title={beneficiary ? `${beneficiary.full_name} (${beneficiary.file_number})` : tr("ملف المستفيد", "Beneficiary File")}
-      description={tr("البيانات وأفراد الأسرة والمستندات والخط الزمني", "Profile, family members, documents & timeline")}
+      title={beneficiary ? `${beneficiary.full_name} — رقم العائلة / الملف: ${beneficiary.file_number}` : tr("ملف العائلة / المستفيد", "Family File")}
+      description={tr("بطاقة العائلة والبيانات وأفراد الأسرة والمستندات والخط الزمني", "Family card, profile, members, documents & timeline")}
       className="max-w-xl"
     >
       {loading && !beneficiary ? (
         <p className="text-xs text-ink-muted py-8 text-center">{tr("جاري التحميل...", "Loading...")}</p>
       ) : beneficiary ? (
         <div className="space-y-6">
+          {/* Printable Family Card Toggle & Card (Item 13) */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink-soft">
+              {tr("رقم العائلة / الملف:", "Family / File No.:")}{" "}
+              <strong className="font-mono text-brand">{beneficiary.file_number}</strong>
+            </span>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setShowFamilyCard((v) => !v)}>
+              <QrCode className="w-3.5 h-3.5" />
+              <span>{showFamilyCard ? tr("إخفاء بطاقة العائلة", "Hide Family Card") : tr("بطاقة العائلة للطباعة", "Printable Family Card")}</span>
+            </Button>
+          </div>
+
+          {showFamilyCard && (
+            <div className="p-4 rounded-card border-2 border-brand/30 bg-white text-center space-y-3">
+              <div className="flex items-center justify-center gap-2">
+                <OrgLogo logoUrl={activeOrg?.portal_logo_url} name={activeOrg?.ngo_name} size="sm" />
+                <span className="text-sm font-bold text-ink">{activeOrg?.ngo_name || "بطاقة العائلة"}</span>
+              </div>
+              <div>
+                <p className="text-base font-bold text-ink">{beneficiary.full_name}</p>
+                <p className="text-xs text-ink-muted">
+                  رقم العائلة / الملف: <strong className="font-mono text-brand">{beneficiary.file_number}</strong>
+                  {" · "}الأفراد: <strong className="font-mono">{beneficiary.family_members_count ?? 1}</strong>
+                </p>
+              </div>
+              <div className="flex justify-center">
+                <QrCodeImage value={beneficiary.file_number} size={148} />
+              </div>
+              <div className="px-2">
+                <BarcodeSvg value={beneficiary.file_number} />
+              </div>
+              <div className="print:hidden pt-1">
+                <Button type="button" size="sm" variant="primary" onClick={() => window.print()}>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{tr("طباعة بطاقة العائلة", "Print Family Card")}</span>
+                </Button>
+              </div>
+            </div>
+          )}
           {feedback && (
             <div
               className={`p-2.5 rounded-control border text-xs font-medium ${

@@ -813,7 +813,7 @@ export function BeneficiariesView() {
 
   const handleExportCsv = () => {
     const headers = [
-      "رقم الملف",
+      "رقم العائلة / الملف",
       "الاسم الكامل",
       "الهوية الوطنية",
       "رقم الجوال",
@@ -950,7 +950,7 @@ export function BeneficiariesView() {
               ) : undefined
             }
             searchable
-            searchPlaceholder={tr("بحث بالاسم أو رقم الملف أو الهوية أو الجوال...", "Search name, file #, ID, or phone...")}
+            searchPlaceholder={tr("بحث بالاسم أو رقم العائلة / الملف أو الهوية أو الجوال...", "Search name, family/file #, ID, or phone...")}
             searchFilter={(b, q) =>
               b.full_name.toLowerCase().includes(q) ||
               (b.file_number || "").toLowerCase().includes(q) ||
