@@ -828,19 +828,45 @@ class BeneficiaryController extends Controller
             'details' => "رقم الملف {$beneficiary->file_number} — المدينة: " . ($beneficiary->city ?: 'غير محدد'),
         ];
 
+        $aidStatusLabels = [
+            'submitted' => 'مقدّم',
+            'pending' => 'قيد الانتظار',
+            'under_study' => 'قيد البحث الاجتماعي',
+            'committee_review' => 'مراجعة اللجنة',
+            'approved' => 'معتمد',
+            'partially_approved' => 'اعتماد جزئي',
+            'rejected' => 'مرفوض',
+            'disbursed' => 'تم الصرف',
+            'cancelled' => 'ملغي',
+            'canceled' => 'ملغي',
+            'completed' => 'مكتمل',
+        ];
+        $decisionLabels = [
+            'full_approval' => 'اعتماد كامل',
+            'partial_approval' => 'اعتماد جزئي',
+            'approved' => 'معتمد',
+            'rejected' => 'مرفوض',
+            'deferred' => 'مؤجل',
+            'needs_more_info' => 'بانتظار استكمال البيانات',
+        ];
+
         foreach ($beneficiary->aidRequests as $req) {
+            $statusKey = strtolower(trim((string) $req->status));
+            $statusAr = $aidStatusLabels[$statusKey] ?? $req->status;
             $events[] = [
                 'date' => optional($req->created_at)->toDateTimeString(),
                 'type' => 'aid_request',
                 'title' => "طلب مساعدة ({$req->request_number})",
-                'details' => "المبلغ المطلوب: " . number_format((float) $req->requested_amount, 2) . " ر.س — الحالة: {$req->status}",
+                'details' => "المبلغ المطلوب: " . number_format((float) $req->requested_amount, 2) . " ر.س — الحالة: {$statusAr}",
             ];
             foreach ($req->decisions as $dec) {
+                $decKey = strtolower(trim((string) $dec->decision));
+                $decAr = $decisionLabels[$decKey] ?? $dec->decision;
                 $events[] = [
                     'date' => optional($dec->created_at)->toDateTimeString(),
                     'type' => 'decision',
                     'title' => 'قرار لجنة المساعدات',
-                    'details' => "القرار: {$dec->decision} — المبلغ المعتمد: " . number_format((float) $dec->approved_amount, 2) . ' ر.س',
+                    'details' => "القرار: {$decAr} — المبلغ المعتمد: " . number_format((float) $dec->approved_amount, 2) . ' ر.س',
                 ];
             }
             foreach ($req->disbursements as $disb) {

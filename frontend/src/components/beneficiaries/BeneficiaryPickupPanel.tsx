@@ -142,6 +142,17 @@ export function BeneficiaryPickupPanel({
     };
   }, [loadAll]);
 
+  useEffect(() => {
+    if (loading || profileRequests.length === 0) return;
+    if (typeof window !== "undefined" && sessionStorage.getItem("yumnan_beneficiaries_scroll") === "profile-requests") {
+      sessionStorage.removeItem("yumnan_beneficiaries_scroll");
+      window.setTimeout(() => {
+        const el = document.getElementById("profile-requests-section");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }
+  }, [loading, profileRequests.length]);
+
   const performLookup = useCallback(async (rawCode: string) => {
     const trimmed = rawCode.trim();
     if (!trimmed) return;
@@ -750,6 +761,7 @@ export function BeneficiaryPickupPanel({
 
       {/* 4. Profile Update Requests Queue */}
       {profileRequests.length > 0 && (
+        <div id="profile-requests-section">
         <SurfaceCard className="space-y-3">
           <h3 className="text-sm font-semibold text-ink">طلبات تعديل بيانات المستفيدين ({profileRequests.length})</h3>
           <div className="space-y-3">
@@ -820,6 +832,7 @@ export function BeneficiaryPickupPanel({
             })}
           </div>
         </SurfaceCard>
+        </div>
       )}
     </div>
   );

@@ -250,7 +250,21 @@ export function BeneficiariesView() {
   const isAr = locale === "ar";
   const tr = (ar: string, en: string) => (isAr ? ar : en);
 
-  const [activeTab, setActiveTab] = useState<BeneficiaryTab>("directory");
+  const [activeTab, setActiveTab] = useState<BeneficiaryTab>(() => {
+    if (typeof window !== "undefined") {
+      const focus = sessionStorage.getItem("yumnan_beneficiaries_focus");
+      if (focus === "profile-requests") {
+        sessionStorage.removeItem("yumnan_beneficiaries_focus");
+        sessionStorage.setItem("yumnan_beneficiaries_scroll", "profile-requests");
+        return "pickup";
+      }
+      if (focus === "aid_board") {
+        sessionStorage.removeItem("yumnan_beneficiaries_focus");
+        return "aid_board";
+      }
+    }
+    return "directory";
+  });
   const [beneficiaries, setBeneficiaries] = useState<BeneficiaryItem[]>([]);
   const [aidRequests, setAidRequests] = useState<AidRequestItem[]>([]);
   const [myPermissions, setMyPermissions] = useState<string[] | null>(null);

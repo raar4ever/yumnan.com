@@ -160,7 +160,20 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
                 </div>
               </div>
               {onNavigate && (
-                <Button variant="secondary" size="sm" onClick={() => onNavigate(q.target)}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      if (q.id === "profile-requests") {
+                        sessionStorage.setItem("yumnan_beneficiaries_focus", "profile-requests");
+                      } else if (q.id === "aid") {
+                        sessionStorage.setItem("yumnan_beneficiaries_focus", "aid_board");
+                      }
+                    }
+                    onNavigate(q.target);
+                  }}
+                >
                   <span>فتح</span>
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </Button>
