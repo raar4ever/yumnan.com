@@ -17,6 +17,40 @@ const ID_METHOD_LABELS: Record<string, string> = {
   national_id: "هوية/إقامة",
 };
 
+const PROFILE_FIELD_LABELS: Record<string, string> = {
+  full_name: "الاسم الكامل",
+  phone: "رقم الجوال",
+  secondary_phone: "الجوال البديل",
+  email: "البريد الإلكتروني",
+  city: "المدينة",
+  district: "الحي",
+  street: "الشارع",
+  housing_type: "نوع السكن",
+  monthly_income: "الدخل الشهري",
+  monthly_rent_amount: "قيمة الإيجار الشهري",
+  iban: "رقم الآيبان",
+  bank_name: "اسم البنك",
+};
+
+const HOUSING_VALUE_LABELS: Record<string, string> = {
+  owned: "ملك",
+  rented: "إيجار",
+  with_relatives: "عند أقارب",
+  charity: "سكن خيري",
+  other: "أخرى",
+};
+
+function formatProfileFieldValue(key: string, val: unknown): string {
+  if (val === null || val === undefined || val === "") return "غير مسجل";
+  const str = String(val);
+  if (key === "housing_type") return HOUSING_VALUE_LABELS[str] || str;
+  if (key === "monthly_income" || key === "monthly_rent_amount") {
+    const num = Number(val);
+    return Number.isFinite(num) ? `${num.toLocaleString("en-US")} ر.س` : str;
+  }
+  return str;
+}
+
 interface BeneficiaryOption {
   id: number;
   file_number: string;
@@ -718,36 +752,72 @@ export function BeneficiaryPickupPanel({
       {profileRequests.length > 0 && (
         <SurfaceCard className="space-y-3">
           <h3 className="text-sm font-semibold text-ink">طلبات تعديل بيانات المستفيدين ({profileRequests.length})</h3>
-          <div className="space-y-2">
-            {profileRequests.map((pr) => (
-              <div key={pr.id} className="p-3 rounded-control bg-surface-muted border border-line text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold text-ink">
-                    {pr.beneficiary?.full_name} ({pr.beneficiary?.file_number})
-                  </p>
-                  <p className="text-ink-soft mt-0.5 font-mono">
-                    {JSON.stringify(pr.requested_changes_json)}
-                  </p>
-                  {pr.reason && <p className="text-ink-muted mt-0.5">السبب: {pr.reason}</p>}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {pr.status === "pending" ? (
-                    <>
-                      <Button variant="accent" size="sm" disabled={busy} onClick={() => handleReviewProfileReq(pr.id, "approved")}>
-                        اعتماد وتطبيق
-                      </Button>
-                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleReviewProfileReq(pr.id, "rejected")}>
-                        رفض
-                      </Button>
-                    </>
-                  ) : (
-                    <Badge tone={pr.status === "approved" ? "success" : "danger"}>
-                      {pr.status === "approved" ? "معتمد" : "مرفوض"}
-                    </Badge>
+          <div className="space-y-3">
+            {profileRequests.map((pr) => {
+              const changesObj: Record<string, unknown> =
+                pr.requested_changes_json && typeof pr.requested_changes_json === "object"
+                  ? pr.requested_changes_json
+                  : {};
+              const changeEntries = Object.entries(changesObj);
+              return (
+                <div key={pr.id} className="p-3.5 rounded-control bg-surface-muted/60 border border-line text-xs space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-ink">
+                        {pr.beneficiary?.full_name}{" "}
+                        <span className="font-mono text-ink-muted">({pr.beneficiary?.file_number})</span>
+                      </p>
+                      {pr.reason && <p className="text-ink-muted mt-0.5">السبب: {pr.reason}</p>}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {pr.status === "pending" ? (
+                        <>
+                          <Button variant="accent" size="sm" disabled={busy} onClick={() => handleReviewProfileReq(pr.id, "approved")}>
+                            اعتماد وتطبيق
+                          </Button>
+                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => handleReviewProfileReq(pr.id, "rejected")}>
+                            رفض
+                          </Button>
+                        </>
+                      ) : (
+                        <Badge tone={pr.status === "approved" ? "success" : "danger"}>
+                          {pr.status === "approved" ? "معتمد" : "مرفوض"}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {changeEntries.length > 0 && (
+                    <div className="overflow-x-auto rounded-control border border-line bg-surface">
+                      <table className="w-full text-start text-xs">
+                        <thead>
+                          <tr className="bg-surface-muted border-b border-line text-ink-muted font-semibold">
+                            <th className="py-2 px-3 text-start">الحقل</th>
+                            <th className="py-2 px-3 text-start">القيمة الحالية</th>
+                            <th className="py-2 px-3 text-start">القيمة المطلوبة</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          {changeEntries.map(([fieldKey, newVal]) => (
+                            <tr key={fieldKey}>
+                              <td className="py-2 px-3 font-semibold text-ink">
+                                {PROFILE_FIELD_LABELS[fieldKey] || fieldKey}
+                              </td>
+                              <td className="py-2 px-3 text-ink-muted">
+                                {formatProfileFieldValue(fieldKey, pr.beneficiary?.[fieldKey])}
+                              </td>
+                              <td className="py-2 px-3 font-semibold text-brand">
+                                {formatProfileFieldValue(fieldKey, newVal)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </SurfaceCard>
       )}

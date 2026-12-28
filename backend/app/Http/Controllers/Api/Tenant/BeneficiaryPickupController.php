@@ -634,7 +634,7 @@ class BeneficiaryPickupController extends Controller
     public function listProfileRequests(Request $request): JsonResponse
     {
         $tenantId = (int) $request->user()->tenant_id;
-        $rows = BeneficiaryProfileRequest::with('beneficiary:id,file_number,full_name,phone')
+        $rows = BeneficiaryProfileRequest::with('beneficiary:id,file_number,full_name,phone,secondary_phone,email,city,district,street,housing_type,monthly_income,monthly_rent_amount,iban,bank_name')
             ->where('tenant_id', $tenantId)
             ->orderByDesc('created_at')
             ->limit(50)

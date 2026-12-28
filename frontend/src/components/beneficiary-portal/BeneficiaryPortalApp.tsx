@@ -886,8 +886,14 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                                 setRegDocs({ national_id: [], lease_contract: [], medical_report: [], other: [] });
                                 setOtpSent(false);
                                 setOtpCode("");
+                                setOtpDeliveryInfo(null);
+                                setErrorMsg(null);
+                                setSuccessMsg(null);
                                 setFieldErrors({});
                                 setErrorSummary([]);
+                                setTouchedDepIndices({});
+                                setApplicantNameTouched(false);
+                                setPinConfirmed(false);
                                 setDraftRestored(false);
                               }}
                               className="text-[11px] font-semibold text-danger hover:underline cursor-pointer"
