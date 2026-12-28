@@ -447,6 +447,9 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     setErrorSummary(summary);
     if (summary.length > 0) {
       setErrorMsg("يرجى استكمال الحقول المطلوبة الموضحة أدناه قبل إرسال الطلب.");
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
 
@@ -492,6 +495,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
       fd.append("applicant_name", regForm.applicant_name.trim() || regForm.full_name.trim());
       fd.append("applicant_signature", regForm.applicant_signature);
       fd.append("otp_code", otpCode.trim());
+      fd.append("enforce_dependents_match", "1");
       const validDeps = regDependents.filter((d) => d.full_name.trim() !== "");
       if (validDeps.length > 0) {
         fd.append("dependents", JSON.stringify(validDeps));

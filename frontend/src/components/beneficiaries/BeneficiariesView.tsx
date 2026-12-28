@@ -274,6 +274,7 @@ export function BeneficiariesView() {
     Array<{ full_name: string; relationship: string; national_id: string }>
   >([]);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [createErrorSummary, setCreateErrorSummary] = useState<string[]>([]);
   const [profileBeneficiaryId, setProfileBeneficiaryId] = useState<number | null>(null);
   const [idCheckMsg, setIdCheckMsg] = useState<{ type: "error" | "warn" | "ok"; text: string } | null>(null);
 
@@ -459,52 +460,44 @@ export function BeneficiariesView() {
   const handleCreateBeneficiary = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError(null);
+    const errs: string[] = [];
+    if (!formData.full_name.trim()) errs.push(tr("يرجى إدخال الاسم الكامل.", "Full name is required."));
     const idValidation = validateNationalIdByNationality(formData.national_id, formData.nationality);
-    if (!idValidation.valid && idValidation.error) {
-      setCreateError(idValidation.error);
-      return;
-    }
-    if (!formData.marital_status) {
-      setCreateError(tr("يرجى اختيار الحالة الاجتماعية.", "Please select marital status."));
-      return;
-    }
-    if (!formData.housing_type) {
-      setCreateError(tr("يرجى اختيار نوع السكن.", "Please select housing type."));
-      return;
-    }
-    if (!formData.requested_aid_type) {
-      setCreateError(tr("يرجى اختيار نوع المساعدة المطلوبة.", "Please select requested aid type."));
-      return;
-    }
-    if ((formData.monthly_income as any) === "") {
-      setCreateError(tr("يرجى إدخال الدخل الشهري.", "Please enter monthly income."));
-      return;
-    }
+    if (!idValidation.valid && idValidation.error) errs.push(idValidation.error);
+    if (!formData.birth_date) errs.push(tr("يرجى إدخال تاريخ الميلاد.", "Birth date is required."));
+    if (!formData.email.trim()) errs.push(tr("يرجى إدخال البريد الإلكتروني.", "Email is required."));
+    if (!formData.phone.trim()) errs.push(tr("يرجى إدخال رقم الجوال الأساسي.", "Primary phone is required."));
+    if (!formData.marital_status) errs.push(tr("يرجى اختيار الحالة الاجتماعية.", "Please select marital status."));
     const depErr = validateDependentsMatch(
       createDependents,
       formData.marital_status || "",
       formData.sons_count ?? 0,
       formData.daughters_count ?? 0
     );
-    if (depErr) {
-      setCreateError(depErr);
-      return;
-    }
-    if (createDocs.national_id.length === 0) {
-      setCreateError(tr("يرجى إرفاق صورة الهوية الوطنية أو الإقامة.", "National ID / Iqama document is required."));
-      return;
-    }
+    if (depErr) errs.push(depErr);
+    if (!formData.city) errs.push(tr("يرجى اختيار المدينة.", "City is required."));
+    if (!formData.district?.trim()) errs.push(tr("يرجى اختيار الحي.", "District is required."));
+    if (!formData.street?.trim()) errs.push(tr("يرجى إدخال الشارع.", "Street is required."));
+    if (!formData.housing_type) errs.push(tr("يرجى اختيار نوع السكن.", "Please select housing type."));
+    if ((formData.monthly_income as any) === "") errs.push(tr("يرجى إدخال الدخل الشهري.", "Please enter monthly income."));
+    if (!formData.requested_aid_type) errs.push(tr("يرجى اختيار نوع المساعدة المطلوبة.", "Please select requested aid type."));
+    if (createDocs.national_id.length === 0) errs.push(tr("يرجى إرفاق صورة الهوية الوطنية أو الإقامة.", "National ID / Iqama document is required."));
     if (formData.housing_type === "rented" && createDocs.lease_contract.length === 0) {
-      setCreateError(tr("يرجى إرفاق عقد الإيجار عند اختيار نوع السكن «إيجار».", "Lease contract is required for rented housing."));
-      return;
+      errs.push(tr("يرجى إرفاق عقد الإيجار عند اختيار نوع السكن «إيجار».", "Lease contract is required for rented housing."));
     }
     if (!formData.declaration_accepted) {
-      setCreateError(tr("يرجى تأكيد الإقرار الإلزامي بصحة البيانات.", "Please confirm the mandatory data accuracy declaration."));
+      errs.push(tr("يرجى تأكيد الإقرار الإلزامي بصحة البيانات.", "Please confirm the mandatory data accuracy declaration."));
+    }
+
+    setCreateErrorSummary(errs);
+    if (errs.length > 0) {
+      setCreateError(errs[0]);
       return;
     }
     setSubmittingBeneficiary(true);
     try {
       const fd = new FormData();
+      fd.append("enforce_dependents_match", "1");
       fd.append("full_name", formData.full_name);
       fd.append("national_id", idValidation.normalized);
       fd.append("email", formData.email.trim());
@@ -1460,7 +1453,7 @@ export function BeneficiariesView() {
           </div>
         }
       >
-        <form id="add-beneficiary-form" onSubmit={handleCreateBeneficiary} className="space-y-4 text-xs">
+        <form id="add-beneficiary-form" noValidate onSubmit={handleCreateBeneficiary} className="space-y-4 text-xs">
           {/* Auto Application Info */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-control bg-surface-muted border border-line">
             <div>
@@ -1902,11 +1895,22 @@ export function BeneficiariesView() {
             </div>
           </div>
 
-          {createError && (
+          {createErrorSummary.length > 0 ? (
+            <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1">
+              <p className="font-bold">
+                {tr(`يرجى تصحيح الأخطاء التالية (${createErrorSummary.length}):`, `Please fix the following errors (${createErrorSummary.length}):`)}
+              </p>
+              <ul className="list-disc ps-5 space-y-0.5 text-[11px]">
+                {createErrorSummary.map((msg, i) => (
+                  <li key={i}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+          ) : createError ? (
             <div className="p-2.5 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-medium">
               {createError}
             </div>
-          )}
+          ) : null}
 
           <div className="p-3 rounded-control bg-surface-muted border border-line space-y-3">
             <label className="flex items-start gap-2 cursor-pointer">

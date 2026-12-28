@@ -1691,8 +1691,20 @@ export function InventoryView() {
                   .map((s) => ({ value: String(s.id), label: s.name, sublabel: s.city || undefined }))}
                 value={txForm.supplier_id}
                 onChange={(val) => setTxForm({ ...txForm, supplier_id: val })}
-                placeholder={tr("اختر المورد...", "Select supplier...")}
+                placeholder={tr("اختر المورد أو أضف مورداً جديداً...", "Select or add supplier...")}
+                quickCreateLabel={tr("مورد جديد", "New Supplier")}
                 isAr={isAr}
+                onQuickCreate={async (name) => {
+                  const res = await apiRequest<{ data?: { id: number; name: string } }>("/tenant/master-data/suppliers", {
+                    method: "POST",
+                    body: JSON.stringify({ name, type: "supplier" }),
+                  });
+                  if (res?.data) {
+                    await reloadMaster();
+                    return { value: String(res.data.id), label: res.data.name };
+                  }
+                  return null;
+                }}
               />
             </Field>
           ) : (
@@ -1964,7 +1976,7 @@ export function InventoryView() {
             <div>
               <span className="text-2xs text-ink-muted font-medium block">الموقع المستودعي</span>
               <span className="font-semibold text-ink block mt-0.5">
-                المستودع المركزي - الرياض
+                {master.warehouses[0]?.name || "المستودع الرئيسي"}
               </span>
             </div>
             <div>

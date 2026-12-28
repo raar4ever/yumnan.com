@@ -452,13 +452,26 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
   };
 
   const getRoleLabel = (role: string) => {
-    if (role === "distributor") return isAr ? "مسؤول التوزيع والتسليمات" : "Distribution Officer";
-    if (role === "accountant") return isAr ? "محاسب مالي" : "Accountant";
-    if (role === "auditor") return isAr ? "مدقق داخلي" : "Auditor";
-    if (KNOWN_ROLES.has(role)) {
-      return t(`settings.role_${role}`);
+    const matrixEntry = data?.role_permissions?.find((rp) => rp.role === role);
+    if (matrixEntry?.label && matrixEntry.label !== role) {
+      return matrixEntry.label;
     }
-    return isAr ? "مستخدم" : "User";
+    const builtInAr: Record<string, { ar: string; en: string }> = {
+      admin: { ar: t("settings.role_admin"), en: "Admin" },
+      distributor: { ar: "مسؤول التوزيع والتسليمات", en: "Distribution Officer" },
+      accountant: { ar: "محاسب مالي", en: "Accountant" },
+      auditor: { ar: "مدقق داخلي / مالي", en: "Auditor" },
+      hr_manager: { ar: "مدير الموارد البشرية", en: "HR Manager" },
+      fleet_officer: { ar: "مسؤول الأسطول والحركة", en: "Fleet Officer" },
+      enterdata: { ar: "مدخل بيانات", en: "Data Entry" },
+      employee: { ar: t("settings.role_employee"), en: "Employee" },
+      researcher: { ar: t("settings.role_researcher"), en: "Social Researcher" },
+      board_member: { ar: t("settings.role_board_member"), en: "Board Member" },
+    };
+    if (builtInAr[role]) {
+      return isAr ? builtInAr[role].ar : builtInAr[role].en;
+    }
+    return isAr ? `دور مخصص (${role})` : role;
   };
 
   const getSubscriptionBadge = () => {
@@ -1197,23 +1210,25 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                   setUserForm({ ...userForm, user_type: e.target.value })
                 }
               >
-                <option value="admin">{t("settings.role_admin")}</option>
-                <option value="distributor">{isAr ? "مسؤول التوزيع والتسليمات" : "Distribution Officer"}</option>
-                <option value="accountant">{isAr ? "محاسب مالي" : "Accountant"}</option>
-                <option value="auditor">{isAr ? "مدقق داخلي / مالي" : "Auditor (Read-only)"}</option>
-                <option value="employee">{t("settings.role_employee")}</option>
-                <option value="researcher">{t("settings.role_researcher")}</option>
-                <option value="board_member">{t("settings.role_board_member")}</option>
                 {Array.from(
                   new Set([
-                    ...master.roles.map((r) => r.name),
+                    "admin",
+                    "distributor",
+                    "accountant",
+                    "auditor",
+                    "hr_manager",
+                    "fleet_officer",
+                    "employee",
+                    "researcher",
+                    "board_member",
                     ...(data?.role_permissions || []).map((rp) => rp.role),
+                    ...master.roles.map((r) => r.name),
                   ])
                 )
-                  .filter((roleName) => !KNOWN_ROLES.has(roleName) && roleName !== "super_admin")
+                  .filter((roleName) => roleName && roleName !== "super_admin")
                   .map((roleName) => (
                     <option key={roleName} value={roleName}>
-                      {roleName}
+                      {getRoleLabel(roleName)}
                     </option>
                   ))}
               </Select>

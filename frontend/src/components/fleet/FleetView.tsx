@@ -160,7 +160,7 @@ function normalizeFleetResponse(res: FleetEnvelope | null | undefined): FleetApi
 export function FleetView() {
   const { t, locale } = useLanguage();
   const { showToast } = useToast();
-  const { data: master, getReferenceOptions, quickCreateReference } = useMasterData();
+  const { data: master, reload: reloadMaster, getReferenceOptions, quickCreateReference } = useMasterData();
   const isAr = locale === "ar";
 
   const [loading, setLoading] = useState(true);
@@ -1734,9 +1734,21 @@ export function FleetView() {
                     workshop_name: opt?.label || "",
                   })
                 }
-                placeholder="اختر الورشة من الموردين..."
+                placeholder="اختر الورشة أو أضف ورشة جديدة..."
+                quickCreateLabel="مورد / ورشة جديدة"
                 isAr={isAr}
                 required
+                onQuickCreate={async (name) => {
+                  const res = await apiRequest<{ data?: { id: number; name: string } }>("/tenant/master-data/suppliers", {
+                    method: "POST",
+                    body: JSON.stringify({ name, type: "workshop" }),
+                  });
+                  if (res?.data) {
+                    await reloadMaster();
+                    return { value: String(res.data.id), label: res.data.name };
+                  }
+                  return null;
+                }}
               />
             </Field>
 

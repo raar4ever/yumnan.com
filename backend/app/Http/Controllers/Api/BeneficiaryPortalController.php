@@ -480,7 +480,26 @@ class BeneficiaryPortalController extends Controller
         $sonsCount = (int) ($validated['sons_count'] ?? 0);
         $daughtersCount = (int) ($validated['daughters_count'] ?? 0);
         $maritalStatus = $validated['marital_status'] ?? 'married';
-        $computedFamily = 1 + $sonsCount + $daughtersCount + ($maritalStatus === 'married' ? 1 : 0);
+        $expectedDependents = $sonsCount + $daughtersCount + ($maritalStatus === 'married' ? 1 : 0);
+
+        if ($request->boolean('enforce_dependents_match') || $request->has('dependents')) {
+            if ($expectedDependents > 0 && count($dependentsInput) < $expectedDependents) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "عدد صفوف أفراد الأسرة (" . count($dependentsInput) . ") لا يطابق العدد المدخل ({$expectedDependents}). يرجى إدخال جميع أفراد الأسرة.",
+                ], 422);
+            }
+            foreach ($dependentsInput as $idx => $depRow) {
+                if (trim((string) ($depRow['full_name'] ?? '')) === '') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'يرجى إدخال اسم فرد الأسرة رقم ' . ($idx + 1) . ' (الاسم إلزامي لكل فرد).',
+                    ], 422);
+                }
+            }
+        }
+
+        $computedFamily = 1 + $expectedDependents;
         $familyCount = max((int) ($validated['family_members_count'] ?? 1), $computedFamily, count($dependentsInput) + 1);
         $monthlyIncome = (float) ($validated['monthly_income'] ?? 0);
         $monthlyRent = (float) ($validated['monthly_rent_amount'] ?? 0);

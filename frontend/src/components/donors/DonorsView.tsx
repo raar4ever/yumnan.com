@@ -1861,7 +1861,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
             </Field>
           </div>
 
-          <Field label={t("common.notes")}>
+          <Field label={tr("ملاحظات", "Notes")}>
             <Textarea
               rows={2}
               value={leaseForm.notes}
