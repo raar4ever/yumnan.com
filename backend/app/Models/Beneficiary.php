@@ -79,6 +79,31 @@ class Beneficiary extends Model
         'rejected_at' => 'datetime',
     ];
 
+    /**
+     * Always normalize relative `/storage/...` attachment URLs into full API URLs
+     * so NGO dashboard & beneficiary portal never hit frontend 404s.
+     */
+    public function getAttachmentsJsonAttribute($value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+        $items = is_string($value) ? json_decode($value, true) : $value;
+        if (!is_array($items)) {
+            return [];
+        }
+        $baseUrl = rtrim((string) config('app.url', ''), '/');
+        return array_map(function ($item) use ($baseUrl) {
+            if (is_array($item) && !empty($item['url']) && is_string($item['url'])) {
+                $u = $item['url'];
+                if (str_starts_with($u, '/storage/') || str_starts_with($u, '/uploads/')) {
+                    $item['url'] = $baseUrl ? ($baseUrl . $u) : $u;
+                }
+            }
+            return $item;
+        }, $items);
+    }
+
     public function entitlements()
     {
         return $this->hasMany(BeneficiaryEntitlement::class)->orderByDesc('created_at');

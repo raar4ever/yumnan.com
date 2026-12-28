@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { SearchableSelect, type SelectOption } from "./SearchableSelect";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "https://api.yumnan.com/api/v1";
@@ -66,26 +67,29 @@ export function CitySelect({
     };
   }, []);
 
-  const hasCurrent = value && cities.some((c) => c.name_ar === value);
+  const options = useMemo<SelectOption[]>(() => {
+    const list: SelectOption[] = cities.map((city) => ({
+      value: city.name_ar,
+      label: city.name_ar,
+      sublabel: city.region_ar || undefined,
+    }));
+    if (value && !cities.some((c) => c.name_ar === value)) {
+      list.unshift({ value, label: value });
+    }
+    return list;
+  }, [cities, value]);
 
   return (
-    <select
+    <SearchableSelect
       value={value}
+      onChange={(val) => onChange(val)}
+      options={options}
       required={required}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
-      className={
-        className ||
-        "w-full h-10 px-3 rounded-control border border-line bg-surface text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
-      }
-    >
-      <option value="">{placeholder}</option>
-      {value && !hasCurrent && <option value={value}>{value}</option>}
-      {cities.map((city) => (
-        <option key={city.id} value={city.name_ar}>
-          {city.name_ar}
-        </option>
-      ))}
-    </select>
+      placeholder={placeholder}
+      searchPlaceholder="ابحث عن المدينة..."
+      emptyText="لا توجد مدينة مطابقة"
+      className={className}
+    />
   );
 }

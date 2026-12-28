@@ -7,7 +7,26 @@ import { Drawer } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
 import { Field, Input, Select } from "../ui/Field";
-import { CheckCircle2, Clock, ExternalLink, FileText, MapPin, Paperclip, Upload, UserPlus, Users, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Eye, FileText, MapPin, Paperclip, Upload, UserPlus, Users, X, XCircle } from "lucide-react";
+
+const API_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || "https://api.yumnan.com/api/v1").replace(/\/api\/v1\/?$/, "");
+
+function resolveAttachmentUrl(rawUrl?: string | null): string {
+  if (!rawUrl) return "";
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith("/")) return `${API_ORIGIN}${rawUrl}`;
+  return `${API_ORIGIN}/${rawUrl}`;
+}
+
+function isImageAttachment(url: string, fileName?: string): boolean {
+  const target = `${url} ${fileName || ""}`.toLowerCase();
+  return /\.(jpe?g|png|webp|gif|bmp)(\?|$|\s)/.test(target);
+}
+
+function isPdfAttachment(url: string, fileName?: string): boolean {
+  const target = `${url} ${fileName || ""}`.toLowerCase();
+  return /\.pdf(\?|$|\s)/.test(target);
+}
 
 interface AttachmentItem {
   id?: string;
@@ -104,6 +123,15 @@ export function BeneficiaryProfileDrawer({
   const [rejectingDocId, setRejectingDocId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [reviewingDoc, setReviewingDoc] = useState(false);
+
+  // In-dashboard expanded preview lightbox
+  const [previewDoc, setPreviewDoc] = useState<{
+    id: string;
+    label: string;
+    fileName?: string;
+    url: string;
+    status: "pending" | "approved" | "rejected";
+  } | null>(null);
 
   const loadTimeline = useCallback(async () => {
     if (!beneficiaryId) return;
@@ -497,29 +525,105 @@ export function BeneficiaryProfileDrawer({
             )}
 
             {Array.isArray(beneficiary.attachments_json) && beneficiary.attachments_json.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {beneficiary.attachments_json.map((att, idx) => {
                   const docId = String(att.id ?? idx);
                   const st = att.review_status || "pending";
+                  const fullUrl = resolveAttachmentUrl(att.url);
+                  const isImg = isImageAttachment(fullUrl, att.file_name);
+                  const isPdf = isPdfAttachment(fullUrl, att.file_name);
                   return (
-                    <div key={docId} className="p-3 rounded-control border border-line bg-surface space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <a
-                          href={att.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-2 font-semibold text-brand hover:underline min-w-0"
+                    <div key={docId} className="p-3 rounded-control border border-line bg-surface space-y-2.5 text-xs">
+                      <div className="flex items-start gap-3">
+                        {/* Inline Thumbnail (Image or PDF badge) */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewDoc({
+                              id: docId,
+                              label: att.label || att.file_name || tr("مستند", "Document"),
+                              fileName: att.file_name,
+                              url: fullUrl,
+                              status: st,
+                            })
+                          }
+                          className="w-16 h-16 rounded-control border border-line bg-surface-muted overflow-hidden flex items-center justify-center shrink-0 hover:border-brand transition-colors cursor-pointer group relative"
+                          title={tr("اضغط للمعاينة المكبرة", "Click to preview")}
                         >
-                          <FileText className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{att.label || att.file_name}</span>
-                        </a>
-                        <Badge tone={st === "approved" ? "success" : st === "rejected" ? "danger" : "warning"}>
-                          {st === "approved"
-                            ? tr("معتمد", "Approved")
-                            : st === "rejected"
-                            ? tr("مرفوض", "Rejected")
-                            : tr("قيد المراجعة", "Pending")}
-                        </Badge>
+                          {isImg ? (
+                            <img
+                              src={fullUrl}
+                              alt={att.label || att.file_name || "مرفق"}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center text-brand gap-0.5">
+                              <FileText className="w-6 h-6" />
+                              <span className="text-[9px] font-mono font-bold uppercase">
+                                {isPdf ? "PDF" : "FILE"}
+                              </span>
+                            </div>
+                          )}
+                        </button>
+
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewDoc({
+                                  id: docId,
+                                  label: att.label || att.file_name || tr("مستند", "Document"),
+                                  fileName: att.file_name,
+                                  url: fullUrl,
+                                  status: st,
+                                })
+                              }
+                              className="font-semibold text-brand hover:underline truncate text-start cursor-pointer"
+                            >
+                              {att.label || att.file_name}
+                            </button>
+                            <Badge tone={st === "approved" ? "success" : st === "rejected" ? "danger" : "warning"}>
+                              {st === "approved"
+                                ? tr("معتمد", "Approved")
+                                : st === "rejected"
+                                ? tr("مرفوض", "Rejected")
+                                : tr("قيد المراجعة", "Pending")}
+                            </Badge>
+                          </div>
+                          {att.file_name && (
+                            <p className="text-[11px] text-ink-muted truncate" dir="ltr">
+                              {att.file_name}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewDoc({
+                                  id: docId,
+                                  label: att.label || att.file_name || tr("مستند", "Document"),
+                                  fileName: att.file_name,
+                                  url: fullUrl,
+                                  status: st,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{tr("معاينة مكبرة", "Preview")}</span>
+                            </button>
+                            <a
+                              href={fullUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] text-ink-muted hover:text-ink hover:underline"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>{tr("فتح في نافذة جديدة", "Open in new tab")}</span>
+                            </a>
+                          </div>
+                        </div>
                       </div>
 
                       {att.review_notes && (
@@ -529,7 +633,7 @@ export function BeneficiaryProfileDrawer({
                       )}
 
                       {!readOnly && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-line/60">
                           <Button
                             type="button"
                             size="sm"
@@ -609,6 +713,94 @@ export function BeneficiaryProfileDrawer({
           </div>
         </div>
       ) : null}
+
+      {/* Full-Screen In-Dashboard Document Preview Modal (Images & PDFs) */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-surface border border-line rounded-card shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-ink truncate">{previewDoc.label}</h3>
+                {previewDoc.fileName && (
+                  <p className="text-[11px] font-mono text-ink-muted truncate" dir="ltr">
+                    {previewDoc.fileName}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {!readOnly && previewDoc.status !== "approved" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    disabled={reviewingDoc}
+                    onClick={async () => {
+                      await handleReviewDoc(previewDoc.id, "approved");
+                      setPreviewDoc(null);
+                    }}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{tr("اعتماد المستند", "Approve")}</span>
+                  </Button>
+                )}
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-control border border-line bg-surface text-xs font-semibold text-ink hover:bg-line/30"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{tr("فتح خارجياً", "Open")}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="p-1.5 rounded-control border border-line bg-surface text-ink-muted hover:text-ink cursor-pointer"
+                  aria-label={tr("إغلاق", "Close")}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 bg-zinc-900/95 flex items-center justify-center overflow-auto min-h-[60vh] p-3">
+              {isImageAttachment(previewDoc.url, previewDoc.fileName) ? (
+                <img
+                  src={previewDoc.url}
+                  alt={previewDoc.label}
+                  className="max-w-full max-h-[75vh] object-contain rounded shadow-lg"
+                />
+              ) : isPdfAttachment(previewDoc.url, previewDoc.fileName) ? (
+                <iframe
+                  src={previewDoc.url}
+                  title={previewDoc.label}
+                  className="w-full h-[75vh] bg-white rounded border-0"
+                />
+              ) : (
+                <div className="text-center text-white space-y-3 p-6">
+                  <FileText className="w-12 h-12 mx-auto opacity-80" />
+                  <p className="text-sm font-medium">{previewDoc.fileName || previewDoc.label}</p>
+                  <a
+                    href={previewDoc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-brand text-brand-fg text-xs font-semibold"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>{tr("تحميل / فتح الملف", "Download / Open File")}</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </Drawer>
   );
 }

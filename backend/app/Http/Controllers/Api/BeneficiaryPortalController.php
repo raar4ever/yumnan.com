@@ -420,12 +420,16 @@ class BeneficiaryPortalController extends Controller
             'declaration_accepted' => 'nullable|boolean',
             'applicant_name' => 'nullable|string|max:180',
             'applicant_signature' => 'nullable|string|max:500000',
-            'doc_national_id' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
-            'doc_lease_contract' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
-            'doc_medical_report' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
-            'doc_other' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:6144',
-            'dependents' => 'nullable|array|max:20',
-            'dependents.*.full_name' => 'required_with:dependents|string|max:150',
+            'doc_national_id' => 'nullable',
+            'doc_national_id.*' => 'file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
+            'doc_lease_contract' => 'nullable',
+            'doc_lease_contract.*' => 'file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
+            'doc_medical_report' => 'nullable',
+            'doc_medical_report.*' => 'file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
+            'doc_other' => 'nullable',
+            'doc_other.*' => 'file|mimes:pdf,jpg,jpeg,png,webp|max:5120',
+            'dependents' => 'nullable|array|max:30',
+            'dependents.*.full_name' => 'required_with:dependents|string|min:2|max:150',
             'dependents.*.relationship' => 'required_with:dependents|string|max:80',
             'dependents.*.national_id' => 'nullable|string|max:20',
             'dependents.*.birth_date' => 'nullable|date',
@@ -435,7 +439,31 @@ class BeneficiaryPortalController extends Controller
             return $err;
         }
 
-        $nationalId = trim($validated['national_id']);
+        // Normalize Arabic-Indic digits & validate National ID / Iqama against Nationality
+        $nationalId = strtr(trim($validated['national_id']), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        $nationalityStr = trim((string) ($validated['nationality'] ?? 'المملكة العربية السعودية'));
+        $isSaudi = $nationalityStr === '' || str_contains($nationalityStr, 'السعود') || str_contains($nationalityStr, 'سعود') || strtoupper($nationalityStr) === 'SA';
+
+        if (!preg_match('/^\d{10}$/', $nationalId)) {
+            return response()->json([
+                'success' => false,
+                'message' => $isSaudi
+                    ? 'رقم الهوية الوطنية يجب أن يتكون من 10 أرقام إنجليزية بالضبط.'
+                    : 'رقم الإقامة يجب أن يتكون من 10 أرقام إنجليزية بالضبط.',
+            ], 422);
+        }
+        if ($isSaudi && !str_starts_with($nationalId, '1')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الهوية الوطنية للمواطن السعودي يجب أن يبدأ بالرقم 1.',
+            ], 422);
+        }
+        if (!$isSaudi && !str_starts_with($nationalId, '2')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'رقم الإقامة للمقيم غير السعودي يجب أن يبدأ بالرقم 2.',
+            ], 422);
+        }
         $duplicate = Beneficiary::where('tenant_id', $tenant->id)
             ->where('national_id', $nationalId)
             ->first();
@@ -485,7 +513,7 @@ class BeneficiaryPortalController extends Controller
             ? "https://www.google.com/maps?q={$lat},{$lng}"
             : null;
 
-        // Categorized registration documents (stored in attachments_json for NGO review)
+        // Categorized registration documents (supports single OR multiple files per category)
         $attachments = [];
         $docCategories = [
             'doc_national_id' => ['category' => 'national_id', 'label' => 'صورة الهوية الوطنية / الإقامة'],
@@ -493,20 +521,28 @@ class BeneficiaryPortalController extends Controller
             'doc_medical_report' => ['category' => 'medical_report', 'label' => 'تقرير طبي'],
             'doc_other' => ['category' => 'other', 'label' => 'مستند إضافي'],
         ];
+        $hostBase = rtrim($request->getSchemeAndHttpHost() ?: (string) config('app.url'), '/');
         foreach ($docCategories as $fieldKey => $meta) {
             if ($request->hasFile($fieldKey)) {
-                $uploaded = $request->file($fieldKey);
-                $storedPath = $uploaded->store("tenants/{$tenant->id}/beneficiaries/registration", 'public');
-                $attachments[] = [
-                    'id' => (string) Str::uuid(),
-                    'category' => $meta['category'],
-                    'label' => $meta['label'],
-                    'file_name' => $uploaded->getClientOriginalName(),
-                    'url' => '/storage/' . $storedPath,
-                    'uploaded_at' => $now->toIso8601String(),
-                    'uploaded_by' => trim($validated['full_name']),
-                    'review_status' => 'pending',
-                ];
+                $rawFiles = $request->file($fieldKey);
+                $filesList = is_array($rawFiles) ? $rawFiles : [$rawFiles];
+                foreach ($filesList as $idx => $uploaded) {
+                    if (!$uploaded || !$uploaded->isValid()) {
+                        continue;
+                    }
+                    $storedPath = $uploaded->store("tenants/{$tenant->id}/beneficiaries/registration", 'public');
+                    $suffix = count($filesList) > 1 ? ' (' . ($idx + 1) . ')' : '';
+                    $attachments[] = [
+                        'id' => (string) Str::uuid(),
+                        'category' => $meta['category'],
+                        'label' => $meta['label'] . $suffix,
+                        'file_name' => $uploaded->getClientOriginalName(),
+                        'url' => $hostBase . '/storage/' . $storedPath,
+                        'uploaded_at' => $now->toIso8601String(),
+                        'uploaded_by' => trim($validated['full_name']),
+                        'review_status' => 'pending',
+                    ];
+                }
             }
         }
 
@@ -1069,12 +1105,13 @@ class BeneficiaryPortalController extends Controller
         ]);
 
         $path = $request->file('file')->store("beneficiary-docs/{$tenant->id}/{$beneficiary->id}", 'public');
+        $hostBase = rtrim($request->getSchemeAndHttpHost() ?: (string) config('app.url'), '/');
         $attachments = is_array($beneficiary->attachments_json) ? $beneficiary->attachments_json : [];
         $item = [
             'id' => Str::uuid()->toString(),
             'label' => trim($validated['document_label']),
             'file_name' => $request->file('file')->getClientOriginalName(),
-            'url' => '/storage/' . $path,
+            'url' => $hostBase . '/storage/' . $path,
             'uploaded_at' => now()->toIso8601String(),
             'uploaded_by' => 'beneficiary',
             'review_status' => 'pending',
