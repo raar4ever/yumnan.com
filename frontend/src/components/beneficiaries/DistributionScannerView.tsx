@@ -349,19 +349,27 @@ export function DistributionScannerView() {
         }
       );
       const reversedId = reverseTarget.id;
+      const reversedQty = Number(reverseTarget.quantity || 1);
       if (typeof res?.my_delivered_today_count === "number") {
         setDeliveredToday(res.my_delivered_today_count);
       } else {
         setDeliveredToday((prev) => Math.max(0, prev - 1));
       }
-      // Optimistically mark reversed in recent_deliveries immediately so feed never contradicts success banner
+      // Optimistically update recent_deliveries, stock & period counts immediately on reversal (Item 9)
       setDashData((prev: any) => {
         if (!prev) return prev;
         const prevList = prev.monitoring?.recent_deliveries || [];
+        const nextDelivered = Math.max(0, Number(prev.monitoring?.delivered_count || 0) - 1);
+        const eligibleCount = Number(prev.monitoring?.eligible_count || 0);
         return {
           ...prev,
+          baskets: prev.baskets
+            ? { ...prev.baskets, total_ready: Number(prev.baskets.total_ready || 0) + reversedQty }
+            : prev.baskets,
           monitoring: {
             ...prev.monitoring,
+            delivered_count: nextDelivered,
+            remaining_count: Math.max(0, eligibleCount - nextDelivered),
             recent_deliveries: prevList.map((x: any) =>
               x.id === reversedId ? { ...x, status: "reversed", reversal_reason: reverseReason.trim() } : x
             ),

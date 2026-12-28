@@ -277,21 +277,22 @@ export function Sidebar({
 
       {/* Return to Admin Hub Button when inspecting */}
       {isInspecting && !isCollapsed && (
-        <div className="px-3 pt-2">
+        <div className="px-3 pt-2 pb-1 shrink-0 border-b border-line/60">
           <button
+            type="button"
             onClick={onExitInspect}
-            className="w-full p-2 rounded-xl bg-sky-950 text-sky-100 hover:bg-sky-900 border border-sky-800 text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors shadow-2xs"
+            className="w-full px-2.5 py-2 min-h-[38px] rounded-xl bg-sky-950 text-sky-100 hover:bg-sky-900 border border-sky-800 text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors shadow-2xs"
           >
-            <div className="flex items-center gap-2">
-              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180 text-sky-400" />
-              <span>{t("admin.return_to_hub")}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180 text-sky-400 shrink-0" />
+              <span className="truncate">{t("admin.return_to_hub")}</span>
             </div>
           </button>
         </div>
       )}
 
       {/* Navigation Groups */}
-      <nav className={`flex-1 ${isCollapsed ? "px-2 py-2.5 space-y-2.5" : "px-2.5 py-2.5 pb-8 space-y-3"} overflow-y-auto`}>
+      <nav className={`flex-1 min-h-0 ${isCollapsed ? "px-2 py-2.5 space-y-2.5" : "px-2.5 py-2.5 pb-8 space-y-3"} overflow-y-auto`}>
         {sections.map((section, idx) => (
           <div key={idx} className="space-y-0.5">
             {!isCollapsed ? (

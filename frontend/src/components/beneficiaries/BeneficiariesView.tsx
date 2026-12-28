@@ -875,10 +875,11 @@ export function BeneficiariesView() {
             <Button
               variant="secondary"
               size="sm"
+              className="whitespace-nowrap shrink-0"
               onClick={() => setShowQrBar((v) => !v)}
             >
-              <QrCode className="w-4 h-4" />
-              <span>{showQrBar ? tr("إخفاء رابط وQR", "Hide QR") : tr("رابط التسجيل وQR", "Registration QR")}</span>
+              <QrCode className="w-4 h-4 shrink-0" />
+              <span>{showQrBar ? tr("إخفاء QR", "Hide QR") : tr("رابط وQR", "QR Link")}</span>
             </Button>
             <Button
               variant="secondary"
@@ -1972,18 +1973,11 @@ export function BeneficiariesView() {
               </span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label={tr("اسم مقدم الطلب", "Applicant Name")} required>
+              <Field label={tr("اسم مقدم الطلب", "Applicant Name")} required className="sm:col-span-2">
                 <Input
                   required
                   value={formData.applicant_name || formData.full_name}
                   onChange={(e) => setFormData({ ...formData, applicant_name: e.target.value })}
-                />
-              </Field>
-              <Field label={tr("تاريخ الاستلام (تلقائي)", "Received Date (Auto)")}>
-                <Input
-                  readOnly
-                  className="bg-surface text-ink-muted"
-                  value={`${formatRiyadhHijri()} — ${formatRiyadhGregorian()}`}
                 />
               </Field>
             </div>

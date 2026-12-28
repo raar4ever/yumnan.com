@@ -1543,14 +1543,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                             className="w-full px-3 py-2 rounded-control border border-line bg-surface"
                           />
                         </div>
-                        <div>
-                          <label className="block font-medium text-ink-soft mb-1">تاريخ الاستلام (تلقائي)</label>
-                          <input
-                            readOnly
-                            value={`${todayHijri} — ${todayGregorian}`}
-                            className="w-full px-3 py-2 rounded-control border border-line bg-surface-muted text-ink-muted"
-                          />
-                        </div>
                       </div>
 
                       <SignaturePad

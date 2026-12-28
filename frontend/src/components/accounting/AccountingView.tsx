@@ -818,6 +818,15 @@ export function AccountingView({
             </Button>
           </div>
         </div>
+        {(!fiscalLockDate || !savedFiscalLockDate) && (
+          <p className="text-xs text-ink-muted mt-2">
+            {!fiscalLockDate && !savedFiscalLockDate
+              ? tr("اختر تاريخاً لتفعيل «إقفال الفترة». «إعادة فتح الفترة» تتفعّل عند وجود إقفال نشط.", "Select a date to enable Close Period; Reopen is active when locked.")
+              : !fiscalLockDate
+                ? tr("اختر تاريخاً لتعديل تاريخ الإقفال.", "Select a date to update the lock date.")
+                : tr("«إعادة فتح الفترة» تتفعّل بعد إقفال الفترة.", "Reopen activates once the period is locked.")}
+          </p>
+        )}
         {fiscalFeedback && (
           <div
             className={`mt-3 p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-3 ${
@@ -1247,7 +1256,9 @@ export function AccountingView({
                     return (
                       <div className="inline-flex items-center gap-1">
                         <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                        {(je.entry_type === "reversing" || je.entry_type === "reversal") && (
+                        {(je.entry_type === "reversing" ||
+                          je.entry_type === "reversal" ||
+                          String(je.entry_number || "").toUpperCase().startsWith("JE-REV")) && (
                           <Badge tone="warning">{tr("قيد عكسي", "Reversing")}</Badge>
                         )}
                       </div>
@@ -1296,7 +1307,12 @@ export function AccountingView({
                     }
                   },
                 };
-              } else if (je.status === "posted" && je.entry_type !== "reversing" && je.entry_type !== "reversal") {
+              } else if (
+                je.status === "posted" &&
+                je.entry_type !== "reversing" &&
+                je.entry_type !== "reversal" &&
+                !String(je.entry_number || "").toUpperCase().startsWith("JE-REV")
+              ) {
                 secondary.push({
                   id: "reverse",
                   label: tr("عكس القيد", "Reverse"),

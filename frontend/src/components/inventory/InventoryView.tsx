@@ -1287,13 +1287,22 @@ export function InventoryView() {
             <Button variant="secondary" onClick={() => setIsItemModalOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={CREATE_ITEM_FORM_ID} disabled={submittingItem}>
+            <Button
+              type="submit"
+              form={CREATE_ITEM_FORM_ID}
+              disabled={submittingItem || !itemForm.product_id || !itemForm.warehouse_id}
+            >
               {submittingItem ? t("common.loading") : t("common.save")}
             </Button>
           </div>
         }
       >
-        <form id={CREATE_ITEM_FORM_ID} onSubmit={handleCreateItem} className="space-y-4">
+        <form id={CREATE_ITEM_FORM_ID} noValidate onSubmit={handleCreateItem} className="space-y-4">
+          {(!itemForm.product_id || !itemForm.warehouse_id) && (
+            <p className="text-xs text-ink-muted">
+              {tr("اختر المنتج والمستودع لتفعيل زر الحفظ.", "Select a product and warehouse to enable Save.")}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={tr("المنتج", "Product")} required className="sm:col-span-2">
               <SearchableSelect

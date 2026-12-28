@@ -70,8 +70,10 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
       const spaceAbove = rect.top;
       const openUpward = spaceBelow < estimatedH + 12 && spaceAbove > spaceBelow;
 
-      // In RTL, align left edge near button right/left safely within viewport
-      const left = Math.min(Math.max(8, rect.right - menuW), window.innerWidth - menuW - 8);
+      // Anchor inward from the button so the menu never clips at left/right viewport edges in RTL or LTR
+      const isRtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
+      const preferredLeft = isRtl ? rect.left : rect.right - menuW;
+      const left = Math.min(Math.max(8, preferredLeft), window.innerWidth - menuW - 8);
       if (openUpward) {
         setMenuStyle({
           position: "fixed",
