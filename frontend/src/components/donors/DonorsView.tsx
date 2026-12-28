@@ -774,9 +774,13 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
 
       {/* Header & Main Actions */}
       <PageHeader
-        title={t("donors.title")}
-        subtitle={t("donors.subtitle")}
-        icon={<Heart className="w-5 h-5" />}
+        title={activeTab === "awqaf" || activeTab === "leases" ? tr("الأوقاف", "Awqaf") : t("donors.title")}
+        subtitle={
+          activeTab === "awqaf" || activeTab === "leases"
+            ? tr("الأصول الوقفية وعقود الإيجار والتحصيل", "Waqf assets, lease contracts, and collections")
+            : t("donors.subtitle")
+        }
+        icon={activeTab === "awqaf" || activeTab === "leases" ? <Landmark className="w-5 h-5" /> : <Heart className="w-5 h-5" />}
         actions={
           <>
             {activeTab === "donors" && (

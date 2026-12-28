@@ -16,6 +16,7 @@ import {
   normalizeDigits,
   syncDependentRows,
   validateDependentsMatch,
+  validateDependentsMatchAll,
   validateNationalIdByNationality,
 } from "../../lib/beneficiaryValidation";
 import { COUNTRIES_AR } from "../../lib/countries";
@@ -247,10 +248,21 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     regDependents.length + 1
   );
 
-  // 6-section progress calculation
+  // 6-section progress calculation (updates live as each section is completed)
   const regSectionsProgress = [
-    Boolean(regForm.full_name.trim() && liveIdCheck.valid && regForm.national_id && regForm.birth_date && regForm.email.trim() && otpCode.trim().length === 6 && regForm.phone.length === 10 && regForm.is_social_security_registered),
-    Boolean(regForm.marital_status && !validateDependentsMatch(regDependents, regForm.marital_status, regForm.sons_count, regForm.daughters_count)),
+    Boolean(
+      regForm.full_name.trim() &&
+        liveIdCheck.valid &&
+        regForm.national_id &&
+        regForm.birth_date &&
+        regForm.email.trim() &&
+        regForm.phone.length === 10 &&
+        regForm.is_social_security_registered
+    ),
+    Boolean(
+      regForm.marital_status &&
+        validateDependentsMatchAll(regDependents, regForm.marital_status, regForm.sons_count, regForm.daughters_count).length === 0
+    ),
     Boolean(regForm.city && regForm.district.trim() && regForm.street.trim()),
     Boolean(regForm.housing_type && regForm.monthly_income !== "" && regForm.requested_aid_type),
     Boolean(regDocs.national_id.length > 0 && (regForm.housing_type !== "rented" || regDocs.lease_contract.length > 0)),
@@ -428,8 +440,11 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
     if (!regForm.is_social_security_registered) addErr("is_social_security_registered", "يرجى تحديد حالة التسجيل في الضمان الاجتماعي.");
     if (!/^05\d{8}$/.test(regForm.phone)) addErr("phone", "رقم الجوال الأساسي يجب أن يبدأ بـ 05 ويتكون من 10 أرقام.");
     if (!regForm.marital_status) addErr("marital_status", "يرجى اختيار الحالة الاجتماعية.");
-    const depErr = validateDependentsMatch(regDependents, regForm.marital_status, regForm.sons_count, regForm.daughters_count);
-    if (depErr) addErr("dependents", depErr);
+    const depErrs = validateDependentsMatchAll(regDependents, regForm.marital_status, regForm.sons_count, regForm.daughters_count);
+    if (depErrs.length > 0) {
+      errs.dependents = depErrs[0];
+      depErrs.forEach((m) => summary.push(m));
+    }
     if (!regForm.city) addErr("city", "يرجى اختيار المدينة.");
     if (!regForm.district.trim()) addErr("district", "يرجى إدخال الحي.");
     if (!regForm.street.trim()) addErr("street", "يرجى إدخال الشارع.");

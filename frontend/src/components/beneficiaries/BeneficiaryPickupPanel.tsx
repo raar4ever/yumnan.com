@@ -518,7 +518,6 @@ export function BeneficiaryPickupPanel({
                   options={master.warehouses.map((w) => ({
                     value: String(w.id),
                     label: w.name,
-                    sublabel: w.city || undefined,
                   }))}
                   value={issueForm.warehouse_id}
                   onChange={(val, opt) =>

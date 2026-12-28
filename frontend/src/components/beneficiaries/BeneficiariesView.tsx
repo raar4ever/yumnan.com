@@ -31,6 +31,7 @@ import {
   normalizeDigits,
   syncDependentRows,
   validateDependentsMatch,
+  validateDependentsMatchAll,
   validateNationalIdByNationality,
 } from "../../lib/beneficiaryValidation";
 import { COUNTRIES_AR } from "../../lib/countries";
@@ -468,13 +469,13 @@ export function BeneficiariesView() {
     if (!formData.email.trim()) errs.push(tr("يرجى إدخال البريد الإلكتروني.", "Email is required."));
     if (!formData.phone.trim()) errs.push(tr("يرجى إدخال رقم الجوال الأساسي.", "Primary phone is required."));
     if (!formData.marital_status) errs.push(tr("يرجى اختيار الحالة الاجتماعية.", "Please select marital status."));
-    const depErr = validateDependentsMatch(
+    const depErrs = validateDependentsMatchAll(
       createDependents,
       formData.marital_status || "",
       formData.sons_count ?? 0,
       formData.daughters_count ?? 0
     );
-    if (depErr) errs.push(depErr);
+    if (depErrs.length > 0) errs.push(...depErrs);
     if (!formData.city) errs.push(tr("يرجى اختيار المدينة.", "City is required."));
     if (!formData.district?.trim()) errs.push(tr("يرجى اختيار الحي.", "District is required."));
     if (!formData.street?.trim()) errs.push(tr("يرجى إدخال الشارع.", "Street is required."));

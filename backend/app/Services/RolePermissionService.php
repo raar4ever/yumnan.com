@@ -401,9 +401,15 @@ class RolePermissionService
                     'can_approve' => isset($grantedSet[self::permissionName($modKey, 'approve')]),
                 ];
             }
+            $customRoleLabels = [
+                'enterdata' => 'مدخل بيانات',
+                'data_entry' => 'مدخل بيانات',
+                'hr_manager' => 'مدير الموارد البشرية',
+                'fleet_officer' => 'مسؤول الأسطول والحركة',
+            ];
             $matrix[] = [
                 'role' => $roleKey,
-                'label' => $roleKey,
+                'label' => $customRoleLabels[strtolower($roleKey)] ?? $roleKey,
                 'locked' => false,
                 'is_custom' => true,
                 'engine' => 'spatie/laravel-permission',

@@ -118,19 +118,33 @@ export function syncDependentRows(
   return next;
 }
 
+export function validateDependentsMatchAll(
+  rows: DependentRow[],
+  maritalStatus: string,
+  sonsCount: number,
+  daughtersCount: number
+): string[] {
+  const errors: string[] = [];
+  const expected = getExpectedDependentsCount(maritalStatus, sonsCount, daughtersCount);
+  if (rows.length < expected) {
+    errors.push(
+      `عدد صفوف أفراد الأسرة (${rows.length}) أقل من العدد المدخل (${expected}). يرجى إكمال جميع صفوف الأسرة.`
+    );
+  }
+  rows.forEach((r, idx) => {
+    if (!r.full_name.trim()) {
+      errors.push(`يرجى إدخال اسم فرد الأسرة رقم ${idx + 1} (الاسم إلزامي لكل فرد).`);
+    }
+  });
+  return errors;
+}
+
 export function validateDependentsMatch(
   rows: DependentRow[],
   maritalStatus: string,
   sonsCount: number,
   daughtersCount: number
 ): string | null {
-  const expected = getExpectedDependentsCount(maritalStatus, sonsCount, daughtersCount);
-  if (rows.length < expected) {
-    return `عدد صفوف أفراد الأسرة (${rows.length}) أقل من العدد المدخل (${expected}). يرجى إكمال جميع صفوف الأسرة.`;
-  }
-  const unnamedIdx = rows.findIndex((r) => !r.full_name.trim());
-  if (unnamedIdx !== -1) {
-    return `يرجى إدخال اسم فرد الأسرة رقم ${unnamedIdx + 1} (الاسم إلزامي لكل فرد).`;
-  }
-  return null;
+  const all = validateDependentsMatchAll(rows, maritalStatus, sonsCount, daughtersCount);
+  return all.length > 0 ? all[0] : null;
 }
