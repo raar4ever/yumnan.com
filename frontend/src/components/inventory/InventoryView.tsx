@@ -556,7 +556,6 @@ export function InventoryView() {
       {/* Header */}
       <PageHeader
         title={t("inventory.title")}
-        subtitle={t("inventory.subtitle")}
         icon={<Package className="w-5 h-5" />}
         actions={
           <>
@@ -565,11 +564,11 @@ export function InventoryView() {
               <span>{t("inventory.add_item")}</span>
             </Button>
             <Button variant="secondary" onClick={() => setIsTxModalOpen(true)}>
-              <ArrowDownLeft className="w-4 h-4 text-success" />
+              <Plus className="w-4 h-4" />
               <span>{t("inventory.record_movement")}</span>
             </Button>
             <Button
-              variant="accent"
+              variant="secondary"
               onClick={async () => {
                 try {
                   const res = await apiRequest<ApiResponse<{ posted_count: number }>>("/tenant/inventory/post-opening", {
@@ -635,14 +634,14 @@ export function InventoryView() {
         <KpiCard
           label={t("inventory.metric_low_stock")}
           value={data?.metrics.low_stock_count ?? 0}
-          icon={<AlertTriangle className="w-5 h-5" />}
+          icon={(data?.metrics.low_stock_count ?? 0) > 0 ? <AlertTriangle className="w-5 h-5 text-danger" /> : <Package className="w-5 h-5" />}
           tone={(data?.metrics.low_stock_count ?? 0) > 0 ? "rose" : "navy"}
         />
         <KpiCard
           label={t("inventory.metric_in_kind")}
           value={data?.metrics.in_kind_receipts_count ?? 0}
-          icon={<ArrowDownLeft className="w-5 h-5" />}
-          tone={(data?.metrics.in_kind_receipts_count ?? 0) > 0 ? "amber" : "navy"}
+          icon={<Boxes className="w-5 h-5" />}
+          tone="navy"
         />
       </div>
       )}

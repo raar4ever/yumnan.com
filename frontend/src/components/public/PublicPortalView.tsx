@@ -567,8 +567,8 @@ export function PublicPortalView({
 
   return (
     <div className="space-y-8 font-sans">
-      {/* 2. PERSISTENT TEST DATA BANNER ABOVE ALL TABS */}
-      {isTestMode && (
+      {/* 2. PERSISTENT TEST DATA BANNER (skip when demoMode already renders page-level demo strip) */}
+      {isTestMode && !demoMode && (
         <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#FAF6EC] border border-[#DFC996] text-xs text-[#6B4E16] font-semibold shadow-xs">
           <AlertTriangle className="w-4 h-4 text-[#8F6B24] shrink-0" />
           <span>

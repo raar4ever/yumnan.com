@@ -806,9 +806,9 @@ export function SettingsView({ initialTab = "profile" }: { initialTab?: Settings
                       </span>
                     )}
                   </div>
-                  <div className="text-lg font-bold text-ink font-mono tabular-nums">
+                  <div className="text-lg font-bold text-ink tabular-nums ltr-isolate">
                     {data?.subscription_summary.end_date
-                      ? toRiyadhIsoDate(data.subscription_summary.end_date)
+                      ? formatArabicDateTime(data.subscription_summary.end_date).split(" ")[0]
                       : "—"}
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-success font-semibold pt-1">

@@ -17,6 +17,7 @@ import { Tabs } from "../ui/Tabs";
 import { Drawer } from "../ui/Drawer";
 import { EmptyState } from "../ui/EmptyState";
 import { Field, Input, Select } from "../ui/Field";
+import { ArabicDatePicker } from "../ui/ArabicDatePicker";
 import { SearchableSelect } from "../ui/SearchableSelect";
 import { useMasterData } from "../../hooks/useMasterData";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
@@ -755,21 +756,18 @@ export function AccountingView({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              lang="en-GB"
-              dir="ltr"
-              title={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
-              placeholder={tr("يوم/شهر/سنة", "DD/MM/YYYY")}
-              aria-label={tr("تاريخ إقفال الفترة المالية", "Fiscal lock date")}
-              value={fiscalLockDate}
-              onChange={(e) => setFiscalLockDate(e.target.value || "")}
-              className="px-2.5 py-1.5 rounded-control border border-line bg-surface font-mono text-xs text-ink focus:outline-none focus:border-brand"
-            />
+            <div className="w-44">
+              <ArabicDatePicker
+                aria-label={tr("تاريخ إقفال الفترة المالية", "Fiscal lock date")}
+                value={fiscalLockDate}
+                onChange={(e) => setFiscalLockDate(e.target.value || "")}
+              />
+            </div>
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={!fiscalLockDate}
+              title={!fiscalLockDate ? tr("اختر تاريخ الإقفال أولاً لتفعيل الزر", "Select a lock date first") : undefined}
               onClick={async () => {
                 if (!fiscalLockDate) return;
                 setFiscalFeedback(null);
@@ -1194,7 +1192,7 @@ export function AccountingView({
                   sortValue: (je) => je.description || "",
                   mobileRole: "field",
                   render: (je) => (
-                    <span className="block truncate max-w-[170px] xl:max-w-[230px] text-ink font-medium" title={je.description}>
+                    <span className="block text-ink font-medium whitespace-normal break-words min-w-[200px]">
                       {je.description || "—"}
                     </span>
                   ),
@@ -1249,7 +1247,7 @@ export function AccountingView({
                     return (
                       <div className="inline-flex items-center gap-1">
                         <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                        {je.entry_type === "reversing" && (
+                        {(je.entry_type === "reversing" || je.entry_type === "reversal") && (
                           <Badge tone="warning">{tr("قيد عكسي", "Reversing")}</Badge>
                         )}
                       </div>
@@ -1298,7 +1296,7 @@ export function AccountingView({
                     }
                   },
                 };
-              } else if (je.status === "posted" && je.entry_type !== "reversing") {
+              } else if (je.status === "posted" && je.entry_type !== "reversing" && je.entry_type !== "reversal") {
                 secondary.push({
                   id: "reverse",
                   label: tr("عكس القيد", "Reverse"),

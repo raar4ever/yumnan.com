@@ -348,9 +348,26 @@ export function DistributionScannerView() {
           body: JSON.stringify({ reason: reverseReason.trim() }),
         }
       );
+      const reversedId = reverseTarget.id;
       if (typeof res?.my_delivered_today_count === "number") {
         setDeliveredToday(res.my_delivered_today_count);
+      } else {
+        setDeliveredToday((prev) => Math.max(0, prev - 1));
       }
+      // Optimistically mark reversed in recent_deliveries immediately so feed never contradicts success banner
+      setDashData((prev: any) => {
+        if (!prev) return prev;
+        const prevList = prev.monitoring?.recent_deliveries || [];
+        return {
+          ...prev,
+          monitoring: {
+            ...prev.monitoring,
+            recent_deliveries: prevList.map((x: any) =>
+              x.id === reversedId ? { ...x, status: "reversed", reversal_reason: reverseReason.trim() } : x
+            ),
+          },
+        };
+      });
       setFeedback({ ok: true, text: res?.message || "تم عكس التسليم بنجاح." });
       setReverseTarget(null);
       setReverseReason("");
@@ -933,8 +950,10 @@ export function DistributionScannerView() {
                       <Badge tone="neutral">لا مستحقين بعد</Badge>
                     )}
                   </div>
-                  <p className="text-2xl font-bold font-mono text-ink ltr-isolate">
-                    {dashData.monitoring?.delivered_count ?? 0} / {dashData.monitoring?.eligible_count ?? 0}
+                  <p className="text-2xl font-bold text-ink">
+                    <bdi dir="ltr" className="inline-block tabular-nums">
+                      {dashData.monitoring?.delivered_count ?? 0} / {dashData.monitoring?.eligible_count ?? 0}
+                    </bdi>
                   </p>
                   <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
                     <div
@@ -974,8 +993,10 @@ export function DistributionScannerView() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-2xl font-bold font-mono text-ink ltr-isolate">
-                      {dashData.coverage?.ready_baskets ?? 0} / {needBaskets}
+                    <p className="text-2xl font-bold text-ink">
+                      <bdi dir="ltr" className="inline-block tabular-nums">
+                        {dashData.coverage?.ready_baskets ?? 0} / {needBaskets}
+                      </bdi>
                     </p>
                     <p className="text-xs text-ink-muted">
                       {noEligibleYet

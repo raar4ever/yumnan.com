@@ -1476,23 +1476,17 @@ export function BeneficiariesView() {
         }
       >
         <form id="add-beneficiary-form" noValidate onSubmit={handleCreateBeneficiary} className="space-y-4 text-xs">
-          {/* Auto Application Info */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-control bg-surface-muted border border-line">
-            <div>
-              <span className="text-[11px] text-ink-muted block">{tr("رقم الطلب", "Application No.")}</span>
-              <span className="font-mono font-semibold text-brand">{tr("يُصدر تلقائياً", "Auto-generated")}</span>
+          {/* Single Date Line + Section Chips */}
+          <div className="p-3 rounded-control bg-surface-muted border border-line space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
+              <span>{tr("تاريخ التقديم:", "Date:")} <strong className="text-ink ltr-isolate">{formatRiyadhGregorian()}</strong></span>
             </div>
-            <div>
-              <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (هجري)", "Hijri Date")}</span>
-              <span className="font-semibold text-ink">
-                {formatRiyadhHijri()}
-              </span>
-            </div>
-            <div>
-              <span className="text-[11px] text-ink-muted block">{tr("تاريخ التقديم (ميلادي)", "Gregorian Date")}</span>
-              <span className="font-semibold text-ink">
-                {formatRiyadhGregorian()}
-              </span>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
+              {["1. الشخصية", "2. الأسرة", "3. العنوان", "4. الدخل", "5. المستندات", "6. الإقرار"].map((s) => (
+                <div key={s} className="px-2 py-1 rounded text-center font-semibold border bg-surface border-line text-ink-soft">
+                  {s}
+                </div>
+              ))}
             </div>
           </div>
 

@@ -157,7 +157,7 @@ export function BeneficiaryQuickQrBar() {
           </Button>
           <Button
             type="button"
-            variant="primary"
+            variant="secondary"
             size="sm"
             disabled={downloadingCard}
             onClick={handleDownloadCard}
