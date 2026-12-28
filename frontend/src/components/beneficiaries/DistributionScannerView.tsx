@@ -350,26 +350,45 @@ export function DistributionScannerView() {
       );
       const reversedId = reverseTarget.id;
       const reversedQty = Number(reverseTarget.quantity || 1);
+      const reversedWhId = reverseTarget.warehouse_id;
       if (typeof res?.my_delivered_today_count === "number") {
         setDeliveredToday(res.my_delivered_today_count);
       } else {
         setDeliveredToday((prev) => Math.max(0, prev - 1));
       }
-      // Optimistically update recent_deliveries, stock & period counts immediately on reversal (Item 9)
+      // Optimistically update ALL reversal counters on first frame (stock, per-warehouse, coverage, completion %, recent list)
       setDashData((prev: any) => {
         if (!prev) return prev;
         const prevList = prev.monitoring?.recent_deliveries || [];
         const nextDelivered = Math.max(0, Number(prev.monitoring?.delivered_count || 0) - 1);
         const eligibleCount = Number(prev.monitoring?.eligible_count || 0);
+        const nextRemaining = Math.max(0, eligibleCount - nextDelivered);
+        const nextRate = eligibleCount > 0 ? Math.round((nextDelivered / eligibleCount) * 100) : 0;
+        const nextTotalReady = Number(prev.baskets?.total_ready || 0) + reversedQty;
+        const nextNeed = Number(prev.coverage?.remaining_need_baskets || 0) + reversedQty;
+        const nextPerWarehouse = (prev.baskets?.per_warehouse || []).map((w: any) =>
+          reversedWhId && Number(w.warehouse_id) === Number(reversedWhId)
+            ? { ...w, ready_baskets: Number(w.ready_baskets || 0) + reversedQty }
+            : w
+        );
         return {
           ...prev,
           baskets: prev.baskets
-            ? { ...prev.baskets, total_ready: Number(prev.baskets.total_ready || 0) + reversedQty }
+            ? { ...prev.baskets, total_ready: nextTotalReady, per_warehouse: nextPerWarehouse }
             : prev.baskets,
+          coverage: prev.coverage
+            ? {
+                ...prev.coverage,
+                ready_baskets: nextTotalReady,
+                remaining_need_baskets: nextNeed,
+                has_deficit: nextTotalReady < nextNeed,
+              }
+            : prev.coverage,
           monitoring: {
             ...prev.monitoring,
             delivered_count: nextDelivered,
-            remaining_count: Math.max(0, eligibleCount - nextDelivered),
+            remaining_count: nextRemaining,
+            completion_rate: nextRate,
             recent_deliveries: prevList.map((x: any) =>
               x.id === reversedId ? { ...x, status: "reversed", reversal_reason: reverseReason.trim() } : x
             ),

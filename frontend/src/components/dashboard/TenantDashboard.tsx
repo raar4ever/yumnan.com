@@ -448,20 +448,15 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         </button>
       </div>
 
-      {/* KPI Cards Grid (100% Real DB Values — Zero Hardcoded Percentages) */}
+      {/* KPI Cards Grid (100% Real DB Values — Unified Neutral Tones) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {canViewFinancials && (
           <KpiCard
             label={t("dashboard.kpi_total_donations")}
             value={stats ? stats.total_donations.toLocaleString() : "0"}
             unit={t("common.sar")}
-            subtext={
-              stats && stats.total_donations > 0
-                ? tr("من سندات القبض المؤكدة", "From confirmed receipts")
-                : tr("لا توجد تبرعات مسجلة بعد", "No donations recorded yet")
-            }
-            icon={<TrendingUp className="w-4 h-4" />}
-            tone="emerald"
+            icon={<HeartHandshake className="w-4 h-4" />}
+            tone="navy"
           />
         )}
         {canViewFinancials ? (
@@ -469,27 +464,20 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             label={t("dashboard.kpi_total_aid")}
             value={stats ? stats.total_aid_disbursed.toLocaleString() : "0"}
             unit={t("common.sar")}
-            subtext={
-              stats && stats.total_aid_disbursed > 0
-                ? tr("من أوامر الصرف المعتمدة", "From approved payouts")
-                : tr("لا توجد مساعدات مصروفة بعد", "No aid disbursed yet")
-            }
-            icon={<HeartHandshake className="w-4 h-4" />}
-            tone="sky"
+            icon={<ReceiptText className="w-4 h-4" />}
+            tone="navy"
           />
         ) : (
           <>
             <KpiCard
               label={tr("إجمالي المستفيدين المسجلين", "Registered Beneficiaries")}
               value={stats ? stats.beneficiaries_count.toLocaleString() : "0"}
-              subtext={tr("ملفات المستفيدين النشطة", "Active beneficiary files")}
               icon={<HeartHandshake className="w-4 h-4" />}
-              tone="sky"
+              tone="navy"
             />
             <KpiCard
               label={tr("طلبات المساعدة قيد الدراسة", "Pending Aid Requests")}
               value={stats ? stats.pending_aid_requests_count.toLocaleString() : "0"}
-              subtext={tr("بانتظار البحث الاجتماعي واللجنة", "Awaiting social review")}
               icon={<FolderKanban className="w-4 h-4" />}
               tone="navy"
             />
@@ -503,22 +491,17 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             subtext={
               stats && stats.available_cash_balance < 0
                 ? tr("تنبيه: رصيد نقدي سالب", "Warning: negative cash balance")
-                : tr("صافي أرصدة البنوك والصناديق من القيود المرحّلة", "Posted bank & cash balances")
+                : undefined
             }
             icon={<Wallet className="w-4 h-4" />}
-            tone="navy"
+            tone={stats && stats.available_cash_balance < 0 ? "rose" : "navy"}
           />
         )}
         <KpiCard
           label={t("dashboard.kpi_governance_score")}
           value={govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
-          subtext={
-            govEvaluated
-              ? tr(`بناءً على ${stats?.governance_evaluated_count} معيار مُقيّم`, `Based on ${stats?.governance_evaluated_count} evaluated criteria`)
-              : tr("لم يُجرَ تقييم حوكمة بعد", "Not evaluated yet")
-          }
           icon={<ShieldCheck className="w-4 h-4" />}
-          tone="emerald"
+          tone="navy"
         />
       </div>
 

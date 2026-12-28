@@ -1304,15 +1304,11 @@ export function InventoryView() {
         }
       >
         <form id={CREATE_ITEM_FORM_ID} noValidate onSubmit={handleCreateItem} className="space-y-4">
-          {Number(itemForm.current_quantity) < 0 ? (
-            <p className="text-xs font-semibold text-danger">
-              {tr("لا يمكن إدخال كمية سالبة.", "Quantity cannot be negative.")}
-            </p>
-          ) : (!itemForm.product_id || !itemForm.warehouse_id) ? (
+          {(!itemForm.product_id || !itemForm.warehouse_id) && (
             <p className="text-xs text-ink-muted">
               {tr("اختر المنتج والمستودع لتفعيل زر الحفظ.", "Select a product and warehouse to enable Save.")}
             </p>
-          ) : null}
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={tr("المنتج", "Product")} required className="sm:col-span-2">
               <SearchableSelect
@@ -1397,8 +1393,13 @@ export function InventoryView() {
                 min="0"
                 value={itemForm.current_quantity}
                 onChange={(e) => setItemForm({ ...itemForm, current_quantity: e.target.value })}
-                className="font-mono tabular-nums"
+                className={Number(itemForm.current_quantity) < 0 ? "border-danger" : undefined}
               />
+              {Number(itemForm.current_quantity) < 0 && (
+                <span className="block text-xs font-semibold text-danger mt-1">
+                  {tr("لا يمكن إدخال كمية سالبة.", "Quantity cannot be negative.")}
+                </span>
+              )}
             </Field>
 
             <Field label={t("inventory.min_reorder")} required>

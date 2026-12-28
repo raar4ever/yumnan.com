@@ -982,7 +982,7 @@ export function AccountingView({
               <Badge tone="neutral" className="font-mono tabular-nums">
                 {costCenters.length} {t("common.all")}
               </Badge>
-              <Button size="sm" onClick={() => setIsCostCenterModalOpen(true)}>
+              <Button variant="secondary" size="sm" onClick={() => setIsCostCenterModalOpen(true)}>
                 <Plus className="w-4 h-4" />
                 <span>{t("accounting.add_cost_center") || tr("إضافة مركز تكلفة", "Add cost center")}</span>
               </Button>

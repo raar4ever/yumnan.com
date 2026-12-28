@@ -1093,7 +1093,11 @@ export function BeneficiariesView() {
                   sortValue: (b) => Number(b.poverty_line_gap ?? 0),
                   mobileRole: "field",
                   render: (b) => (
-                    <SarAmount value={b.poverty_line_gap} isAr={isAr} className="font-semibold text-danger" />
+                    <SarAmount
+                      value={b.poverty_line_gap}
+                      isAr={isAr}
+                      className={Number(b.poverty_line_gap ?? 0) > 0 ? "font-semibold text-danger" : "font-semibold text-ink"}
+                    />
                   ),
                 },
                 {
