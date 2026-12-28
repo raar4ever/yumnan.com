@@ -424,20 +424,23 @@ class BeneficiaryController extends Controller
         $tenantId = (int) $user->tenant_id;
         $beneficiary = Beneficiary::where('tenant_id', $tenantId)->findOrFail($id);
 
-        $hasActiveDeliveries = \App\Models\DistributionDelivery::where('tenant_id', $tenantId)
+        $activeDistCount = \App\Models\DistributionDelivery::where('tenant_id', $tenantId)
             ->where('beneficiary_id', $beneficiary->id)
             ->where('status', 'delivered')
-            ->exists();
+            ->count();
 
-        $hasLegacyDeliveries = \App\Models\BeneficiaryEntitlement::where('tenant_id', $tenantId)
+        $activeLegacyCount = \App\Models\BeneficiaryEntitlement::where('tenant_id', $tenantId)
             ->where('beneficiary_id', $beneficiary->id)
             ->where('status', 'delivered')
-            ->exists();
+            ->count();
 
-        if ($hasActiveDeliveries || $hasLegacyDeliveries) {
+        $totalActiveDeliveries = $activeDistCount + $activeLegacyCount;
+        if ($totalActiveDeliveries > 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'لا يمكن حذف ملف عائلة لديها تسليمات غير معكوسة. يرجى عكس التسليمات أولاً.',
+                'error_code' => 'HAS_ACTIVE_DELIVERIES',
+                'active_deliveries_count' => $totalActiveDeliveries,
+                'message' => "لا يمكن حذف ملف العائلة ({$beneficiary->file_number}) لوجود {$totalActiveDeliveries} تسليم غير معكوس. يرجى عكس التسليمات من قسم التوزيع والتسليم أولاً.",
             ], 422);
         }
 
@@ -1037,11 +1040,21 @@ class BeneficiaryController extends Controller
             ? $this->sanitizeForDistributor($beneficiary)
             : $beneficiary;
 
+        $activeDeliveriesCount = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('distribution_deliveries')) {
+            $activeDeliveriesCount += \App\Models\DistributionDelivery::where('tenant_id', $tenantId)
+                ->where('beneficiary_id', $beneficiary->id)
+                ->where('status', 'delivered')
+                ->count();
+        }
+        $activeDeliveriesCount += $beneficiary->entitlements()->where('status', 'delivered')->count();
+
         return response()->json([
             'success' => true,
             'data' => [
                 'beneficiary' => $benPayload,
                 'events' => $events,
+                'active_deliveries_count' => $activeDeliveriesCount,
             ],
         ]);
     }

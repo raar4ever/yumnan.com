@@ -122,6 +122,8 @@ export function BeneficiaryProfileDrawer({
   const activeOrg = useActiveOrg();
   const [beneficiary, setBeneficiary] = useState<BeneficiarySummary | null>(null);
   const [showFamilyCard, setShowFamilyCard] = useState(false);
+  const [activeDeliveriesCount, setActiveDeliveriesCount] = useState<number>(0);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingFile, setDeletingFile] = useState(false);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(false);
@@ -155,11 +157,12 @@ export function BeneficiaryProfileDrawer({
     try {
       const res = await apiRequest<{
         success?: boolean;
-        data?: { beneficiary: BeneficiarySummary; events: TimelineEvent[] };
+        data?: { beneficiary: BeneficiarySummary; events: TimelineEvent[]; active_deliveries_count?: number };
       }>(`/tenant/beneficiaries/${beneficiaryId}/timeline`);
       if (res?.success && res.data) {
         setBeneficiary(res.data.beneficiary);
         setEvents(res.data.events || []);
+        setActiveDeliveriesCount(Number(res.data.active_deliveries_count || 0));
       }
     } catch {
       // ignore
@@ -224,27 +227,49 @@ export function BeneficiaryProfileDrawer({
     }
   };
 
-  const handleDeleteFamily = async () => {
-    if (!beneficiaryId || !beneficiary) return;
-    if (
-      !window.confirm(
-        tr(
-          `هل أنت متأكد من حذف ملف العائلة (${beneficiary.file_number} — ${beneficiary.full_name}) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
-          `Are you sure you want to permanently delete family file ${beneficiary.file_number}?`
-        )
-      )
-    ) {
+  const handleDeleteClick = () => {
+    if (!beneficiary) return;
+    setFeedback(null);
+    if (activeDeliveriesCount > 0) {
+      setDeleteConfirmOpen(false);
+      setFeedback({
+        ok: false,
+        text: tr(
+          `لا يمكن حذف ملف العائلة (${beneficiary.file_number}) لوجود ${activeDeliveriesCount} تسليم غير معكوس. يرجى عكس التسليمات من قسم التوزيع والتسليم أولاً.`,
+          `Cannot delete family file (${beneficiary.file_number}) because it has ${activeDeliveriesCount} non-reversed deliveries.`
+        ),
+      });
       return;
     }
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleConfirmDeleteFamily = async () => {
+    if (!beneficiaryId || !beneficiary) return;
     setDeletingFile(true);
     setFeedback(null);
     try {
       await apiRequest<{ message?: string }>(`/tenant/beneficiaries/${beneficiaryId}`, {
         method: "DELETE",
       });
+      setDeleteConfirmOpen(false);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("yumnan:distribution-updated"));
+        try {
+          localStorage.setItem("yumnan:dist-updated-at", String(Date.now()));
+          if (typeof BroadcastChannel !== "undefined") {
+            const ch = new BroadcastChannel("yumnan-distribution-sync");
+            ch.postMessage({ type: "sync", ts: Date.now() });
+            ch.close();
+          }
+        } catch {
+          // ignore
+        }
+      }
       onUpdated?.();
       onClose();
     } catch (err: unknown) {
+      setDeleteConfirmOpen(false);
       setFeedback({
         ok: false,
         text: err instanceof Error ? err.message : tr("تعذّر حذف ملف العائلة.", "Failed to delete family file."),
@@ -341,13 +366,35 @@ export function BeneficiaryProfileDrawer({
                 <span>{showFamilyCard ? tr("إخفاء بطاقة العائلة", "Hide Family Card") : tr("بطاقة العائلة للطباعة", "Printable Family Card")}</span>
               </Button>
               {isManager && (
-                <Button type="button" size="sm" variant="danger" disabled={deletingFile} onClick={handleDeleteFamily}>
+                <Button type="button" size="sm" variant="danger" disabled={deletingFile} onClick={handleDeleteClick}>
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{deletingFile ? tr("جاري الحذف...", "Deleting...") : tr("حذف الملف", "Delete File")}</span>
                 </Button>
               )}
             </div>
           </div>
+
+          {deleteConfirmOpen && (
+            <div className="p-3.5 rounded-control border border-rose-300 bg-rose-50 text-rose-950 text-xs space-y-2.5">
+              <p className="font-bold">
+                {tr(
+                  `تأكيد حذف ملف العائلة (${beneficiary.file_number} — ${beneficiary.full_name}) نهائياً؟`,
+                  `Permanently delete family file (${beneficiary.file_number})?`
+                )}
+              </p>
+              <p className="text-[11px] text-rose-800">
+                {tr("سيُحذف الملف وأفراد الأسرة المرتبطون به ولا يمكن التراجع عن هذا الإجراء.", "This action cannot be undone.")}
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <Button type="button" size="sm" variant="secondary" onClick={() => setDeleteConfirmOpen(false)} disabled={deletingFile}>
+                  {tr("إلغاء", "Cancel")}
+                </Button>
+                <Button type="button" size="sm" variant="danger" onClick={handleConfirmDeleteFamily} disabled={deletingFile}>
+                  {deletingFile ? tr("جاري الحذف...", "Deleting...") : tr("تأكيد الحذف النهائي", "Confirm Delete")}
+                </Button>
+              </div>
+            </div>
+          )}
 
           {showFamilyCard && (
             <div className="p-4 rounded-card border-2 border-brand/30 bg-white text-center space-y-3">

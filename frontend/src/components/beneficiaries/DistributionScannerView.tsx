@@ -109,8 +109,29 @@ export function DistributionScannerView() {
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoadingDash(true);
+  const broadcastDistributionUpdate = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const nowTs = String(Date.now());
+    try {
+      localStorage.setItem("yumnan:dist-updated-at", nowTs);
+    } catch {
+      // ignore
+    }
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("yumnan-distribution-sync");
+        ch.postMessage({ type: "sync", ts: nowTs });
+        ch.close();
+      }
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new Event("yumnan:distribution-updated"));
+    window.dispatchEvent(new Event("yumnan:notifications-updated"));
+  }, []);
+
+  const loadDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoadingDash(true);
     try {
       const qs = new URLSearchParams();
       if (filterProgramId) qs.set("program_id", filterProgramId);
@@ -137,7 +158,7 @@ export function DistributionScannerView() {
     } catch {
       // ignore
     } finally {
-      setLoadingDash(false);
+      if (!silent) setLoadingDash(false);
     }
   }, [filterProgramId, filterWarehouseId, filterPeriod, user?.name]);
 
@@ -153,6 +174,51 @@ export function DistributionScannerView() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  // Cross-tab & cross-screen real-time sync (Item 3)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onSync = () => {
+      void loadDashboard(true);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "yumnan:dist-updated-at") void loadDashboard(true);
+    };
+    window.addEventListener("yumnan:distribution-updated", onSync);
+    window.addEventListener("storage", onStorage);
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel("yumnan-distribution-sync");
+        channel.onmessage = () => {
+          void loadDashboard(true);
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return () => {
+      window.removeEventListener("yumnan:distribution-updated", onSync);
+      window.removeEventListener("storage", onStorage);
+      try {
+        channel?.close();
+      } catch {
+        // ignore
+      }
+    };
+  }, [loadDashboard]);
+
+  // Auto-refresh dashboard tab on switch and every 5s while visible (Item 3)
+  useEffect(() => {
+    if (activeTab !== "dashboard") return;
+    void loadDashboard(true);
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadDashboard(true);
+      }
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [activeTab, loadDashboard]);
 
   useEffect(() => {
     if (activeTab === "programs" && inventoryItems.length === 0) {
@@ -227,25 +293,23 @@ export function DistributionScannerView() {
       if (typeof res?.data?.delivered_today_count === "number") {
         setDeliveredToday(res.data.delivered_today_count);
       }
+      // Immediately clear previous eligibility card & deliver button and return cleanly to Step 1 (Item 2)
+      setVerifyResult(null);
+      setQuery("");
+      setShowOverride(false);
+      setOverrideRecipient("");
+      setOverrideReason("");
       setFeedback({
         ok: true,
         text: `${res?.message || "تم التسليم بنجاح"}${
           res?.data?.journal_entry_number ? ` (قيد: ${res.data.journal_entry_number})` : ""
         }`,
       });
-      void loadDashboard();
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("yumnan:notifications-updated"));
-      }
-      // Auto-return to Step 1 ready for next family
+      broadcastDistributionUpdate();
+      void loadDashboard(true);
       window.setTimeout(() => {
-        setVerifyResult(null);
-        setQuery("");
-        setShowOverride(false);
-        setOverrideRecipient("");
-        setOverrideReason("");
         inputRef.current?.focus();
-      }, 1800);
+      }, 50);
     } catch (err: unknown) {
       setFeedback({
         ok: false,
@@ -275,7 +339,8 @@ export function DistributionScannerView() {
       setFeedback({ ok: true, text: res?.message || "تم عكس التسليم بنجاح." });
       setReverseTarget(null);
       setReverseReason("");
-      await loadDashboard();
+      broadcastDistributionUpdate();
+      await loadDashboard(true);
     } catch (err: unknown) {
       setFeedback({
         ok: false,
@@ -295,7 +360,8 @@ export function DistributionScannerView() {
       });
       setActiveDeliveryProgramId(String(progId));
       setFilterProgramId(String(progId));
-      await loadDashboard();
+      broadcastDistributionUpdate();
+      await loadDashboard(true);
       setFeedback({ ok: true, text: res?.message || "تم تفعيل البرنامج كافتراضي للتسليم." });
     } catch (err: unknown) {
       setFeedback({ ok: false, text: err instanceof Error ? err.message : "تعذّر تفعيل البرنامج." });
@@ -387,7 +453,7 @@ export function DistributionScannerView() {
             <Badge tone="success" className="text-xs px-3 py-1.5 font-bold">
               سلّمت اليوم: <span className="font-mono ms-1">{deliveredToday}</span>
             </Badge>
-            <Button variant="secondary" size="icon" onClick={loadDashboard} aria-label="تحديث البيانات">
+            <Button variant="secondary" size="icon" onClick={() => loadDashboard(false)} aria-label="تحديث البيانات">
               <RefreshCw className={`w-4 h-4 ${loadingDash ? "animate-spin" : ""}`} />
             </Button>
           </div>
