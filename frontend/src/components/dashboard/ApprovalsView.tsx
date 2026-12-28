@@ -186,15 +186,21 @@ export function ApprovalsView({ onNavigate }: { onNavigate?: (tab: string) => vo
       <SurfaceCard className="space-y-3">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
           <h2 className="text-sm font-semibold text-ink">أحدث التنبيهات والإشعارات التشغيلية</h2>
-          <Badge tone={totalPendingItems > 0 ? "warning" : "success"}>
-            {totalPendingItems > 0 ? `${totalPendingItems} مهمة تحتاج متابعة` : "لا توجد مهام معلقة"}
+          <Badge tone={notifications.length > 0 ? "warning" : "success"}>
+            {notifications.length > 0
+              ? `${notifications.length} تنبيه`
+              : "لا توجد تنبيهات"}
           </Badge>
         </div>
 
         {notifications.length === 0 ? (
           <div className="py-8 text-center text-xs text-ink-muted flex flex-col items-center gap-2">
             <CheckCircle2 className="w-6 h-6 text-success" />
-            <span>لا توجد إشعارات أو موافقات معلقة حالياً.</span>
+            <span>
+              {totalPendingItems > 0
+                ? `لا توجد تنبيهات جديدة حالياً — لديك ${totalPendingItems} مهمة معلقة في البطاقات أعلاه.`
+                : "لا توجد تنبيهات أو مهام معلقة حالياً."}
+            </span>
           </div>
         ) : (
           <div className="divide-y divide-line">
