@@ -712,7 +712,6 @@ export function AccountingView({
       {/* Header & Main Actions */}
       <PageHeader
         title={isReportsView ? t("reports.title") : t("accounting.title")}
-        subtitle={isReportsView ? t("reports.subtitle") : t("accounting.subtitle")}
         icon={<BookOpen className="w-5 h-5" />}
         actions={
           <>
@@ -908,7 +907,7 @@ export function AccountingView({
               </div>
             </Field>
             {accounts.length > 0 && (
-              <Button onClick={() => setIsAccountModalOpen(true)}>
+              <Button variant="secondary" onClick={() => setIsAccountModalOpen(true)}>
                 <Plus className="w-4 h-4" />
                 <span>{t("accounting.add_account") || tr("إضافة حساب", "Add account")}</span>
               </Button>

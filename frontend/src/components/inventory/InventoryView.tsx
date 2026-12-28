@@ -786,6 +786,7 @@ export function InventoryView() {
               loading={loading}
               getRowId={(item) => item.id}
               isAr={isAr}
+              searchable={false}
               searchFilter={(item, q) =>
                 item.item_name.toLowerCase().includes(q) ||
                 (item.item_code || "").toLowerCase().includes(q) ||
@@ -1290,7 +1291,12 @@ export function InventoryView() {
             <Button
               type="submit"
               form={CREATE_ITEM_FORM_ID}
-              disabled={submittingItem || !itemForm.product_id || !itemForm.warehouse_id}
+              disabled={
+                submittingItem ||
+                !itemForm.product_id ||
+                !itemForm.warehouse_id ||
+                Number(itemForm.current_quantity) < 0
+              }
             >
               {submittingItem ? t("common.loading") : t("common.save")}
             </Button>
@@ -1298,11 +1304,15 @@ export function InventoryView() {
         }
       >
         <form id={CREATE_ITEM_FORM_ID} noValidate onSubmit={handleCreateItem} className="space-y-4">
-          {(!itemForm.product_id || !itemForm.warehouse_id) && (
+          {Number(itemForm.current_quantity) < 0 ? (
+            <p className="text-xs font-semibold text-danger">
+              {tr("لا يمكن إدخال كمية سالبة.", "Quantity cannot be negative.")}
+            </p>
+          ) : (!itemForm.product_id || !itemForm.warehouse_id) ? (
             <p className="text-xs text-ink-muted">
               {tr("اختر المنتج والمستودع لتفعيل زر الحفظ.", "Select a product and warehouse to enable Save.")}
             </p>
-          )}
+          ) : null}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={tr("المنتج", "Product")} required className="sm:col-span-2">
               <SearchableSelect

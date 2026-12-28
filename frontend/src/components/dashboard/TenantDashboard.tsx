@@ -406,12 +406,17 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         >
           <div>
             <p className="text-xs font-medium text-ink-muted">{tr("موافقات معلقة", "Pending approvals")}</p>
-            <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
+            <p className="text-2xl font-bold text-ink tabular-nums mt-1">
               {stats?.pending_approvals_count ?? stats?.pending_aid_requests_count ?? 0}
             </p>
-            <p className="text-2xs text-ink-muted mt-0.5">{tr("مساعدات وتحقق وإجازات", "Aid, verifications & leaves")}</p>
           </div>
-          <div className="w-10 h-10 rounded-control bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center shrink-0">
+          <div
+            className={`w-10 h-10 rounded-control border flex items-center justify-center shrink-0 ${
+              (stats?.pending_approvals_count ?? stats?.pending_aid_requests_count ?? 0) > 0
+                ? "bg-amber-50 border-amber-200/80 text-amber-700"
+                : "bg-surface-muted border-line text-ink-muted"
+            }`}
+          >
             <ClipboardCheck className="w-5 h-5" />
           </div>
         </button>
@@ -423,13 +428,22 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         >
           <div>
             <p className="text-xs font-medium text-ink-muted">{tr("مخزون منخفض", "Low stock items")}</p>
-            <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
+            <p className="text-2xl font-bold text-ink tabular-nums mt-1">
               {stats?.low_stock_items_count ?? 0}
             </p>
-            <p className="text-2xs text-ink-muted mt-0.5">{tr("أصناف بلغت حد إعادة الطلب", "Items at reorder threshold")}</p>
           </div>
-          <div className="w-10 h-10 rounded-control bg-rose-50 border border-rose-200/80 text-rose-700 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-5 h-5" />
+          <div
+            className={`w-10 h-10 rounded-control border flex items-center justify-center shrink-0 ${
+              (stats?.low_stock_items_count ?? 0) > 0
+                ? "bg-rose-50 border-rose-200/80 text-rose-700"
+                : "bg-surface-muted border-line text-ink-muted"
+            }`}
+          >
+            {(stats?.low_stock_items_count ?? 0) > 0 ? (
+              <AlertTriangle className="w-5 h-5" />
+            ) : (
+              <Package className="w-5 h-5" />
+            )}
           </div>
         </button>
       </div>

@@ -745,9 +745,15 @@ export function DistributionScannerView() {
                 <Badge tone="neutral">{(dashData?.monitoring?.recent_deliveries || []).length}</Badge>
               </div>
               {(dashData?.monitoring?.recent_deliveries || []).length === 0 ? (
-                <p className="text-xs text-ink-muted py-6 text-center">
-                  لا توجد تسليمات بعد — امسح بطاقة العائلة أو أدخل رقم الهوية للبدء بأول تسليم.
-                </p>
+                <div className="py-6 text-center space-y-3">
+                  <p className="text-xs text-ink-muted">
+                    لا توجد تسليمات بعد في هذه الفترة.
+                  </p>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setCameraOpen(true)}>
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>مسح بطاقة عائلة للبدء</span>
+                  </Button>
+                </div>
               ) : (
                 <div className="divide-y divide-line max-h-[420px] overflow-y-auto">
                   {(dashData?.monitoring?.recent_deliveries || []).slice(0, 8).map((d: any) => (

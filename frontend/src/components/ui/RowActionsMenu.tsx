@@ -164,7 +164,24 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
         </button>
       )}
 
-      {visibleSecondary.length > 0 && (
+      {visibleSecondary.length === 1 ? (
+        <button
+          type="button"
+          disabled={visibleSecondary[0].disabled}
+          onClick={(e) => {
+            e.stopPropagation();
+            visibleSecondary[0].onClick();
+          }}
+          className={cn(
+            "inline-flex items-center justify-center gap-1 rounded-control border border-line bg-surface hover:bg-surface-muted text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50",
+            mobileFullTouch ? "min-h-[44px] px-3" : "h-7 px-2",
+            visibleSecondary[0].tone === "danger" ? "text-danger" : "text-ink-soft"
+          )}
+        >
+          {visibleSecondary[0].icon}
+          <span>{visibleSecondary[0].label}</span>
+        </button>
+      ) : visibleSecondary.length > 1 ? (
         <button
           ref={btnRef}
           type="button"
@@ -178,7 +195,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
         >
           <MoreHorizontal className="w-4 h-4" />
         </button>
-      )}
+      ) : null}
 
       {menuPortal}
     </div>
