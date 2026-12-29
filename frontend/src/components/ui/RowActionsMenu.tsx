@@ -155,7 +155,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
           }}
           className={cn(
             "inline-flex items-center justify-center gap-1 rounded-control border text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50",
-            mobileFullTouch ? "min-h-[44px] px-3.5" : "h-7 px-2",
+            mobileFullTouch ? "min-h-[44px] px-3.5" : "min-h-[36px] h-9 px-3",
             primaryToneClass
           )}
         >
@@ -174,7 +174,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
           }}
           className={cn(
             "inline-flex items-center justify-center gap-1 rounded-control border border-line bg-surface hover:bg-surface-muted text-xs font-medium whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50",
-            mobileFullTouch ? "min-h-[44px] px-3" : "h-7 px-2",
+            mobileFullTouch ? "min-h-[44px] px-3" : "min-h-[36px] h-9 px-3",
             visibleSecondary[0].tone === "danger" ? "text-danger" : "text-ink-soft"
           )}
         >
@@ -190,7 +190,7 @@ export function RowActionsMenu({ primary, secondary = [], mobileFullTouch = fals
           onClick={toggleMenu}
           className={cn(
             "inline-flex items-center justify-center rounded-control border border-line bg-surface hover:bg-surface-muted text-ink-soft transition-colors cursor-pointer",
-            mobileFullTouch ? "min-h-[44px] min-w-[44px]" : "h-7 w-7"
+            mobileFullTouch ? "min-h-[44px] min-w-[44px]" : "min-h-[36px] min-w-[36px] h-9 w-9"
           )}
         >
           <MoreHorizontal className="w-4 h-4" />

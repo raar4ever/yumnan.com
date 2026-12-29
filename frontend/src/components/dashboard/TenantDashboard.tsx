@@ -599,12 +599,15 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
           {!hasCashflowData ? (
             <EmptyState
-              icon={TrendingUp}
+              icon={Wallet}
               title={tr("لا توجد حركات مالية بعد", "No financial transactions yet")}
-              description={tr(
-                "سيظهر منحنى التبرعات والمساعدات تلقائياً فور تسجيل أول سند قبض أو صرف.",
-                "Cashflow trends will appear automatically once vouchers are recorded."
-              )}
+              action={
+                onNavigate ? (
+                  <Button size="sm" variant="secondary" onClick={() => onNavigate("accounting")}>
+                    <span>{tr("تسجيل أول قيد أو سند", "Record first entry")}</span>
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="h-64 w-full" dir="ltr">
@@ -754,6 +757,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             <EmptyState
               icon={FolderKanban}
               title={tr("لا توجد مراكز تكلفة بعد", "No cost centers yet")}
+              action={
+                onNavigate ? (
+                  <Button size="sm" variant="secondary" onClick={() => onNavigate("accounting:cost_centers")}>
+                    <span>{tr("إضافة مركز تكلفة", "Add cost center")}</span>
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="space-y-3">
@@ -834,6 +844,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             <EmptyState
               icon={ReceiptText}
               title={tr("لا توجد سندات حديثة", "No recent vouchers")}
+              action={
+                onNavigate ? (
+                  <Button size="sm" variant="secondary" onClick={() => onNavigate("accounting")}>
+                    <span>{tr("فتح المالية والسندات", "Open finance")}</span>
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <div className="flex-1 overflow-x-auto">

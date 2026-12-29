@@ -875,7 +875,7 @@ export function InventoryView() {
                       <SarAmount
                         value={Number(i.current_quantity) * Number(i.cost_per_unit)}
                         isAr={isAr}
-                        className="font-semibold text-success"
+                        className="font-semibold text-ink"
                       />
                     ),
                   },
@@ -981,7 +981,7 @@ export function InventoryView() {
                       Number.isFinite(Number(tx.total_cost)) && Number(tx.total_cost) > 0
                         ? Number(tx.total_cost)
                         : Number(tx.quantity || 0) * Number(tx.unit_cost || 0);
-                    return <SarAmount value={amt} decimals={2} isAr={isAr} className="font-semibold text-success" />;
+                    return <SarAmount value={amt} decimals={2} isAr={isAr} className="font-semibold text-ink" />;
                   },
                 },
                 {
@@ -1115,7 +1115,7 @@ export function InventoryView() {
                         </div>
                         <div>
                           <span className="text-2xs text-ink-muted block">{t("common.amount")}</span>
-                          <span className="font-mono font-semibold text-success tabular-nums">
+                          <span className="font-semibold text-ink tabular-nums">
                             <bdi dir="ltr">{val.toLocaleString()}</bdi> {currency}
                           </span>
                         </div>
@@ -1410,8 +1410,8 @@ export function InventoryView() {
                 </span>
               )}
               {itemForm.current_quantity.trim() === "" && (
-                <span className="block text-xs text-ink-muted mt-1">
-                  {tr("أدخل الكمية الحالية (إلزامي، 0 أو أكثر).", "Enter current quantity (required, 0 or more).")}
+                <span className="block text-xs font-semibold text-danger mt-1">
+                  {tr("يرجى إدخال الكمية الحالية (إلزامي، 0 أو أكثر).", "Please enter current quantity (required, 0 or more).")}
                 </span>
               )}
             </Field>

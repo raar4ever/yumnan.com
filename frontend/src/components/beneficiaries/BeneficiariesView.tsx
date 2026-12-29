@@ -915,17 +915,17 @@ export function BeneficiariesView() {
           tone="navy"
         />
         <KpiCard
-          label={tr("طلبات المساعدة", "Aid requests")}
-          value={aidRequests.length}
+          label={tr("قيد التحقق", "Pending verification")}
+          value={beneficiaries.filter((b) => b.status === "pending_verification").length}
           loading={loading}
-          icon={<HeartHandshake className="w-5 h-5" />}
+          icon={<Clock className="w-5 h-5" />}
           tone="navy"
         />
         <KpiCard
-          label={tr("بانتظار القرار", "Pending review")}
+          label={tr("طلبات مساعدة معلقة", "Pending aid requests")}
           value={pendingAidCount}
           loading={loading}
-          icon={<Clock className="w-5 h-5" />}
+          icon={<HeartHandshake className="w-5 h-5" />}
           tone="navy"
         />
       </div>
@@ -1045,7 +1045,7 @@ export function BeneficiariesView() {
                       <span className="font-semibold text-ink block whitespace-normal break-words leading-snug">
                         {b.full_name}
                       </span>
-                      <span className="text-xs text-ink-muted block tabular-nums ltr-isolate">{b.file_number}</span>
+                      <span className="text-xs text-ink-muted block tabular-nums whitespace-nowrap ltr-isolate">{b.file_number}</span>
                     </div>
                   ),
                 },
@@ -1467,7 +1467,6 @@ export function BeneficiariesView() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         title={t("beneficiaries.add_beneficiary_title")}
-        description={tr("نموذج تسجيل مستفيد شامل (مطابق لنموذج بوابة المستفيدين).", "Comprehensive beneficiary registration form.")}
         className="max-w-2xl"
         footer={
           <div className="flex items-center justify-end gap-2">

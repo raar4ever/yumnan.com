@@ -371,6 +371,18 @@ export function DistributionScannerView() {
             ? { ...w, ready_baskets: Number(w.ready_baskets || 0) + reversedQty }
             : w
         );
+        const decBreakdown = (list: any[] = [], matchFn: (row: any) => boolean) =>
+          list
+            .map((row: any) =>
+              matchFn(row)
+                ? {
+                    ...row,
+                    deliveries_count: Math.max(0, Number(row.deliveries_count || 0) - 1),
+                    baskets_count: Math.max(0, Number(row.baskets_count || 0) - reversedQty),
+                  }
+                : row
+            )
+            .filter((row: any) => Number(row.deliveries_count || 0) > 0);
         return {
           ...prev,
           baskets: prev.baskets
@@ -389,6 +401,9 @@ export function DistributionScannerView() {
             delivered_count: nextDelivered,
             remaining_count: nextRemaining,
             completion_rate: nextRate,
+            by_warehouse_today: decBreakdown(prev.monitoring?.by_warehouse_today, (r) => r.warehouse_name === reverseTarget.warehouse?.name),
+            by_program_today: decBreakdown(prev.monitoring?.by_program_today, (r) => r.program_name === reverseTarget.program?.name),
+            by_staff_today: decBreakdown(prev.monitoring?.by_staff_today, (r) => r.staff_name === reverseTarget.delivered_by_name),
             recent_deliveries: prevList.map((x: any) =>
               x.id === reversedId ? { ...x, status: "reversed", reversal_reason: reverseReason.trim() } : x
             ),
@@ -778,11 +793,11 @@ export function DistributionScannerView() {
                   {(dashData?.monitoring?.recent_deliveries || []).slice(0, 8).map((d: any) => (
                     <div key={d.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
-                        <p className="font-semibold text-ink truncate">
-                          <span className="text-brand ltr-isolate me-1.5">{d.beneficiary?.file_number || "—"}</span>
+                        <p className="font-semibold text-ink whitespace-normal break-words">
+                          <span className="text-brand ltr-isolate me-1.5 whitespace-nowrap">{d.beneficiary?.file_number || "—"}</span>
                           {d.recipient_name}
                         </p>
-                        <p className="text-ink-muted truncate mt-0.5">
+                        <p className="text-ink-muted whitespace-normal break-words mt-0.5">
                           {d.warehouse?.name || "—"} · {d.delivered_by_name}
                         </p>
                       </div>
