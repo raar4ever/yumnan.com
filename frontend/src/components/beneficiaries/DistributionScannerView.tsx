@@ -404,9 +404,7 @@ export function DistributionScannerView() {
             by_warehouse_today: decBreakdown(prev.monitoring?.by_warehouse_today, (r) => r.warehouse_name === reverseTarget.warehouse?.name),
             by_program_today: decBreakdown(prev.monitoring?.by_program_today, (r) => r.program_name === reverseTarget.program?.name),
             by_staff_today: decBreakdown(prev.monitoring?.by_staff_today, (r) => r.staff_name === reverseTarget.delivered_by_name),
-            recent_deliveries: prevList.map((x: any) =>
-              x.id === reversedId ? { ...x, status: "reversed", reversal_reason: reverseReason.trim() } : x
-            ),
+            recent_deliveries: prevList.filter((x: any) => x.id !== reversedId),
           },
         };
       });

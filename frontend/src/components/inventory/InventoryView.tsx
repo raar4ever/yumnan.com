@@ -1591,20 +1591,23 @@ export function InventoryView() {
         open={isTxModalOpen}
         onClose={() => setIsTxModalOpen(false)}
         title={t("inventory.record_movement")}
-        description={tr("تسجيل حركة توريد أو صرف أو تسوية مستودعية.", "Record a stock receipt, distribution, or adjustment.")}
         className="max-w-lg"
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setIsTxModalOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" form={CREATE_TX_FORM_ID} disabled={submittingTx}>
+            <Button
+              type="submit"
+              form={CREATE_TX_FORM_ID}
+              disabled={submittingTx || String(txForm.quantity).trim() === "" || Number(txForm.quantity) <= 0}
+            >
               {submittingTx ? t("common.loading") : t("common.save")}
             </Button>
           </div>
         }
       >
-        <form id={CREATE_TX_FORM_ID} onSubmit={handleCreateTransaction} className="space-y-4">
+        <form id={CREATE_TX_FORM_ID} noValidate onSubmit={handleCreateTransaction} className="space-y-4">
           <Field label={t("inventory.item_name")} required>
             <Select
               value={txForm.inventory_item_id}
@@ -1651,9 +1654,23 @@ export function InventoryView() {
                 required
                 min="1"
                 value={txForm.quantity}
-                onChange={(e) => setTxForm({ ...txForm, quantity: Number(e.target.value) })}
-                className="font-mono tabular-nums"
+                onChange={(e) =>
+                  setTxForm({
+                    ...txForm,
+                    quantity: e.target.value === "" ? ("" as any) : Number(e.target.value),
+                  })
+                }
+                className={
+                  String(txForm.quantity).trim() === "" || Number(txForm.quantity) <= 0
+                    ? "border-danger"
+                    : undefined
+                }
               />
+              {(String(txForm.quantity).trim() === "" || Number(txForm.quantity) <= 0) && (
+                <span className="block text-xs font-semibold text-danger mt-1">
+                  {tr("يرجى إدخال كمية صحيحة (1 أو أكثر).", "Please enter a valid quantity (1 or more).")}
+                </span>
+              )}
             </Field>
 
             <Field label={`${t("inventory.cost_per_unit")} (${currency})`} required>

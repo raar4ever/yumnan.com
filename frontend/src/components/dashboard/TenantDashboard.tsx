@@ -702,9 +702,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                   </div>
                 </div>
               ) : (
-                <div className="py-5 text-center space-y-1">
+                <div className="py-5 text-center space-y-2.5">
                   <p className="text-sm font-bold text-ink">{tr("لم يبدأ تقييم الحوكمة بعد", "Governance not assessed yet")}</p>
-                  <p className="text-xs text-ink-muted">{tr("قيّم المعايير من قسم الحوكمة لاحتساب النسبة", "Assess standards in Governance to compute score")}</p>
+                  {onNavigate && (
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate("governance")}>
+                      <span>{tr("فتح قسم الحوكمة", "Open Governance")}</span>
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
