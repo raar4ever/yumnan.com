@@ -8,6 +8,7 @@ import { apiRequest } from "../../lib/api";
 import { PublicVolunteerCard } from "./PublicVolunteerCard";
 import { sanitizeSaudiPhone } from "../ui/PhoneInput";
 import { OrgLogo } from "../ui/OrgLogo";
+import { HelpTip } from "../ui/HelpTip";
 import {
   Heart,
   FileCheck2,
@@ -644,36 +645,42 @@ export function PublicPortalView({
         <section className="bg-white rounded-2xl border border-[#E7E2D8] shadow-xs px-5 py-4 sm:px-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x lg:divide-x-reverse lg:divide-[#EEEAE2]">
             <div className="lg:px-5 first:lg:ps-0">
-              <p className="text-xs text-zinc-500 font-medium">
-                {tr("إجمالي التبرعات", "Total Donations")}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-zinc-500 font-medium">
+                  {tr("إجمالي التبرعات", "Total Donations")}
+                </p>
+                <HelpTip
+                  text={
+                    portalData.transparency.general_donations_total !== undefined
+                      ? tr(
+                          `منها ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} ر.س تبرعات عامة و${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} ر.س للحملات`,
+                          `Includes ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} SAR general & ${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} SAR campaign donations`
+                        )
+                      : tr("يشمل التبرعات العامة وتبرعات الحملات", "Includes general & campaign donations")
+                  }
+                />
+              </div>
               <p className="text-lg sm:text-xl font-bold text-[#102A43] mt-1 tabular-nums">
                 {Number(portalData.transparency.donations_total || 0).toLocaleString("en-US")}{" "}
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
               </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums leading-relaxed">
-                {portalData.transparency.general_donations_total !== undefined
-                  ? tr(
-                      `منها ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} ر.س تبرعات عامة و${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} ر.س للحملات`,
-                      `Includes ${Number(portalData.transparency.general_donations_total || 0).toLocaleString("en-US")} SAR general & ${Number(portalData.transparency.campaigns_donations_total || 0).toLocaleString("en-US")} SAR campaign donations`
-                    )
-                  : tr("يشمل التبرعات العامة وتبرعات الحملات", "Includes general & campaign donations")}
-              </p>
             </div>
 
             <div className="lg:px-5">
-              <p className="text-xs text-zinc-500 font-medium">
-                {tr("ريع الأوقاف", "Waqf Revenue")}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-zinc-500 font-medium">
+                  {tr("ريع الأوقاف", "Waqf Revenue")}
+                </p>
+                <HelpTip
+                  text={tr(
+                    "إيجارات وعوائد الأوقاف المحصّلة (منفصلة عن التبرعات)",
+                    "Collected Waqf rental revenue (separate from donations)"
+                  )}
+                />
+              </div>
               <p className="text-lg sm:text-xl font-bold text-[#8F6B24] mt-1 tabular-nums">
                 {Number(portalData.transparency.waqf_rent_collected || 0).toLocaleString("en-US")}{" "}
                 <span className="text-xs font-semibold text-zinc-500">{t("common.sar")}</span>
-              </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
-                {tr(
-                  "إيجارات وعوائد الأوقاف المحصّلة (منفصلة عن التبرعات)",
-                  "Collected Waqf rental revenue (separate from donations)"
-                )}
               </p>
             </div>
 

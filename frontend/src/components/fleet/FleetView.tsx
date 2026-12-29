@@ -1437,7 +1437,7 @@ export function FleetView() {
             </Field>
           </div>
 
-          <Field label="رقم الهيكل (VIN)" hint="اختياري">
+          <Field label="رقم الهيكل (VIN)">
             <Input
               type="text"
               value={vehicleForm.vin_number}

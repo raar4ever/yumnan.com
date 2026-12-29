@@ -682,7 +682,7 @@ export function VouchersTab({ costCenters }: { costCenters: CostCenter[] }) {
             />
           </Field>
 
-          <Field label={tr("الحملة (اختياري)", "Campaign (Optional)")}>
+          <Field label={tr("الحملة", "Campaign")}>
             <SearchableSelect
               options={master.campaigns.map((c) => ({
                 value: String(c.id),

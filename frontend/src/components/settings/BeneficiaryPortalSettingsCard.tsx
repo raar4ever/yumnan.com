@@ -8,6 +8,7 @@ import { Badge } from "../ui/Badge";
 import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage";
 import { downloadBeneficiaryQrCardPng } from "../../lib/beneficiaryQrCard";
 import { OrgLogo, buildOrgLogoPrintHtml } from "../ui/OrgLogo";
+import { HelpTip } from "../ui/HelpTip";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
 import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
@@ -259,9 +260,6 @@ export function BeneficiaryPortalSettingsCard({
           <OrgLogo logoUrl={tenant.portal_logo_url} name={tenant.ngo_name} size="md" />
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-ink">بوابة المستفيدين ورمز QR الخاص بالجهة</h3>
-            <p className="text-xs text-ink-muted mt-0.5">
-              رابط ثابت خاص بهذه الجهة لتسجيل المستفيدين ومتابعة ملفاتهم وأكواد الاستلام
-            </p>
           </div>
         </div>
         <a
@@ -329,9 +327,9 @@ export function BeneficiaryPortalSettingsCard({
       {/* Portal Identity & Open/Close Registration Toggle */}
       <form onSubmit={handleSave} className="space-y-4 text-xs">
         <label className="flex items-center justify-between gap-3 p-3.5 rounded-control border border-line bg-surface-muted cursor-pointer">
-          <div>
+          <div className="flex items-center gap-1.5">
             <p className="font-semibold text-ink">فتح تسجيل المستفيدين الجدد من الرابط</p>
-            <p className="text-ink-muted mt-0.5">عند الإيقاف يظهر للزائر أن التسجيل مغلق مؤقتاً مع استمرار دخول المسجلين</p>
+            <HelpTip text="عند الإيقاف يظهر للزائر أن التسجيل مغلق مؤقتاً مع استمرار دخول المسجلين." />
           </div>
           <input
             type="checkbox"
@@ -356,18 +354,18 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block font-medium text-ink-soft mb-1">العنوان الوطني التفصيلي (المدينة، الحي، الشارع)</label>
+            <label className="block font-medium text-ink-soft mb-1">العنوان الوطني التفصيلي</label>
             <input
               value={form.national_address}
               onChange={(e) => setForm({ ...form, national_address: e.target.value })}
-              placeholder="مثال: الرياض — حي العليا، طريق الملك فهد"
+              placeholder="المدينة، الحي، الشارع"
               className="w-full px-3 py-2 rounded-control border border-line bg-surface"
             />
           </div>
         </div>
 
         <div>
-          <label className="block font-medium text-ink-soft mb-1">رابط الموقع على الخريطة (خرائط قوقل)</label>
+          <label className="block font-medium text-ink-soft mb-1">رابط الموقع على الخريطة</label>
           <input
             type="url"
             dir="ltr"
@@ -398,7 +396,7 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">هاتف التواصل (10 أرقام)</label>
+            <label className="block font-medium text-ink-soft mb-1">هاتف التواصل</label>
             <PhoneInput
               value={form.contact_phone}
               onChange={(val) => setForm({ ...form, contact_phone: val })}
@@ -406,7 +404,7 @@ export function BeneficiaryPortalSettingsCard({
             />
           </div>
           <div>
-            <label className="block font-medium text-ink-soft mb-1">رقم واتساب للتواصل (اختياري)</label>
+            <label className="block font-medium text-ink-soft mb-1">رقم واتساب للتواصل</label>
             <input
               dir="ltr"
               value={form.contact_whatsapp}
@@ -431,14 +429,10 @@ export function BeneficiaryPortalSettingsCard({
         </div>
 
         {/* Email-Only OTP Notice */}
-        <div className="p-3.5 rounded-card bg-surface-muted border border-line flex items-start gap-2.5 text-xs">
-          <Mail className="w-4 h-4 text-brand shrink-0 mt-0.5" />
-          <div>
-            <p className="font-semibold text-ink">قناة التحقق والإشعارات المعتمدة: البريد الإلكتروني فقط</p>
-            <p className="text-ink-muted mt-0.5">
-              تُرسل رموز التحقق (صلاحية 10 دقائق، مع حد إعادة إرسال كل 60 ثانية) وإشعارات المستفيدين عبر خادم البريد الإلكتروني المعتمد في المنصة دون إظهار الرمز على الشاشة.
-            </p>
-          </div>
+        <div className="p-3.5 rounded-card bg-surface-muted border border-line flex items-center gap-2 text-xs">
+          <Mail className="w-4 h-4 text-brand shrink-0" />
+          <p className="font-semibold text-ink">قناة التحقق والإشعارات: البريد الإلكتروني فقط</p>
+          <HelpTip text="تُرسل رموز التحقق (صلاحية 10 دقائق، وحد إعادة إرسال كل 60 ثانية) وإشعارات المستفيدين عبر خادم البريد المعتمد دون إظهار الرمز على الشاشة." />
         </div>
 
         {feedback && (

@@ -165,7 +165,7 @@ export function OnboardingWizardDrawer({
                 onChange={(e) => setProfile({ ...profile, ngo_name: e.target.value })}
               />
             </Field>
-            <Field label={tr("الرقم الضريبي (اختياري)", "Tax Number")}>
+            <Field label={tr("الرقم الضريبي", "Tax Number")}>
               <Input
                 type="text"
                 dir="ltr"
@@ -298,7 +298,7 @@ export function OnboardingWizardDrawer({
               </Field>
             </div>
 
-            <Field label={tr("تاريخ إقفال الفترة السابقة (اختياري)", "Prior Period Lock Date (optional)")}>
+            <Field label={tr("تاريخ إقفال الفترة السابقة", "Prior Period Lock Date")}>
               <Input
                 type="date"
                 value={fiscalLock}
@@ -326,7 +326,7 @@ export function OnboardingWizardDrawer({
             </Button>
 
             <div className="pt-3 border-t border-line space-y-2.5">
-              <span className="text-xs font-bold text-ink block">{tr("إضافة مركز تكلفة وموازنة (اختياري)", "Add Cost Center & Budget")}</span>
+              <span className="text-xs font-bold text-ink block">{tr("إضافة مركز تكلفة وموازنة", "Add Cost Center & Budget")}</span>
               <div className="grid grid-cols-2 gap-2.5">
                 <Field label={tr("رمز المركز", "Code")}>
                   <Input

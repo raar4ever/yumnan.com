@@ -10,6 +10,7 @@ import { LocationPinPicker } from "../ui/LocationPinPicker";
 import { SignaturePad } from "../ui/SignaturePad";
 import { DocumentUploadBox } from "../ui/DocumentUploadBox";
 import { ArabicDatePicker } from "../ui/ArabicDatePicker";
+import { HelpTip } from "../ui/HelpTip";
 import {
   type DependentRow,
   getExpectedDependentsCount,
@@ -859,9 +860,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
               <div className="bg-surface rounded-card border border-line p-5 space-y-4">
                 <div>
                   <h2 className="text-base font-semibold text-ink">تسجيل مستفيد جديد</h2>
-                  <p className="text-xs text-ink-muted mt-0.5">
-                    يصل طلبك للجمعية للتحقق
-                  </p>
                 </div>
 
                 {!ngo.beneficiary_registration_open ? (
@@ -870,6 +868,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                   </div>
                 ) : (
                   <form noValidate onSubmit={handleRegister} className="space-y-5 text-xs">
+                    <p className="text-xs text-ink-muted">الحقول المعلّمة بـ * إلزامية</p>
                     {/* Section Chips & Single Date Line (Item 3) */}
                     <div className="p-3 rounded-control bg-surface-muted/80 border border-line space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -983,13 +982,14 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
                         <div>
                           <label className="block font-medium text-ink-soft mb-1">
-                            {idMeta.label} * <span className="text-[11px] text-ink-muted font-normal">({idMeta.hint})</span>
+                            {idMeta.label} *
                           </label>
                           <input
                             required
                             dir="ltr"
                             inputMode="numeric"
                             maxLength={10}
+                            placeholder={idMeta.hint}
                             value={regForm.national_id}
                             onChange={(e) => {
                               const cleaned = normalizeDigits(e.target.value).slice(0, 10);
@@ -1109,7 +1109,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           )}
                         </div>
                         <div>
-                          <label className="block font-medium text-ink-soft mb-1">رقم الجوال الأساسي (10 أرقام) *</label>
+                          <label className="block font-medium text-ink-soft mb-1">رقم الجوال الأساسي *</label>
                           <PhoneInput
                             required
                             value={regForm.phone}
@@ -1119,7 +1119,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           {fieldErrors.phone && <p className="text-[11px] text-danger mt-1">{fieldErrors.phone}</p>}
                         </div>
                         <div>
-                          <label className="block font-medium text-ink-soft mb-1">جوال ثانٍ (اختياري)</label>
+                          <label className="block font-medium text-ink-soft mb-1">جوال ثانٍ</label>
                           <PhoneInput
                             value={regForm.secondary_phone}
                             onChange={(val) => setRegForm({ ...regForm, secondary_phone: val })}
@@ -1187,13 +1187,11 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       {/* Auto-Generated Family Members Rows (Moved Right Here!) */}
                       <div className="p-3 rounded-control bg-surface-muted border border-line space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <span className="font-semibold text-ink block">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-ink">
                               تفاصيل أفراد الأسرة / التابعين ({regDependents.length} {expectedDependents > 0 ? `من ${expectedDependents} مطلوب` : ""})
                             </span>
-                            <span className="text-[11px] text-ink-muted">
-                              تُنشأ الصفوف تلقائياً حسب الحالة الاجتماعية وعدد الأولاد والبنات، واسم كل فرد إلزامي.
-                            </span>
+                            <HelpTip text="تُنشأ الصفوف تلقائياً حسب الحالة الاجتماعية وعدد الأولاد والبنات، واسم كل فرد إلزامي." />
                           </div>
                           <button
                             type="button"
@@ -1209,7 +1207,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
 
                         {regDependents.length === 0 ? (
                           <p className="text-[11px] text-ink-muted py-1">
-                            لا يوجد تابعون مسجلون حالياً (اختر الحالة الاجتماعية أو أدخل عدد الأولاد والبنات لتوليد الصفوف تلقائياً).
+                            لا يوجد تابعون مسجلون حالياً.
                           </p>
                         ) : (
                           regDependents.map((dep, idx) => {
@@ -1250,7 +1248,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                                     dir="ltr"
                                     inputMode="numeric"
                                     maxLength={10}
-                                    placeholder="الهوية (اختياري)"
+                                    placeholder="رقم الهوية"
                                     value={dep.national_id}
                                     onChange={(e) => {
                                       const next = [...regDependents];
@@ -1274,7 +1272,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                                       <span>
                                         {regDepDocs[idx]
                                           ? `هوية مرفقة: ${regDepDocs[idx]?.name}`
-                                          : `إرفاق هوية الفرد #${idx + 1} (اختياري)`}
+                                          : `إرفاق هوية الفرد #${idx + 1}`}
                                       </span>
                                       <input
                                         type="file"
@@ -1489,7 +1487,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                           error={fieldErrors.doc_national_id}
                         />
                         <DocumentUploadBox
-                          label="عقد الإيجار (اختياري)"
+                          label="عقد الإيجار"
                           required={false}
                           files={regDocs.lease_contract}
                           onChange={(files) => setRegDocs((prev) => ({ ...prev, lease_contract: files }))}
@@ -1579,9 +1577,6 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       ? "الدخول لتقديم طلب مساعدة"
                       : "دخول المستفيد"}
                   </h2>
-                  <p className="text-xs text-ink-muted mt-0.5">
-                    التحقق عبر رقم الهوية ورمز البريد الإلكتروني (صالح لمدة 10 دقائق)
-                  </p>
                 </div>
 
                 <form onSubmit={entryMode === "track" ? handleTrack : handleLogin} className="space-y-3.5 text-xs">

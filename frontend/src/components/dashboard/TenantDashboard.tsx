@@ -392,7 +392,6 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             <p className="text-2xl font-bold text-ink font-mono tabular-nums mt-1">
               {stats?.ready_deliveries_count ?? 0}
             </p>
-            <p className="text-2xs text-ink-muted mt-0.5">{tr("سلال ومستحقات بانتظار التسليم", "Ready baskets & pickups")}</p>
           </div>
           <div className="w-10 h-10 rounded-control bg-emerald-50 border border-emerald-200/80 text-emerald-700 flex items-center justify-center shrink-0">
             <Package className="w-5 h-5" />
@@ -529,12 +528,6 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 <h2 className="text-sm font-bold text-ink">
                   {tr("قائمة الإعداد الأولي للجمعية", "Organization Setup Checklist")}
                 </h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  {tr(
-                    "أكمل خطوات التهيئة الأساسية لبدء تشغيل جمعيتك.",
-                    "Complete the essential setup steps to launch your organization."
-                  )}
-                </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Button size="sm" variant="primary" onClick={() => setWizardOpen(true)}>
@@ -746,12 +739,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         {/* Projects Burn Rate Progress */}
         <SurfaceCard>
           <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-line">
-            <div>
-              <h2 className="text-sm font-bold text-ink">{t("dashboard.projects_burn_rate")}</h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                {tr("موازنات مراكز التكلفة المعتمدة", "Approved cost center budgets")}
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-ink">{t("dashboard.projects_burn_rate")}</h2>
             <Badge tone="neutral" className="font-mono shrink-0">
               {data?.projects.length ?? 0} {t("nav.cost_centers")}
             </Badge>
@@ -836,12 +824,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         {/* Recent Transactions Table */}
         <SurfaceCard className="flex flex-col">
           <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-line">
-            <div>
-              <h2 className="text-sm font-bold text-ink">{t("dashboard.recent_vouchers")}</h2>
-              <p className="text-xs text-ink-muted mt-0.5">
-                {tr("آخر سندات القبض والصرف", "Latest receipt & payment vouchers")}
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-ink">{t("dashboard.recent_vouchers")}</h2>
           </div>
 
           {!data?.recent_transactions?.length ? (

@@ -1756,7 +1756,7 @@ export function HrView() {
               />
             </Field>
 
-            <Field label={tr("رقم عقد قوى (اختياري)", "Qiwa Contract No. (optional)")}>
+            <Field label={tr("رقم عقد قوى", "Qiwa Contract No.")}>
               <Input
                 type="text"
                 dir="ltr"

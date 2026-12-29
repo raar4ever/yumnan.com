@@ -1542,6 +1542,9 @@ export function LandingPage() {
                     />
                   </div>
 
+                  <p className="sm:col-span-2 text-xs text-ink-muted">
+                    {isAr ? "الحقول المعلّمة بـ * إلزامية" : "Fields marked with * are required"}
+                  </p>
                   {submitError && (
                     <div role="alert" className="sm:col-span-2 p-3.5 rounded-xl bg-danger-soft border border-rose-200 text-sm text-danger font-semibold">
                       {submitError}
@@ -1567,8 +1570,7 @@ export function LandingPage() {
 
                   <div>
                     <label htmlFor="lead-team-size" className="block text-sm font-semibold text-ink mb-1.5">
-                      {isAr ? "حجم الفريق التقريبي" : "Estimated Team Size"}{" "}
-                      <span className="text-xs font-normal text-ink-muted">({isAr ? "اختياري" : "Optional"})</span>
+                      {isAr ? "حجم الفريق التقريبي" : "Estimated Team Size"}
                     </label>
                     <select
                       id="lead-team-size"
@@ -1638,8 +1640,7 @@ export function LandingPage() {
 
                   <div>
                     <label htmlFor="lead-license" className="block text-sm font-semibold text-ink mb-1.5">
-                      {isAr ? "رقم الترخيص أو الصك" : "License / Deed Number"}{" "}
-                      <span className="text-xs font-normal text-ink-muted">({isAr ? "اختياري" : "Optional"})</span>
+                      {isAr ? "رقم الترخيص أو الصك" : "License / Deed Number"}
                     </label>
                     <input
                       id="lead-license"

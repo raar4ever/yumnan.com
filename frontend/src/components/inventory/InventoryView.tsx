@@ -241,6 +241,8 @@ export function InventoryView() {
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [submittingItem, setSubmittingItem] = useState(false);
   const [itemForm, setItemForm] = useState<ItemFormState>(createInitialItemForm);
+  const [itemQtyTouched, setItemQtyTouched] = useState(false);
+  const [itemSubmitAttempted, setItemSubmitAttempted] = useState(false);
 
   // New Transaction Drawer
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
@@ -328,6 +330,7 @@ export function InventoryView() {
 
   const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    setItemSubmitAttempted(true);
     if (!itemForm.product_id || !itemForm.warehouse_id) {
       showToast(tr("اختر المنتج والمستودع من القوائم", "Please select product and warehouse"), "error");
       return;
@@ -1283,13 +1286,23 @@ export function InventoryView() {
       {/* Drawer 1: Add Item (All defined selects, zero free-text, zero pre-filled defaults) */}
       <Drawer
         open={isItemModalOpen}
-        onClose={() => setIsItemModalOpen(false)}
+        onClose={() => {
+          setIsItemModalOpen(false);
+          setItemQtyTouched(false);
+          setItemSubmitAttempted(false);
+        }}
         title={t("inventory.add_item")}
-        description={tr("إضافة صنف مخزون من المنتجات والمستودعات المعرّفة.", "Register stock from defined products and warehouses.")}
         className="max-w-lg"
         footer={
           <div className="flex items-center justify-end gap-2">
-            <Button variant="secondary" onClick={() => setIsItemModalOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsItemModalOpen(false);
+                setItemQtyTouched(false);
+                setItemSubmitAttempted(false);
+              }}
+            >
               {t("common.cancel")}
             </Button>
             <Button
@@ -1309,11 +1322,9 @@ export function InventoryView() {
         }
       >
         <form id={CREATE_ITEM_FORM_ID} noValidate onSubmit={handleCreateItem} className="space-y-4">
-          {(!itemForm.product_id || !itemForm.warehouse_id) && (
-            <p className="text-xs text-ink-muted">
-              {tr("اختر المنتج والمستودع لتفعيل زر الحفظ.", "Select a product and warehouse to enable Save.")}
-            </p>
-          )}
+          <p className="text-xs text-ink-muted">
+            {tr("الحقول المعلّمة بـ * إلزامية", "Fields marked with * are required")}
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={tr("المنتج", "Product")} required className="sm:col-span-2">
               <SearchableSelect
@@ -1397,19 +1408,26 @@ export function InventoryView() {
                 required
                 min="0"
                 value={itemForm.current_quantity}
-                onChange={(e) => setItemForm({ ...itemForm, current_quantity: e.target.value })}
+                onBlur={() => setItemQtyTouched(true)}
+                onChange={(e) => {
+                  setItemQtyTouched(true);
+                  setItemForm({ ...itemForm, current_quantity: e.target.value });
+                }}
                 className={
-                  itemForm.current_quantity.trim() !== "" && Number(itemForm.current_quantity) < 0
+                  (itemQtyTouched || itemSubmitAttempted) &&
+                  (itemForm.current_quantity.trim() === "" || Number(itemForm.current_quantity) < 0)
                     ? "border-danger"
                     : undefined
                 }
               />
-              {itemForm.current_quantity.trim() !== "" && Number(itemForm.current_quantity) < 0 && (
-                <span className="block text-xs font-semibold text-danger mt-1">
-                  {tr("لا يمكن إدخال كمية سالبة (أدخل 0 أو أكثر).", "Quantity cannot be negative (enter 0 or more).")}
-                </span>
-              )}
-              {itemForm.current_quantity.trim() === "" && (
+              {(itemQtyTouched || itemSubmitAttempted) &&
+                itemForm.current_quantity.trim() !== "" &&
+                Number(itemForm.current_quantity) < 0 && (
+                  <span className="block text-xs font-semibold text-danger mt-1">
+                    {tr("لا يمكن إدخال كمية سالبة (أدخل 0 أو أكثر).", "Quantity cannot be negative (enter 0 or more).")}
+                  </span>
+                )}
+              {(itemQtyTouched || itemSubmitAttempted) && itemForm.current_quantity.trim() === "" && (
                 <span className="block text-xs font-semibold text-danger mt-1">
                   {tr("يرجى إدخال الكمية الحالية (إلزامي، 0 أو أكثر).", "Please enter current quantity (required, 0 or more).")}
                 </span>

@@ -127,12 +127,7 @@ export function CampaignsAndDonationsTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-ink">{tr("حملات جمع التبرعات والتبرعات المرتبطة", "Fundraising Campaigns & Linked Donations")}</h3>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {tr("كل تبرع يرتبط بمتبرع وحساب بنكي ومركز تكلفة (وحملة اختيارياً) ويولّد سند قبض وقيداً محاسبياً.", "Every donation links to donor, bank account, cost center (and optional campaign), and posts a journal entry.")}
-          </p>
-        </div>
+        <h3 className="text-sm font-bold text-ink">{tr("حملات جمع التبرعات والتبرعات المرتبطة", "Fundraising Campaigns & Linked Donations")}</h3>
         <div className="flex items-center gap-2">
           <Button variant="secondary" onClick={() => setShowCampaignDrawer(true)}>
             <Plus className="w-4 h-4" />

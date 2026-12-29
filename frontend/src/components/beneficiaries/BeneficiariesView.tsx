@@ -23,6 +23,7 @@ import { BeneficiaryQuickQrBar } from "./BeneficiaryQuickQrBar";
 import { CitySelect } from "../ui/CitySelect";
 import { PhoneInput } from "../ui/PhoneInput";
 import { LocationPinPicker } from "../ui/LocationPinPicker";
+import { HelpTip } from "../ui/HelpTip";
 import { SignaturePad } from "../ui/SignaturePad";
 import { DocumentUploadBox } from "../ui/DocumentUploadBox";
 import {
@@ -1448,7 +1449,7 @@ export function BeneficiariesView() {
                 <option value="check">{tr("شيك", "Check")}</option>
               </Select>
             </Field>
-            <Field label={tr("مرجع الحوالة / الشيك (اختياري)", "Transfer / Check reference (optional)")}>
+            <Field label={tr("مرجع الحوالة / الشيك", "Transfer / Check reference")}>
               <Input
                 type="text"
                 dir="ltr"
@@ -1484,6 +1485,7 @@ export function BeneficiariesView() {
         }
       >
         <form id="add-beneficiary-form" noValidate onSubmit={handleCreateBeneficiary} className="space-y-4 text-xs">
+          <p className="text-xs text-ink-muted">{tr("الحقول المعلّمة بـ * إلزامية", "Fields marked with * are required")}</p>
           {/* Single Date Line + Section Chips */}
           <div className="p-3 rounded-control bg-surface-muted border border-line space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
@@ -1513,13 +1515,14 @@ export function BeneficiariesView() {
                 }
               />
             </Field>
-            <Field label={`${createIdMeta.label} (${createIdMeta.hint})`} required>
+            <Field label={createIdMeta.label} required>
               <Input
                 type="text"
                 required
                 dir="ltr"
                 inputMode="numeric"
                 maxLength={10}
+                placeholder={createIdMeta.hint}
                 className="font-mono text-start"
                 value={formData.national_id}
                 onChange={(e) => {
@@ -1587,7 +1590,7 @@ export function BeneficiariesView() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Field label={tr("البريد الإلكتروني (لرمز التحقق)", "Email (for OTP)")} required>
+            <Field label={tr("البريد الإلكتروني", "Email")} required>
               <Input
                 type="email"
                 required
@@ -1597,14 +1600,14 @@ export function BeneficiariesView() {
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               />
             </Field>
-            <Field label={tr("الجوال الأساسي (10 أرقام)", "Primary Phone")} required>
+            <Field label={tr("الجوال الأساسي", "Primary Phone")} required>
               <PhoneInput
                 required
                 value={formData.phone}
                 onChange={(val) => setFormData({ ...formData, phone: val })}
               />
             </Field>
-            <Field label={tr("جوال بديل (اختياري)", "Secondary Phone (Optional)")}>
+            <Field label={tr("جوال بديل", "Secondary Phone")}>
               <PhoneInput
                 value={formData.secondary_phone || ""}
                 onChange={(val) => setFormData({ ...formData, secondary_phone: val })}
@@ -1656,7 +1659,7 @@ export function BeneficiariesView() {
                 }}
               />
             </Field>
-            <Field label={tr("إجمالي الأسرة (تلقائي)", "Total Family")}>
+            <Field label={tr("إجمالي الأسرة", "Total Family")}>
               <Input
                 readOnly
                 className="font-mono font-bold text-brand bg-surface-muted"
@@ -1668,14 +1671,17 @@ export function BeneficiariesView() {
           {/* Family Members Rows Immediately After Marital Status & Sons/Daughters */}
           <div className="p-3 rounded-control bg-surface-muted/60 border border-line space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <span className="font-semibold text-ink block">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-ink">
                   {tr("تفاصيل أفراد الأسرة / التابعين", "Family Members / Dependents")} ({createDependents.length}
                   {createExpectedDeps > 0 ? ` / ${createExpectedDeps}` : ""})
                 </span>
-                <span className="text-[11px] text-ink-muted">
-                  {tr("تتولّد الصفوف تلقائياً حسب الأعداد أعلاه، واسم كل فرد إلزامي.", "Rows auto-generate from counts above; every name is required.")}
-                </span>
+                <HelpTip
+                  text={tr(
+                    "تتولّد الصفوف تلقائياً حسب الأعداد أعلاه، واسم كل فرد إلزامي.",
+                    "Rows auto-generate from counts above; every name is required."
+                  )}
+                />
               </div>
               <button
                 type="button"
@@ -1718,7 +1724,7 @@ export function BeneficiariesView() {
                   dir="ltr"
                   inputMode="numeric"
                   maxLength={10}
-                  placeholder={tr("الهوية (اختياري)", "ID (optional)")}
+                  placeholder={tr("رقم الهوية", "National ID")}
                   value={dep.national_id}
                   onChange={(e) => {
                     const next = [...createDependents];
@@ -1741,7 +1747,7 @@ export function BeneficiariesView() {
                     <span>
                       {createDepDocs[idx]
                         ? `هوية مرفقة: ${createDepDocs[idx]?.name}`
-                        : tr(`إرفاق هوية الفرد #${idx + 1} (اختياري)`, `Attach member #${idx + 1} ID (optional)`)}
+                        : tr(`إرفاق هوية الفرد #${idx + 1}`, `Attach member #${idx + 1} ID`)}
                     </span>
                     <input
                       type="file"
@@ -1928,7 +1934,7 @@ export function BeneficiariesView() {
                 onChange={(files) => setCreateDocs((prev) => ({ ...prev, national_id: files }))}
               />
               <DocumentUploadBox
-                label={tr("عقد الإيجار (اختياري)", "Lease Contract (optional)")}
+                label={tr("عقد الإيجار", "Lease Contract")}
                 required={false}
                 files={createDocs.lease_contract}
                 onChange={(files) => setCreateDocs((prev) => ({ ...prev, lease_contract: files }))}

@@ -1705,7 +1705,7 @@ export function DonorsView({ initialTab = "donors" }: { initialTab?: DonorsTab }
           </Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label={tr("مرجع عقد منصة إيجار (اختياري)", "Ejar Contract Ref (Optional)")}>
+            <Field label={tr("مرجع عقد منصة إيجار", "Ejar Contract Ref")}>
               <Input
                 type="text"
                 dir="ltr"

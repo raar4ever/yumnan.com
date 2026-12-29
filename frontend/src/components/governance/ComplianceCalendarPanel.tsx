@@ -131,9 +131,6 @@ export function ComplianceCalendarPanel({
             <Calendar className="w-4 h-4 text-brand" />
             <span>{tr("تقويم الالتزامات", "Compliance Calendar")}</span>
           </h3>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {tr("متابعة مواعيد الترخيص، الجمعية العمومية، القوائم المالية، وتقارير المركز الوطني.", "Track license renewals, general assembly, audited financials, and NCNP filings.")}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!hasStandards && (
@@ -310,7 +307,7 @@ export function ComplianceCalendarPanel({
               isAr={isAr}
             />
           </Field>
-          <Field label={tr("رابط الدليل / المستند (اختياري)", "Evidence URL (optional)")}>
+          <Field label={tr("رابط الدليل / المستند", "Evidence URL")}>
             <Input
               type="text"
               dir="ltr"

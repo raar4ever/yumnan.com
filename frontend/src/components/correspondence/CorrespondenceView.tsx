@@ -1219,7 +1219,7 @@ export function CorrespondenceView() {
               />
             </Field>
 
-            <Field label={isAr ? "ربط كرد على معاملة سابقة (اختياري)" : "Reply To Original Record (Optional)"}>
+            <Field label={isAr ? "ربط كرد على معاملة سابقة" : "Reply To Original Record"}>
               <Select
                 value={(form as any).parent_correspondence_id || ""}
                 onChange={(e) =>

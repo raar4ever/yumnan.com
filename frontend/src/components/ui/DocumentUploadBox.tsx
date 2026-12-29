@@ -75,12 +75,8 @@ export function DocumentUploadBox({
     >
       <div className="flex items-center justify-between gap-2">
         <label className="block text-xs font-semibold text-ink">
-          {label}{" "}
-          {required ? (
-            <span className="text-danger">*</span>
-          ) : !label.includes("(اختياري)") && !label.toLowerCase().includes("optional") ? (
-            <span className="text-ink-muted font-normal">(اختياري)</span>
-          ) : null}
+          {label}
+          {required && <span className="text-danger ms-0.5">*</span>}
         </label>
         <button
           type="button"

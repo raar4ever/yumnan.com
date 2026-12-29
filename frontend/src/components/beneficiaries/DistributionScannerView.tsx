@@ -1179,10 +1179,7 @@ export function DistributionScannerView() {
       {activeTab === "programs" && isSupervisor && (
         <div className="space-y-4">
           <SurfaceCard className="p-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-ink">برامج التوزيع (سلة لكل بيت)</h2>
-              <p className="text-xs text-ink-muted">ضبط المنتج والمستودع وفترة الاستحقاق وحد السلتين مسبقاً.</p>
-            </div>
+            <h2 className="text-sm font-bold text-ink">برامج التوزيع (سلة لكل بيت)</h2>
             <Button
               size="sm"
               onClick={() => {

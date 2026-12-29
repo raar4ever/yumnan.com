@@ -614,7 +614,7 @@ export function BeneficiaryProfileDrawer({
                       <option value="other">{tr("تابع", "Other")}</option>
                     </Select>
                   </Field>
-                  <Field label={tr("الهوية (اختياري)", "ID (optional)")}>
+                  <Field label={tr("الهوية", "ID")}>
                     <Input
                       dir="ltr"
                       className="font-mono text-end"
@@ -627,7 +627,7 @@ export function BeneficiaryProfileDrawer({
                   <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-control border border-dashed border-line bg-surface text-[11px] font-medium text-ink-soft hover:border-brand cursor-pointer">
                     <Paperclip className="w-3 h-3 text-brand" />
                     <span className="truncate max-w-[200px]">
-                      {depIdFile ? depIdFile.name : tr("إرفاق هوية الفرد (اختياري)", "Attach member ID (optional)")}
+                      {depIdFile ? depIdFile.name : tr("إرفاق هوية الفرد", "Attach member ID")}
                     </span>
                     <input
                       type="file"

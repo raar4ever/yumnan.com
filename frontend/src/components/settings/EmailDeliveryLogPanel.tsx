@@ -7,6 +7,7 @@ import { DataTable, type DataTableColumn, type DataTableFilter } from "../ui/Dat
 import { Drawer } from "../ui/Drawer";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
+import { HelpTip } from "../ui/HelpTip";
 import { Eye, Mail, RefreshCw, Send } from "lucide-react";
 
 interface EmailLogItem {
@@ -169,14 +170,10 @@ export function EmailDeliveryLogPanel({ defaultTestEmail = "" }: { defaultTestEm
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-brand shrink-0" />
-            <h3 className="text-sm font-semibold text-ink">سجل إرسال البريد الإلكتروني</h3>
-          </div>
-          <p className="text-[11px] text-ink-muted">
-            «مُرسل للخادم» يعني قبول خادم البريد للرسالة ولا يؤكد التسليم النهائي لصندوق المستلم.
-          </p>
+        <div className="flex items-center gap-2">
+          <Mail className="w-4 h-4 text-brand shrink-0" />
+          <h3 className="text-sm font-semibold text-ink">سجل إرسال البريد الإلكتروني</h3>
+          <HelpTip text="«مُرسل للخادم» يعني قبول خادم البريد للرسالة ولا يؤكد التسليم النهائي لصندوق المستلم." />
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input

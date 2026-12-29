@@ -21,6 +21,7 @@ import { ArabicDatePicker } from "../ui/ArabicDatePicker";
 import { SearchableSelect } from "../ui/SearchableSelect";
 import { useMasterData } from "../../hooks/useMasterData";
 import { OrgLogo, useActiveOrg } from "../ui/OrgLogo";
+import { HelpTip } from "../ui/HelpTip";
 import {
   Download,
   FolderTree,
@@ -748,6 +749,12 @@ export function AccountingView({
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Lock className="w-4 h-4 text-brand shrink-0" />
             <span className="font-bold text-ink">{tr("إقفال الفترة المالية:", "Fiscal Period Lock:")}</span>
+            <HelpTip
+              text={tr(
+                "اختر تاريخاً لتفعيل «إقفال الفترة» ومنع التعديل قبل هذا التاريخ. تتفعّل «إعادة فتح الفترة» عند وجود إقفال نشط.",
+                "Select a date to enable Close Period and prevent edits before that date. Reopen is active when locked."
+              )}
+            />
             {savedFiscalLockDate ? (
               <Badge tone="warning">{tr(`مقفلة حتى ${savedFiscalLockDate}`, `Locked ≤ ${savedFiscalLockDate}`)}</Badge>
             ) : (
@@ -817,15 +824,6 @@ export function AccountingView({
             </Button>
           </div>
         </div>
-        {(!fiscalLockDate || !savedFiscalLockDate) && (
-          <p className="text-xs text-ink-muted mt-2">
-            {!fiscalLockDate && !savedFiscalLockDate
-              ? tr("اختر تاريخاً لتفعيل «إقفال الفترة». «إعادة فتح الفترة» تتفعّل عند وجود إقفال نشط.", "Select a date to enable Close Period; Reopen is active when locked.")
-              : !fiscalLockDate
-                ? tr("اختر تاريخاً لتعديل تاريخ الإقفال.", "Select a date to update the lock date.")
-                : tr("«إعادة فتح الفترة» تتفعّل بعد إقفال الفترة.", "Reopen activates once the period is locked.")}
-          </p>
-        )}
         {fiscalFeedback && (
           <div
             className={`mt-3 p-3 rounded-control border text-xs font-semibold flex items-center justify-between gap-3 ${
@@ -1104,10 +1102,7 @@ export function AccountingView({
       {activeTab === "entries" && (
         <SurfaceCard className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-line">
-            <div>
-              <h2 className="text-base font-bold text-ink">{t("accounting.tab_journal_entries")}</h2>
-              <p className="text-xs text-ink-muted mt-0.5">{t("accounting.balance_status")}</p>
-            </div>
+            <h2 className="text-base font-bold text-ink">{t("accounting.tab_journal_entries")}</h2>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral" className="font-mono tabular-nums w-fit">
                 {journalEntries.length} {tr("قيد", "entries")}
@@ -1907,7 +1902,7 @@ export function AccountingView({
                   parent_id: val ? parseInt(val, 10) : null,
                 })
               }
-              placeholder={tr("اختر الحساب الأب (اختياري)...", "Select parent account...")}
+              placeholder={tr("اختر الحساب الأب...", "Select parent account...")}
               isAr={isAr}
             />
           </Field>

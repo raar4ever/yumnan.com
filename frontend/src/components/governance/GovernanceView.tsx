@@ -778,9 +778,6 @@ export function GovernanceView() {
               </div>
               <div>
                 <h2 className="text-sm font-bold text-ink">{t("governance.overall_score")}</h2>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  {t("governance.ncnp_standards_desc")}
-                </p>
               </div>
             </div>
 
@@ -953,7 +950,6 @@ export function GovernanceView() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
                 <div>
                   <h2 className="text-sm font-bold text-ink">{t("governance.tab_meetings")}</h2>
-                  <p className="text-xs text-ink-muted mt-0.5">{t("governance.resolutions")}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-mono text-ink-muted tabular-nums">
@@ -1310,7 +1306,6 @@ export function GovernanceView() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
                 <div>
                   <h3 className="text-sm font-bold text-ink">{t("memberships.title")}</h3>
-                  <p className="text-xs text-ink-muted mt-0.5">{t("memberships.subtitle")}</p>
                 </div>
                 <Button size="sm" onClick={() => setIsMemberModalOpen(true)}>
                   <Plus className="w-3.5 h-3.5" />
@@ -1721,7 +1716,7 @@ export function GovernanceView() {
             )}
           </Field>
 
-          <Field label={tr("أو رابط الدليل (اختياري)", "Or Evidence URL (optional)")}>
+          <Field label={tr("أو رابط الدليل", "Or Evidence URL")}>
             <Input
               type="text"
               dir="ltr"
