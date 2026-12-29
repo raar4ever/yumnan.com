@@ -1122,7 +1122,20 @@ export function DistributionScannerView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {(dashData?.monitoring?.recent_deliveries || []).map((d: any) => (
+                  {(dashData?.monitoring?.recent_deliveries || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={isSupervisor ? 7 : 6} className="py-8 px-4 text-center">
+                        <div className="space-y-2.5">
+                          <p className="text-xs text-ink-muted">لا توجد تسليمات نشطة في هذه الفترة.</p>
+                          <Button type="button" size="sm" variant="secondary" onClick={() => setActiveTab("deliver")}>
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>الانتقال للتسليم السريع</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    (dashData?.monitoring?.recent_deliveries || []).map((d: any) => (
                     <tr key={d.id} className="hover:bg-surface-muted/40">
                       <td className="py-2.5 px-3">
                         <span className="font-mono font-bold text-brand block">{d.beneficiary?.file_number}</span>
@@ -1154,14 +1167,7 @@ export function DistributionScannerView() {
                         </td>
                       )}
                     </tr>
-                  ))}
-                  {(dashData?.monitoring?.recent_deliveries || []).length === 0 && (
-                    <tr>
-                      <td colSpan={isSupervisor ? 7 : 6} className="py-8 text-center text-ink-muted">
-                        لا توجد تسليمات مسجلة في هذه الفترة.
-                      </td>
-                    </tr>
-                  )}
+                  )))}
                 </tbody>
               </table>
             </div>

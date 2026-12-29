@@ -182,7 +182,7 @@ export function DataTable<T>({
         <div className="p-3 border-b border-line bg-surface-muted/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 flex-1 min-w-0">
             {searchable && (
-              <div className="relative w-full sm:flex-1 sm:max-w-xs min-w-0">
+              <div className="relative w-full sm:flex-1 sm:max-w-md min-w-[260px]">
                 <Search className="w-4 h-4 text-ink-muted absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
@@ -192,7 +192,7 @@ export function DataTable<T>({
                     setPage(1);
                   }}
                   placeholder={searchPlaceholder || (isAr ? "بحث..." : "Search...")}
-                  className="w-full min-h-[44px] sm:min-h-[36px] ps-9 pe-3 rounded-control border border-line bg-surface text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                  className="w-full min-h-[44px] sm:min-h-[38px] ps-9 pe-3 rounded-control border border-line bg-surface text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-brand"
                 />
               </div>
             )}
@@ -238,10 +238,29 @@ export function DataTable<T>({
         </div>
       ) : pageRows.length === 0 ? (
         <div className="p-6">
-          {emptyState || (
-            <p className="text-center text-xs text-ink-muted py-8">
-              {isAr ? "لا توجد نتائج مطابقة." : "No matching records found."}
-            </p>
+          {search.trim() !== "" || Object.values(filterValues).some((v) => v && v !== "all") ? (
+            <div className="py-6 text-center space-y-3">
+              <p className="text-xs font-medium text-ink-muted">
+                {isAr ? "لا توجد نتائج مطابقة لعبارة البحث أو الفلاتر المحددة." : "No matching records found."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setFilterValues({});
+                  setPage(1);
+                }}
+                className="inline-flex items-center justify-center h-9 px-4 rounded-control border border-line bg-surface hover:bg-surface-muted text-xs font-semibold text-ink cursor-pointer"
+              >
+                {isAr ? "عرض الكل" : "Show all"}
+              </button>
+            </div>
+          ) : (
+            emptyState || (
+              <p className="text-center text-xs text-ink-muted py-8">
+                {isAr ? "لا توجد بيانات لعرضها." : "No records found."}
+              </p>
+            )
           )}
         </div>
       ) : (

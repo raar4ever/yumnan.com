@@ -1021,7 +1021,7 @@ export function AccountingView({
                         <span className="font-mono text-xs font-bold text-ink-muted">
                           {cc.center_code}
                         </span>
-                        <h3 className="text-sm font-bold text-ink mt-0.5 truncate">
+                        <h3 className="text-sm font-bold text-ink mt-0.5 whitespace-normal break-words">
                           {cc.center_name}
                         </h3>
                       </div>
@@ -1361,7 +1361,7 @@ export function AccountingView({
                           <td className="py-2 px-3 text-end font-mono font-semibold text-ink tabular-nums whitespace-nowrap">
                             {Number(line.credit) > 0 ? <SarAmount value={line.credit} decimals={2} isAr={isAr} /> : "—"}
                           </td>
-                          <td className="py-2 px-3 text-ink-muted max-w-[220px] truncate" title={line.memo || ""}>
+                          <td className="py-2 px-3 text-ink-muted whitespace-normal break-words">
                             {line.memo || "—"}
                           </td>
                         </tr>
@@ -1441,7 +1441,7 @@ export function AccountingView({
                     size="md"
                   />
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-ink truncate">
+                    <h3 className="text-sm font-bold text-ink whitespace-normal break-words">
                       {activeOrg?.ngo_name || t("brand.name")}
                     </h3>
                     <p className="text-xs text-ink-muted">

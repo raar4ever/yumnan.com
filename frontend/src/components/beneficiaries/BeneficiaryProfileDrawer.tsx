@@ -772,7 +772,7 @@ export function BeneficiaryProfileDrawer({
                             </Badge>
                           </div>
                           {att.file_name && (
-                            <p className="text-[11px] text-ink-muted break-all leading-snug" dir="ltr">
+                            <p className="text-xs text-ink-muted break-words leading-snug" dir="ltr">
                               {att.file_name}
                             </p>
                           )}
@@ -908,7 +908,7 @@ export function BeneficiaryProfileDrawer({
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-ink truncate">{previewDoc.label}</h3>
                 {previewDoc.fileName && (
-                  <p className="text-[11px] font-mono text-ink-muted break-all" dir="ltr">
+                  <p className="text-xs text-ink-muted break-words" dir="ltr">
                     {previewDoc.fileName}
                   </p>
                 )}

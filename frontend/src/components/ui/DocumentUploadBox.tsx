@@ -119,7 +119,7 @@ export function DocumentUploadBox({
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-ink break-all leading-snug" dir="ltr">
+                <p className="text-xs font-medium text-ink break-words leading-snug" dir="ltr">
                   {item.file.name}
                 </p>
                 <p className="text-[11px] text-ink-muted font-mono">{formatFileSize(item.file.size)}</p>
