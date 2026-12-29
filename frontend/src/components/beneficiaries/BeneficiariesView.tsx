@@ -912,21 +912,21 @@ export function BeneficiariesView() {
           value={activeBeneficiariesCount}
           loading={loading}
           icon={<ShieldCheck className="w-5 h-5" />}
-          tone="emerald"
+          tone="navy"
         />
         <KpiCard
           label={tr("طلبات المساعدة", "Aid requests")}
           value={aidRequests.length}
           loading={loading}
           icon={<HeartHandshake className="w-5 h-5" />}
-          tone="sky"
+          tone="navy"
         />
         <KpiCard
           label={tr("بانتظار القرار", "Pending review")}
           value={pendingAidCount}
           loading={loading}
           icon={<Clock className="w-5 h-5" />}
-          tone="amber"
+          tone="navy"
         />
       </div>
 
@@ -1041,11 +1041,11 @@ export function BeneficiariesView() {
                   sortValue: (b) => b.full_name,
                   mobileRole: "title",
                   render: (b) => (
-                    <div className="max-w-[175px] xl:max-w-[210px]">
-                      <span className="font-semibold text-ink block truncate" title={b.full_name}>
+                    <div className="min-w-[180px] max-w-[280px]">
+                      <span className="font-semibold text-ink block whitespace-normal break-words leading-snug">
                         {b.full_name}
                       </span>
-                      <span className="font-mono text-[10px] text-ink-muted block">{b.file_number}</span>
+                      <span className="text-xs text-ink-muted block tabular-nums ltr-isolate">{b.file_number}</span>
                     </div>
                   ),
                 },

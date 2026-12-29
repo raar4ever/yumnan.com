@@ -584,7 +584,6 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-line">
             <div>
               <h2 className="text-sm font-bold text-ink">{t("dashboard.chart_title")}</h2>
-              <p className="text-xs text-ink-muted mt-0.5">{t("dashboard.overview_subtitle")}</p>
             </div>
             <div className="flex items-center gap-4 text-2xs font-semibold">
               <span className="flex items-center gap-1.5 text-accent">

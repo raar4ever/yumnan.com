@@ -137,12 +137,9 @@ export function BankAccountsPanel({
             <Building2 className="w-4 h-4 text-brand" />
             <span>{tr("الحسابات البنكية والصناديق", "Bank & Cash Accounts")}</span>
           </h3>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {tr("إدارة الحسابات البنكية والأرصدة الافتتاحية.", "Manage bank accounts and opening balances.")}
-          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => setOpenModal(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setOpenModal(true)}>
             <Plus className="w-3.5 h-3.5" />
             <span>{tr("إضافة حساب بنكي", "Add Bank Account")}</span>
           </Button>

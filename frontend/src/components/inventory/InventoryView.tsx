@@ -332,6 +332,10 @@ export function InventoryView() {
       showToast(tr("اختر المنتج والمستودع من القوائم", "Please select product and warehouse"), "error");
       return;
     }
+    if (itemForm.current_quantity.trim() === "" || Number(itemForm.current_quantity) < 0) {
+      showToast(tr("يرجى إدخال كمية صحيحة (0 أو أكثر).", "Please enter a valid quantity (0 or more)."), "error");
+      return;
+    }
     try {
       setSubmittingItem(true);
       await apiRequest("/tenant/inventory/items", {
@@ -629,7 +633,7 @@ export function InventoryView() {
           value={Number(data?.metrics.total_inventory_valuation ?? 0).toLocaleString()}
           unit={currency}
           icon={<Banknote className="w-5 h-5" />}
-          tone="emerald"
+          tone="navy"
         />
         <KpiCard
           label={t("inventory.metric_low_stock")}
