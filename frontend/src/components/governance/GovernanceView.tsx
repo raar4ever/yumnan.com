@@ -710,7 +710,6 @@ export function GovernanceView() {
       {/* Header & Main Actions */}
       <PageHeader
         title={t("governance.title")}
-        subtitle={t("governance.subtitle")}
         icon={<ShieldCheck className="w-5 h-5" />}
         actions={
           <>

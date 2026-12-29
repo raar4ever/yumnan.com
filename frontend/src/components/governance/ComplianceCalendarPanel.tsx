@@ -132,18 +132,20 @@ export function ComplianceCalendarPanel({
             <span>{tr("تقويم الالتزامات", "Compliance Calendar")}</span>
           </h3>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {!hasStandards && (
-            <Button size="sm" variant="accent" disabled={seeding} onClick={handleSeed}>
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{seeding ? tr("جارٍ التهيئة...", "Loading...") : tr("تحميل معايير المركز الوطني", "Load NCNP Standards")}</span>
+        {deadlines.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {!hasStandards && (
+              <Button size="sm" variant="accent" disabled={seeding} onClick={handleSeed}>
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{seeding ? tr("جارٍ التهيئة...", "Loading...") : tr("تحميل معايير المركز الوطني", "Load NCNP Standards")}</span>
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setOpenModal(true)}>
+              <Plus className="w-3.5 h-3.5" />
+              <span>{tr("إضافة التزام", "Add Obligation")}</span>
             </Button>
-          )}
-          <Button size="sm" onClick={() => setOpenModal(true)}>
-            <Plus className="w-3.5 h-3.5" />
-            <span>{tr("إضافة التزام", "Add Obligation")}</span>
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       {(() => {

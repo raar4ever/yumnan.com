@@ -1646,14 +1646,10 @@ export function LandingPage() {
                       id="lead-license"
                       type="text"
                       dir="ltr"
-                      aria-describedby="hint-license"
                       value={requestForm.licenseNumber}
                       onChange={(e) => handleFieldChange("licenseNumber", e.target.value)}
                       className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-line-strong text-base sm:text-sm font-mono text-start text-ink bg-white ${focusRing}`}
                     />
-                    <p id="hint-license" className="text-xs text-ink-muted mt-1">
-                      {isAr ? "يساعدنا في التحضير السريع قبل التواصل." : "Helps us prepare before reaching out."}
-                    </p>
                   </div>
 
                   <div>
@@ -1673,7 +1669,7 @@ export function LandingPage() {
                       autoComplete="tel"
                       placeholder="05XXXXXXXX"
                       aria-invalid={Boolean(fieldErrors.phone)}
-                      aria-describedby={fieldErrors.phone ? "err-phone" : "hint-phone"}
+                      aria-describedby={fieldErrors.phone ? "err-phone" : undefined}
                       value={requestForm.phone}
                       onChange={(e) =>
                         handleFieldChange(
@@ -1689,13 +1685,9 @@ export function LandingPage() {
                         fieldErrors.phone ? "border-danger" : "border-line-strong"
                       } ${focusRing}`}
                     />
-                    {fieldErrors.phone ? (
+                    {fieldErrors.phone && (
                       <p id="err-phone" role="alert" className="text-xs text-danger font-semibold mt-1">
                         {fieldErrors.phone}
-                      </p>
-                    ) : (
-                      <p id="hint-phone" className="text-xs text-ink-muted mt-1">
-                        {isAr ? "مثال: 05XXXXXXXX" : "Format: 05XXXXXXXX"}
                       </p>
                     )}
                   </div>

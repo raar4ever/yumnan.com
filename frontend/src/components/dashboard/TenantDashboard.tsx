@@ -125,6 +125,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
 
   const [data, setData] = useState<DashboardData | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [checklistExpanded, setChecklistExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
@@ -447,8 +448,8 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
         </button>
       </div>
 
-      {/* KPI Cards Grid (100% Real DB Values — Unified Neutral Tones) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Cards Grid (100% Real DB Values — Unified Neutral Tones; Governance shown in dedicated gauge below) */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${canViewFinancials ? "lg:grid-cols-3" : "lg:grid-cols-2"} gap-4`}>
         {canViewFinancials && (
           <KpiCard
             label={t("dashboard.kpi_total_donations")}
@@ -496,12 +497,6 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
             tone={stats && stats.available_cash_balance < 0 ? "rose" : "navy"}
           />
         )}
-        <KpiCard
-          label={t("dashboard.kpi_governance_score")}
-          value={govEvaluated ? `${stats?.governance_compliance_score ?? 0}%` : "0%"}
-          icon={<ShieldCheck className="w-4 h-4" />}
-          tone="navy"
-        />
       </div>
 
       {/* Proactive Negative Bank Balance Alert */}
@@ -533,6 +528,13 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 <Button size="sm" variant="primary" onClick={() => setWizardOpen(true)}>
                   <span>{tr("إعداد الجمعية", "Organization Setup")}</span>
                 </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setChecklistExpanded((prev) => !prev)}
+                >
+                  <span>{checklistExpanded ? tr("إخفاء الخطوات", "Hide steps") : tr("عرض الخطوات", "Show steps")}</span>
+                </Button>
                 <Badge tone="brand" className="font-mono shrink-0 w-fit">
                   <bdi dir="ltr" className="inline-block tabular-nums">
                     {data.onboarding_checklist.completed_count} / {data.onboarding_checklist.total_count}
@@ -540,6 +542,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 </Badge>
               </div>
             </div>
+            {checklistExpanded && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
               {data.onboarding_checklist.steps.map((step) => (
                 <button
@@ -566,6 +569,7 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                 </button>
               ))}
             </div>
+            )}
           </SurfaceCard>
         )}
 
@@ -806,15 +810,21 @@ export function TenantDashboard({ onNavigate }: { onNavigate?: (tab: string) => 
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-2xs text-ink-muted font-mono">
-                    <span>
-                      {t("dashboard.spent")}: {proj.spent_amount.toLocaleString()} {t("common.sar")}
-                    </span>
-                    <span>
-                      {t("dashboard.allocated")}: {proj.allocated_budget.toLocaleString()}{" "}
-                      {t("common.sar")}
-                    </span>
-                  </div>
+                  {proj.allocated_budget > 0 || proj.spent_amount > 0 ? (
+                    <div className="flex items-center justify-between text-2xs text-ink-muted font-mono">
+                      <span>
+                        {t("dashboard.spent")}: {Math.max(0, proj.spent_amount).toLocaleString()} {t("common.sar")}
+                      </span>
+                      <span>
+                        {t("dashboard.allocated")}: {proj.allocated_budget.toLocaleString()}{" "}
+                        {t("common.sar")}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-2xs text-ink-muted">
+                      {tr("لم تُحدد موازنة بعد", "No budget allocated yet")}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

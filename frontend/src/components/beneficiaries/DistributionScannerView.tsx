@@ -1302,6 +1302,7 @@ export function DistributionScannerView() {
         }
       >
         <form id="dist-prog-form" onSubmit={handleSaveProgram} className="space-y-4 text-xs">
+          <p className="text-xs text-ink-muted">الحقول المعلّمة بـ * إلزامية</p>
           <Field label="اسم البرنامج" required>
             <Input required value={progForm.name} onChange={(e) => setProgForm({ ...progForm, name: e.target.value })} />
           </Field>

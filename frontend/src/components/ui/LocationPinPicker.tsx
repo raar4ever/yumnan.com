@@ -74,9 +74,15 @@ export function LocationPinPicker({
   }, [city]);
 
   const cityFallback = (city && SAUDI_CITY_COORDS[city.trim()]) || DEFAULT_RIYADH;
-  const activeLat = lat ?? cityFallback.lat;
-  const activeLng = lng ?? cityFallback.lng;
-  const hasPin = lat !== null && lng !== null;
+  const hasValidPin =
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    !(Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001);
+  const activeLat = hasValidPin ? lat : cityFallback.lat;
+  const activeLng = hasValidPin ? lng : cityFallback.lng;
+  const hasPin = hasValidPin;
 
   const handleUseMyLocation = () => {
     setGeoError(null);

@@ -202,7 +202,7 @@ class DashboardController extends Controller
             : collect();
 
         $projects = $costCenters->map(function ($cc) use ($spentByCostCenter) {
-            $spent = round((float) ($spentByCostCenter[$cc->id] ?? 0), 2);
+            $spent = max(0.0, round((float) ($spentByCostCenter[$cc->id] ?? 0), 2));
             $budget = round((float) $cc->allocated_budget, 2);
             $percentage = $budget > 0 ? round(($spent / $budget) * 100, 1) : null;
             $budgetStatus = 'ok';

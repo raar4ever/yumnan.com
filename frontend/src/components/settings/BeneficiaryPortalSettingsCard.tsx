@@ -12,7 +12,6 @@ import { HelpTip } from "../ui/HelpTip";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
 import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
-import { EmailDeliveryLogPanel } from "./EmailDeliveryLogPanel";
 
 interface TenantPortalFields {
   id: number;
@@ -377,7 +376,7 @@ export function BeneficiaryPortalSettingsCard({
         </div>
 
         <div>
-          <label className="block font-medium text-ink-soft mb-1">النبذة التعريفية للجهة في بوابة المستفيدين</label>
+          <label className="block font-medium text-ink-soft mb-1">النبذة التعريفية</label>
           <textarea
             rows={2}
             value={form.portal_bio}
@@ -454,11 +453,6 @@ export function BeneficiaryPortalSettingsCard({
           </Button>
         </div>
       </form>
-
-      {/* Unified Email Test & Delivery Status Log */}
-      <div className="pt-4 border-t border-line">
-        <EmailDeliveryLogPanel defaultTestEmail={tenant.contact_email || ""} />
-      </div>
     </SurfaceCard>
   );
 }

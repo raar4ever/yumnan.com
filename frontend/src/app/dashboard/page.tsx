@@ -473,7 +473,7 @@ export default function DashboardPage() {
 
         <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto min-w-0 overflow-x-clip">
           {isInspecting && (
-            <div className="mb-4 px-3.5 py-2 rounded-control bg-surface border border-line flex items-center justify-between gap-2 text-xs">
+            <div className="lg:hidden mb-4 px-3.5 py-2 rounded-control bg-surface border border-line flex items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <OrgLogo
                   logoUrl={inspectedTenant.portal_logo_url}

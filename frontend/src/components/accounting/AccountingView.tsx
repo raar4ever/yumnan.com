@@ -1618,7 +1618,6 @@ export function AccountingView({
         open={isEntryModalOpen}
         onClose={() => setIsEntryModalOpen(false)}
         title={t("accounting.new_entry")}
-        description={tr("أدخل أطراف القيد بشكل متوازن.", "Enter journal lines ensuring debit equals credit.")}
         className="max-w-2xl"
         footer={
           <div className="flex gap-2">
@@ -1637,6 +1636,9 @@ export function AccountingView({
         }
       >
         <form id={ENTRY_FORM_ID} onSubmit={handleCreateJournalEntry} className="space-y-5">
+          <p className="text-xs text-ink-muted">
+            {tr("الحقول المعلّمة بـ * إلزامية", "Fields marked with * are required")}
+          </p>
           {entryError && (
             <div className="p-3 rounded-control bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
               {entryError}
@@ -1788,14 +1790,20 @@ export function AccountingView({
               </div>
             </div>
 
-            <Badge tone={isBalanced ? "success" : "danger"}>
-              {isBalanced ? (
-                <CheckCircle2 className="w-3.5 h-3.5" />
-              ) : (
-                <AlertTriangle className="w-3.5 h-3.5" />
-              )}
-              <span>{isBalanced ? t("accounting.balanced") : t("accounting.unbalanced")}</span>
-            </Badge>
+            {totalDebit === 0 && totalCredit === 0 ? (
+              <Badge tone="neutral">
+                <span>{tr("أدخل مبالغ القيد", "Enter entry amounts")}</span>
+              </Badge>
+            ) : (
+              <Badge tone={isBalanced ? "success" : "danger"}>
+                {isBalanced ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                )}
+                <span>{isBalanced ? t("accounting.balanced") : t("accounting.unbalanced")}</span>
+              </Badge>
+            )}
           </div>
         </form>
       </Drawer>

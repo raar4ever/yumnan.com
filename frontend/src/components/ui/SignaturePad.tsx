@@ -89,7 +89,7 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-soft">
           <PenTool className="w-3.5 h-3.5 text-brand" />
-          <span>التوقيع الإلكتروني (ارسم التوقيع بإصبعك أو الفأرة)</span>
+          <span>التوقيع الإلكتروني *</span>
         </span>
         <button
           type="button"
@@ -112,9 +112,6 @@ export function SignaturePad({ value, onChange }: SignaturePadProps) {
           className="w-full h-36 touch-none cursor-crosshair block"
         />
       </div>
-      {!hasStroke && (
-        <p className="text-[11px] text-ink-muted">يرجى التوقيع داخل المربع أعلاه قبل تأكيد التسجيل.</p>
-      )}
     </div>
   );
 }

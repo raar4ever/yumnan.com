@@ -845,7 +845,6 @@ export function BeneficiariesView() {
       id: "directory",
       label: t("beneficiaries.tab_directory"),
       icon: Users,
-      count: beneficiaries.length,
     },
     {
       id: "aid_board",
@@ -899,20 +898,13 @@ export function BeneficiariesView() {
 
       {showQrBar && <BeneficiaryQuickQrBar />}
 
-      {/* KPI Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Summary (3 distinct operational metrics without repeating total = active = tab count) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard
           label={tr("إجمالي المستفيدين", "Total beneficiaries")}
           value={beneficiaries.length}
           loading={loading}
           icon={<Users className="w-5 h-5" />}
-          tone="navy"
-        />
-        <KpiCard
-          label={tr("الملفات النشطة", "Active files")}
-          value={activeBeneficiariesCount}
-          loading={loading}
-          icon={<ShieldCheck className="w-5 h-5" />}
           tone="navy"
         />
         <KpiCard
@@ -1925,7 +1917,10 @@ export function BeneficiariesView() {
           )}
 
           <div className="space-y-2.5">
-            <p className="font-semibold text-ink">{tr("المستندات المرفقة", "Categorized Documents")}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-ink">{tr("المستندات المرفقة", "Categorized Documents")}</p>
+              <span className="text-xs text-ink-muted">{tr("PDF أو صورة، حتى 5MB", "PDF or image, up to 5MB")}</span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <DocumentUploadBox
                 label={tr("صورة الهوية الوطنية / الإقامة", "National ID / Iqama")}

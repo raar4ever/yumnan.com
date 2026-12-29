@@ -903,23 +903,27 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                       </div>
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
                         {[
-                          "1. الشخصية",
-                          "2. الأسرة",
-                          "3. العنوان",
-                          "4. الدخل",
-                          "5. المستندات",
-                          "6. التوقيع",
-                        ].map((stepLabel, i) => (
-                          <div
-                            key={stepLabel}
-                            className={`px-2 py-1 rounded text-center font-semibold border ${
+                          { id: "reg-sec-1", label: "الشخصية" },
+                          { id: "reg-sec-2", label: "الأسرة" },
+                          { id: "reg-sec-3", label: "العنوان" },
+                          { id: "reg-sec-4", label: "الدخل" },
+                          { id: "reg-sec-5", label: "المستندات" },
+                          { id: "reg-sec-6", label: "التوقيع" },
+                        ].map((sec, i) => (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() =>
+                              document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+                            }
+                            className={`px-2 py-1.5 rounded text-center font-semibold border cursor-pointer transition-colors ${
                               regSectionsProgress[i]
                                 ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                                : "bg-surface border-line text-ink-muted"
+                                : "bg-surface border-line text-ink-muted hover:text-ink"
                             }`}
                           >
-                            {stepLabel}
-                          </div>
+                            {sec.label}
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -940,7 +944,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     )}
 
                     {/* SECTION 1: Personal Info & Early Email OTP Verification */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
+                    <div id="reg-sec-1" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3.5">
                       <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
                         1. البيانات الشخصية والتحقق من البريد الإلكتروني
                       </h3>
@@ -1025,7 +1029,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                           <div className="sm:col-span-7">
                             <label className="block font-medium text-ink-soft mb-1">
-                              البريد الإلكتروني (لإرسال رمز التحقق والإشعارات) *
+                              البريد الإلكتروني *
                             </label>
                             <input
                               type="email"
@@ -1130,7 +1134,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
 
                     {/* SECTION 2: Family Counts + Auto-Generated Family Member Rows Immediately After */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
+                    <div id="reg-sec-2" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3.5">
                       <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
                         2. الحالة الاجتماعية وتفاصيل أفراد الأسرة
                       </h3>
@@ -1311,7 +1315,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
 
                     {/* SECTION 3: Full Address & City-Zooming Map */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
+                    <div id="reg-sec-3" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3.5">
                       <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
                         3. العنوان وموقع السكن
                       </h3>
@@ -1378,7 +1382,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
 
                     {/* SECTION 4: Housing, Income & Requested Aid */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
+                    <div id="reg-sec-4" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3.5">
                       <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
                         4. السكن والدخل ونوع المساعدة
                       </h3>
@@ -1471,7 +1475,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
 
                     {/* SECTION 5: Categorized Multi-File Document Uploads with Preview */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3">
+                    <div id="reg-sec-5" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3">
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
                         <h3 className="text-sm font-bold text-ink">
                           5. المستندات المرفقة
@@ -1507,7 +1511,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                     </div>
 
                     {/* SECTION 6: Declaration, Applicant Name & Electronic Signature */}
-                    <div className="p-4 rounded-control border border-line bg-surface space-y-3.5">
+                    <div id="reg-sec-6" className="scroll-mt-4 p-4 rounded-control border border-line bg-surface space-y-3.5">
                       <h3 className="text-sm font-bold text-ink pb-2 border-b border-line">
                         6. الإقرار والتوقيع وإرسال الطلب
                       </h3>
@@ -1580,6 +1584,7 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
                 </div>
 
                 <form onSubmit={entryMode === "track" ? handleTrack : handleLogin} className="space-y-3.5 text-xs">
+                  <p className="text-xs text-ink-muted">الحقول المعلّمة بـ * إلزامية</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-medium text-ink-soft mb-1">رقم الهوية / الإقامة *</label>

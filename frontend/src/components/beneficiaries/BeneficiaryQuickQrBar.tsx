@@ -8,7 +8,7 @@ import { QrCodeImage, downloadQrPng, generateQrDataUrl } from "../ui/QrCodeImage
 import { downloadBeneficiaryQrCardPng } from "../../lib/beneficiaryQrCard";
 import { OrgLogo, buildOrgLogoPrintHtml, useActiveOrg } from "../ui/OrgLogo";
 import { HelpTip } from "../ui/HelpTip";
-import { Check, Copy, Download, ExternalLink, Printer, QrCode } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, ExternalLink, Printer, QrCode } from "lucide-react";
 
 function normalizePortalSlug(raw?: string | null, fallbackId?: number): string {
   const cleaned = (raw || "")
@@ -25,6 +25,7 @@ export function BeneficiaryQuickQrBar() {
   const activeOrg = useActiveOrg();
   const [copied, setCopied] = useState(false);
   const [downloadingCard, setDownloadingCard] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!activeOrg) return null;
 
@@ -151,33 +152,63 @@ export function BeneficiaryQuickQrBar() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button type="button" variant="secondary" size="sm" onClick={handleCopy}>
-            {copied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+          <Button type="button" variant="primary" size="sm" onClick={handleCopy}>
+            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copied ? "تم النسخ" : "نسخ الرابط"}</span>
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={downloadingCard}
-            onClick={handleDownloadCard}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`)}
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>تحميل QR فقط</span>
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={handlePrintPoster}>
-            <Printer className="w-3.5 h-3.5" />
-            <span>طباعة الملصق</span>
-          </Button>
+          <div className="relative">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>تحميل وطباعة</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </Button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
+                <div className="absolute end-0 mt-1.5 w-48 rounded-card bg-surface border border-line shadow-[var(--shadow-pop)] py-1 z-40 text-xs">
+                  <button
+                    type="button"
+                    disabled={downloadingCard}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void handleDownloadCard();
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`);
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>تحميل QR فقط</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void handlePrintPoster();
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>طباعة الملصق</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </SurfaceCard>

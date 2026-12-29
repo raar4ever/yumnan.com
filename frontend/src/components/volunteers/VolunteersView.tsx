@@ -242,7 +242,6 @@ export function VolunteersView() {
       <PageHeader
         icon={<Users2 className="w-5 h-5" />}
         title={t("volunteers.title")}
-        subtitle={t("volunteers.subtitle")}
         actions={
           <>
             <Button onClick={() => setIsModalOpen(true)}>
@@ -506,6 +505,9 @@ export function VolunteersView() {
           onSubmit={handleCreateOpportunity}
           className="space-y-4"
         >
+          <p className="text-xs text-ink-muted">
+            {isAr ? "الحقول المعلّمة بـ * إلزامية" : "Fields marked with * are required"}
+          </p>
           <Field label={t("volunteers.opportunity_title")} required>
             <Input
               type="text"
@@ -608,6 +610,9 @@ export function VolunteersView() {
           onSubmit={handleUpdateOpportunity}
           className="space-y-4"
         >
+          <p className="text-xs text-ink-muted">
+            {isAr ? "الحقول المعلّمة بـ * إلزامية" : "Fields marked with * are required"}
+          </p>
           <Field label={t("volunteers.opportunity_title")} required>
             <Input
               type="text"
