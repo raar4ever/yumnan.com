@@ -188,10 +188,10 @@ export function BankAccountsPanel({
             }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="font-mono text-2xs font-bold text-ink-muted">{acc.account_code}</span>
-                <h4 className="text-xs font-bold text-ink truncate">{acc.account_name}</h4>
-                {acc.bank_name && <p className="text-2xs text-ink-muted">{acc.bank_name}</p>}
+                <h4 className="text-xs font-bold text-ink whitespace-normal break-words leading-snug">{acc.account_name}</h4>
+                {acc.bank_name && <p className="text-2xs text-ink-muted whitespace-normal break-words">{acc.bank_name}</p>}
               </div>
               {acc.is_negative ? (
                 <Badge tone="danger">{tr("رصيد سالب", "Negative")}</Badge>
@@ -201,7 +201,7 @@ export function BankAccountsPanel({
                 <Badge tone="success">{tr("سليم", "Healthy")}</Badge>
               )}
             </div>
-            <div dir="ltr" className="text-2xs font-mono text-ink-soft text-start truncate">
+            <div dir="ltr" className="text-2xs font-mono text-ink-soft text-start break-words">
               {acc.iban || tr("لم يُسجّل آيبان بعد", "IBAN not set")}
             </div>
             <div className="flex items-baseline justify-between pt-2 border-t border-line text-xs">

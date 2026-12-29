@@ -622,12 +622,12 @@ export default function DashboardPage() {
                         selectTab(item.id);
                       }
                     }}
-                    className={`py-1.5 px-1 rounded-control text-[11px] font-medium flex flex-col items-center gap-0.5 transition-colors ${
+                    className={`py-1.5 px-1 rounded-control text-[11px] font-medium flex flex-col items-center gap-0.5 transition-none ${
                       active
                         ? "text-brand bg-brand/10 font-semibold"
                         : isAllowed
-                        ? "text-ink-muted hover:bg-surface-muted"
-                        : "text-ink-muted/40 cursor-not-allowed"
+                        ? "bg-transparent text-ink-muted hover:bg-surface-muted"
+                        : "bg-transparent text-ink-muted/40 cursor-not-allowed"
                     }`}
                   >
                     <Icon className="w-4 h-4" />

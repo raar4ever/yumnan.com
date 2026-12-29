@@ -327,14 +327,14 @@ export function Sidebar({
                       if (onCloseMobile) onCloseMobile();
                     }}
                     title={isCollapsed ? itemLabel : undefined}
-                    className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
+                    className={`w-full flex items-center rounded-lg text-[13px] font-medium transition-none cursor-pointer relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${
                       isCollapsed
                         ? "justify-center p-2.5 min-h-[40px]"
                         : "gap-2.5 px-2.5 py-2 min-h-[40px]"
                     } ${
                       isActive
                         ? "bg-brand text-brand-fg font-semibold"
-                        : "text-ink-soft hover:bg-surface-muted hover:text-ink"
+                        : "bg-transparent text-ink-soft hover:bg-surface-muted hover:text-ink"
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-ink-muted"}`} />

@@ -171,9 +171,23 @@ export function ComplianceCalendarPanel({
       )}
 
       {deadlines.length === 0 ? (
-        <p className="text-xs text-ink-muted py-4 text-center">
-          {tr("لا توجد التزامات مجدولة بعد. أضف موعد تجديد الترخيص أو اجتماع الجمعية العمومية القادم.", "No compliance obligations scheduled yet.")}
-        </p>
+        <div className="py-6 px-4 text-center rounded-control border border-dashed border-line bg-surface-muted/30 space-y-3">
+          <p className="text-xs text-ink-muted">
+            {tr("لا توجد التزامات مجدولة بعد. أضف موعد تجديد الترخيص أو اجتماع الجمعية العمومية القادم.", "No compliance obligations scheduled yet.")}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button size="sm" onClick={() => setOpenModal(true)}>
+              <Plus className="w-3.5 h-3.5" />
+              <span>{tr("إضافة التزام", "Add Obligation")}</span>
+            </Button>
+            {!hasStandards && (
+              <Button size="sm" variant="secondary" disabled={seeding} onClick={handleSeed}>
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{seeding ? tr("جارٍ التهيئة...", "Loading...") : tr("تحميل معايير المركز الوطني", "Load NCNP Standards")}</span>
+              </Button>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {deadlines.map((d) => {
