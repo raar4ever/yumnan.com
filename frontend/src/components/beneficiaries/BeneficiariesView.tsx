@@ -901,14 +901,14 @@ export function BeneficiariesView() {
       {/* KPI Summary (3 distinct operational metrics without repeating total = active = tab count) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard
-          label={tr("إجمالي المستفيدين", "Total beneficiaries")}
+          label={tr("إجمالي الأسر المسجلة", "Registered families")}
           value={beneficiaries.length}
           loading={loading}
           icon={<Users className="w-5 h-5" />}
           tone="navy"
         />
         <KpiCard
-          label={tr("قيد التحقق", "Pending verification")}
+          label={tr("أسر قيد التحقق", "Families pending verification")}
           value={beneficiaries.filter((b) => b.status === "pending_verification").length}
           loading={loading}
           icon={<Clock className="w-5 h-5" />}
@@ -1773,7 +1773,7 @@ export function BeneficiariesView() {
                 onChange={(val) => setFormData({ ...formData, city: val, district: "" })}
               />
             </Field>
-            <Field label={tr("الحي (تابع للمدينة)", "District")} required>
+            <Field label={tr("الحي", "District")} required>
               <SearchableSelect
                 options={getReferenceOptions("district", formData.city || undefined, "name_ar")}
                 value={formData.district || ""}

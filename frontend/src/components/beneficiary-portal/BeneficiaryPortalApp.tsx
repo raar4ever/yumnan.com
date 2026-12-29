@@ -744,9 +744,11 @@ export function BeneficiaryPortalApp({ slug }: { slug: string }) {
             )}
           </div>
 
-          <p className="text-xs text-ink-soft leading-relaxed">
-            {ngo.portal_bio || ngo.ngo_name}
-          </p>
+          {ngo.portal_bio?.trim() && ngo.portal_bio.trim() !== ngo.ngo_name.trim() && (
+            <p className="text-xs text-ink-soft leading-relaxed">
+              {ngo.portal_bio}
+            </p>
+          )}
 
           {(ngo.national_address || ngo.location_map_url || ngo.working_hours || ngo.contact_phone || ngo.contact_email || ngo.contact_whatsapp) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted pt-2 border-t border-line/70">

@@ -11,7 +11,7 @@ import { OrgLogo, buildOrgLogoPrintHtml } from "../ui/OrgLogo";
 import { HelpTip } from "../ui/HelpTip";
 import { PhoneInput } from "../ui/PhoneInput";
 import { CitySelect } from "../ui/CitySelect";
-import { Check, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, ExternalLink, Mail, Printer, QrCode, Save } from "lucide-react";
 
 interface TenantPortalFields {
   id: number;
@@ -81,6 +81,7 @@ export function BeneficiaryPortalSettingsCard({
 
   const [copied, setCopied] = useState(false);
   const [downloadingCard, setDownloadingCard] = useState(false);
+  const [qrMenuOpen, setQrMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [form, setForm] = useState({
@@ -288,43 +289,72 @@ export function BeneficiaryPortalSettingsCard({
                 value={portalUrl}
                 className="flex-1 px-3 py-2 rounded-control border border-line bg-surface font-mono text-xs text-ink"
               />
-              <Button type="button" variant="secondary" size="sm" onClick={handleCopy}>
-                {copied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+              <Button type="button" variant="primary" size="sm" onClick={handleCopy}>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? "تم النسخ" : "نسخ الرابط"}</span>
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={downloadingCard}
-              onClick={handleDownloadCard}
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
-            </Button>
+          <div className="relative inline-block">
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`)}
+              onClick={() => setQrMenuOpen((prev) => !prev)}
             >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>تحميل QR فقط</span>
+              <Download className="w-3.5 h-3.5" />
+              <span>تحميل وطباعة</span>
+              <ChevronDown className="w-3.5 h-3.5" />
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={handlePrintPoster}>
-              <Printer className="w-3.5 h-3.5" />
-              <span>طباعة الملصق</span>
-            </Button>
+            {qrMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setQrMenuOpen(false)} />
+                <div className="absolute start-0 mt-1.5 w-48 rounded-card bg-surface border border-line shadow-[var(--shadow-pop)] py-1 z-40 text-xs">
+                  <button
+                    type="button"
+                    disabled={downloadingCard}
+                    onClick={() => {
+                      setQrMenuOpen(false);
+                      void handleDownloadCard();
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>{downloadingCard ? "جارٍ التجهيز..." : "تحميل بطاقة QR"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrMenuOpen(false);
+                      void downloadQrPng(portalUrl, `yumnan-beneficiary-qr-${slug}.png`);
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>تحميل QR فقط</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrMenuOpen(false);
+                      void handlePrintPoster();
+                    }}
+                    className="w-full px-3 py-2 text-start text-ink hover:bg-surface-muted flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                    <span>طباعة الملصق</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       {/* Portal Identity & Open/Close Registration Toggle */}
       <form onSubmit={handleSave} className="space-y-4 text-xs">
+        <p className="text-xs text-ink-muted">جميع الحقول هنا اختيارية التحديث.</p>
         <label className="flex items-center justify-between gap-3 p-3.5 rounded-control border border-line bg-surface-muted cursor-pointer">
           <div className="flex items-center gap-1.5">
             <p className="font-semibold text-ink">فتح تسجيل المستفيدين الجدد من الرابط</p>

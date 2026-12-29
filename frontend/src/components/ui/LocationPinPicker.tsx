@@ -126,21 +126,18 @@ export function LocationPinPicker({
     }
   };
 
-  // Closer zoom when confirmed or pinned, neighborhood zoom for city
-  const delta = isConfirmed ? 0.0018 : 0.012;
-  const minLng = (activeLng - delta).toFixed(6);
-  const minLat = (activeLat - delta).toFixed(6);
-  const maxLng = (activeLng + delta).toFixed(6);
-  const maxLat = (activeLat + delta).toFixed(6);
-  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${minLng}%2C${minLat}%2C${maxLng}%2C${maxLat}&layer=mapnik&marker=${activeLat.toFixed(6)}%2C${activeLng.toFixed(6)}`;
+  // Closer zoom when confirmed or pinned, city/neighborhood zoom by default (Riyadh or selected Saudi city)
+  const mapZoom = isConfirmed || hasPin ? 16 : 12;
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${activeLat.toFixed(6)},${activeLng.toFixed(6)}&z=${mapZoom}&hl=ar&output=embed`;
   const externalUrl = `https://www.google.com/maps?q=${activeLat.toFixed(6)},${activeLng.toFixed(6)}`;
 
   return (
     <div className="p-3.5 rounded-control bg-surface-muted border border-line space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-semibold text-ink">
+        <div className="flex flex-wrap items-center gap-1.5">
           <MapPin className="w-4 h-4 text-brand shrink-0" />
-          <span>موقع السكن على الخريطة (للجمعية والمندوب فقط)</span>
+          <span className="font-semibold text-ink">موقع السكن على الخريطة</span>
+          <span className="text-[11px] text-ink-muted">· للجمعية والمندوب فقط</span>
         </div>
         <button
           type="button"
@@ -162,11 +159,12 @@ export function LocationPinPicker({
       {/* Live Map with Visible Pin Marker */}
       <div className="relative w-full h-56 rounded-control overflow-hidden border border-line bg-slate-100">
         <iframe
-          key={`${activeLat},${activeLng},${delta}`}
+          key={`${activeLat.toFixed(5)},${activeLng.toFixed(5)},${mapZoom}`}
           title="موقع السكن على الخريطة"
-          src={osmEmbedUrl}
+          src={mapEmbedUrl}
           className="w-full h-full border-0"
           loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
         />
         {isConfirmed && (
           <div className="pointer-events-none absolute top-2 start-2 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold flex items-center gap-1 shadow">
